@@ -312,7 +312,84 @@ Current DDL (latest variants in `C44861sL`, tables registered by `AbstractC11250
 | `message_base_key` | `_id`, `msg_key_remote_jid`, `msg_key_from_me`, `msg_key_id`, `recipient_id`, `recipient_type`, `device_id`, `last_alice_base_key`, `timestamp` | |
 | `chat_stanza_queue`, `e2ee_stanza_queue`, `unordered_stanza_queue`, `preacks`, `stanza_sts` | `stanza_id`, `stanza_key` UNIQUE, `stanza_class`, `chat_jid`, `sender_jid`, `stanza_payload`, ... | incoming stanza persistence before decrypt |
 
-The Java layer of the Signal store is `signal_protocol_store`-style code over these tables. Account-level crypto prefs live in `keystore.xml` and `wacrypto.xml` (8.3), not here.
+The Java layer of the Signal store is `signal_protocol_store`-style code over these tables. Account-level crypto prefs live in `keystore.xml` and `wacrypto.xml` (8.3), not here. See 5.1 for the `keystore.xml` decrypt algorithm and a tested migration of this table's rows into a Baileys-style auth state.
+
+#### 5.1 keystore.xml noiseKey decrypt and axolotl.db -> Baileys `creds` migration (tested; scoped to WhatsApp 2.26.36.1, live-tested 2026-09-16)
+
+Closes the gap between 8.3's found-only `keystore.xml` key names and this section's found-only schema: the full decrypt algorithm plus a live, field-level migration to a Baileys-style auth state, tested end to end on a real registered account's own data root (static files decrypted/replayed locally, not traffic interception).
+
+**Two `client_static_keypair_*` storage variants** (found):
+
+| Pref key (`keystore.xml`) | Backing class | Protection | Offline-decryptable |
+|---|---|---|---|
+| `client_static_keypair_enc` (array type `0`) | `C40291k6` | AES/GCM, key from AndroidKeyStore (`aes_auth_key`, TEE-bound) | no, needs on-device extraction |
+| `client_static_keypair_pwd_enc` (array type `2`) | `C18270m9` (DI id 6159), parsed via `C18240m6` -> `C18260m8` | password-based (PBKDF2 + AES-OFB) | yes |
+
+`can_user_android_key_store=false` selects the type-`2` (password) variant; this is the variant 8.3 already names by key but not by algorithm.
+
+**Type-2 array format** `[2, ciphertext, iv, salt, suffix]` (`C18260m8` fields, found):
+
+| Index | Field (`C18260m8`) | Content | Length |
+|---|---|---|---|
+| **0** | `A00` | version = 2 | - |
+| **1** | `A02` | ciphertext | 64 B |
+| **2** | `A03` | IV (OFB) | 16 B |
+| **3** | `A04` | PBKDF2 salt | 4 B |
+| **4** | `A01` | password suffix, kept as the raw base64 string | 22 chars |
+
+**Decrypt algorithm** (`C18270m9.A02`, tested):
+
+```
+password_bytes = UTF8( C0UI.A0X + suffix )
+key             = PBKDF2-HMAC-SHA1(password_bytes, salt, iterations=16, dkLen=16)
+plaintext       = AES-128-OFB-NoPadding(key, iv).decrypt(ciphertext)   # 64 bytes
+noiseKey        = { private: plaintext[0:32], public: plaintext[32:64] }   // split per libsignal C40301k7.A01
+```
+
+`C0UI.A0X` is an app-embedded constant, recovered by XOR-18 over the raw smali `const-string` in `X/0UI.smali` (`C0UI.A00`). It is **version-specific**: re-extract it from the APK matching the data root's own version, never reuse a value from another build.
+
+**Verification (tested, WhatsApp 2.26.36.1, 2026-09-16)**: decrypting a real account's `keystore.xml` entry with the algorithm above produced a 32+32-byte pair that passes `X25519(private) == public` (self-consistency) and the Curve25519 clamp check (`private[0] & 7 == 0`) — confirming both the algorithm and the byte layout, not only the key names 8.3 already lists.
+
+**Baileys `creds` field mapping** (tested/found as marked; for this version this supersedes the blanket "inferred" tag on the overlapping rows of 12's table):
+
+| Baileys `creds.*` | Android source | Tier |
+|---|---|---|
+| `noiseKey` | `keystore.xml` `client_static_keypair_pwd_enc`, decrypted as above | tested |
+| `signedIdentityKey` | `axolotl.db` `identities WHERE recipient_id=-1`: `public_key` (33 B, strip leading `05`), `private_key` (32 B) | found |
+| `registrationId` | same row, `registration_id` | found |
+| `signedPreKey` | `axolotl.db` `signed_prekeys.record` (libsignal `SignedPreKeyRecordStructure`, below) | found |
+| `me.id` / `me.lid` | `files/me` + `com.whatsapp_preferences_light.xml` (`cc`, number, `self_lid`) | found |
+| `routingInfo` | prefs `routing_info` (base64) | found |
+| server-static (handshake default) | prefs `server_static_public` | found |
+| `registered` | - | set manually to true, no Android source |
+| `account`, `advSecretKey` | - | not required for primary login, see below |
+
+`files/key` (158 B, Java-serialized, `aced0005` magic) is the msgstore backup key, unrelated to login — not part of this mapping.
+
+**`signed_prekeys.record`** (libsignal `SignedPreKeyRecordStructure` protobuf, ~148 B, found):
+
+| Field | Number | Type | Maps to |
+|---|---|---|---|
+| id | **1** | uint32 | Baileys `keyId` |
+| publicKey | **2** | bytes(33) | `keyPair.public` (strip `05` prefix) |
+| privateKey | **3** | bytes(32) | `keyPair.private` |
+| signature | **4** | bytes(64) | `signature` (over the 33-byte prefixed public key) |
+| timestamp | **5** | fixed64 LE | - |
+
+**Primary login needs neither `account` nor `advSecretKey`** (found, from Baileys' own `generateMobileNode` in `validate-connection.js`, not Android code): the mobile `ClientPayload` sends only `userAgent`, connect metadata, `device:0`, `pushName` and `username = cc‖nationalNumber`. `account`/`advSecretKey` verification (`configureSuccessfulPairing`) belongs to companion-linking, a separate code path. Authentication is the Noise handshake with `noiseKey` plus the phone number, both derivable from the data root alone.
+
+**Signal-state migration, `axolotl.db` -> Baileys key-store** (tested):
+
+| `axolotl.db` | Baileys store | Format | Result |
+|---|---|---|---|
+| `sessions` | `session`, id = `<user>[_<domainType>].<device>` | byte-identical to `SessionRecord` serialization, loads with `haveOpenSession()=true` | tested: 13 sessions migrated, all loaded open |
+| `prekeys` (`key_type=0`) | `pre-key`, id = `keyId` | protobuf to `{private(32), public(32, strip 05)}` | tested: 2405 prekeys migrated |
+| `sender_keys` | `sender-key` | Baileys stores `JSON(SenderKeyRecord.serialize())`; `axolotl.db` stores the raw record, needs conversion | not migrated in this test; groups re-heal via SKDM instead |
+| `identities` (peer rows) | - | Baileys `isTrustedIdentity()` is always true (TOFU) | not needed |
+
+Address mapping: `recipient_account_type` 0 = PN (`@s.whatsapp.net`, domainType 0), 1 = LID (`@lid`, domainType 1); Baileys signal-address id = `<user>[_<domainType>].<device>`.
+
+**Operational caveat**: logging in as Baileys *primary* with keys extracted this way reuses the Android device's own auth key outside the app that registered it — the exact pattern WhatsApp's anti-abuse is built to catch. Expect a ban or forced logout of the number; tested only against the author's own account.
 
 ---
 
@@ -431,7 +508,7 @@ The cipher, KDF and MAC layout of the ciphertext was not read here (unknown).
 | | `privacy_last_seen`, `privacy_profile_photo`, `privacy_status`, `privacy_online`, `read_receipts_enabled`, `privacy_token_batch_offset_sec` | privacy settings (`C18260lS`, `C09E.A0S()`) |
 | | `md_messaging_enabled`, `last_login_time`, `last_daily_cron`, `next_randomized_daily_cron`, `nct_salt` | multi-device flag, cron bookkeeping, tctoken salt ([WA_TCTOKEN_CSTOKEN.md](WA_TCTOKEN_CSTOKEN.md)) |
 | `backup_prefs` | `gdrive_state`, `backup_provider`, `backup_encryption_method`, `encrypted_backup_fleet_migration_state`, `encrypted_backup_num_attempts_remaining`, `google_restore_result`, `msg_restore_timestamp`, `last_seen_app_version`, `device_backup_integration_enabled`, `blocking_restore_in_progress`, `cloud_api_type`, `restore_second_verification_needed` | backup and restore state (`C22090sX`) |
-| `keystore` | `server_static_public`, `server_static_pq_public`, `client_static_keypair_pwd_enc`, `client_static_keypair_enc_success`, `can_user_android_key_store`, `remaining_auth_key_rotation_attempts` | Noise static keys ([WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md), [WA_ACCOUNT_SECURITY.md](WA_ACCOUNT_SECURITY.md)) |
+| `keystore` | `server_static_public`, `server_static_pq_public`, `client_static_keypair_pwd_enc`, `client_static_keypair_enc_success`, `can_user_android_key_store`, `remaining_auth_key_rotation_attempts` | Noise static keys ([WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md), [WA_ACCOUNT_SECURITY.md](WA_ACCOUNT_SECURITY.md)); `client_static_keypair_pwd_enc` decrypt algorithm and Baileys `creds` mapping: 5.1 |
 | `wacrypto` | `signed_prekey_id_seed_migration_completed` | Signal prekey id seed migration |
 | `ohai_key_config` (pref name in `C53596Nzj`) | `public_key` and key-config fields | OHAI gateway key |
 | `syncd_prefs` | `syncd_dirty`, `syncd_bootstrap_state`, `syncd_bootstrapped_mutations` (set), `mutation_counter` | app-state sync bootstrap |
@@ -470,6 +547,23 @@ Other private dirs named by the storage-config switch (`AbstractC13030c9`): `lib
 | `webp_static_cache`, `stickers_cache`, `avatar-temporary`, `interop_image_cache`, `tigon_http_client`, `ML_MODEL`, `hatch_space_images`, `meta_ai_thread_photo_uploads` | image / network / model caches |
 | `Profile Pictures/` | account-scoped (`C28025CFb.A01` returns the cache dir; `QLH` builds `Profile Pictures`) |
 
+#### 9.2a `cache/watls-sessions` — WhatsApp-specific TLS 1.3 session-resumption cache (new, found; scoped to 2.26.34.4, device capture 2026-08-28)
+
+One file; the **filename itself is the cache key**: base64 of `<sni>#<port>#<tls-cipher-suite>`. Observed instance: a `media-*.cdn.whatsapp.net` host, port `443`, cipher `TLS_AES_128_GCM_SHA256` (TLS 1.3). "watls" = **WhatsApp TLS**.
+
+File content (JSON): `{"sni", "port", "cipher", "psks": ["<base64>"]}`. `psks[0]` decodes to a nested Java-serialized object; the only fully-qualified class name found in this survey is `com.whatsapp.net.WatCache$WsPsk` — confirms the mechanism is WhatsApp's own code (`com.whatsapp.net.*`), not shared Meta transport library code, and that its internal name is literally "WatCache".
+
+`WsPsk` fields (found, from embedded string constants): `sni`, `cipher`, `psk` (raw PSK secret bytes), `certsIssuer`, `maxEarlyDataSize`, `ticketAgeAddend`, `ticketIssueTime`, `ticketLifetime`, `useTestTime` — the RFC 8446 §4.6.1 `NewSessionTicket` field set.
+
+| Cache | Scope | Backing |
+|---|---|---|
+| `cache/watls-sessions` (`WatCache$WsPsk`) | WhatsApp media-CDN TLS fetches only | WhatsApp-specific class, `com.whatsapp.net` |
+| `cache/tigon_http_client/mvfst_resumption_fizz`, `secure_tcp_resumption_fizz` | Tigon/QUIC (Meta's shared HTTP/QUIC stack) | Fizz/mvfst library, not WhatsApp-specific |
+
+Two independent TLS session-resumption caches run side by side on the same client: the shared Meta Tigon/Fizz transport's own store, and this WhatsApp-specific one for the media-CDN fetch path. No earlier part of this report covered TLS session-resumption state.
+
+**Tier**: found — filename-as-key scheme, JSON wrapper, class name, field names, both cache instances. The raw `psk` secret bytes and the full decoded object were not transcribed (live key material); not independently tested.
+
 ### 9.3 Secondary accounts (found)
 
 `getDir("account_switching")` (= `app_account_switching/`) holds `active_account` (the active dir id, `C00W`) and the account list (`C25160AsA`). A secondary account's data lives in `<dataDir>/accounts/<dirId>/{databases,files,cache}` (`C28025CFb`) and its media under `<root>/accounts/<dirId>`; the default account uses the normal directories. `account_switcher.db` and the multi-account prefs are shared.
@@ -500,6 +594,29 @@ Other private dirs named by the storage-config switch (`AbstractC13030c9`): `lib
 | `files/mobileconfig/` | Mobile Config store | `C053409d` |
 
 Falco SQLite file `FFLogger.sql` (location inferred: Java creates `files/falco/`, the file name is a string in the native lib): tables present in the native schema strings (found): `event`, `buffer_event`, `upload` (`request_data`, `num_events`, `is_compressed`, `compression_method`), `claim` (`principal_subject_hash`, `claim`, `expires_at`), `collection_constraint`, `event_config` (`event_config_hash` UNIQUE, `event_name`, `sampling_rate`, `collection_constraint_ref`, `is_deidentified`), `checksum`, `amendment_outbox`, index `event_0` on `event(requested_latency)`; `batch` joins by `identities_hash`. `fflogger_health_counters.bin` holds self-instrumentation counters (`mobile_health_counters`). The Java side only creates the directory.
+
+#### 10.2a `files/lacrima/` — Lacrima experiment-flag cache (new, found; scoped to 2.26.34.4, device capture 2026-08-28)
+
+A second, much smaller on-device experiment-flag mechanism than `ab-props` (8.3), backed by native code (`decompressed/libs.spo/liblacrimajni.so`, 191 KB) and a companion top-level counter file `lacrima_boot_count`.
+
+`files/lacrima/experiments.bin` (59 B) + `experiments.bin.lock` (0 B, empty). Byte layout (found, full file read):
+
+| Offset | Bytes | Meaning |
+|---|---|---|
+| 0-3 | `"LEXP"` (ASCII) | magic, likely "Lacrima EXPeriments" |
+| 4-5 | `0x0001` (u16 LE) | format/schema version = 1 |
+| 6-7 | `0x0002` (u16 LE) | entry count = 2 |
+| 8 | `0x12` (18) | length prefix for next name |
+| 9-26 | `"wa_lacrima_enabled"` | flag name (18 B ASCII) |
+| 27-29 | `00 00 00` | value/state field, zero |
+| 30 | `0x16` (22) | length prefix for next name |
+| 31-52 | `"wa_lacrima_keep_legacy"` | flag name (22 B ASCII) |
+| 53-54 | `00 00` | value field, zero |
+| 55-58 | `56 65 2f 5d` | trailing bytes, not decoded (possibly a checksum) |
+
+Both flags read as unset/disabled on the captured account (all-zero value fields). Distinct from `ab-props` (8.3): a tiny, magic-tagged, name-indexed binary blob with 2 entries here vs. thousands of numeric-coded rows there; no shared naming or wire format confirmed between the two.
+
+**Tier**: found (full 59-byte file read). Unknown: the trailing 4 bytes' purpose, and whether a non-zero flag state uses a different value-field width than the all-zero case observed here.
 
 ### 10.3 Self-measurement
 
@@ -563,6 +680,8 @@ Baileys keeps credentials and a keyed store (`creds`, pre-key, session, sender-k
 | `creds.me`, registration id, ADV | `files/me`, prefs `adv_*`, `identities` row |
 
 A Baileys session has no equivalent of the `message` table; deleting its auth state is the counterpart of the wipe in 11 and requires a new link.
+
+5.1 upgrades the `noiseKey` / `signedIdentityKey` / `registrationId` / `signedPreKey` rows above, and the `session` / `pre-key` migration, from inferred to tested/found, with a verified decrypt algorithm and a live migration test — scoped to WhatsApp 2.26.36.1, not re-verified against 2.26.41.6.
 
 ---
 
