@@ -306,6 +306,29 @@ The Java entry for the state machine is the encrypted-backup protocol (log prefi
 
 `NativeVOPRFExtension` and `libvoprf-ed25519.so` have Java consumers `C1N9` (`ACSTokenProviderImpl`, log prefix `ACSToken/`) and `KYL`: blinding factor, signed blinded token, DLEQ proof, unblind, shared secret (found strings `blinding_factor_string`, `shared_secret_string`, `ACSToken/processSignedBlindedToken`). Matching operations in the assets are `WaAcsGetConfig` (`27388182297440754`) and `WaAcsIssueCredentials` (`26645395115100537`); neither name appears in code, so the transport of the token request is not traced. This is an anonymous-credential token and not a password login.
 
+#### 6.4a `libvoprf-ed25519.so` native algebra: additive-blinding VOPRF over Ed25519 (native decompile: 2.26.36.1, found)
+
+§6.4 above names the library only by its JNI export strings and Java wrapper. Ghidra decompilation of the ARM64 `.so` (bound through the JNI bridge `libfbandroid_java_com_facebook_privacy_acs_jni_jni-bridge-helpers.so`, exports `initVoprfBuffer`, `blind`/`cleanUpBlind`, `unblind`/`cleanUpUnblind`, `unblindBatched`, `computeSharedSecret`/`cleanUpComputeSharedSecret`, `verifyEd25519`) gives the group and arithmetic it actually runs:
+
+| Primitive | Function(s) | Tier |
+|-----------|-------------|------|
+| Group: Ed25519, noclamp variant | `crypto_scalarmult_ed25519_noclamp`, `crypto_scalarmult_ed25519_base_noclamp`, `crypto_core_ed25519_{add,sub,is_valid_point,scalar_random,scalar_reduce,from_uniform}` | found |
+| Hash | `crypto_hash_sha512` | found |
+| Hash-to-curve | Elligator2, via `crypto_core_ed25519_from_uniform` on a 64-byte SHA-512 digest | found |
+
+`blind(msg)` — `FUN_00106dc8` (found, decompiled):
+1. `r = crypto_core_ed25519_scalar_random()` — 32-byte blinding scalar (output argument).
+2. `B = crypto_scalarmult_ed25519_base_noclamp(r)` = `r·G`.
+3. `h = crypto_hash_sha512(msg)` (64 B).
+4. `H = crypto_core_ed25519_from_uniform(h)` — Elligator2 map of `h` to an Ed25519 point.
+5. `blinded = crypto_core_ed25519_add(H, B)` → **`blinded = HashToPoint(SHA512(msg)) + r·G`**.
+
+This is **additive** blinding (`H + r·G`), not the multiplicative `r·HashToPoint(msg)` that RFC 9497-style VOPRF ciphersuites use. 32-byte length checks guard the scalar/point; failure strings `"Blinded message doesn't represent a point on Ed25519 curve"` and `"Failed to add hashedMessagePoint to blindingFactor"` confirm the add-point step.
+
+`computeSharedSecret(...)` — `FUN_0010689c` (found, partial): takes the server's evaluated response plus the stored blinding scalar/key material, allocates a 0x40 (64-byte) output buffer, and derives the shared secret with SHA-512 after removing the `r·G` blinding term. The 64-byte SHA-512-based shared secret is found; the exact unblind algebra and any KDF/domain-separation label in the finalize step were not fully transcribed from the decompile (unknown).
+
+This deepens §6.4's ACS description only, not the OPAQUE account-password question: the sibling `libvoprf-ristretto.so` was not decompiled, so whether it runs the same additive-Ed25519 construction or a different (e.g. standard multiplicative) suite is unknown; which VOPRF library the OPAQUE state machine of §6.1-§6.3 actually calls — this Ed25519 ACS path vs. the libsignal VOPRF06 path implied by the `VOPRF06-*` string tags in §6.2 — remains unresolved, as §6.5 and §16 already state. Nothing here is from traffic capture or Frida; it is static decompilation of the shipped `.so` only.
+
 ### 6.5 What this means for "password login"
 
 | Claim | Status in 2.26.41.6 |
@@ -530,6 +553,8 @@ Why a standalone client fails on these paths (inferred, nothing tested): registr
 | Topic | Reason |
 |-------|--------|
 | OPAQUE ciphersuite (group, id after `VOPRF06-`), KE1 / KE2 / KE3 and envelope layouts, AKE variant | native, read as disassembly of 4 functions only |
+| Whether `libvoprf-ristretto.so` runs the same additive-Ed25519 construction as `libvoprf-ed25519.so` (§6.4a) | not decompiled |
+| `computeSharedSecret`'s exact unblind algebra and any KDF/domain-separation label in its finalize step (§6.4a) | not fully transcribed from the `FUN_0010689c` decompile |
 | Binding of the encrypted-backup `jvidispatch` indices to the `WESOpaque*` code | by argument shape, not by symbol |
 | PBKDF2 iteration count for the OPAQUE KSF | passed as a parameter; `100000` is the literal passed by the Java callers |
 | Whether any path sends a password through OPAQUE for the account password | no such path found; wrappers hidden behind numeric dispatch cannot be excluded |
