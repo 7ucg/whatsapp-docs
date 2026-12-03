@@ -1,4 +1,4 @@
-<!-- src-sha1: a12736ca9c475f1c7c0195dbae0d18d5725a4440 -->
+<!-- src-sha1: 027dcd78f30586adf6c60598bc4e7e224b2f7d33 -->
 # WhatsApp Medien-Upload — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-10-23
 **Umfang:** Android Medienübertragung: `media_conn` IQ (Hosts, Auth, ttl, Buckets, Fallback-Hosts), Konstruktion von Upload- und Download-URLs und HTTP-Parametern, Medientyp-Tabelle mit HKDF-info-Strings, Medienschlüssel-Erzeugung und -Ableitung, AES-CBC + HMAC Verschlüsselung, fileSha256 / fileEncSha256, mediaKeyTimestamp, direct path, Thumbnails, Streaming-Sidecars für Video / Audio / progressive Bilder, resumable Upload, Routenauswahl, Retry und Backoff, Upload- und Download-Fehlercodes, Media-Retry-Receipt und `mediaretry`-Benachrichtigung, View-Once- und Status-Medien, Newsletter-(Channel-)Medien, Express-Pfad, clientseitige native Hardening der Medienparser, Baileys-Vergleich
@@ -509,6 +509,10 @@ Dies wird an einen echten Chat-Partner (`targetJid`) gesendet, nicht als rein lo
 | H.264 / H.265-Frames | Plattform-`MediaCodec` | außerhalb der App |
 
 Parser in Rust scheitern mit Panics (`assertion failed: ...`, `While parsing field '...' in ...`) statt Speicherkorruption: found als Strings, Wirkung inferred. Die `rlbox`-Sandbox deckt libogg und opusfile in `libwhatsapp.so` ab; andere Bibliotheken nutzen wasm2c ohne den RLBox-Wrapper (inferred aus den Symbolen). Ob jeder eingehende Medienpfad diese Parser vor der Nutzerinteraktion erreicht: unknown. Dynamisches Verhalten (Fuzzing, Laufzeit-Abstürze): nicht getestet.
+
+### 15.1 dav1d-1.5.1-Fuzz-Lauf (2.26.34.4, getestet, negativ)
+
+Upstream-dav1d 1.5.1 — dieselbe Version wie in der `libdav1d.so`-Zeile oben — wurde standalone mit `clang + libFuzzer + ASan/UBSan` gebaut und über einen 10-Seed-AV1-Korpus laufen gelassen (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, reproduzierbar). Kurze Kampagne, kein Absturz des Ziels; Coverage ~30,6k Basic Blocks / ~141k Features. Ein `AddressSanitizer: SEGV` trat auf, wurde aber auf den Fork-Mode-Koordinator von libFuzzer zurückgeführt, nicht auf dav1d — der vollständige Korpus läuft Single-Process mit Exit 0 erneut durch. Negatives Ergebnis nur aus einem kurzen Lauf, kein Abwesenheitsbeweis; dav1d 1.5.1 ist bereits OSS-Fuzz-abgedeckt, daher fügt dies wenig hinzu über die Bestätigung hinaus, dass die Binary der OSS-Fuzz-getesteten Version entspricht. Evidenz-Umfang: `WhatsApp_2.26.34.4` (arm64-v8a) — nicht erneut gegen `libdav1d.so` von 2.26.41.6 ausgeführt; Versions-String wird nicht als abweichend erwartet, aber unverifiziert. Quelle: Brain `Protocols/native-media-hardening/info.md` §1.4.
 
 ---
 

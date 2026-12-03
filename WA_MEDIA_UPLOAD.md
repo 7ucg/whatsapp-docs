@@ -507,7 +507,11 @@ This is sent to a real chat peer (`targetJid`), not a local-only display-prefere
 | AV1 encode | `libwzav1.so` | version 2.3.1; exports only `wz_encoder_*` and `wz_codec_version*`; no decoder symbols, so it does not parse remote bitstreams |
 | H.264 / H.265 frames | platform `MediaCodec` | outside the app |
 
-Parsers in Rust fail with panics (`assertion failed: ...`, `While parsing field '...' in ...`) instead of memory corruption: found as strings, effect inferred. The `rlbox` sandbox covers libogg and opusfile in `libwhatsapp.so`; other libraries use wasm2c without the RLBox wrapper (inferred from symbols). Whether every inbound media path reaches these parsers before user interaction: unknown. Dynamic behaviour (fuzzing, runtime crashes): not tested.
+Parsers in Rust fail with panics (`assertion failed: ...`, `While parsing field '...' in ...`) instead of memory corruption: found as strings, effect inferred. The `rlbox` sandbox covers libogg and opusfile in `libwhatsapp.so`; other libraries use wasm2c without the RLBox wrapper (inferred from symbols). Whether every inbound media path reaches these parsers before user interaction: unknown. Dynamic behaviour (fuzzing, runtime crashes): not tested except for the dav1d run below.
+
+### 15.1 dav1d 1.5.1 fuzz run (2.26.34.4, tested, negative)
+
+Upstream dav1d 1.5.1 — the same version as the `libdav1d.so` row above — was built standalone with `clang + libFuzzer + ASan/UBSan` and run over a 10-seed AV1 corpus (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, reproducible). Short campaign, no target crash; coverage ~30.6k basic blocks / ~141k features. One `AddressSanitizer: SEGV` appeared but traced to libFuzzer's fork-mode coordinator, not dav1d — the full corpus replays single-process with exit 0. Negative result from a short run only, not proof of absence; dav1d 1.5.1 is already OSS-Fuzz-covered, so this adds little beyond confirming the binary matches the OSS-Fuzz-tested version. Evidence scope: `WhatsApp_2.26.34.4` (arm64-v8a) — not re-run against 2.26.41.6's `libdav1d.so`; version string not expected to differ but unverified. Source: brain `Protocols/native-media-hardening/info.md` §1.4.
 
 ---
 

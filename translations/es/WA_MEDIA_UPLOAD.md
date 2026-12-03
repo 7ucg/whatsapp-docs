@@ -1,4 +1,4 @@
-<!-- src-sha1: a12736ca9c475f1c7c0195dbae0d18d5725a4440 -->
+<!-- src-sha1: 027dcd78f30586adf6c60598bc4e7e224b2f7d33 -->
 # WhatsApp Subida de Media — Full RE Report
 **Versión:** 2.26.41.6 | **Fecha:** 2026-10-23
 **Alcance:** transferencia de media en Android: IQ `media_conn` (hosts, auth, ttl, buckets, hosts de fallback), construcción de URL de subida y descarga y parámetros HTTP, tabla de tipos de media con strings de info HKDF, generación y derivación de la clave de media, cifrado AES-CBC + HMAC, fileSha256 / fileEncSha256, mediaKeyTimestamp, direct path, miniaturas, sidecars de streaming para video / audio / imágenes progresivas, subida reanudable, selección de ruta, retry y backoff, códigos de error de subida y descarga, recibo de reintento de media y notificación `mediaretry`, media view-once y de estado, media de newsletter (canal), ruta express, hardening nativo del lado cliente de los parsers de media, comparación con Baileys
@@ -509,6 +509,10 @@ Esto se envía a un interlocutor de chat real (`targetJid`), no es una sincroniz
 | Frames H.264 / H.265 | `MediaCodec` de la plataforma | fuera de la app |
 
 Los parsers en Rust fallan con panics (`assertion failed: ...`, `While parsing field '...' in ...`) en lugar de corrupción de memoria: found como strings, efecto inferido. El sandbox `rlbox` cubre libogg y opusfile en `libwhatsapp.so`; otras bibliotecas usan wasm2c sin el wrapper RLBox (inferido de los símbolos). Si cada ruta de media entrante llega a estos parsers antes de la interacción del usuario: unknown. Comportamiento dinámico (fuzzing, crashes en runtime): no probado.
+
+### 15.1 Ejecución de fuzzing de dav1d 1.5.1 (2.26.34.4, tested, negativo)
+
+dav1d 1.5.1 upstream — la misma versión de la fila `libdav1d.so` de arriba — se compiló de forma independiente con `clang + libFuzzer + ASan/UBSan` y se ejecutó sobre un corpus AV1 de 10 semillas (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, reproducible). Campaña corta, sin crash del objetivo; cobertura ~30.6k bloques básicos / ~141k features. Apareció un `AddressSanitizer: SEGV` pero se rastreó hasta el coordinador en modo fork de libFuzzer, no hasta dav1d — el corpus completo se reproduce en un solo proceso con exit 0. Resultado negativo solo de una ejecución corta, no es prueba de ausencia; dav1d 1.5.1 ya está cubierto por OSS-Fuzz, así que esto añade poco más allá de confirmar que el binario coincide con la versión probada por OSS-Fuzz. Alcance de la evidencia: `WhatsApp_2.26.34.4` (arm64-v8a) — no se volvió a ejecutar contra el `libdav1d.so` de 2.26.41.6; no se espera que el string de versión difiera, pero no está verificado. Fuente: brain `Protocols/native-media-hardening/info.md` §1.4.
 
 ---
 

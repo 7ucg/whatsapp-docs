@@ -1,4 +1,4 @@
-<!-- src-sha1: a12736ca9c475f1c7c0195dbae0d18d5725a4440 -->
+<!-- src-sha1: 027dcd78f30586adf6c60598bc4e7e224b2f7d33 -->
 # WhatsApp Medya Yükleme — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** Android medya transferi: `media_conn` IQ'su (host'lar, auth, ttl, bucket'lar, fallback host'ları), yükleme ve indirme URL inşası ve HTTP parametreleri, HKDF info string'leriyle medya tipi tablosu, medya key üretimi ve türetimi, AES-CBC + HMAC şifreleme, fileSha256 / fileEncSha256, mediaKeyTimestamp, direct path, küçük resimler, video / ses / progressive görüntü için streaming sidecar'ları, resumable upload, route seçimi, retry ve backoff, yükleme ve indirme hata kodları, medya retry receipt'i ve `mediaretry` bildirimi, view-once ve status medyası, newsletter (kanal) medyası, express path, medya parser'larının istemci-tarafı native sağlamlaştırması, Baileys karşılaştırması
@@ -509,6 +509,10 @@ Superpack arşivinden 81 paylaşımlı nesne açılır. Saldırgan-kontrollü by
 | H.264 / H.265 frame'leri | platform `MediaCodec` | uygulamanın dışında |
 
 Rust'taki parser'lar bellek bozulması yerine panic'lerle başarısız olur (`assertion failed: ...`, `While parsing field '...' in ...`): string olarak found, etki inferred. `rlbox` sandbox'ı `libwhatsapp.so`'daki libogg ve opusfile'ı kapsar; diğer kütüphaneler RLBox wrapper'ı olmadan wasm2c kullanır (sembollerden inferred). Her gelen medya yolunun kullanıcı etkileşiminden önce bu parser'lara ulaşıp ulaşmadığı: unknown. Dinamik davranış (fuzzing, çalışma-zamanı çökmeleri): test edilmedi.
+
+### 15.1 dav1d 1.5.1 fuzz run'u (2.26.34.4, tested, negative)
+
+Upstream dav1d 1.5.1 — yukarıdaki `libdav1d.so` satırıyla aynı sürüm — bağımsız olarak `clang + libFuzzer + ASan/UBSan` ile derlendi ve 10-seed'lik bir AV1 corpus'u üzerinde çalıştırıldı (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, yeniden üretilebilir). Kısa bir kampanya, hedef çökme yok; kapsama ~30.6k basic block / ~141k feature. Bir `AddressSanitizer: SEGV` ortaya çıktı ama dav1d'ye değil libFuzzer'ın fork-mode koordinatörüne izlendi — tam corpus tek-process olarak exit 0 ile yeniden oynatılıyor. Sadece kısa bir çalıştırmadan negatif sonuç, yokluğun kanıtı değil; dav1d 1.5.1 zaten OSS-Fuzz-kapsamında, bu yüzden bu, binary'nin OSS-Fuzz-test edilmiş sürümle eşleştiğini doğrulamanın ötesinde az şey ekliyor. Kanıt kapsamı: `WhatsApp_2.26.34.4` (arm64-v8a) — 2.26.41.6'nın `libdav1d.so`'sına karşı yeniden çalıştırılmadı; versiyon string'inin farklı olması beklenmiyor ama doğrulanmadı. Kaynak: brain `Protocols/native-media-hardening/info.md` §1.4.
 
 ---
 

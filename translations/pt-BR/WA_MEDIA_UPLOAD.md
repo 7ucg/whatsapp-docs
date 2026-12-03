@@ -1,4 +1,4 @@
-<!-- src-sha1: a12736ca9c475f1c7c0195dbae0d18d5725a4440 -->
+<!-- src-sha1: 027dcd78f30586adf6c60598bc4e7e224b2f7d33 -->
 # WhatsApp Upload de Mídia — Full RE Report
 **Versão:** 2.26.41.6 | **Data:** 2026-10-23
 **Escopo:** transferência de mídia no Android: IQ `media_conn` (hosts, auth, ttl, buckets, hosts de fallback), construção de URL de upload e download e parâmetros HTTP, tabela de tipo de mídia com strings de info HKDF, geração e derivação de chave de mídia, criptografia AES-CBC + HMAC, fileSha256 / fileEncSha256, mediaKeyTimestamp, direct path, miniaturas, sidecars de streaming para vídeo / áudio / imagens progressivas, upload retomável, seleção de rota, retry e backoff, códigos de erro de upload e download, recibo de media retry e notificação `mediaretry`, mídia view-once e de status, mídia de newsletter (canal), caminho express, hardening nativo do lado do cliente dos parsers de mídia, comparação com Baileys
@@ -508,7 +508,11 @@ Isto é enviado a um parceiro de chat real (`targetJid`), não uma sincronizaç�
 | Codificação AV1 | `libwzav1.so` | versão 2.3.1; exporta apenas `wz_encoder_*` e `wz_codec_version*`; nenhum símbolo de decoder, então não faz parse de bitstreams remotos |
 | Frames H.264 / H.265 | `MediaCodec` da plataforma | fora do app |
 
-Parsers em Rust falham com panics (`assertion failed: ...`, `While parsing field '...' in ...`) em vez de corrupção de memória: found como strings, efeito inferido. A sandbox `rlbox` cobre libogg e opusfile em `libwhatsapp.so`; outras bibliotecas usam wasm2c sem o wrapper RLBox (inferido a partir dos símbolos). Se todo caminho de mídia entrante alcança esses parsers antes da interação do usuário: unknown. Comportamento dinâmico (fuzzing, crashes em runtime): não testado.
+Parsers em Rust falham com panics (`assertion failed: ...`, `While parsing field '...' in ...`) em vez de corrupção de memória: found como strings, efeito inferido. A sandbox `rlbox` cobre libogg e opusfile em `libwhatsapp.so`; outras bibliotecas usam wasm2c sem o wrapper RLBox (inferido a partir dos símbolos). Se todo caminho de mídia entrante alcança esses parsers antes da interação do usuário: unknown. Comportamento dinâmico (fuzzing, crashes em runtime): não testado, exceto pela execução de dav1d abaixo.
+
+### 15.1 Execução de fuzz do dav1d 1.5.1 (2.26.34.4, tested, negativo)
+
+O dav1d 1.5.1 upstream — a mesma versão da linha `libdav1d.so` acima — foi compilado standalone com `clang + libFuzzer + ASan/UBSan` e executado sobre um corpus AV1 de 10 seeds (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, reproduzível). Campanha curta, nenhum crash no alvo; cobertura de ~30.6k blocos básicos / ~141k features. Um `AddressSanitizer: SEGV` apareceu, mas foi rastreado ao coordenador de fork-mode do libFuzzer, não ao dav1d — o corpus completo reproduz em processo único com exit 0. Resultado negativo de apenas uma execução curta, não prova de ausência; o dav1d 1.5.1 já tem cobertura OSS-Fuzz, então isso adiciona pouco além de confirmar que o binário corresponde à versão testada pelo OSS-Fuzz. Escopo da evidência: `WhatsApp_2.26.34.4` (arm64-v8a) — não re-executado contra o `libdav1d.so` da 2.26.41.6; a string de versão não é esperada ser diferente, mas isso não foi verificado. Fonte: `Protocols/native-media-hardening/info.md` §1.4 no brain.
 
 ---
 
