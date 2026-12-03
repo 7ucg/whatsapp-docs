@@ -346,7 +346,29 @@ Private Search is implemented as one more **bot-chat thread kind**, not a new ne
 
 **Query send path (found).** `PsiSearchManager.onEchoSelected` builds the outgoing message via the same generic message-creation utility other chat sends use, `LX/D1D;->A05(...)`, then dispatches the result through the ordinary outgoing-message queue (`LX/JjA;->A0H:LX/0JB;->D2A`). No GraphQL/MEX/IQ call appears anywhere in this path — it is the same `botInvokeMessage` (field 67) wrapping-to-bot-JID mechanism documented in §11 ("Chat message to the bot"), reused verbatim and not re-derived here.
 
-**What stays native (cross-ref).** The PSI/TEE retrieval pipeline that actually answers the query — `TeeClientToolOrchestrator`, `PsiSearchToolHandler` (`wa_search` client tool), `IplsdHandshakeExecutor`, backed by native `libpsi.so`/`libxplat_psi.so` — is unchanged from 2.26.41.6 and documented in the brain's Labyrinth/TEE research (not re-derived here); none of it is touched by the five classes above, which only build the outgoing message and render the reply.
+**What stays native (cross-ref).** The PSI/TEE retrieval pipeline that actually answers the query — `TeeClientToolOrchestrator`, `PsiSearchToolHandler` (`wa_search` client tool), `IplsdHandshakeExecutor`, backed by native `libpsi.so`/`libxplat_psi.so` — is unchanged from 2.26.41.6; none of it is touched by the five classes above, which only build the outgoing message and render the reply. The native `libpsi.so`/`libxplat_psi.so` surface itself is re-derived below (§7.1a), not deferred to the brain.
+
+#### 7.1a PSI native library surface (libpsi.so / libxplat_psi.so cross-ref, 2.26.36.1, found)
+
+**Terminology correction.** `PSI` here is **not** cryptographic *Private Set Intersection*. The demangled C++ symbols resolve to `meta::gen_ai::psi::PSI` — an **on-device semantic message index**: an embedding model plus a separate ranker model (both run via ExecuTorch) that indexes and retrieves/ranks the user's own messages locally. This is the RAG-style, on-device retrieval layer behind Meta-AI-over-your-chats / Private Search (§7.1 above). Read `psi` as *Personal/Private Semantic Index*, not set intersection.
+
+**`libxplat_psi.so` (found, API-complete from demangled symbols).** 28 exported methods, all on class `meta::gen_ai::psi::PSI`:
+
+| Group | Methods |
+|-------|---------|
+| Construction/config | `PSI(PSIConfig)`, `PSI(PSIConfig, PSILoggerInterface)`, `PSI(modelPath, rankerModelPath)`, `~PSI`, `release_resources` |
+| Embeddings | `batch_generate_embeddings_v2(vector<string>[, bool])`, `stop_embedding_generation`, `get_embedding_size`, `get_embeddings_type` |
+| Index | `index_messages(vector<Message>)`, `delete_indexes(vector<long>)`, `delete_all_indexes`, `delete_table`, `get_index_size`, `get_index_size_on_disk` |
+| Retrieval/rank | `query(QueryRequest)`, `rank_messages(query, vector<string>)`, `get_ranker_min/max_batch_size` |
+| Model metadata | `get_model_asset_name`, `get_model_version[_as_int]`, `get_revision`, `get_min/max_batch_size`, `get_thread_count`, `generate_etdump` |
+
+`NEEDED libexecutorch.so` (the on-device ML runtime), plus `libc++_shared.so`, `libqpl.so`, `liblog.so`. `batch_generate_embeddings_v2` is concurrency-guarded (string: "Detected concurrent batch_generate_embeddings_v2 call!").
+
+**`libpsi.so` (found).** A thin JNI wrapper, 101,576 bytes, exporting only `JNI_OnLoad`. `NEEDED libfbjni.so`, `libxplat_psi.so`, `libc++_shared.so`, `libc.so`; re-exports the identical `meta::gen_ai::psi::PSI::*` surface above and forwards every call into `libxplat_psi.so`. This is the native entry point the Java/Kotlin `TeeClientToolOrchestrator`/`PsiSearchToolHandler` layer calls into.
+
+**Evidence.** `nm -C`/`readelf` static analysis of both `.so` files, 2.26.36.1 extract (gitignored binary) — API/purpose is **found** from demangled symbols + strings; nothing runtime-tested.
+
+**Unknown.** The on-disk index format, the ANN/retrieval algorithm, and the embedding/ranker model architectures are **unknown** — the model is a downloaded asset and per-function bodies were not decompiled (the demangled API is the extent of the documentation). No runtime instrumentation (Frida or otherwise) of either `.so` exists; none of the API above is `tested`, only `found`.
 
 **Reachability verdict: reachable send, unreachable value.** The search-initiation send is reachable by a third-party client in exactly the sense Meta AI chat already is (§8, §11) — nothing new to defeat. What is not reachable is the feature's actual privacy-preserving value: the on-device PSI search over the local chat DB and the attested-enclave round-trip are native, and the outgoing `Message` carries no pre-computed PSI material. A third-party client that sends plain text to the Private Search bot JID would get whatever the server-side bot does with an un-PSI'd plaintext query, not WhatsApp's own private-search semantics (unknown, not verified either way).
 
