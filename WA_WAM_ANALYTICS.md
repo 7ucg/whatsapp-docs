@@ -368,6 +368,37 @@ The same cron emits a Falco-only event `wam_daily_permission` (sampled): contact
 
 Other app-start and periodic events: 1094 `wam_app_launch` (weight overridable by `app_launch_event_sampling_weight`), 3300 `wam_ps_app_launch` (private, `id_pre_metrics`), 3178 `wam_clock_skew_difference_t` (private, `id_ttl_90_days`), the `*_daily` family (5798 `wam_reaction_daily`, 3680 `wam_polls_daily_stats`; triggers inferred).
 
+### 11.4 Field-count refresh and `sg_*` keystore-migration block (new in 2.26.45.10 / re-confirmed in 2.26.47.6, found/unknown)
+
+§11's 218/205 field count is the `C0BR` class as it stood at 2.26.35.8. Two later re-extractions of the same event class (id 1158, Falco `wam_daily`, sampling `(1,1,1,false)`, channel 0, psId -1 — all unchanged) grew the schema substantially:
+
+| APK version | Class | Wire fields (`getFieldsMap()`) | Falco fields (`getFieldsMapForFalco()`) | New wire ids vs. prior | Removed |
+| --- | --- | --- | --- | --- | --- |
+| 2.26.35.8 | `C0BR` | 218 | 205 | – | – |
+| 2.26.45.10 | `LX/0S6;` | 318 | 295 | 100 (264-265, 267-364) | 0 |
+| 2.26.47.6 | `LX/0Tk;` (`C06770Tk.java`, superclass `C0EN`) | 319 | 296 | 1 (365) | 0 |
+
+(found — direct id-set diffs between each pair of `research/<version>/field-catalog.json`, and in 2.26.47.6 a `linkedHashMap.put(` grep over the full jadx tree: 319 wire puts, 296 Falco puts)
+
+**Cleanly resolved new ids:**
+
+| wam_id | Falco name | Java field | Type | First seen |
+| ---: | --- | --- | --- | --- |
+| **264** | `in_network_unique_lid_contacts_size` | – | Long | 2.26.45.10 |
+| **265** | `magic_cue_whatsapp_enabled` | – | Boolean | 2.26.45.10 |
+| **365** | `is_cover_photo_set` | `A0Q` | Boolean | 2.26.47.6 |
+| **173** | `show_meta_ai_button_setting` | `A0h` | – | dormant since 2.26.45.10 (see below) |
+
+**ids 267/268 — separate dead-wire pair, not part of the `sg_*` block (found).** Two of the 100 new 2.26.45.10 ids fall between the "cleanly resolved" pair (264-265) and the `sg_*` block (269-364) and belong to neither: `wam_id` 267 and 268 are wire-only (`falco_name: null`, no Java field) and are grouped by the brain's own catalog tooling into a separate 4-id/2-name ambiguous run together with pre-existing, previously undocumented ids **207** and **208** — candidate Falco names `webc_contacts_table_size` and `webc_filtered_contacts_size` (2 names for 4 ids, same irreducible-ambiguity shape as the `sg_*` block's 97-vs-92 gap, but a distinct group with no shared key to the keystore-migration subsystem). Reconciling the table's "100 new ids" figure: 264-265 (2, resolved) + 267-268 (2, this dead-wire pair) + 269-364 (96, the `sg_*` block below) = 100.
+
+**`sg_*` keystore-migration block (ids 269-364, found):** the remaining 96 new wire ids in 2.26.45.10 are a `sg_*`-prefixed telemetry block for a secure-credential/Android-Keystore migration subsystem: presence/migration-state counters for `auth_token`/`package_key`/`request_token`/`sciek` credentials (`sg_<credential>_present_count`, `_migrated_secure_only_count`, `_migrated_with_backup_count`, `_migration_unknown_count`, `_unknown_presence_count`, `_durability_uncertain_count`, `_prepared_unverified_count`, `_legacy_count`), per-interval keystore operation-failure counters, deferred-migration dispatch counters, and `sg_credential_*` inventory/snapshot health gauges (e.g. `sg_credential_days_since_progress`, `sg_credential_interval_duration_ms`). All 96 ids and all 91 `sg_*` Falco names individually exist in source (found); the block is byte-for-byte identical between 2.26.45.10 and 2.26.47.6, i.e. unchanged across that interval (found).
+
+**id 173 / `show_meta_ai_button_setting` carve-out (found, by cross-version identity):** at 2.26.35.8 this was a clean pair (`wam_id 173` <-> Java field `A0h`). From 2.26.45.10 onward, `A0h` is reassigned to wam_id 172 (`secret_code_active`), leaving id 173 and the name `show_meta_ai_button_setting` both unpopulated (dormant, not removed) in the same source region as the new `sg_*` block — restored as a confirmed pair by cross-version identity rather than by any in-class reference.
+
+**Unresolved: 97-vs-92 id/name pairing inside the `sg_*` block.** After removing the id-173 carve-out, the anchor run is **96 new sequential wire ids (269-364, declaration/allocation order) vs. 91 new `sg_*` Falco names (strict alphabetical order)** — a 5-count gap, re-derived independently at 2.26.47.6 from a clean full-project jadx decompile (ruling out the 2.26.45.10 single-class reassembly method as the cause). The two orderings share no common key inside `LX/0Tk;` or its superclass `C0EN` (read in full at 2.26.47.6: only `code`/`samplingRate`/`bufferChannel`/`psId` and four abstract map/serialize methods, no field-id lookup table) — positional zipping is methodologically unsound here. This matches a pre-existing dead-wire-id pattern already in this class (ids 49, 64, and a 14-id run are each wire-only with zero Falco counterpart), so the most plausible read is that 5 of the 96 `sg_*`-range ids are wire-only — **but which 5 is unknown**, not recoverable from this class or its superclass alone. Resolving it needs either a wider decompile of whatever class (if any) owns field-id metadata elsewhere in the app, or a live-captured `WamDaily` wire payload correlated with its own Falco payload for the same event instance — both out of scope for this static, single-event pass.
+
+Evidence: `/home/baron/Dokumente/GitHub/Whatsapp/Protocols/wam-daily/info.md`, `research/2.26.35.8/{analysis.md,field-catalog.json}`, `research/2.26.45.10/{notes.md,field-catalog.json}`, `research/2.26.47.6/{notes.md,field-catalog.json}`.
+
 ---
 
 ## 12. Privacy handling
@@ -529,3 +560,5 @@ jnidispatchIO(6, bytes)                       jnidispatchIO(7, 32 bytes blinded 
 | Hashing of `*_jid` fields; presence of a user-facing opt-out | not traced per event / not found (absence is not proof) |
 | Native retry timing, PSID rotation trigger (client time or server instruction), AB prop defaults | native logic not traced; defaults come from server config |
 | Trigger of daily crons other than `wam_daily` | only the cron registry and the `wam_daily` cron were read |
+| Which wam_id maps to which `sg_*` Falco name for 5 of the 96 new keystore-migration ids (269-364) in `wam_daily`, as of 2.26.47.6 (§11.4) | 96 wire ids vs. 91 `sg_*` names, two independent orderings with no shared key in `LX/0Tk;` or its superclass `C0EN`; needs a wider decompile or a live wire-vs-Falco payload correlation |
+| Which of `wam_id` 207, 208, 267, 268 maps to `webc_contacts_table_size` vs. `webc_filtered_contacts_size` in `wam_daily` (§11.4) | 4 wire-only ids, only 2 candidate Falco names, no shared key; same irreducible-ambiguity shape as the `sg_*` block but a separate group |
