@@ -203,6 +203,20 @@ This build of `libwasafe.so` contains no signal collection: no root, debugger, h
 
 Exports `WASafeDepsCryptoInputCreate`, `...SetServerPublicKey`, `...SetData`, `...EncryptBase64`, `...ResultGetData/GetLength/Release`; imports mbedtls (`ctr_drbg`, `entropy`, `gcm_setkey`, `gcm_crypt_and_tag`). Structure (found from imports and names): random ephemeral key, shared secret with a server public key, AES-GCM, base64. The exact curve and KDF were not re-decompiled for this build; a Curve25519 ECDH + AES-GCM construction is **inferred**. Server public key value and rotation: unknown.
 
+#### 4.3a `WASafeDepsCryptoEncryptBase64` decompiled construction (evidence: 2.26.36.1 Ghidra decompile of `libwasafe.so`/`libwasafedeps.so`, found)
+
+`WASafeDepsCryptoEncryptBase64` was decompiled (not just import/name inference) in a 2.26.36.1 extract of these two libraries. The 4.3 "inferred" sentence above is superseded for that construction, which is **found**, static-RE-complete, no Frida/runtime step used:
+
+| Step | Operation | Tier |
+|------|-----------|------|
+| 1 | `mbedtls_ctr_drbg_random(..., 0x20)` → 32 random bytes, then Curve25519-clamped (AND-mask low bits with `0xf8`, OR-set bit 6, clear top bit) → X25519 ephemeral private scalar | found |
+| 2 | `FUN_0010597c(ephemeralPub, scalar, basepoint@DAT_0010100a)` — scalar·G → ephemeral X25519 public key | found |
+| 3 | `FUN_0010597c(shared, scalar, serverPubKey)` — X25519 ECDH with the caller-supplied server public key (`WASafeDepsCryptoInputSetServerPublicKey`) → shared secret; the ephemeral scalar is then `mbedtls_platform_zeroize`d | found |
+| 4 | `mbedtls_gcm_init` / `_setkey` / `_crypt_and_tag` — AES-GCM encrypts the signal data (`WASafeDepsCryptoInputSetData`) under a key derived from the shared secret; input length capped `< 0x2801` (10241 bytes) | found |
+| 5 | Output = `ephemeral_pub ‖ AES-GCM ciphertext+tag`, base64-encoded — the value `WASafeSignalsGetBase64EncodedData` (4.2) returns as the token | found |
+
+Function names are as decompiled (`FUN_0010597c` etc. are Ghidra auto-names in that extract, not resolved to a library symbol). Still open in this build, not resolved by the above and not restated as found: the KDF from the X25519 shared secret to the AES-GCM key, the GCM nonce derivation, and the server public key's value/rotation (all unknown, same as 4.3). The concrete device signals encrypted by this construction and the `WASafeDetectionType` enum values are also unknown — this build's `WASafeSignalsPrepare` is a stub (4.2, "writes status constant `0x1092` into a global; no other work"), so no signal collection was observed to decompile; a fuller build or caller-supplied data via `...SetData` would carry the real signal bytes, not this one.
+
 ---
 
 ## 5. App signature self-check and install source
@@ -435,6 +449,9 @@ Fix: none statically derivable. Sending fabricated values is not supported by an
 | Server validation and enforcement of any token | server side, no traffic observed |
 | What triggers native `WAJIntegrityGpiaStatusRequest` and how the nonce is built | stripped native code not traced (decompiler for the large library unavailable here) |
 | Where WASafe input data originates and what `1090327562` means | no producer found in stripped natives |
+| WASafe X25519 shared-secret → AES-GCM key derivation (KDF) and GCM nonce derivation (4.3a) | not re-decompiled; function bodies past the ECDH step not traced |
+| WASafe server public key value/rotation (4.3a) | caller-supplied via `WASafeDepsCryptoInputSetServerPublicKey`, no producer found |
+| WASafe concrete device signals and `WASafeDetectionType` enum values (4.3a) | this build's `WASafeSignalsPrepare` is a stub (4.2); no signal-collection code to decompile |
 | Native use of the registration-time attestation bytes | only the JNI entry (`jvidispatchIOO(1)`) is visible |
 | Consumers of `H1K` cached chain and `H1J` token | call sites not resolved in the decompiled code |
 | Meaning of ab-prop 10266 and the `jnidispatchIII` feature IDs | values only |
