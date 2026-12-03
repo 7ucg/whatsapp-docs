@@ -1,4 +1,4 @@
-<!-- src-sha1: 42c77add3dafd5b90522b32d91692dff968b2f54 -->
+<!-- src-sha1: c53fa566432131463387fb6688dc82cd79ffa46f -->
 # WhatsApp Channels & Newsletters — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-11-01
 **Umfang:** `@newsletter` JID-Domain und interne „newsletter"-Benennung, Follow/Unfollow, Channel-Erstellung, Admin-Rollen und Übergabe, die sechs `newsletterAdmin*`/`newsletterFollower*`/`newsletterScheduledMessage` Proto-Felder, Channel-Metadaten (Name, Beschreibung, Bild, Verifizierung, Status), Reaktionen auf Posts, View-/Follower-Zahlen, Admin-Invite/Revoke/Accept-Flow, GraphQL/MEX Newsletter-Operationen (doc_ids), lokaler Storage, Feature-Flags, Fehlerfälle
@@ -376,6 +376,42 @@ Alle unten aufgeführten doc_ids wurden für diesen Build unabhängig gegen `ass
 | `FetchNewsletterRankingFeatures` | `24742757908756088` | Ranking-Signal-Fetch (Directory/Recommendation) |
 
 Alle sind `w:mex`-IQs (`type="get"`), Schema `whatsapp_mex`, Transport bestätigt durch das geteilte `C16880is`/`TreeWithGraphQL`-Call-Pattern aus §5–8 (found). Response-Formen über das `NewsletterMetadata` aus §8 hinaus wurden in diesem Durchgang nicht expandiert (unknown).
+
+### 9.1 `FetchNewsletter`-Response-/Request-Form — WhatsApp-**Web**-Mex-Evidenz (zusätzliche Evidenz, found/inferred, Web `waVersion 2.3000.1046183720`; nicht erneut hergeleitet auf dem Android-Ziel 2.26.41.6/2.26.45.10, das dieser Report sonst analysiert)
+
+Schließt teilweise den §15-Punkt „Vollständige Response-Form der meisten MEX-Ops über `NewsletterMetadata` hinaus" — für eine Operation (`FetchNewsletter`), auf **WhatsApp Web**, nicht Android. Quelle: `wa-spec` (`github.com/vinikjkkj/wa-spec`, `packages/mex/`), eine täglich automatisierte Extraktion des Live-WhatsApp-Web-JS-Bundles (lesbarer minifizierter Source, kein dekompilierter Bytecode) — eine andere Evidenz-Klasse als der Rest dieses Reports (kein APK, kein JADX, kein Traffic-Capture durch diese Extraktion oder diesen Report). Operationsname, `docId` und die rohe Request-/Response-Form werden als wortwörtliche Quell-Tokens gelesen (found); Blatt-*Typen* pro Feld werden durch den eigenen mehrschichtigen Prozess der Pipeline inferred (Call-Site-Coercions, modulübergreifende Enum-Tabellen, Namenskonventions-Heuristiken, und, wenn verfügbar, ein separates Live-Capture-Tool) — siehe Brain `Protocols/mex-graphql/info.md` und `research/2.3000.1046183720/upstream-README.md` für die Methode.
+
+| Item | Wert | Tier |
+|---|---|---|
+| `originalName` | `WAWebMexFetchNewsletterJobQuery` | found |
+| `docId` (Web) | `27456920720571478` | found |
+| `operationKind` | `query` | found |
+| `clientDocId` | abwesend bei dieser und allen 205 in diesem Capture untersuchten Operationen | found (Abwesenheit) |
+| Bezug zu Android | Die Android-`NewsletterMetadata`-Fetch-Kette aus §8.1 (`C208048tR → C208038tQ → C208028tP`) trägt in diesem Report kein doc_id-Literal; ob der Android-Client dieselbe `docId` oder eine separate pro Plattform für den äquivalenten Fetch nutzt, ist ungelöst | unknown |
+
+**Request-Form (an keiner anderen Stelle in diesem Report abgedeckt, found):**
+
+```
+variables: fetch_creation_time, fetch_full_image, fetch_pinned_messages,
+           fetch_status_metadata, fetch_viewer_metadata, fetch_wamo_sub, input
+input: { key: string, type: enum:INVITE|JID, view_role: enum:ADMIN|GUEST|OWNER|SUBSCRIBER }
+```
+
+D. h. der Fetch wird entweder über einen Invite-Code oder eine JID adressiert (`type` wählt, welcher), und `view_role` ist eine vom Aufrufer mitgegebene Variable, nicht nur ein zurückgegebenes Feld.
+
+**Response-Form im Abgleich gegen die Android-abgeleiteten Enums aus §8.2:**
+
+| Feld | Android (§8.2, found) | Web `FetchNewsletter` (found/inferred) | Hinweis |
+|---|---|---|---|
+| `state.type` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, DELETED, GEOSUSPENDED, NON_EXISTING, SUSPENDED` (`C9UA`) | `ACTIVE\|DELETED\|GEOSUSPENDED\|NON_EXISTING\|SUSPENDED` | stimmt überein, minus des Protobuf-Default-Sentinels, den ein vergleichsbasierter Extraktor strukturell nicht beobachten kann (inferred begründet) |
+| `verification` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, UNVERIFIED, VERIFIED` (`EnumC216369Tx`) | `UNVERIFIED\|VERIFIED` | stimmt überein, gleicher Vorbehalt |
+| `viewer_metadata.role` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ADMIN, GUEST, OWNER, SUBSCRIBER` (`C9U4`) | `ADMIN\|GUEST\|OWNER\|SUBSCRIBER` | stimmt überein, gleicher Vorbehalt — plattformübergreifende Übereinstimmung beim Rollen-Enum |
+| `wamo_sub_status` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, INACTIVE` (`EnumC216229Tj`) | `ACTIVE\|INACTIVE` | stimmt überein, gleicher Vorbehalt |
+| Feldname des Follower-Counts | `thread_metadata.followers_count` (§8.1) | `subscribers_count` | **Benennung unterscheidet sich zwischen den Plattformen** für vermutlich denselben Zähler; nicht geklärt, ob dies ein echter Schema-Unterschied oder ein Per-Plattform-Feld-Alias ist — als unknown eingestuft statt als identisch angenommen |
+
+Jede Web-seitige `enum:...`-Menge oben ist eine explizite Untergrenze (nur Werte, gegen die irgendein Caller im Bundle tatsächlich vergleicht; Brain `info.md` „Ambiguous or unresolvable claims" §3) — „beobachtete Mitglieder", kein geschlossenes Schema, derselbe Vorbehalt, den dieser Report bereits auf seine eigenen §8.2-Android-Enum-Tabellen anwendet.
+
+**Umfangsgrenze:** Dies schließt eine Operation (`FetchNewsletter`) der 46 in §9 tabellierten `Newsletter*`-doc_ids; die Response-Formen der anderen 45 bleiben unerschlossen, und der §15-Punkt gilt weiterhin für alle davon. Das Web-Capture erhärtet, dass die Enum-Mengen plattformübergreifend plausibel sind; es bestätigt nicht, dass das Wire-Format des Android-Clients byte-für-byte übereinstimmt, und keine doc_id-Rotationsprüfung wurde durchgeführt (`wa-spec` ist eine tägliche Pipeline — die obige `docId` ist ein Ein-Tages-Snapshot, nur zum Capture-Zeitpunkt found).
 
 ---
 

@@ -1,4 +1,4 @@
-<!-- src-sha1: 42c77add3dafd5b90522b32d91692dff968b2f54 -->
+<!-- src-sha1: c53fa566432131463387fb6688dc82cd79ffa46f -->
 # WhatsApp Каналы и Newsletter — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-11-01
 **Область:** домен JID `@newsletter` и внутреннее название "newsletter", подписка/отписка, создание канала, роли администраторов и передача прав, шесть proto-полей `newsletterAdmin*`/`newsletterFollower*`/`newsletterScheduledMessage`, метаданные канала (имя, описание, фото, верификация, состояние), реакции на посты, счётчики просмотров/подписчиков, поток приглашения/отзыва/принятия администратора, операции GraphQL/MEX newsletter (doc_id), локальное хранилище, feature-флаги, случаи ошибок
@@ -376,6 +376,42 @@ fetch_viewer_metadata / fetch_state / fetch_verification / fetch_followers_count
 | `FetchNewsletterRankingFeatures` | `24742757908756088` | получение сигналов ранжирования (каталог/рекомендации) |
 
 Все — это IQ `w:mex` (`type="get"`), схема `whatsapp_mex`, транспорт подтверждён общим паттерном вызова `C16880is`/`TreeWithGraphQL`, наблюдаемым в §5–8 (found). Формы ответа, кроме `NewsletterMetadata` из §8, в этом проходе не раскрывались (unknown).
+
+### 9.1 Форма ответа/запроса `FetchNewsletter` — доказательство WhatsApp **Web** Mex (добавленное доказательство, found/inferred, Web `waVersion 2.3000.1046183720`; не выведено повторно на целевых сборках Android 2.26.41.6/2.26.45.10, которые этот отчёт анализирует в остальном)
+
+Частично закрывает пункт §15 "Полная форма ответа большинства операций MEX, кроме `NewsletterMetadata`" — для одной операции (`FetchNewsletter`), на **WhatsApp Web**, не Android. Источник: `wa-spec` (`github.com/vinikjkkj/wa-spec`, `packages/mex/`), ежедневное автоматическое извлечение из живого JS-бандла WhatsApp Web (читаемый минифицированный исходник, не декомпилированный байткод) — иной класс доказательства, чем остальная часть этого отчёта (нет APK, нет JADX, нет захвата трафика ни в этом извлечении, ни в этом отчёте). Имя операции, `docId` и необработанная форма запроса/ответа прочитаны как буквальные токены источника (found); листовые *типы* отдельных полей выводятся собственным многослойным процессом конвейера (принуждения типов в точках вызова, межмодульные таблицы enum, эвристики соглашений об именовании и, когда доступен, отдельный инструмент живого захвата) — метод см. в brain `Protocols/mex-graphql/info.md` и `research/2.3000.1046183720/upstream-README.md`.
+
+| Пункт | Значение | Уровень |
+|---|---|---|
+| `originalName` | `WAWebMexFetchNewsletterJobQuery` | found |
+| `docId` (Web) | `27456920720571478` | found |
+| `operationKind` | `query` | found |
+| `clientDocId` | отсутствует у этой и у всех 205 операций, проверенных в этом захвате | found (отсутствие) |
+| Связь с Android | цепочка получения Android `NewsletterMetadata` из §8.1 (`C208048tR → C208038tQ → C208028tP`) не несёт в этом отчёте литерала doc_id; использует ли клиент Android тот же `docId` или отдельный, специфичный для платформы, для эквивалентного получения — не разрешено | unknown |
+
+**Форма запроса (не покрыта больше нигде в этом отчёте, found):**
+
+```
+variables: fetch_creation_time, fetch_full_image, fetch_pinned_messages,
+           fetch_status_metadata, fetch_viewer_metadata, fetch_wamo_sub, input
+input: { key: string, type: enum:INVITE|JID, view_role: enum:ADMIN|GUEST|OWNER|SUBSCRIBER }
+```
+
+Т.е. получение ключуется либо кодом приглашения, либо JID (`type` выбирает, каким именно), а `view_role` — это переменная, передаваемая вызывающим, а не только возвращаемое поле.
+
+**Сверка формы ответа с enum-ами из §8.2, выведенными для Android:**
+
+| Поле | Android (§8.2, found) | Web `FetchNewsletter` (found/inferred) | Примечание |
+|---|---|---|---|
+| `state.type` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, DELETED, GEOSUSPENDED, NON_EXISTING, SUSPENDED` (`C9UA`) | `ACTIVE\|DELETED\|GEOSUSPENDED\|NON_EXISTING\|SUSPENDED` | совпадает, за исключением protobuf-сторожевого значения по умолчанию, которое экстрактор на основе сравнения структурно не может наблюдать (причина inferred) |
+| `verification` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, UNVERIFIED, VERIFIED` (`EnumC216369Tx`) | `UNVERIFIED\|VERIFIED` | совпадает, та же оговорка |
+| `viewer_metadata.role` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ADMIN, GUEST, OWNER, SUBSCRIBER` (`C9U4`) | `ADMIN\|GUEST\|OWNER\|SUBSCRIBER` | совпадает, та же оговорка — межплатформенное согласие по enum-у роли |
+| `wamo_sub_status` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, INACTIVE` (`EnumC216229Tj`) | `ACTIVE\|INACTIVE` | совпадает, та же оговорка |
+| имя поля счётчика подписчиков | `thread_metadata.followers_count` (§8.1) | `subscribers_count` | **имя различается между платформами** для предположительно одного и того же счётчика; не разрешено, является ли это подлинным различием схемы или алиасом поля для конкретной платформы — помечено как unknown, а не предполагается идентичным |
+
+Каждый набор `enum:...` на стороне Web выше — это явная нижняя граница (только значения, с которыми какой-то вызывающий в бандле действительно сравнивает; brain `info.md`, "Ambiguous or unresolvable claims" §3) — "наблюдаемые члены", а не закрытая схема — та же осторожность, которую этот отчёт уже применяет к собственным таблицам enum Android в §8.2.
+
+**Ограничение области:** это закрывает одну операцию (`FetchNewsletter`) из 46 doc_id `Newsletter*`, сведённых в таблицу в §9; формы ответа остальных 45 остаются нераскрытыми, и пункт §15 остаётся в силе для всех них. Захват Web подтверждает, что наборы enum правдоподобны межплатформенно; он не подтверждает, что проводной формат клиента Android совпадает побайтово, и проверка ротации doc_id не проводилась (`wa-spec` — ежедневный конвейер, `docId` выше — снэпшот одного дня, found только на момент захвата).
 
 ---
 

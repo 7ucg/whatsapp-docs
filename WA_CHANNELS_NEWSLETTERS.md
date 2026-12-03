@@ -376,6 +376,42 @@ All doc_ids below were independently re-verified for this build against `assets/
 
 All are `w:mex` IQs (`type="get"`), schema `whatsapp_mex`, transport confirmed by the shared `C16880is`/`TreeWithGraphQL` call pattern seen in §5–8 (found). Response shapes beyond §8's `NewsletterMetadata` were not expanded in this pass (unknown).
 
+### 9.1 `FetchNewsletter` response/request shape — WhatsApp **Web** Mex evidence (added evidence, found/inferred, Web `waVersion 2.3000.1046183720`; not re-derived on the Android 2.26.41.6/2.26.45.10 target this report otherwise analyses)
+
+Partially closes the §15 item "Full response shape of most MEX ops beyond `NewsletterMetadata`" — for one operation (`FetchNewsletter`), on **WhatsApp Web**, not Android. Source: `wa-spec` (`github.com/vinikjkkj/wa-spec`, `packages/mex/`), a daily automated extraction of the live WhatsApp Web JS bundle (readable minified source, not decompiled bytecode) — a different evidence class from the rest of this report (no APK, no JADX, no traffic capture by this extraction or by this report). Operation name, `docId`, and the raw request/response shape are read as literal source tokens (found); per-field leaf *types* are inferred by the pipeline's own layered process (call-site coercions, cross-module enum tables, naming-convention heuristics, and, when available, a separate live-capture tool) — see brain `Protocols/mex-graphql/info.md` and `research/2.3000.1046183720/upstream-README.md` for the method.
+
+| Item | Value | Tier |
+|---|---|---|
+| `originalName` | `WAWebMexFetchNewsletterJobQuery` | found |
+| `docId` (Web) | `27456920720571478` | found |
+| `operationKind` | `query` | found |
+| `clientDocId` | absent on this and all 205 operations inspected in this capture | found (absence) |
+| Relation to Android | §8.1's Android `NewsletterMetadata` fetch chain (`C208048tR → C208038tQ → C208028tP`) carries no doc_id literal in this report; whether the Android client uses this same `docId` or a separate per-platform one for the equivalent fetch is unresolved | unknown |
+
+**Request shape (not covered anywhere else in this report, found):**
+
+```
+variables: fetch_creation_time, fetch_full_image, fetch_pinned_messages,
+           fetch_status_metadata, fetch_viewer_metadata, fetch_wamo_sub, input
+input: { key: string, type: enum:INVITE|JID, view_role: enum:ADMIN|GUEST|OWNER|SUBSCRIBER }
+```
+
+I.e. the fetch is keyed by either an invite code or a JID (`type` selects which), and `view_role` is a caller-supplied variable, not only a returned field.
+
+**Response shape cross-check against §8.2's Android-derived enums:**
+
+| Field | Android (§8.2, found) | Web `FetchNewsletter` (found/inferred) | Note |
+|---|---|---|---|
+| `state.type` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, DELETED, GEOSUSPENDED, NON_EXISTING, SUSPENDED` (`C9UA`) | `ACTIVE\|DELETED\|GEOSUSPENDED\|NON_EXISTING\|SUSPENDED` | matches minus the protobuf default sentinel, which a comparison-based extractor structurally cannot observe (inferred reason) |
+| `verification` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, UNVERIFIED, VERIFIED` (`EnumC216369Tx`) | `UNVERIFIED\|VERIFIED` | matches, same caveat |
+| `viewer_metadata.role` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ADMIN, GUEST, OWNER, SUBSCRIBER` (`C9U4`) | `ADMIN\|GUEST\|OWNER\|SUBSCRIBER` | matches, same caveat — cross-platform agreement on the role enum |
+| `wamo_sub_status` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, INACTIVE` (`EnumC216229Tj`) | `ACTIVE\|INACTIVE` | matches, same caveat |
+| follower-count field name | `thread_metadata.followers_count` (§8.1) | `subscribers_count` | **naming differs between platforms** for what is presumably the same counter; not resolved whether this is a genuine schema difference or a per-platform field alias — filed as unknown rather than assumed-identical |
+
+Every Web-side `enum:...` set above is an explicit lower bound (only values some caller in the bundle actually compares against; brain `info.md` "Ambiguous or unresolvable claims" §3) — "observed members," not a closed schema, the same caution this report already applies to its own §8.2 Android enum tables.
+
+**Scope limit:** this closes one operation (`FetchNewsletter`) of the 46 `Newsletter*` doc_ids tabulated in §9; the response shapes of the other 45 remain unexpanded, and the §15 item stands for all of them. The Web capture corroborates that the enum sets are plausible cross-platform; it does not confirm the Android client's wire format matches byte-for-byte, and no doc_id rotation check was performed (`wa-spec` is a daily pipeline — the `docId` above is a single-day snapshot, found at capture time only).
+
 ---
 
 ## 10. Storage
@@ -491,7 +527,7 @@ Exact default values and the gated behavior's full extent were not traced beyond
 | Why `newsletterFollowerInviteMessage` (108) and `…V2` (113) share one proto type | no behavioral split found at the Java layer |
 | Per-post view-count field name/location in the message-fetch response | inferred to exist inside `messages`/`message_updates` IQ payload; not expanded |
 | Server-side enforcement of immutable name on verified channels | client only shows a static error string |
-| Full response shape of most MEX ops beyond `NewsletterMetadata` | not read in this pass |
+| Full response shape of most MEX ops beyond `NewsletterMetadata` | not read in this pass for Android; §9.1 adds `FetchNewsletter`'s request/response shape from WhatsApp Web (`wa-spec`, `waVersion 2.3000.1046183720`) — closes 1 of 46 ops, Web platform only, still unknown/unread for the other 45 and for Android's own wire shape |
 | Default values for most feature flags in §11 | class-reachability only, not confirmed default state |
 | Traffic / live server behavior | nothing captured; static analysis only |
 

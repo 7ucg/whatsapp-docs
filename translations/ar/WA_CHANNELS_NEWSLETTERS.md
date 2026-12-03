@@ -1,4 +1,4 @@
-<!-- src-sha1: 42c77add3dafd5b90522b32d91692dff968b2f54 -->
+<!-- src-sha1: c53fa566432131463387fb6688dc82cd79ffa46f -->
 # WhatsApp القنوات والنشرات (Channels & Newsletters) — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-11-01
 **النطاق:** نطاق JID الخاص بـ `@newsletter` والتسمية الداخلية "newsletter"، المتابعة/إلغاء المتابعة، إنشاء القناة، أدوار الإدارة ونقل الصلاحيات، حقول البروتو الستة `newsletterAdmin*`/`newsletterFollower*`/`newsletterScheduledMessage`، بيانات القناة الوصفية (الاسم، الوصف، الصورة، التوثيق، الحالة)، التفاعلات على المنشورات، عدادات المشاهدة/المتابعين، تدفق دعوة/إلغاء/قبول الإدارة، عمليات GraphQL/MEX الخاصة بالنشرات (doc_ids)، التخزين المحلي، أعلام الميزات (feature flags)، حالات الخطأ
@@ -376,6 +376,42 @@ fetch_viewer_metadata / fetch_state / fetch_verification / fetch_followers_count
 | `FetchNewsletterRankingFeatures` | `24742757908756088` | جلب إشارات الترتيب (الدليل/التوصية) |
 
 جميعها طلبات `w:mex` IQ (`type="get"`)، مخطط `whatsapp_mex`، وآلية النقل مؤكَّدة عبر نمط الاستدعاء المشترك `C16880is`/`TreeWithGraphQL` الملاحَظ في §5–8 (found). أشكال الاستجابة بما يتجاوز `NewsletterMetadata` في §8 لم تُوسَّع في هذا التمرير (unknown).
+
+### 9.1 شكل طلب/استجابة `FetchNewsletter` — دليل WhatsApp **Web** Mex (دليل إضافي، found/inferred، إصدار الويب `waVersion 2.3000.1046183720`؛ لم يُعَد استنتاجه على هدف Android ‏2.26.41.6/2.26.45.10 الذي يحلّله هذا التقرير في غير ذلك)
+
+يُغلق جزئيًا بند §15 "شكل الاستجابة الكامل لمعظم عمليات MEX بما يتجاوز `NewsletterMetadata`" — لعملية واحدة (`FetchNewsletter`)، على **WhatsApp Web**، لا Android. المصدر: `wa-spec` (`github.com/vinikjkkj/wa-spec`، `packages/mex/`)، استخراج آلي يومي لحزمة JS الحية الخاصة بـ WhatsApp Web (مصدر مصغَّر (minified) قابل للقراءة، لا bytecode مُفكَّك) — فئة دليل مختلفة عن بقية هذا التقرير (بلا APK، بلا JADX، بلا التقاط حركة شبكة من هذا الاستخراج أو من هذا التقرير). اسم العملية، و`docId`، وشكل الطلب/الاستجابة الخام تُقرأ كرموز مصدر حرفية (found)؛ أما *أنواع* كل حقل ورقي (leaf) فتُستنتَج بعملية الأنابيب (pipeline) المتعدّدة الطبقات الخاصة بها (تحويلات موضع الاستدعاء، جداول تعداد عبر الوحدات، استدلالات اتفاقية التسمية، وأداة التقاط مباشر منفصلة عند توفّرها) — انظر `Protocols/mex-graphql/info.md` و`research/2.3000.1046183720/upstream-README.md` في brain للمنهجية.
+
+| البند | القيمة | المستوى |
+|---|---|---|
+| `originalName` | `WAWebMexFetchNewsletterJobQuery` | found |
+| `docId` (الويب) | `27456920720571478` | found |
+| `operationKind` | `query` | found |
+| `clientDocId` | غائب في هذه العملية وفي كل 205 عملية فُحصت في هذا الالتقاط | found (غياب) |
+| العلاقة بـ Android | سلسلة جلب `NewsletterMetadata` الخاصة بـ Android في §8.1 (`C208048tR → C208038tQ → C208028tP`) لا تحمل أي حرف doc_id في هذا التقرير؛ وهل يستخدم عميل Android نفس هذا `docId` أو واحدًا مستقلًا لكل منصّة للجلب المكافئ أمر غير محسوم | unknown |
+
+**شكل الطلب (غير مُغطّى في أي مكان آخر من هذا التقرير، found):**
+
+```
+variables: fetch_creation_time, fetch_full_image, fetch_pinned_messages,
+           fetch_status_metadata, fetch_viewer_metadata, fetch_wamo_sub, input
+input: { key: string, type: enum:INVITE|JID, view_role: enum:ADMIN|GUEST|OWNER|SUBSCRIBER }
+```
+
+أي أن الجلب يُفهرَس بمفتاح هو إما رمز دعوة أو JID (يحدّد `type` أيّهما)، وأن `view_role` متغيّر يُزوَّد به المستدعي، لا حقل مُعاد فقط.
+
+**مطابقة شكل الاستجابة مقابل تعدادات §8.2 المُستخلَصة من Android:**
+
+| الحقل | Android (§8.2، found) | الويب `FetchNewsletter` (found/inferred) | ملاحظة |
+|---|---|---|---|
+| `state.type` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, DELETED, GEOSUSPENDED, NON_EXISTING, SUSPENDED` (`C9UA`) | `ACTIVE\|DELETED\|GEOSUSPENDED\|NON_EXISTING\|SUSPENDED` | مطابق باستثناء قيمة الحارس الافتراضية لـ protobuf، التي لا يمكن لمستخرج قائم على المقارنة رصدها بنيويًا (السبب inferred) |
+| `verification` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, UNVERIFIED, VERIFIED` (`EnumC216369Tx`) | `UNVERIFIED\|VERIFIED` | مطابق، نفس التنبيه |
+| `viewer_metadata.role` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ADMIN, GUEST, OWNER, SUBSCRIBER` (`C9U4`) | `ADMIN\|GUEST\|OWNER\|SUBSCRIBER` | مطابق، نفس التنبيه — توافق بين المنصّتين على تعداد الدور |
+| `wamo_sub_status` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, INACTIVE` (`EnumC216229Tj`) | `ACTIVE\|INACTIVE` | مطابق، نفس التنبيه |
+| اسم حقل عدّاد المتابعين | `thread_metadata.followers_count` (§8.1) | `subscribers_count` | **يختلف الاسم بين المنصّتين** لما يُفترَض أنه العدّاد نفسه؛ لم يُحسَم إن كان هذا اختلاف مخطط حقيقي أو اسمًا مستعارًا لكل منصّة — يُصنَّف unknown لا مفترَضًا مطابقًا |
+
+كل مجموعة `enum:...` على جانب الويب أعلاه هي حدّ أدنى صريح (فقط القيم التي يُقارِن بها مستدعٍ ما فعليًا في الحزمة؛ brain `info.md` قسم "الادعاءات الغامضة أو غير القابلة للحل" §3) — "أعضاء مُلاحَظون"، لا مخطط مُغلَق، نفس التنبيه الذي يطبّقه هذا التقرير على جداول تعداد Android في §8.2 نفسها.
+
+**حدّ النطاق:** هذا يُغلق عملية واحدة (`FetchNewsletter`) من أصل 46 doc_id من نوع `Newsletter*` المُدرَجة في §9؛ وتبقى أشكال استجابة الـ 45 الأخرى غير موسَّعة، وبند §15 لا يزال ساريًا على جميعها. يُثبت التقاط الويب أن مجموعات التعداد معقولة عبر المنصّتين؛ لكنه لا يؤكّد أن صيغة سلك عميل Android مطابقة بايتًا ببايت، ولم يُجرَ أي فحص لدوران doc_id (‏`wa-spec` خط أنابيب يومي — فـ`docId` أعلاه لقطة يوم واحد، found عند وقت الالتقاط فقط).
 
 ---
 

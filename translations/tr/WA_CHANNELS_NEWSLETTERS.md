@@ -1,4 +1,4 @@
-<!-- src-sha1: 42c77add3dafd5b90522b32d91692dff968b2f54 -->
+<!-- src-sha1: c53fa566432131463387fb6688dc82cd79ffa46f -->
 # WhatsApp Kanallar ve Bültenler — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-11-01
 **Kapsam:** `@newsletter` JID domain'i ve dahili "newsletter" adlandırması, follow/unfollow, kanal oluşturma, admin rolleri ve devir, altı `newsletterAdmin*`/`newsletterFollower*`/`newsletterScheduledMessage` proto alanı, kanal metadata'sı (ad, açıklama, resim, doğrulama, durum), post'lardaki reaksiyonlar, görüntülenme/takipçi sayıları, admin davet/iptal/kabul akışı, GraphQL/MEX newsletter operasyonları (doc_id'ler), yerel depolama, feature flag'ler, hata durumları
@@ -376,6 +376,42 @@ Aşağıdaki tüm doc_id'ler, bu build için `WhatsApp_2.26.41.6.apk` içindeki 
 | `FetchNewsletterRankingFeatures` | `24742757908756088` | sıralama sinyali fetch'i (dizin/öneri) |
 
 Tümü `w:mex` IQ'ları (`type="get"`), şema `whatsapp_mex`, transport §5–8'de görülen paylaşılan `C16880is`/`TreeWithGraphQL` çağrı deseniyle doğrulandı (found). §8'in `NewsletterMetadata`'sının ötesindeki yanıt biçimleri bu geçişte genişletilmedi (unknown).
+
+### 9.1 `FetchNewsletter` yanıt/istek biçimi — WhatsApp **Web** Mex kanıtı (ek kanıt, found/inferred, Web `waVersion 2.3000.1046183720`; bu raporun aksi takdirde analiz ettiği Android 2.26.41.6/2.26.45.10 hedefinde yeniden türetilmedi)
+
+§15'teki "`NewsletterMetadata`'nın ötesindeki çoğu MEX op'unun tam yanıt biçimi" öğesini kısmen kapatır — bir operasyon için (`FetchNewsletter`), Android'de değil **WhatsApp Web**'de. Kaynak: `wa-spec` (`github.com/vinikjkkj/wa-spec`, `packages/mex/`), canlı WhatsApp Web JS bundle'ının günlük otomatik bir extraction'ı (okunabilir minified kaynak, decompile edilmiş bytecode değil) — bu raporun kalanından farklı bir kanıt sınıfı (bu extraction veya bu rapor tarafından hiçbir APK, hiçbir JADX, hiçbir trafik capture'ı yok). Operasyon adı, `docId` ve ham istek/yanıt biçimi literal kaynak token'ları olarak okunur (found); alan-başına yaprak *tipler*, pipeline'ın kendi katmanlı sürecince inferred'dir (call-site coercion'ları, modüller-arası enum tabloları, adlandırma-kuralı sezgileri ve, mevcut olduğunda, ayrı bir canlı-capture aracı) — yöntem için brain `Protocols/mex-graphql/info.md` ve `research/2.3000.1046183720/upstream-README.md`'ye bakın.
+
+| Öğe | Değer | Tier |
+|---|---|---|
+| `originalName` | `WAWebMexFetchNewsletterJobQuery` | found |
+| `docId` (Web) | `27456920720571478` | found |
+| `operationKind` | `query` | found |
+| `clientDocId` | bu ve bu capture'da incelenen tüm 205 operasyonda yok | found (absence) |
+| Android'le ilişki | §8.1'in Android `NewsletterMetadata` fetch zincirinin (`C208048tR → C208038tQ → C208028tP`) bu raporda hiçbir doc_id literal'i taşımaması; Android istemcisinin eşdeğer fetch için bu aynı `docId`'yi mi yoksa platform-başına ayrı bir tane mi kullandığı çözülmemiş | unknown |
+
+**İstek biçimi (bu raporun başka hiçbir yerinde ele alınmadı, found):**
+
+```
+variables: fetch_creation_time, fetch_full_image, fetch_pinned_messages,
+           fetch_status_metadata, fetch_viewer_metadata, fetch_wamo_sub, input
+input: { key: string, type: enum:INVITE|JID, view_role: enum:ADMIN|GUEST|OWNER|SUBSCRIBER }
+```
+
+Yani fetch, bir davet kodu veya bir JID ile anahtarlanır (`type` hangisini seçer), ve `view_role` sadece döndürülen bir alan değil, çağıran tarafından sağlanan bir değişkendir.
+
+**§8.2'nin Android-türevli enum'larına karşı yanıt biçimi çapraz kontrolü:**
+
+| Alan | Android (§8.2, found) | Web `FetchNewsletter` (found/inferred) | Not |
+|---|---|---|---|
+| `state.type` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, DELETED, GEOSUSPENDED, NON_EXISTING, SUSPENDED` (`C9UA`) | `ACTIVE\|DELETED\|GEOSUSPENDED\|NON_EXISTING\|SUSPENDED` | protobuf default sentinel'i hariç eşleşiyor, bunu karşılaştırma-tabanlı bir extractor yapısal olarak gözlemleyemez (inferred sebep) |
+| `verification` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, UNVERIFIED, VERIFIED` (`EnumC216369Tx`) | `UNVERIFIED\|VERIFIED` | eşleşiyor, aynı uyarı |
+| `viewer_metadata.role` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ADMIN, GUEST, OWNER, SUBSCRIBER` (`C9U4`) | `ADMIN\|GUEST\|OWNER\|SUBSCRIBER` | eşleşiyor, aynı uyarı — rol enum'unda platformlar arası uyum |
+| `wamo_sub_status` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, INACTIVE` (`EnumC216229Tj`) | `ACTIVE\|INACTIVE` | eşleşiyor, aynı uyarı |
+| follower-count alan adı | `thread_metadata.followers_count` (§8.1) | `subscribers_count` | muhtemelen aynı sayaç için **platformlar arasında adlandırma farklı** — bunun gerçek bir şema farkı mı yoksa platform-başına bir alan takma adı mı olduğu çözülmedi — aynı-kabul edilmek yerine unknown olarak kaydedildi |
+
+Yukarıdaki her Web-tarafı `enum:...` kümesi açık bir alt sınırdır (bundle'daki bir çağıranın gerçekten karşılaştırdığı değerler; brain `info.md` "Ambiguous or unresolvable claims" §3) — "gözlenen üyeler", kapalı bir şema değil, bu raporun kendi §8.2 Android enum tablolarına zaten uyguladığı aynı uyarı.
+
+**Kapsam sınırı:** bu, §9'da tablolanan 46 `Newsletter*` doc_id'den birini (`FetchNewsletter`) kapatır; diğer 45'in yanıt biçimleri genişletilmemiş kalır, ve §15 öğesi bunların tümü için geçerliliğini korur. Web capture'ı, enum kümelerinin platformlar arası plausible olduğunu doğrular; Android istemcisinin wire formatının byte-byte eşleştiğini doğrulamaz, ve hiçbir doc_id rotasyon kontrolü yapılmadı (`wa-spec` günlük bir pipeline'dır — yukarıdaki `docId`, sadece capture zamanında found olan tek-günlük bir snapshot'tır).
 
 ---
 

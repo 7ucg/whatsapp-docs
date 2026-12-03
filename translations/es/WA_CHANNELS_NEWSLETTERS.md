@@ -1,4 +1,4 @@
-<!-- src-sha1: 42c77add3dafd5b90522b32d91692dff968b2f54 -->
+<!-- src-sha1: c53fa566432131463387fb6688dc82cd79ffa46f -->
 # WhatsApp Canales y Newsletters — Full RE Report
 **Versión:** 2.26.41.6 | **Fecha:** 2026-11-01
 **Alcance:** dominio de JID `@newsletter` y la denominación interna "newsletter", seguir/dejar de seguir, creación de canales, roles de administrador y traspaso, los seis campos proto `newsletterAdmin*`/`newsletterFollower*`/`newsletterScheduledMessage`, metadatos del canal (nombre, descripción, foto, verificación, estado), reacciones en publicaciones, recuentos de vistas/seguidores, flujo de invitación/revocación/aceptación de administrador, operaciones GraphQL/MEX de newsletter (doc_ids), almacenamiento local, feature flags, casos de error
@@ -376,6 +376,42 @@ Todos los doc_ids siguientes se re-verificaron de forma independiente para este 
 | `FetchNewsletterRankingFeatures` | `24742757908756088` | obtención de señales de ranking (directorio/recomendación) |
 
 Todas son IQs `w:mex` (`type="get"`), schema `whatsapp_mex`, transporte confirmado por el patrón de llamada compartido `C16880is`/`TreeWithGraphQL` visto en §5–8 (found). Las formas de respuesta más allá de `NewsletterMetadata` de §8 no se expandieron en esta pasada (unknown).
+
+### 9.1 Forma de respuesta/solicitud de `FetchNewsletter` — evidencia Mex de WhatsApp **Web** (evidencia añadida, found/inferred, Web `waVersion 2.3000.1046183720`; no re-derivada contra el objetivo Android 2.26.41.6/2.26.45.10 que este reporte analiza por lo demás)
+
+Cierra parcialmente el elemento de §15 "Forma completa de la respuesta de la mayoría de las operaciones MEX más allá de `NewsletterMetadata`" — para una operación (`FetchNewsletter`), en **WhatsApp Web**, no Android. Fuente: `wa-spec` (`github.com/vinikjkkj/wa-spec`, `packages/mex/`), una extracción automatizada diaria del bundle JS en vivo de WhatsApp Web (código fuente minificado legible, no bytecode decompilado) — una clase de evidencia distinta del resto de este reporte (sin APK, sin JADX, sin captura de tráfico por esta extracción ni por este reporte). El nombre de la operación, el `docId`, y la forma cruda de solicitud/respuesta se leen como tokens literales de la fuente (found); los *tipos* de cada campo hoja se infieren mediante el propio proceso en capas del pipeline (coerciones en el sitio de llamada, tablas enum entre módulos, heurísticas de convención de nombres, y, cuando está disponible, una herramienta de captura en vivo separada) — ver `Protocols/mex-graphql/info.md` y `research/2.3000.1046183720/upstream-README.md` en el brain para el método.
+
+| Elemento | Valor | Tier |
+|---|---|---|
+| `originalName` | `WAWebMexFetchNewsletterJobQuery` | found |
+| `docId` (Web) | `27456920720571478` | found |
+| `operationKind` | `query` | found |
+| `clientDocId` | ausente en esta y en las 205 operaciones inspeccionadas en esta captura | found (ausencia) |
+| Relación con Android | la cadena de obtención `NewsletterMetadata` de Android de §8.1 (`C208048tR → C208038tQ → C208028tP`) no lleva ningún literal de doc_id en este reporte; si el cliente Android usa este mismo `docId` o uno distinto por plataforma para la obtención equivalente no está resuelto | unknown |
+
+**Forma de la solicitud (no cubierta en ninguna otra parte de este reporte, found):**
+
+```
+variables: fetch_creation_time, fetch_full_image, fetch_pinned_messages,
+           fetch_status_metadata, fetch_viewer_metadata, fetch_wamo_sub, input
+input: { key: string, type: enum:INVITE|JID, view_role: enum:ADMIN|GUEST|OWNER|SUBSCRIBER }
+```
+
+Es decir, la obtención se indexa por un código de invitación o un JID (`type` selecciona cuál), y `view_role` es una variable provista por el llamador, no solo un campo devuelto.
+
+**Cotejo de la forma de respuesta contra los enums derivados de Android de §8.2:**
+
+| Campo | Android (§8.2, found) | Web `FetchNewsletter` (found/inferred) | Nota |
+|---|---|---|---|
+| `state.type` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, DELETED, GEOSUSPENDED, NON_EXISTING, SUSPENDED` (`C9UA`) | `ACTIVE\|DELETED\|GEOSUSPENDED\|NON_EXISTING\|SUSPENDED` | coincide menos el centinela por defecto de protobuf, que un extractor basado en comparaciones no puede observar estructuralmente (razón inferred) |
+| `verification` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, UNVERIFIED, VERIFIED` (`EnumC216369Tx`) | `UNVERIFIED\|VERIFIED` | coincide, misma advertencia |
+| `viewer_metadata.role` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ADMIN, GUEST, OWNER, SUBSCRIBER` (`C9U4`) | `ADMIN\|GUEST\|OWNER\|SUBSCRIBER` | coincide, misma advertencia — concordancia entre plataformas en el enum de rol |
+| `wamo_sub_status` | `UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ACTIVE, INACTIVE` (`EnumC216229Tj`) | `ACTIVE\|INACTIVE` | coincide, misma advertencia |
+| nombre del campo de recuento de seguidores | `thread_metadata.followers_count` (§8.1) | `subscribers_count` | **el nombre difiere entre plataformas** para lo que presumiblemente es el mismo contador; no se resolvió si es una diferencia genuina de esquema o un alias de campo por plataforma — queda registrado como unknown en lugar de asumirse idéntico |
+
+Cada conjunto `enum:...` del lado Web arriba es un límite inferior explícito (solo los valores contra los que algún llamador en el bundle realmente compara; brain `info.md` "Ambiguous or unresolvable claims" §3) — "miembros observados," no un esquema cerrado, la misma cautela que este reporte ya aplica a sus propias tablas de enum de Android en §8.2.
+
+**Límite de alcance:** esto cierra una operación (`FetchNewsletter`) de los 46 doc_ids `Newsletter*` tabulados en §9; las formas de respuesta de las otras 45 permanecen sin expandir, y el elemento de §15 se mantiene para todas ellas. La captura de Web corrobora que los conjuntos de enum son plausibles entre plataformas; no confirma que el formato en wire del cliente Android coincida byte a byte, y no se realizó ninguna comprobación de rotación de doc_id (`wa-spec` es un pipeline diario — el `docId` de arriba es una instantánea de un solo día, found solo en el momento de la captura).
 
 ---
 
