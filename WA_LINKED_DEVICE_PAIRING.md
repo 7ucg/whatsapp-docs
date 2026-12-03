@@ -264,6 +264,23 @@ Field numbers and wire types are read from the generated message info; names wit
 - Signature primitive: `C38851hm.A00("best")` loads `org.whispersystems.curve25519.OpportunisticCurve25519Provider`; `A03` = `calculateSignature(random 64 B, priv, msg)`, `A01` = `verifySignature` (64-byte signature), `A02` = `calculateAgreement`. Keys are 32 bytes with type byte `5`. So Curve25519 signatures of the Signal curve25519 library (XEdDSA-style, inferred from library, not from the algorithm name). Provider choice native vs Java is decided at runtime (unknown which is used on a given device).
 - HMAC: `HmacSHA256` via `javax.crypto.Mac` (`AbstractC38971i1.A00`).
 
+#### 5.2a Signature algorithm confirmed natively — `oxidized-curve25519` / XEdDSA (native decompilation, 2.26.36.1 build, found)
+
+§5.2 names the primitive only from the Java-side provider load and marks "XEdDSA-style" as inferred from library choice, not from the algorithm name. Native decompilation of `libwhatsapp.so` (2.26.36.1) resolves this independently and upgrades the ADV `accountSignature`/`deviceSignature` and `ADVSignedKeyIndexList` signature algorithm to **found tier**: it is **XEdDSA over Curve25519**.
+
+WhatsApp ships a second, previously undocumented native Curve25519 implementation — `oxidized-curve25519`, a Rust library distinct from the `org.whispersystems.curve25519` stack in §5.2 (`C38851hm`/`OpportunisticCurve25519Provider`) and from the classic native `libcurve25519.so`. It is JNI-registered as `Java_com_whatsapp_infra_security_sandbox_OxidizedCurve25519_nativeRegister` (`@0x001124fd`). Embedded Rust source-path strings in the binary name the algorithm directly:
+
+| Source path (found string) | Content |
+|---|---|
+| `xplat/whatsapp/security/oxidized-curve25519/src/xeddsa.rs` | **XEdDSA** — the X25519→Ed25519 signature construction (Signal's scheme) |
+| `xplat/whatsapp/security/oxidized-curve25519/src/vrf.rs` | A verifiable random function (VRF), also exposed by the same lib |
+| `xplat/whatsapp/security/oxidized-curve25519/src/elligator.rs` | Elligator2 point-encoding map |
+| `third-party/rust/vendor/curve25519-dalek-4.1.3/src/{edwards,scalar}.rs` | Underlying field/point arithmetic: **curve25519-dalek 4.1.3** |
+
+Plus string evidence of the verify path (`VerifySignature: …`, `verifySignature`). So: the ADV account/device signatures (`06 00`/`06 01`/`06 05`/`06 06`) and the key-index-list signature (`06 02`) run on **XEdDSA over Curve25519**, built on `oxidized-curve25519` / `curve25519-dalek 4.1.3` — found, not inferred-from-convention.
+
+**Still unknown** (not resolved by this native pass): the exact call sites tying this native lib to the ADV signing/verification code (`C24270w6`/`C24230w2`) were not traced. It remains `inferred`, not `found`, that the ADV chain specifically invokes `oxidized-curve25519` rather than some other Curve25519/XEdDSA code path in the same binary — `oxidized-curve25519` is simply the only lib in `libwhatsapp.so` whose strings name XEdDSA. Whether §5.2's runtime "best"-provider choice (`C38851hm`, native vs Java) ever resolves into this lib, or is an unrelated code path, is also not traced. The link-code → IKM derivation (what secret feeds the HKDF in §4.3) stays unknown and is unrelated to this finding.
+
 ### 5.3 Key-index list
 
 `C24270w6.A01` builds `ADVKeyIndexList`; `validIndexes` is a set made of (found): one entry for the primary slot (value 0 when not in companion mode; branch condition inferred), the `adv_key_index` of every stored companion (`CJY.A07`), and `currentIndex`. `A02` signs `06 02 ‖ details`.
@@ -449,6 +466,35 @@ A **fourth** pairing mechanism, narrower than the three above (classic ADV/QR, p
 **Epoch rotation/migration (found strings, inferred role).** `LX/TIR` carries an extensive migration-error vocabulary (`"Invalid migration frame version"`, `"Migration epoch mismatch"`, `"Migration shadow serial mismatch"`, `migration_shadow`, etc.), combined with `RAN.epochId` and `RAW`'s rotation/migration-probe/status/post-commit-proof fields. Read together this is a background **key-epoch rotation protocol for an already-established tethered link** — `SilentLinkingSessionManager$Session` periodically re-invoking `SilentLinkingNativeRegistration` to roll the Shortcake keys under a new `epochId`, with probe/status/promotion/replay and a "shadow"-record rollback path. This is inferred narrative over found strings/fields; it is not a recovery mechanism for a lost classic companion session and not a server-pushed unlink. The concrete trigger condition for a rotation cycle, and the exact wire transport for `R9f`/`RAW` (CRSC side-channel payload vs. a dedicated stanza/IQ), are unknown.
 
 **Zero Baileys/velowa relevance.** Gated behind native `ShortcakeJni` crypto and an internal (`exported="false"`) activity reachable only from in-app UI, scoped entirely to WhatsApp's own wearable/smart-glasses companion category. It does not touch classic ADV/CRSC companion pairing (§2-§4, what a third-party multi-device client implements), and no mechanism was found by which it would unlink or silently re-link a Web/Desktop companion.
+
+#### 9.3b ShortcakeJni native implementation — register table, ML-KEM dispatch, and libsignal PQXDH KEM reuse (native decompilation, 2.26.36.1 build, found)
+
+Extends §9.3's JNI method list with native-side findings from decompiling `libwhatsapp.so` (2.26.36.1, Ghidra; found, not runtime-tested).
+
+**Register table and dispatch:**
+
+| Method | JNI signature | Registered stub → implementation |
+|---|---|---|
+| `nativeResponderStart` | `([B[B)[B` | `FUN_0060c698` → real implementation `FUN_0060a3c4` (Rust) |
+| `nativeResponderFinish` | `([B[B[B[B)V` | `FUN_0060c6d4` |
+| `nativeMlkem768GenerateKeypair` | `([B[B)V` | `FUN_0060c80c` |
+| `nativeMlkem768Encapsulate` / `nativeMlkem768Decapsulate` | — | registered via a shared helper (individual addresses not resolved) |
+
+All four are registered in the `JNI_OnLoad`-style `RegisterNatives` call at `FUN_0060c2d4`. `ResponderStart` takes two `byte[]` in (initiator message + local key material) and returns one `byte[]` (the responder message); `ResponderFinish` takes four `byte[]` in and returns void — consistent with the 3-message "Missing Shortcake message 1/3" handshake already named in §9.3.
+
+**ML-KEM variant dispatch (found, decompiled):** the KEM encapsulation wrapper picks its ML-KEM parameter set by public-key length:
+
+| Pubkey length | Variant | Ciphertext length | Shared secret |
+|---:|---|---:|---|
+| 800 B (`0x320`) | ML-KEM-512 | 768 B (`0x300`) | 32 B |
+| **1184 B (`0x4a0`)** | **ML-KEM-768** (Shortcake's) | **1088 B (`0x440`)** | 32 B |
+| 1568 B (`0x620`) | ML-KEM-1024 | 1568 B (`0x620`) | 32 B |
+
+A second 32-byte input, checked `== 0x20`, is the encapsulation randomness/coins — a deterministic (seeded) encapsulation path matching `OQS_KEM_ml_kem_768_keypair_derand`'s derand style. These sizes (ek 1184 / ct 1088 / ss 32) are exactly FIPS 203 ML-KEM-768, confirming the variant §9.3 already names.
+
+**No bespoke Shortcake KEM code.** The ML-KEM backend is **liboqs** (`OQS_KEM_ml_kem_{512,768,1024}_{encaps,decaps,keypair,keypair_derand}` symbols present — Open Quantum Safe's FIPS 203 reference implementation), and the function `ShortcakeJni.nativeMlkem768Encapsulate/Decapsulate` calls into is not a Shortcake-specific wrapper: it is **libsignal's own PQ-KEM JNI stack** — `Java_org_whispersystems_libsignal_kem_KEMPublicKey_encapsulateNative` (`@0x0076c660`) and `Java_org_whispersystems_libsignal_kem_KEMSecretKey_decapsulateNative` (`@0x0076c39c`), the same KEM class libsignal uses for its own **PQXDH** (post-quantum X3DH extension). Shortcake's tethered-linking KEM handshake reuses libsignal's existing PQ-KEM primitive wholesale rather than a separate WhatsApp-authored ML-KEM binding.
+
+**Still unknown** (needs Frida; not resolved by this native pass): the byte-level handshake transcript — how `ResponderStart`/`ResponderFinish` frame the wire messages and mix the ML-KEM shared secret into the session, and the AEAD/transport used — is Rust code at `FUN_0060a3c4` and below, monomorphized and impractical to transcribe statically; closing this needs a live hook of `ShortcakeJni.nativeResponderStart/Finish` to dump the real `byte[]` wire bytes. Whether the handshake is hybrid classical+PQ was undetermined at this native-only tier; §9.3a's later Java-side schema find (`RAN.hnEpoch1EphPub` alongside `RAN.hnMlkemPub`) answers that at the protocol-framing level — the raw byte transcript inside `ResponderStart`/`Finish` itself remains open.
 
 ### 9.4 Friction / defense mode
 
