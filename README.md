@@ -60,6 +60,7 @@ English is the original. Full translations: Deutsch, Español, Português (BR), 
 | [WA Org Accounts](./WA_ORG_ACCOUNTS.md) | 2.26.45.10 | org_id/member directory membership model, invite-link + email-OTP join flow, `GraphQlOrgApi`/`OrgEmailCodeClient` ops, distinction from Managed Account and Business API delegation |
 | [WA Teen Accounts](./WA_TEEN_ACCOUNTS.md) | 2.26.45.10 | `vpc/sponsor` parental review (approve/decline/cannot-review), sponsor age-verification gate, `account_deletion_time_ms` countdown, distinction from Managed Account |
 | [WA Business App](./WA_BUSINESS_APP.md) | 2.26.45.7 (Business) / 2.26.45.10 (consumer) | `com.whatsapp.w4b` vs consumer APK diff: 45 Business-only package roots, exclusive React Native + Fresco stack, `facebook-schema` GraphQL asymmetry (215 ops), permission diff, distinction from Business API/Cloud API and Managed Account |
+| [WA Binary Node Encoding](./WA_BINARY_NODE_ENCODING.md) | 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6) | Binary-XMPP stanza codec below the transport: frame flags byte, tag-byte table, node layout, string compression ladder, JID encoding, token dictionary v3, obfuscated class map across three builds, Cobalt (Web) vs Android discrepancies |
 
 ## Scope
 

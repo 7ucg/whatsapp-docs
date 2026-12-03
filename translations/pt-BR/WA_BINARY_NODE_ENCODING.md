@@ -1,0 +1,211 @@
+<!-- src-sha1: 8b2f10253bd337d3e36fef994f7fffa55697efcf -->
+# WhatsApp Codificação de Nó Binário — Full RE Report
+**Versão:** 2.26.36.1 (re-verificado byte-idêntico na 2.26.45.10, 2.26.47.6) | **Data:** 2026-12-03
+**Escopo:** codec de stanza binário-XMPP abaixo do transporte: byte de flags do frame, tabela de tag-byte, layout de nó (`LIST`), escada de compressão de string, codificação de JID (JID_INTEROP/AD_JID/JID_PAIR), dicionário de tokens v3, mapa de classes ofuscadas em três builds, discrepâncias Cobalt (Web/Desktop) vs Android
+
+---
+
+## 1. Visão geral
+
+Esta é a camada de wire diretamente abaixo do [transporte Noise do `chatd`](WA_NOISE_TRANSPORT.md): a sequência de bytes que um frame de transporte carrega como payload, e para a qual [USync](WA_USYNC.md) e todo outro namespace de IQ/stanza é, em última instância, serializado e deserializado. Não é o transporte (framing/criptografia, ver `WA_NOISE_TRANSPORT.md`) nem os corpos protobuf que viajam dentro de blobs `<enc>` — este codec apenas transforma uma árvore de stanza (nome de tag, mapa de atributos, conteúdo) em bytes compactos e vice-versa.
+
+RE estática do WhatsApp Android, cruzada com o **Cobalt**, uma reimplementação em Java do cliente WhatsApp Web/Desktop (pacote `stanza.binary`: `StanzaTags`/`StanzaTokens`/`StanzaWriter`/`StanzaReader`/`StanzaSizer`/`StanzaPackedFormat`). O Cobalt tem como alvo Web/Desktop; este report é o APK Android. Os bytes de tag, a escada de compressão, os formatos de JID, o layout de nó e o dicionário de tokens são **found** (classes citadas abaixo) e re-verificados byte-idênticos em três builds Android independentes. Nenhuma chave, token, JID ou conteúdo de dicionário é reproduzido por completo (ver a referência de spec bruta `info.md` no brain para os arrays completos).
+
+### 1.1 Componentes centrais
+
+| Papel | Classe 2.26.36.1 | Classe 2.26.45.10 | Classe 2.26.47.6 | Contraparte Cobalt |
+|---|---|---|---|---|
+| Decodificador (bytes → árvore) | `C261810k` | `LX/14D` | `LX/12t` | `StanzaReader` |
+| Codificador (árvore → bytes) | `C40841lI` | `LX/1rw` | `LX/1m8` | `StanzaWriter` |
+| Tabelas do dicionário de tokens | `AbstractC41321m4` | `LX/1sj` | `LX/1mv` | `StanzaTokens` |
+| Mapa de token de busca reversa | `C41311m3` (entradas `C41451mH`) | não re-localizado (`unknown`) | não re-localizado (`unknown`) | índice hash de `StanzaTokens` |
+| Header de intro/handshake (carrega a versão do dicionário) | `C40361kE` (`.A04`) | não re-localizado (`unknown`) | não re-localizado (`unknown`) | n/a (transporte) |
+| Tipo de nó / atributo decodificado | `C0PF` / `C0PD` | não re-localizado nesta passagem | não re-localizado nesta passagem | `Stanza` / `StanzaAttribute` |
+| Interface do decodificador | não registrado | `LX/14C` | `LX/12s` | n/a |
+| Holder de placeholder/campo do decodificador | não registrado | `LX/14B` | `LX/12q` | n/a |
+
+Todos os papéis **found** por leitura de smali/jadx em cada versão listada, exceto as duas linhas marcadas `unknown` (não re-localizadas nas passagens 2.26.45.10/2.26.47.6 — não necessárias para confirmar o formato de wire, deixadas em aberto).
+
+---
+
+## 2. Byte de flags do frame (`found`)
+
+Toda stanza codificada é precedida por um header de flags de 1 byte, lido/escrito pelo decodificador/codificador acima:
+
+| Máscara de bits | Significado | Evidência |
+|---|---|---|
+| **`& 2`** | O payload está comprimido com DEFLATE. O decodificador faz inflate quando setado (reprefixando o byte de flags antes de inflar via `InflaterInputStream`). | Ramo de inflate do decodificador; corresponde à `StanzaReader.COMPRESSION_FLAG = 2` do Cobalt |
+| **`& 1`** | Flag de fragmentação. O decodificador lança `"server to client stanza fragmentation not supported"` quando setado. | A mesma string literal presente verbatim na classe do decodificador nas três versões verificadas (2.26.36.1 `C261810k`, 2.26.45.10 `LX/14D`, 2.26.47.6 `LX/12t`) |
+
+O codificador sempre escreve `0x00` para este byte no caminho de saída (`DeflaterOutputStream` existe para o caminho comprimido, mas não é exercitado pelo writer em nenhuma build verificada) — **a compressão é apenas de entrada** na prática. Corresponde à emissão de flags `writeByte(0)` do Cobalt.
+
+---
+
+## 3. Bytes de tag (`found`)
+
+O byte inicial de cada valor codificado seleciona sua forma. Inteiros multi-byte são **big-endian**. Valores de byte confirmados idênticos (hex, lidos diretamente do smali) nas três builds: `0xf4`/`0xf7`/`0xf8`/`0xf9`/`0xfa`/`0xfb`/`0xfc`/`0xfd`/`0xfe`/`0xff`, e `0xec` como início do intervalo `DICTIONARY_0..3`.
+
+| Byte (dec / hex) | Nome | Corpo | Notas |
+|---|---|---|---|
+| **0** / `0x00` | LIST_EMPTY / ausente / fim-de-stream | (nenhum) | O reader retorna vazio em 0; o writer escreve um `0` puro |
+| **1..235** | SINGLE_BYTE_TOKEN | — | O próprio byte é o índice na tabela de tokens de um byte; string inteira em um único byte |
+| **236** / `0xec` | DICTIONARY_0 | `index:u8` no slot 0 da tabela do dicionário | Início do intervalo de tag de dicionário de 4 slots |
+| **237** | DICTIONARY_1 | `index:u8` no slot 1 da tabela do dicionário | |
+| **238** | DICTIONARY_2 | `index:u8` no slot 2 da tabela do dicionário | |
+| **239** | DICTIONARY_3 | `index:u8` no slot 3 da tabela do dicionário | |
+| **244** / `0xf4` | JID_INTEROP | `(user:str, device:u16, integrator:u16, domain:u8=0)` | Ver §6 |
+| **247** / `0xf7` | AD_JID (JID multi-dispositivo) | `(domain:u8, device:u8, user:str)` | Ver §6 |
+| **248** / `0xf8` | LIST_8 | `count:u8` | |
+| **249** / `0xf9` | LIST_16 | `count:u16` (BE) | |
+| **250** / `0xfa` | JID_PAIR | `(user:str \| 0x00, server:str)` | Ver §6 |
+| **251** / `0xfb` | HEX_8 | `(lenAndOddBit:u8, payload)`, nibbles `[0-9A-F]` | |
+| **252** / `0xfc` | BINARY_8 | `(len:u8, payload)` | |
+| **253** / `0xfd` | BINARY_20 | `(len:u20 em 3 bytes, payload)` | |
+| **254** / `0xfe` | BINARY_32 | `(len:u32, payload)` | |
+| **255** / `0xff` | NIBBLE_8 | `(lenAndOddBit:u8, payload)`, nibbles `[0-9]` + `-`/`.` | |
+
+O decodificador rejeita qualquer byte inicial `>= 240` que não seja uma das formas acima.
+
+---
+
+## 4. Layout de nó (stanza) (`found`)
+
+Um nó é `LIST(size)`, depois `description`, depois atributos, depois conteúdo opcional.
+
+```
+listSize    = readListSize(read())          // 0, ou 248 -> u8, ou 249 -> u16
+tag         = read(); if tag == 2 -> null    // marcador de fim-de-stream
+description = readString(tag)
+attrCount   = ((listSize - 2) + (listSize % 2)) / 2
+for each attr: key = readString(read()); value = readAttrValue(read())
+if listSize % 2 == 1 -> node has no content (odd size)
+else content tag = read():
+   0 | 248 | 249   -> child-node list
+   252 | 253 | 254  -> binary blob (u8 / u20 / u32 length)
+   255 | 251        -> packed nibble / hex string
+   else              -> readString(tag)   (token / dict / utf8)
+```
+
+Contabilidade do slot `size`: **1** (description) + **2 por atributo** (chave + valor) + **1** slot de conteúdo opcional. Um `size` **ímpar** significa que o nó não tem conteúdo. O codificador espelha esta estrutura de forma idêntica; a ordem de inserção dos atributos é preservada via um `LinkedHashMap`.
+
+---
+
+## 5. Escada de compressão de string (`found`)
+
+Toda description, chave de atributo, valor de atributo e conteúdo de texto passa, em ordem, por:
+
+| Passo | Regra | Resultado |
+|---|---|---|
+| 1 | Correspondência exata no mapa reverso de tokens de um byte | 1 byte (o índice, `1..235`) |
+| 2 | Correspondência exata em um dos 4 dicionários de dois bytes | 2 bytes (tag `236..239` + índice) |
+| 3 | O slot permite um JID e a string tem a forma de um | Codificado como uma tag de JID (§6) |
+| 4 | Comprimento UTF-8 `< 128` e empacotável: todo caractere `[0-9]`/`-`/`.` | NIBBLE_8 (`255`) |
+| 4b | Comprimento UTF-8 `< 128`, não empacotável em nibble, todo caractere `[0-9A-F]` (maiúsculo) | HEX_8 (`251`) |
+| 5 | Caso contrário: UTF-8 prefixado por comprimento | BINARY_8 (`252`, `<256`), BINARY_20 (`253`, `<1 MiB`), BINARY_32 (`254`, senão) |
+
+Strings empacotadas (NIBBLE_8/HEX_8) armazenam dois caracteres por byte, nibble alto primeiro. O bit alto do byte de comprimento (`0x80`) sinaliza uma contagem ímpar de caracteres, então `nibbleCount = byteCount*2 - oddBit`. Alfabeto de nibble (lado da escrita): `0-9`, `- = 10`, `. = 11`. Alfabeto hex: `0-9`, `A-F = 10..15`.
+
+---
+
+## 6. Codificação de JID (`found`)
+
+```
+interop JID             -> 244, user(str), device(u16), integrator(u16), 0x00
+agent>0 || device>0      -> 247, domainByte(u8), device(u8), user(str)     (AD_JID)
+otherwise                 -> 250, (user(str) | 0x00 if empty), server(str)   (JID_PAIR)
+```
+
+### 6.1 Byte de domínio do AD_JID (máscara)
+
+| Bit / valor | Significado |
+|---|---|
+| `& 1` | Seleciona o espaço de endereço LID |
+| `& 128` | Seleciona o espaço de endereço de negócio hospedado |
+| `0` | `s.whatsapp.net` |
+| `1` | `lid` |
+| `128` | `hosted` |
+| `129` | `hosted.lid` |
+
+Corresponde às constantes `DOMAIN_WHATSAPP/LID/HOSTED/HOSTED_LID` do Cobalt.
+
+### 6.2 JID_INTEROP (`244`)
+
+Remonta para `"{integrator}-{user}:{device}@interop"`. O byte de domínio final deve ser `0x00` — o decodificador lança `"invalid domain received for JID_INTEROP tuple"` caso contrário.
+
+---
+
+## 7. Dicionário de tokens — versão 3 (`found`)
+
+As tabelas de token (um byte, equivalente a `A00`, 236 entradas com índice-0-reservado; dois bytes, equivalente a `A01`, `String[4][256]`) são o dicionário **v3** nas três builds verificadas. A versão viaja como o 4º byte do header de intro do transporte:
+
+| Variante | Bytes | Byte de versão do dicionário |
+|---|---|---|
+| Multi-dispositivo / web | `"WA" 0x06 0x03` | `0x03` |
+| Mobile | `"WA" 0x05 0x03` | `0x03` |
+
+Corresponde à `StanzaTokens.DICTIONARY_VERSION = 3` do Cobalt. As tabelas do APK são verificadas por amostragem como byte-idênticas, em ordem, aos `SINGLE_BYTE_TOKENS` v3 do Cobalt e aos quatro arrays `DICTIONARY_*_TOKENS` (o Cobalt usa `""` onde o APK usa `null` no índice 0). Tokens de um byte representativos (índice = valor): `1=xmlstreamstart`, `2=xmlstreamend`, `3=s.whatsapp.net`, `4=type`, `6=from`, `7=receipt`, `8=id`, `9=notification`, `22=xmlns`, `25=iq`, `29=enc`, `41=get`, `80=pkmsg`, `84=ping`, `85=w:p`, `98=call`, `123=usync`. Os arrays completos de 236 + 4×256 não são reproduzidos aqui (ver spec bruta no brain).
+
+Não re-verificado na 2.26.45.10/2.26.47.6 (`unknown`): a classe do header de intro (`C40361kE` na 2.26.36.1) não foi re-localizada em nenhuma das duas passagens posteriores, então o próprio byte de versão do dicionário não foi re-confirmado no wire após a 2.26.36.1 — apenas a estrutura e os valores de seed das tabelas de token foram.
+
+---
+
+## 8. Verificação entre builds (`found`)
+
+Três passagens independentes de RE estática, cada uma uma leitura direta de smali/jadx contra um decode do apktool (sem execução completa de jadx sobre o APK inteiro, conforme a regra de segurança do repositório):
+
+| Build | Método | Resultado |
+|---|---|---|
+| 2.26.36.1 | Leitura completa de `java_src/` via jadx | Derivação base: todo §2–§7 acima |
+| 2.26.45.10 | Leitura direta de smali (decode do apktool presente; sem nova decompilação completa) | Byte-idêntico à baseline. Apenas os nomes ofuscados mudaram |
+| 2.26.47.6 | Leitura direta de smali (existe uma árvore jadx completa para esta build em `WA-APK-BETA/sources/`, usada apenas para uma checagem de vocabulário irmã não relacionada — não para este codec) | Byte-idêntico à baseline e à 2.26.45.10. Apenas os nomes ofuscados mudaram |
+
+Nenhuma mudança de protocolo foi encontrada entre as três builds: mesmos bytes de tag, mesma tabela de token de um byte com 236 entradas, mesmo layout de dicionário de dois bytes `String[4][256]`, mesma string de guarda de fragmentação do decodificador, mesma lógica de ramo do codificador para JID_INTEROP/AD_JID/JID_PAIR (o codificador da 2.26.47.6 ainda condiciona o ramo JID_PAIR a `getAgent()==0 && getDevice()==0 && isProtocolCompliant()`, caindo para AD_JID caso contrário).
+
+### 8.1 Rotatividade de nomes ofuscados (`found`, causa `inferred`)
+
+Apenas os nomes mudaram entre as builds, não a estrutura ou o comportamento (a própria rotatividade é **found**; atribuí-la a um remapeamento normal de ProGuard/R8 por build, em vez de qualquer outra causa, é **inferred**):
+
+| Papel | 2.26.36.1 | 2.26.45.10 | 2.26.47.6 |
+|---|---|---|---|
+| Decodificador | `C261810k` | `LX/14D` | `LX/12t` |
+| Codificador | `C40841lI` | `LX/1rw` | `LX/1m8` |
+| Dicionário de tokens | `AbstractC41321m4` | `LX/1sj` | `LX/1mv` |
+| Interface do decodificador | — | `LX/14C` | `LX/12s` |
+| Holder de placeholder do decodificador | — | `LX/14B` | `LX/12q` |
+
+O nome interno do codificador, `"frame-tree-node-writer"`, é **found** já na baseline 2.26.36.1 (não é novo). O que é novo na 2.26.47.6 é o literal de diagnóstico mais longo construído sobre ele: `"frame-tree-node-writer/writeJid/failed to write jid: "` (**found**, literal de string; o nome base mais curto é anterior a esta build, apenas o sufixo de falha `writeJid` é recém-confirmado aqui).
+
+O estilo de nomenclatura de token curto de duas letras (`14D`, `1rw`, `1sj`, `14B`, `14C`, `12t`, `1m8`, `1mv`, `12q`, `12s`) difere estilisticamente do estilo mais longo `C#####xN` na 2.26.36.1, sugerindo que o próprio esquema de nomenclatura do obfuscador mudou entre essas builds, não apenas o mapeamento (**inferred**, não confirmado independentemente contra uma versão intermediária).
+
+---
+
+## 9. Discrepâncias Cobalt (Web) vs Android (sinalizadas)
+
+| # | Discrepância | Android (este codec) | Cobalt (Web/Desktop) | Status |
+|---|---|---|---|---|
+| 1 | Byte de tag JID_INTEROP | **244** | 245 | `found` no APK; `245` não aparece em nenhum lugar do caminho de codificador/decodificador Android |
+| 2 | Tag JID_FB | Ausente — nenhuma tag de JID Facebook/Messenger dedicada | **246** | `found`; `245` e `246` estão ambas ausentes do codec Android. O endereçamento interop/hospedado no Android passa por `244` (interop) ou `247` (AD_JID com um domínio hospedado) |
+| 3 | Slot 12 do alfabeto de nibble (lado da decodificação) | Mapeia para `':'` (`0x3A`) | Caractere de substituição (`U+FFFD`) | `found`; os **codificadores** de ambas as plataformas só emitem `10`/`11` (`-`/`.`), então isso só importa ao decodificar uma string nibble enviada pelo servidor que contenha `:` |
+
+Estas três são **inferred** como divergências de plataforma/versão (o Cobalt acompanha Web/Desktop; outros clientes de terceiros também documentam `245`/`246` para seus próprios alvos), não erros em nenhuma das implementações — para o wire Android, os valores do APK em §3/§6 prevalecem. Uma reconciliação definitiva Web-vs-Android exigiria uma captura em tempo real em cada plataforma; nenhuma foi feita (**unknown**, nada **tested** neste report — toda a análise aqui é estática).
+
+---
+
+## 10. Desconhecidos
+
+| Item | Status | Notas |
+|---|---|---|
+| Classe do mapa de token de busca reversa na 2.26.45.10 / 2.26.47.6 | `unknown` | Não re-localizada em nenhuma das passagens; não necessária para confirmar o formato de wire |
+| Classe do header de intro (portadora da versão do dicionário) na 2.26.45.10 / 2.26.47.6 | `unknown` | Não re-localizada; o byte de versão do dicionário `0x03` é portanto confirmado apenas na 2.26.36.1, não re-confirmado no wire nas duas builds posteriores |
+| Classes de tipo de nó/atributo decodificado na 2.26.45.10 / 2.26.47.6 | `unknown` | Não re-localizadas nesta passagem |
+| Divergências Cobalt-vs-Android (§9), reconciliação em tempo real | `unknown` | Nenhuma captura de wire/tráfego foi feita em nenhuma plataforma; todos os três itens sinalizados são observações apenas estáticas |
+| Mudança no esquema de nomenclatura do obfuscador (estilo de token curto vs. estilo longo `C#####xN`) | `inferred` | Observada entre a 2.26.36.1 e a 2.26.45.10/47.6; não confirmada contra uma build intermediária, então se a mudança foi gradual ou um único release não está estabelecido |
+| Se o sufixo de caminho de falha `writeJid` (`"frame-tree-node-writer/writeJid/failed to write jid: "`) existia antes da 2.26.47.6 | `unknown` | O nome base `"frame-tree-node-writer"` é confirmado na 2.26.36.1; apenas este sufixo de diagnóstico mais longo é recém-confirmado na 2.26.47.6, builds anteriores não foram especificamente pesquisadas (grep) quanto ao sufixo |
+
+---
+
+## Evidência
+
+**found**: classes de decodificador, codificador e dicionário de tokens, bytes de tag, byte de flags do frame, layout de nó, escada de compressão de string, formas de codificação de JID e versão 3 do dicionário — todos citados por nome de classe por build em §1 e §8, cruzados contra o pacote `stanza.binary` do Cobalt. Os valores e a estrutura de bytes são idênticos nas três builds verificadas (2.26.36.1, 2.26.45.10, 2.26.47.6); apenas os nomes de classe ofuscados mudam entre builds (**inferred**: remapeamento normal de ProGuard/R8 por build). **inferred**: as três discrepâncias Cobalt-vs-Android em §9 como divergências de plataforma/versão em vez de erros. **unknown**: mapa de busca reversa e classes de header de intro após a 2.26.36.1 (§1.1, §10); reconciliação em tempo real das discrepâncias do Cobalt (§9, §10). Toda a análise é estática (leitura de jadx/smali); nenhum tráfego foi capturado ou interceptado em nenhuma build.
+
+Referências cruzadas: [`WA_NOISE_TRANSPORT.md`](WA_NOISE_TRANSPORT.md) (o transporte que faz o framing e criptografa estes bytes; também a fonte do header de intro/versão do dicionário), [`WA_USYNC.md`](WA_USYNC.md) (um consumidor de IQ binário deste codec).
