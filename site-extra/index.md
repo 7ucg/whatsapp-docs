@@ -306,6 +306,30 @@ Reverse-engineered documentation of **WhatsApp Android** internals. Static analy
 
     `APK 2.26.45.10`
 
+-   :material-binary: **[Binary Node Encoding](WA_BINARY_NODE_ENCODING.md)**
+
+    ---
+
+    Binary-XMPP stanza codec below the transport: frame flags, tag-byte table, node layout, string compression, JID encoding, token dictionary v3.
+
+    `APK 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6)`
+
+-   :material-xml: **[XML Stanzas](WA_XML_STANZAS.md)**
+
+    ---
+
+    Web Smax RPC IQ corpus, server-push stanza dispatch, Android `xmlns` namespace catalog, `<call>` VoIP protocol, SyncD, companion pairing.
+
+    `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
+
+-   :material-message-text-outline: **[Message Stanza Extensions](WA_MESSAGE_STANZA_EXTENSIONS.md)**
+
+    ---
+
+    Message-stanza attribute and child-node catalog, `biz`/`meta`/`bot`/`hsm`/`reporting` nodes, 34-handler dispatch inventory, Baileys caller-misuse table.
+
+    `APK 2.26.35.8 (re-verified through 2.26.47.6)`
+
 </div>
 
 !!! info "Coming soon"

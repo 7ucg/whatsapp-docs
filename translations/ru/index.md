@@ -1,4 +1,4 @@
-<!-- src-sha1: 95f06223c2f0866c871a46423557a61a3acb0584 -->
+<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
 ---
 hide:
   - navigation
@@ -306,6 +306,30 @@ hide:
     Flow проверки родителем/опекуном аккаунта несовершеннолетнего, модель навигации, gate верификации возраста, исходы approve/decline/cannot-review.
 
     `APK 2.26.45.10`
+
+-   :material-binary: **[Кодирование бинарных узлов](WA_BINARY_NODE_ENCODING.md)**
+
+    ---
+
+    Кодек бинарных XMPP-стансов ниже транспорта: байт флагов фрейма, таблица tag-байтов, структура узла, сжатие строк, кодирование JID, token dictionary v3.
+
+    `APK 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6)`
+
+-   :material-xml: **[XML-стансы](WA_XML_STANZAS.md)**
+
+    ---
+
+    Корпус Web Smax RPC IQ, диспетчеризация server-push стансов, каталог Android-namespace `xmlns`, протокол VoIP `<call>`, SyncD, companion-пейринг.
+
+    `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
+
+-   :material-message-text-outline: **[Message Stanza Extensions](WA_MESSAGE_STANZA_EXTENSIONS.md)**
+
+    ---
+
+    Каталог атрибутов и child-нод message-стансы, ноды `biz`/`meta`/`bot`/`hsm`/`reporting`, инвентарь 34 диспетчер-хендлеров, таблица неверного использования Baileys.
+
+    `APK 2.26.35.8 (re-verified through 2.26.47.6)`
 
 </div>
 

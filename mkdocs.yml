@@ -383,3 +383,6 @@ nav:
     - Hatch/Muse AI Agent: WA_HATCH_MUSE.md
     - Business App: WA_BUSINESS_APP.md
     - Teen Accounts: WA_TEEN_ACCOUNTS.md
+    - Binary Node Encoding: WA_BINARY_NODE_ENCODING.md
+    - XML Stanzas: WA_XML_STANZAS.md
+    - Message Stanza Extensions: WA_MESSAGE_STANZA_EXTENSIONS.md

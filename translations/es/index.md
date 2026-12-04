@@ -1,4 +1,4 @@
-<!-- src-sha1: 95f06223c2f0866c871a46423557a61a3acb0584 -->
+<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
 ---
 hide:
   - navigation
@@ -306,6 +306,30 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
     Flujo de revisión por parte del padre/tutor para la cuenta de un menor, modelo de navegación, puerta de verificación de edad, resultados aprobar/rechazar/no se puede revisar.
 
     `APK 2.26.45.10`
+
+-   :material-binary: **[Codificación de Nodo Binario](WA_BINARY_NODE_ENCODING.md)**
+
+    ---
+
+    Códec de stanza binario-XMPP por debajo del transporte: flags de frame, tabla de tag-bytes, layout de nodo, compresión de strings, codificación de JID, token dictionary v3.
+
+    `APK 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6)`
+
+-   :material-xml: **[Stanzas XML](WA_XML_STANZAS.md)**
+
+    ---
+
+    Corpus de IQ RPC Smax de Web, dispatch de stanzas server-push, catálogo de namespaces `xmlns` de Android, protocolo VoIP `<call>`, SyncD, emparejamiento de companion.
+
+    `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
+
+-   :material-message-text-outline: **[Message Stanza Extensions](WA_MESSAGE_STANZA_EXTENSIONS.md)**
+
+    ---
+
+    Catálogo de atributos y child-nodes del stanza de mensaje, nodos `biz`/`meta`/`bot`/`hsm`/`reporting`, inventario de 34 handlers de dispatch, tabla de uso incorrecto por Baileys.
+
+    `APK 2.26.35.8 (re-verified through 2.26.47.6)`
 
 </div>
 

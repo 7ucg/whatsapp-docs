@@ -1,4 +1,4 @@
-<!-- src-sha1: 95f06223c2f0866c871a46423557a61a3acb0584 -->
+<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
 ---
 hide:
   - navigation
@@ -306,6 +306,30 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
     Eltern/Sponsor-Review-Flow für das Konto eines Minderjährigen, Navigationsmodell, Age-Verification-Gate, Approve/Decline/Cannot-Review-Outcomes.
 
     `APK 2.26.45.10`
+
+-   :material-binary: **[Binary Node Encoding](WA_BINARY_NODE_ENCODING.md)**
+
+    ---
+
+    Binär-XMPP-Stanza-Codec unterhalb des Transports: Frame-Flags, Tag-Byte-Tabelle, Node-Layout, String-Kompression, JID-Encoding, Token-Dictionary v3.
+
+    `APK 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6)`
+
+-   :material-xml: **[XML Stanzas](WA_XML_STANZAS.md)**
+
+    ---
+
+    Web-Smax-RPC-IQ-Korpus, Server-Push-Stanza-Dispatch, Android-`xmlns`-Namespace-Katalog, `<call>`-VoIP-Protokoll, SyncD, Companion-Pairing.
+
+    `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
+
+-   :material-message-text-outline: **[Message Stanza Extensions](WA_MESSAGE_STANZA_EXTENSIONS.md)**
+
+    ---
+
+    Katalog der Message-Stanza-Attribute und Child-Nodes, `biz`/`meta`/`bot`/`hsm`/`reporting`-Nodes, 34-Handler-Dispatch-Inventar, Baileys-Caller-Misuse-Tabelle.
+
+    `APK 2.26.35.8 (re-verified through 2.26.47.6)`
 
 </div>
 

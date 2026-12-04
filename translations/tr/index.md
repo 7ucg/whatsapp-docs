@@ -1,4 +1,4 @@
-<!-- src-sha1: 95f06223c2f0866c871a46423557a61a3acb0584 -->
+<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
 ---
 hide:
   - navigation
@@ -306,6 +306,30 @@ hide:
     Bir reşit olmayanın hesabı için ebeveyn/veli onay akışı, navigasyon modeli, yaş doğrulama kapısı, onayla/reddet/incelenemiyor sonuçları.
 
     `APK 2.26.45.10`
+
+-   :material-binary: **[İkili Node Kodlaması](WA_BINARY_NODE_ENCODING.md)**
+
+    ---
+
+    Taşıma katmanının altındaki ikili XMPP stanza kodek'i: frame flag byte'ı, tag-byte tablosu, node düzeni, string sıkıştırması, JID kodlaması, token dictionary v3.
+
+    `APK 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6)`
+
+-   :material-xml: **[XML Stanza'ları](WA_XML_STANZAS.md)**
+
+    ---
+
+    Web Smax RPC IQ derlemi, server-push stanza dispatch'i, Android `xmlns` namespace kataloğu, `<call>` VoIP protokolü, SyncD, companion eşleştirmesi.
+
+    `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
+
+-   :material-message-text-outline: **[Message Stanza Extensions](WA_MESSAGE_STANZA_EXTENSIONS.md)**
+
+    ---
+
+    Mesaj stanza'sı özellik ve child-node kataloğu, `biz`/`meta`/`bot`/`hsm`/`reporting` node'ları, 34 handler'lık dispatch envanteri, Baileys yanlış kullanım tablosu.
+
+    `APK 2.26.35.8 (re-verified through 2.26.47.6)`
 
 </div>
 
