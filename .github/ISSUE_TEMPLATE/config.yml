@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & chat
+    url: https://discord.gg/R77JyK2Fu6
+    about: For questions, discussion, or anything that isn't a concrete report error, feature idea, or new-topic request.
+  - name: Telegram
+    url: https://t.me/wegschleifen
+    about: Reach out on Telegram.

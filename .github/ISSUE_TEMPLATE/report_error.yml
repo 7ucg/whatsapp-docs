@@ -1,0 +1,62 @@
+name: Report error
+description: A factual mistake, outdated detail, or wrong claim in an existing report.
+title: "[error] "
+labels: [error]
+body:
+  - type: dropdown
+    id: report
+    attributes:
+      label: Which report
+      description: The WA_*.md report the error is in (or the site page / translation).
+      options:
+        - Ban System
+        - Reporting
+        - Meta AI
+        - Client Integrity
+        - Linked-Device Pairing
+        - Username
+        - Account Security
+        - App-State Sync
+        - Noise Transport
+        - Call Signaling
+        - Call Links
+        - Media Upload
+        - Group History
+        - Groups & Communities
+        - Org Accounts
+        - Hatch/Muse AI Agent
+        - Business App
+        - Teen Accounts
+        - Message Secrets
+        - Payments
+        - Managed Account
+        - TCToken & CSToken
+        - Other / not sure
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Section / line
+      description: Section number or heading (e.g. "§7.3a") if you can point to it.
+    validations:
+      required: false
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong, and what is correct
+      description: >
+        What the report says vs. what you believe is true. Obfuscated class names
+        change every APK build, so note the APK version you checked against.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence (optional)
+      description: >
+        Class/method/field names, smali or decompiled snippet, a wire capture, a
+        doc_id — whatever backs the correction. Tier it if you can (found / tested
+        / inferred). Everything here is static analysis; no need for runtime proof.
+    validations:
+      required: false

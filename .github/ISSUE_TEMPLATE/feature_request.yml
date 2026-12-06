@@ -1,0 +1,19 @@
+name: Feature / improvement
+description: An improvement to the site or docs (navigation, formatting, a new language, tooling) — not a new report topic.
+title: "[feature] "
+labels: [feature]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should change or be added, and what problem it solves.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (optional)
+      description: Examples, links, or anything else that helps.
+    validations:
+      required: false

@@ -1,4 +1,4 @@
-<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
+<!-- src-sha1: 20250c1263de832f47645a977c376c68b42a0615 -->
 ---
 hide:
   - navigation
@@ -335,6 +335,12 @@ hide:
 
 !!! info "Скоро"
     Скоро появятся новые отчёты: новые темы и обновления для каждой новой версии APK.
+
+## Участие
+
+Нашли ошибку, хотите новую функцию или тему, которую ещё не охватывает ни один отчёт? Откройте issue — это самый быстрый способ.
+
+[:material-bug: Сообщить об ошибке](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: Предложить функцию](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: Запросить тему](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
 
 ## Ссылки
 

@@ -1,4 +1,4 @@
-<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
+<!-- src-sha1: 20250c1263de832f47645a977c376c68b42a0615 -->
 ---
 hide:
   - navigation
@@ -335,6 +335,12 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
 !!! info "Bald mehr"
     Bald kommen weitere Reports: neue Themen und Aktualisierungen für jede neue APK-Version.
+
+## Mitwirken
+
+Fehler entdeckt, ein Feature gewünscht oder ein Thema, das noch kein Report abdeckt? Erstelle ein Issue — das ist der schnellste Weg.
+
+[:material-bug: Fehler melden](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: Feature vorschlagen](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: Thema anfragen](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
 
 ## Links
 

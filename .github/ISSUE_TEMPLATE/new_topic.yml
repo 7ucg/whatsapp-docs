@@ -1,0 +1,29 @@
+name: Request a new topic
+description: Suggest a WhatsApp internals topic that no report covers yet.
+title: "[topic] "
+labels: [topic]
+body:
+  - type: input
+    id: topic
+    attributes:
+      label: Topic
+      description: The feature, protocol, or mechanism you want documented.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What about it, and why
+      description: >
+        What should the report answer? What's the use case (e.g. a Baileys/velowa
+        client feature it would unblock)? Any starting pointers — package names,
+        classes, strings, doc_ids, an APK version where it appears.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Checked
+      options:
+        - label: I checked the existing reports and this isn't already covered.
+          required: true

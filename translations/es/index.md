@@ -1,4 +1,4 @@
-<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
+<!-- src-sha1: 20250c1263de832f47645a977c376c68b42a0615 -->
 ---
 hide:
   - navigation
@@ -335,6 +335,12 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
 !!! info "Próximamente"
     Pronto habrá más informes: nuevos temas y actualizaciones con cada nueva versión del APK.
+
+## Contribuir
+
+¿Detectaste un error, quieres una función o un tema que ningún reporte cubre todavía? Abre un issue: es la vía más rápida.
+
+[:material-bug: Reportar un error](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: Sugerir una función](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: Solicitar un tema](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
 
 ## Enlaces
 

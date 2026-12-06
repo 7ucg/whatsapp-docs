@@ -1,4 +1,4 @@
-<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
+<!-- src-sha1: 20250c1263de832f47645a977c376c68b42a0615 -->
 ---
 hide:
   - navigation
@@ -335,6 +335,12 @@ hide:
 
 !!! info "Yakında"
     Yakında daha fazla rapor geliyor: yeni konular ve her yeni APK sürümü için güncellemeler.
+
+## Katkıda bulunun
+
+Bir hata mı fark ettiniz, bir özellik mi istiyorsunuz ya da henüz hiçbir raporun kapsamadığı bir konu mu var? Bir issue açın — en hızlı yol budur.
+
+[:material-bug: Hata bildir](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: Özellik öner](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: Konu iste](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
 
 ## Bağlantılar
 

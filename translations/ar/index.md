@@ -1,4 +1,4 @@
-<!-- src-sha1: dc34e5459f62c440a022d79275c6eb4443ff6f03 -->
+<!-- src-sha1: 20250c1263de832f47645a977c376c68b42a0615 -->
 ---
 hide:
   - navigation
@@ -335,6 +335,12 @@ hide:
 
 !!! info "قريبًا"
     ستتوفر تقارير إضافية قريبًا: مواضيع جديدة وتحديثات لكل إصدار جديد من APK.
+
+## المساهمة
+
+هل اكتشفت خطأً، أو تريد ميزة، أو موضوعًا لا يغطيه أي تقرير بعد؟ افتح issue — فهي أسرع طريقة.
+
+[:material-bug: الإبلاغ عن خطأ](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: اقتراح ميزة](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: طلب موضوع](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
 
 ## Links
 
