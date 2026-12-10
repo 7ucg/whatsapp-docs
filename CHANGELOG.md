@@ -3,6 +3,7 @@
 Newest first. Versions refer to the analysed WhatsApp Android APK.
 
 ## Unreleased
+- Added `LICENSE` (MIT, code) and `LICENSE-CONTENT.md` (CC BY 4.0, reports/docs), a License section in `README.md`, and a copyright line in the site footer (every page) — all attributing Baron ([github.com/7ucg](https://github.com/7ucg)) and requiring attribution on copy/adapt.
 - New report: `WA_GRAPHQL_MEX_IDS.md` — generated from the brain's `Querys/` catalog: every known `doc_id` across the 6 first-party query-ID systems (`mex` 252 ops, `www` 220+ ops, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`), plus the Android-vs-WA-Web ID divergence finding.
 - New report: `WA_NATIVE_LIBS.md` — generated from the brain's `native-libs/` catalog: all 79 native `.so` libraries with size, exports, provenance (upstream OSS vs WhatsApp/Meta-custom), decompilation coverage %, inferred/found purpose, and a per-library downloadable `.zip` (this project's own write-up + reconstructed source, never the original proprietary binary).
 - New report: `WA_RE_METHODOLOGY.md` — the static-analysis pipeline behind every report: APK unpack, device-free Superpack native-library extraction by emulating WhatsApp's own `libsuperpack.so` under Unicorn (84/84 libraries byte-exact, no device needed), obfuscated smali name recovery, deobfuscated APK rebuild, protobuf schema reconstruction, bulk Ghidra native decompilation, and binary AB-props/crypto-scheme decoding, with the real commands for each stage.

@@ -4,6 +4,10 @@ site_url: https://docs.baron0.com/
 docs_dir: .site-src
 site_dir: site
 use_directory_urls: true
+copyright: >-
+  &copy; 2026 <a href="https://github.com/7ucg">Baron</a> —
+  content <a href="https://github.com/7ucg/whatsapp-docs/blob/main/LICENSE-CONTENT.md">CC BY 4.0</a>,
+  code <a href="https://github.com/7ucg/whatsapp-docs/blob/main/LICENSE">MIT</a>
 theme:
   name: material
   language: en

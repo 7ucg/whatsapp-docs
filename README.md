@@ -83,3 +83,12 @@ English is the original. Full translations: Deutsch, Español, Português (BR), 
 - All analysis is static — no traffic interception
 - Obfuscated class names (e.g. `C39833Hhl`) reflect JADX output
 - Server-side ML logic is inferred from client-collected metrics
+
+## License
+
+Copyright (c) 2026 Baron ([github.com/7ucg](https://github.com/7ucg)).
+
+- **Content** (every report, this README, the changelog, translations) — [CC BY 4.0](./LICENSE-CONTENT.md): share and adapt freely, but credit Baron and link back to this repository.
+- **Code** (`build.py`, `build.sh`, `site-extra/`) — [MIT](./LICENSE): keep the copyright notice.
+
+Copying or adapting anything from this repository, in part or in full, requires attribution to Baron ([github.com/7ucg](https://github.com/7ucg)) and a link back to [this repository](https://github.com/7ucg/whatsapp-docs).
