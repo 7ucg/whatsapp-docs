@@ -1,4 +1,4 @@
-<!-- src-sha1: 20250c1263de832f47645a977c376c68b42a0615 -->
+<!-- src-sha1: fc8a72cc6a0b2175778aea2e6a4ee1fbf38be47c -->
 ---
 hide:
   - navigation
@@ -7,23 +7,23 @@ hide:
 
 # WhatsApp Docs
 
-توثيق مُستخرَج بالهندسة العكسية لآليات **WhatsApp Android** الداخلية. تحليل ساكن لملف APK، دون اعتراض حركة الشبكة.
+توثيق بالهندسة العكسية لداخليات **WhatsApp Android**. تحليل ساكن للـ APK فقط، بلا اعتراض لحركة الشبكة.
 
 <div class="grid cards" markdown>
 
--   :material-shield-lock: **[Ban System](WA_BAN_SYSTEM_DEEP_EN.md)**
+-   :material-shield-lock: **[نظام الحظر](WA_BAN_SYSTEM_DEEP_EN.md)**
 
     ---
 
-    دورة حياة WFAC، وBizIntegrityQuery، ووسم الحسابات المشبوهة، وإشارات السبام، والوقاية.
+    دورة حياة WFAC، استعلام BizIntegrityQuery، وضع علامة الاشتباه، إشارات السبام، الوقاية.
 
     `APK 2.26.41.6`
 
--   :material-key-chain: **[TCToken & CSToken](WA_TCTOKEN_CSTOKEN.md)**
+-   :material-key-chain: **[TCToken و CSToken](WA_TCTOKEN_CSTOKEN.md)**
 
     ---
 
-    رموز الإثبات لمكافحة السبام، ومزامنة NctSalt، وstanzas، وحقول proto، وBaileys.
+    رموز إثبات مكافحة السبام، مزامنة NctSalt، الـ stanzas، حقول الـ proto، Baileys.
 
     `APK 2.26.41.6`
 
@@ -31,39 +31,39 @@ hide:
 
     ---
 
-    معرّفات JID للبوتات، وحقول proto، وبروتوكول الطلب/الاستجابة، وسبب فشل Baileys.
+    معرّفات JID للبوتات، حقول الـ proto، بروتوكول الطلب/الاستجابة، لماذا تفشل Baileys.
 
     `APK 2.26.41.6`
 
--   :material-shield-alert: **[Reporting](WA_REPORTING.md)**
+-   :material-shield-alert: **[الإبلاغ](WA_REPORTING.md)**
 
     ---
 
-    أنواع البلاغات، وstanza ‏SMAX spam_list، و97 قيمة لـ spam_flow، ورموز الإبلاغ، ومسار الحظر.
+    أنواع التقارير، stanza الـ SMAX spam_list، 97 قيمة لـ spam_flow، رموز الإبلاغ، تدفق الحظر.
 
     `APK 2.26.41.6`
 
--   :material-fingerprint: **[Client Integrity](WA_CLIENT_INTEGRITY.md)**
+-   :material-fingerprint: **[سلامة العميل](WA_CLIENT_INTEGRITY.md)**
 
     ---
 
-    إثبات Keystore، وPlay Integrity، وWASafe، وأعلام القياس عن بُعد، وما يُرسَل.
+    إثبات Keystore، Play Integrity، WASafe، أعلام القياس عن بُعد، ما الذي يُرسَل.
 
     `APK 2.26.41.6`
 
--   :material-link-variant: **[Linked-Device Pairing](WA_LINKED_DEVICE_PAIRING.md)**
+-   :material-link-variant: **[ربط الأجهزة](WA_LINKED_DEVICE_PAIRING.md)**
 
     ---
 
-    مساران للإقران: رمز QR ورمز الإقران، وهوية ADV الموقَّعة، وقائمة الأجهزة، وفكّ الربط.
+    تدفقات رمز الـ QR وكود الإقران، الهوية الموقّعة ADV، قائمة الأجهزة، فك الربط.
 
     `APK 2.26.41.6`
 
--   :material-at: **[Username](WA_USERNAME.md)**
+-   :material-at: **[اسم المستخدم](WA_USERNAME.md)**
 
     ---
 
-    عمليات اسم المستخدم، ومفتاح اسم المستخدم، وعلاقته بـ LID، وقيم doc_ids الخاصة بـ w:mex.
+    عمليات اسم المستخدم، مفتاح اسم المستخدم، علاقة LID، معرّفات w:mex doc_id.
 
     `APK 2.26.41.6`
 
@@ -71,15 +71,15 @@ hide:
 
     ---
 
-    تسجيل الدخول بكلمة المرور (غلاف #PWD_WA)، رمز PIN، بريد الاسترداد، مفاتيح المرور، الأجهزة الموثوقة، OPAQUE الأصلي.
+    تسجيل الدخول بكلمة المرور (مغلّف #PWD_WA)، رمز PIN، البريد الإلكتروني للاستعادة، مفاتيح المرور، الأجهزة الموثوقة، OPAQUE الأصلي.
 
     `APK 2.26.41.6`
 
--   :material-sync: **[مزامنة الحالة](WA_APPSTATE_SYNC.md)**
+-   :material-sync: **[مزامنة حالة التطبيق](WA_APPSTATE_SYNC.md)**
 
     ---
 
-    مجموعات syncd، الرقع واللقطات، MAC وLTHash، مشاركة المفاتيح، 96 إجراء مزامنة.
+    مجموعات syncd، التصحيحات واللقطات، رموز MAC وLTHash، تقاسم المفاتيح، 96 إجراء مزامنة.
 
     `APK 2.26.41.6`
 
@@ -87,15 +87,15 @@ hide:
 
     ---
 
-    chatd عبر TCP، مصافحة Noise XX، ClientPayload، ترميز binary node، تأخير إعادة الاتصال، Tigon.
+    chatd عبر TCP، مصافحة Noise XX، ClientPayload، ترميز العُقد الثنائية، التراجع عند إعادة الاتصال، Tigon.
 
     `APK 2.26.41.6`
 
--   :material-phone-in-talk: **[إشارات المكالمات](WA_CALL_SIGNALING.md)**
+-   :material-phone-in-talk: **[تنسيق المكالمات](WA_CALL_SIGNALING.md)**
 
     ---
 
-    Stanzas المكالمات، offer ومفتاح المكالمة، rekey، relay ومسار الوسائط، المكالمات الجماعية، الروابط، سجل المكالمات.
+    stanzas المكالمات، العرض ومفتاح المكالمة، إعادة المفتاح، مسار الترحيل والوسائط، المكالمات الجماعية، الروابط، سجل المكالمات.
 
     `APK 2.26.41.6`
 
@@ -103,7 +103,7 @@ hide:
 
     ---
 
-    media_conn، روابط الرفع والتنزيل، مفاتيح الوسائط HKDF، AES-CBC + HMAC، الاستئناف وإعادة المحاولة، رموز النتائج، التحصين الأصلي.
+    media_conn، روابط الرفع والتنزيل، مفاتيح الوسائط HKDF، AES-CBC + HMAC، الاستكمال والمحاولة المتكررة، رموز النتائج، التصليب الأصلي.
 
     `APK 2.26.41.6`
 
@@ -111,15 +111,15 @@ hide:
 
     ---
 
-    Stanza الخاص بـ USync، 4 أوضاع، 10 سياقات، 30 نوع مزامنة، مزامنة جهات الاتصال والأجهزة، ربط LID.
+    stanza USync، 4 أوضاع، 10 سياقات، 30 نوع مزامنة، مزامنة جهات الاتصال والأجهزة، ربط LID.
 
     `APK 2.26.41.6`
 
--   :material-account-group: **[سجل المجموعات](WA_GROUP_HISTORY.md)**
+-   :material-account-group: **[سجل المجموعة](WA_GROUP_HISTORY.md)**
 
     ---
 
-    حزمة السجل للأعضاء الجدد، مزامنة السجل للأجهزة المرافقة، أوضاع العنونة، الحدود.
+    حزمة السجل للأعضاء الجدد، مزامنة السجل لأجهزة الرفيق، أنماط العنونة، الحدود.
 
     `APK 2.26.41.6`
 
@@ -127,7 +127,7 @@ hide:
 
     ---
 
-    IQs قوائم w:b، التوزيع، الحصة الشهرية، حظر تحذيرات السبام، status@broadcast.
+    استعلامات w:b list IQ، التوزيع المتفرّع، الحصة الشهرية، حظر تحذير السبام، status@broadcast.
 
     `APK 2.26.41.6`
 
@@ -135,15 +135,15 @@ hide:
 
     ---
 
-    نموذج أحداث WAM، 4 قنوات، رفع w:stats، إحصاءات خاصة، أحداث يومية، تنسيق المخزن المؤقت.
+    نموذج أحداث WAM، 4 قنوات، رفع w:stats، الإحصاءات الخاصة، الأحداث اليومية، صيغة المخزن المؤقت.
 
     `APK 2.26.41.6`
 
--   :material-flag: **[AB Props](WA_AB_PROPS.md)**
+-   :material-flag: **[أعلام AB](WA_AB_PROPS.md)**
 
     ---
 
-    جداول الأعلام (21,424 معرّفًا)، MobileConfig، مزامنة props، التخزين، overrides، فهرس الأعلام.
+    جداول الأعلام (21,424 معرّفًا)، MobileConfig، مزامنة الخصائص، التخزين، التجاوزات، كتالوج الأعلام.
 
     `APK 2.26.41.6`
 
@@ -151,7 +151,7 @@ hide:
 
     ---
 
-    msgstore.db وwa.db، الجداول الرئيسية، prefs، الذاكرة المؤقتة، النسخ الاحتياطية، مسارات المسح عند تسجيل الخروج.
+    msgstore.db وwa.db، الجداول الرئيسية، التفضيلات، ذاكرات التخزين المؤقت، النسخ الاحتياطية، مسارات المحو عند تسجيل الخروج.
 
     `APK 2.26.41.6`
 
@@ -159,47 +159,47 @@ hide:
 
     ---
 
-    messageSecret، مفاتيح HKDF لكل حالة استخدام، التفاعلات والاستطلاعات والأحداث المشفّرة، امتدادات stanza.
+    messageSecret، مفاتيح حالات الاستخدام عبر HKDF، التفاعلات المشفَّرة، الاستفتاءات والأحداث، امتدادات الـ stanza.
 
     `APK 2.26.41.6`
 
--   :material-swap-horizontal: **[التشغيل البيني](WA_INTEROP.md)**
+-   :material-swap-horizontal: **[التشغيل المتبادل](WA_INTEROP.md)**
 
     ---
 
-    التشغيل البيني للدردشات مع جهات خارجية (معطّل): IQs w:interop، InteropMessage، نطاقات JID، الموافقة.
+    التشغيل المتبادل للمحادثات مع أطراف ثالثة (معطّل حاليًا): استعلامات w:interop IQ، InteropMessage، نطاقات JID، الموافقة.
 
     `APK 2.26.41.6`
 
--   :material-shield-off: **[تجاوز الحجب](WA_CENSORSHIP_CIRCUMVENTION.md)**
+-   :material-shield-off: **[تجاوز الرقابة](WA_CENSORSHIP_CIRCUMVENTION.md)**
 
     ---
 
-    وكيل WhatsApp، نفق SOCKS الخاص بـ Psiphon، دفع فك الحجب، ترحيل التسجيل، ما هو غير موجود.
+    وكيل WhatsApp Proxy، نفق Psiphon SOCKS، إشعار إلغاء الحظر، ترحيل التسجيل، ما هو غائب.
 
     `APK 2.26.41.6`
 
--   :material-view-dashboard: **[واجهة يقودها الخادم](WA_SERVER_DRIVEN_UI.md)**
+-   :material-view-dashboard: **[واجهة المستخدم المُدارة من الخادم](WA_SERVER_DRIVEN_UI.md)**
 
     ---
 
-    Phoenix وBloks وnative flows وWhatsApp Flows، تنسيقات payload، الإجراءات، الأمان.
+    Phoenix، Bloks، التدفقات الأصلية وWhatsApp Flows، صيغ الحمولة، الإجراءات، الأمان.
 
     `APK 2.26.41.6`
 
--   :material-account-off: **[السطح بدون حساب](WA_ACCOUNT_LESS_SURFACE.md)**
+-   :material-account-off: **[السطح بلا حساب](WA_ACCOUNT_LESS_SURFACE.md)**
 
     ---
 
-    شاشات ما قبل التسجيل، الروابط العميقة، المضيفات، المعرّفات، 97 مكوّنًا مصدّرًا.
+    شاشات ما قبل التسجيل، الروابط العميقة، المضيفات، المعرّفات، 97 مكوّنًا مُصدَّرًا.
 
     `APK 2.26.41.6`
 
--   :material-credit-card-outline: **[المدفوعات](WA_PAYMENTS.md)**
+-   :material-credit-card-outline: **[الدفعات](WA_PAYMENTS.md)**
 
     ---
 
-    أنواع رسائل الدفع، طبقة بيانات اعتماد UPI/NPCI CL (الهند)، معرّفات GraphQL، الرفض والأخطاء.
+    أنواع رسائل الدفع، طبقة بيانات اعتماد UPI/NPCI CL الهندية، معرّفات GraphQL doc_id، معالجة الرفض/الخطأ.
 
     `APK 2.26.41.6`
 
@@ -207,39 +207,39 @@ hide:
 
     ---
 
-    الإشراف الأبوي (sponsor/dependent)، ويختلف عن تفويض الأعمال عبر BSP/Cloud-API.
+    الإشراف الأبوي (الراعي/المعال)، يختلف عن تفويض الأعمال BSP/Cloud-API.
 
     `APK 2.26.41.6`
 
--   :material-eye-off-outline: **[المشاهدة لمرة واحدة](WA_VIEW_ONCE.md)**
+-   :material-eye-off-outline: **[عرض لمرة واحدة](WA_VIEW_ONCE.md)**
 
     ---
 
-    وسم Proto، تطبيق FLAG_SECURE، مهمة الحذف المحلية، حالة الخطأ unavailable.
+    وضع علامة في الـ proto، تطبيق FLAG_SECURE، مهمة الحذف المحلي، حالة خطأ عدم التوفر.
 
     `APK 2.26.41.6`
 
--   :material-shield-bug-outline: **[كشف تعديلات العميل](WA_CLIENT_MOD_DETECTION.md)**
+-   :material-shield-bug-outline: **[اكتشاف تعديل العميل](WA_CLIENT_MOD_DETECTION.md)**
 
     ---
 
-    سطح كشف التعديلات/العبث، فحص ACRA العام، سطح هجوم WaEnhancer.
+    سطح اكتشاف التعديل/العبث، مسبار ACRA العام للتعديلات، سطح هجوم WaEnhancer.
 
     `APK 2.26.41.6`
 
--   :material-bullhorn-variant-outline: **[القنوات والنشرات](WA_CHANNELS_NEWSLETTERS.md)**
+-   :material-bullhorn-variant-outline: **[القنوات والنشرات الإخبارية](WA_CHANNELS_NEWSLETTERS.md)**
 
     ---
 
-    JID القناة/تدفق المتابعة، دعوات المشرفين، أنواع رسائل newsletter، بروتوكول IQ الخاص بـ xmlns=newsletter.
+    تدفق JID/متابعة القناة، دعوات المسؤولين، أنواع رسائل النشرة الإخبارية، بروتوكول IQ لـ xmlns=newsletter.
 
     `APK 2.26.41.6`
 
--   :material-poll: **[استطلاعات الرأي](WA_POLLS.md)**
+-   :material-poll: **[الاستفتاءات](WA_POLLS.md)**
 
     ---
 
-    تاريخ إصدارات رسائل الاستطلاع (v2-v6)، نموذج خصوصية التصويت، لقطات النتائج، تجزئة الخيارات.
+    تاريخ إصدارات رسائل الاستفتاء (v2-v6)، نموذج خصوصية التصويت، لقطات النتائج، تجزيء الخيارات.
 
     `APK 2.26.41.6`
 
@@ -247,15 +247,15 @@ hide:
 
     ---
 
-    أنواع رسائل sticker/lottie/pack، عقد intent ومزوّد المحتوى لحزم الطرف الثالث.
+    أنواع رسائل الملصق/lottie/الحزمة، نية حزمة الطرف الثالث وعقد مزوّد المحتوى.
 
     `APK 2.26.41.6`
 
--   :material-calendar-star: **[الفعاليات](WA_EVENTS.md)**
+-   :material-calendar-star: **[الأحداث](WA_EVENTS.md)**
 
     ---
 
-    فعاليات على طراز التقويم، ردود RSVP مشفّرة، دورة الحياة، نموذج الظهور.
+    أحداث على نمط التقويم، ردود RSVP المشفَّرة، دورة الحياة، نموذج الظهور.
 
     `APK 2.26.41.6`
 
@@ -263,7 +263,7 @@ hide:
 
     ---
 
-    روابط مكالمات الضيوف، مصافحة link_query/link_join، غرفة الانتظار، تخصيص JID للضيف، تسليم الـ relay/المفتاح.
+    روابط مكالمات الضيوف، مصافحة link_query/link_join، غرفة الانتظار، تخصيص JID للضيف، تسليم الترحيل/المفتاح.
 
     `APK 2.26.41.6`
 
@@ -271,7 +271,7 @@ hide:
 
     ---
 
-    بنية المجموعة في مقابل المجتمع، `w:g2`/`w:gp2`، كتالوج كامل لعمليات MEX الخاصة بالمجموعات والمجتمعات، الدعوات، إعدادات المشرف، الموافقة على الانضمام إلى المجتمع.
+    بنية المجموعة مقابل المجتمع، `w:g2`/`w:gp2`، كتالوج كامل لعمليات MEX للمجموعات والمجتمعات، الدعوات، إعدادات المسؤول، موافقة الانضمام للمجتمع.
 
     `APK 2.26.41.6 / 2.26.45.10`
 
@@ -279,15 +279,15 @@ hide:
 
     ---
 
-    نموذج كيان حساب المؤسسة، مسار الانضمام عبر رابط الدعوة + رمز OTP بالبريد الإلكتروني، عمليات `GraphQlOrgApi`/`OrgEmailCodeClient`، والفرق عن الحساب المُدار وتفويض Business API.
+    نموذج كيان حساب المؤسسة، تدفق الانضمام برابط دعوة + رمز OTP بالبريد الإلكتروني، عمليات `GraphQlOrgApi`/`OrgEmailCodeClient`، التمييز عن الحساب المُدار وتفويض Business API.
 
     `APK 2.26.45.10`
 
--   :material-robot-outline: **[وكيل الذكاء الاصطناعي Hatch/Muse](WA_HATCH_MUSE.md)**
+-   :material-robot-outline: **[وكيل Hatch/Muse AI](WA_HATCH_MUSE.md)**
 
     ---
 
-    نقل جهاز افتراضي عبر بوّابة Noise موثَّقة، إثبات أصلي للناقل + SEV-SNP، بث noVNC لمتصفح الوكيل، مساحة العمل، هوية OPAQUE لـ Vesta/استرداد رمز PIN، المستوى المدفوع، حكم إمكانية الوصول.
+    نقل VM لبوّابة Noise المُصادَق عليها، الحامل الأصلي + مصادقة SEV-SNP، بث noVNC لمتصفح الوكيل، مساحة العمل، هوية Vesta OPAQUE/استعادة PIN، الفئة المدفوعة، حكم إمكانية الوصول.
 
     `APK 2.26.41.6 / 2.26.45.10`
 
@@ -295,7 +295,7 @@ hide:
 
     ---
 
-    فرق بنيوي بين APK الأعمال واتساب العادي — جذور حزم مخصّصة، حزمة React Native، فرق المكتبات الأصلية، عدم تماثل doc_id لـ GraphQL/MEX.
+    الفرق البنيوي بين APK الأعمال وWhatsApp الاستهلاكي — جذور حزم خاصة به، مكدس React Native، فرق المكتبات الأصلية، عدم تماثل معرّفات GraphQL/MEX doc_id.
 
     `APK 2.26.45.7 / 2.26.45.10`
 
@@ -303,67 +303,91 @@ hide:
 
     ---
 
-    مسار مراجعة الوالد/الوصي لحساب قاصر، نموذج التنقل، بوابة التحقق من العمر، نتائج الموافقة/الرفض/تعذّر المراجعة.
+    تدفق مراجعة الراعي/الوصي لحساب القاصر، نموذج التنقل، بوابة التحقق من العمر، نتائج الموافقة/الرفض/تعذّر المراجعة.
 
     `APK 2.26.45.10`
 
--   :material-binary: **[ترميز العقدة الثنائية](WA_BINARY_NODE_ENCODING.md)**
+-   :material-binary: **[ترميز العُقد الثنائية](WA_BINARY_NODE_ENCODING.md)**
 
     ---
 
-    كوديك ستانزا XMPP الثنائي أسفل طبقة النقل: بايت أعلام الإطار، جدول بايتات الوسم، تخطيط العقدة، ضغط السلاسل النصية، ترميز JID، قاموس الرموز الإصدار 3.
+    مُرمِّز stanza Binary-XMPP تحت طبقة النقل: أعلام الإطار، جدول بايت الوسم، تخطيط العقدة، ضغط النصوص، ترميز JID، قاموس الرموز v3.
 
     `APK 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6)`
 
--   :material-xml: **[عقد XML](WA_XML_STANZAS.md)**
+-   :material-xml: **[Stanzas الـXML](WA_XML_STANZAS.md)**
 
     ---
 
-    مجموعة Web Smax RPC IQ، توزيع ستانزات الدفع من الخادم، كتالوج مساحات الأسماء `xmlns` في أندرويد، بروتوكول `<call>` للمكالمات الصوتية، SyncD، إقران الأجهزة المرافقة.
+    مجموعة استعلامات Smax RPC IQ للويب، توزيع stanza المدفوع من الخادم، كتالوج مساحات أسماء `xmlns` لأندرويد، بروتوكول `<call>` للمكالمات الصوتية، SyncD، إقران الرفيق.
 
     `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
 
--   :material-message-text-outline: **[Message Stanza Extensions](WA_MESSAGE_STANZA_EXTENSIONS.md)**
+-   :material-message-text-outline: **[امتدادات stanza الرسائل](WA_MESSAGE_STANZA_EXTENSIONS.md)**
 
     ---
 
-    كتالوج سمات وعُقَد فرعية لستانزا الرسالة، عُقَد `biz`/`meta`/`bot`/`hsm`/`reporting`، فهرس 34 معالج توزيع، جدول سوء استخدام Baileys.
+    كتالوج سمات وعُقد فرعية لـ stanza الرسائل، عُقد `biz`/`meta`/`bot`/`hsm`/`reporting`، حصر توزيع يضم 34 معالجًا، جدول سوء استخدام المستدعي في Baileys.
 
     `APK 2.26.35.8 (re-verified through 2.26.47.6)`
+
+-   :material-graphql: **[مرجع معرّفات استعلام GraphQL/Mex](WA_GRAPHQL_MEX_IDS.md)**
+
+    ---
+
+    كل `doc_id` معروف عبر أنظمة معرّفات الاستعلام الست الأصلية (`mex`، `www`، `facebook-schema`، `wamo`، `whatsapp-schema`، `whatsapp-client-persist`)، بالإضافة إلى تباين المعرّفات بين أندرويد والويب.
+
+    `APK 2.26.49.6`
+
+-   :material-cube-outline: **[مرجع المكتبات الأصلية](WA_NATIVE_LIBS.md)**
+
+    ---
+
+    جميع مكتبات `.so` الأصلية الـ79: الحجم، التصديرات، المصدر، تغطية فك التصريف، الغرض found/inferred — كل واحدة مع ملف `.zip` قابل للتنزيل للمصدر المُعاد بناؤه.
+
+    `APK 2.26.49.6`
+
+-   :material-wrench-cog-outline: **[منهجية وأدوات الهندسة العكسية](WA_RE_METHODOLOGY.md)**
+
+    ---
+
+    خط أنابيب التحليل الساكن وراء كل تقرير: استخراج مكتبات Superpack الأصلية دون جهاز، استرجاع الأسماء المُعتَّمة، إعادة بناء مخطط بروتوبف، فك التصريف الأصلي بالجملة.
+
+    `APK 2.26.49.6`
 
 </div>
 
 !!! info "قريبًا"
-    ستتوفر تقارير إضافية قريبًا: مواضيع جديدة وتحديثات لكل إصدار جديد من APK.
+    مزيد من التقارير قريبًا: مواضيع جديدة وتحديثات مع كل إصدار APK جديد.
 
-## المساهمة
+## ساهِم
 
-هل اكتشفت خطأً، أو تريد ميزة، أو موضوعًا لا يغطيه أي تقرير بعد؟ افتح issue — فهي أسرع طريقة.
+هل وجدت خطأً، تريد ميزة، أو موضوعًا لا يغطيه أي تقرير حتى الآن؟ افتح issue — إنها أسرع طريقة للمساهمة.
 
-[:material-bug: الإبلاغ عن خطأ](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: اقتراح ميزة](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: طلب موضوع](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
+[:material-bug: الإبلاغ عن خطأ](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: اقترح ميزة](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: اطلب موضوعًا](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
 
-## Links
+## روابط
 
-[:fontawesome-brands-github: GitHub](https://github.com/7ucg){ .md-button } [:material-source-repository: Repository](https://github.com/7ucg/whatsapp-docs){ .md-button } [:material-package-variant-closed: velowa](https://github.com/7ucg/velowa){ .md-button } [:fontawesome-brands-discord: Discord](https://discord.gg/R77JyK2Fu6){ .md-button } [:fontawesome-brands-telegram: Telegram](https://t.me/wegschleifen){ .md-button } [:material-history: Changelog](CHANGELOG.md){ .md-button }
+[:fontawesome-brands-github: GitHub](https://github.com/7ucg){ .md-button } [:material-source-repository: المستودع](https://github.com/7ucg/whatsapp-docs){ .md-button } [:material-package-variant-closed: velowa](https://github.com/7ucg/velowa){ .md-button } [:fontawesome-brands-discord: Discord](https://discord.gg/R77JyK2Fu6){ .md-button } [:fontawesome-brands-telegram: Telegram](https://t.me/wegschleifen){ .md-button } [:material-history: سجل التغييرات](CHANGELOG.md){ .md-button }
 
 ## كيفية قراءة التقارير
 
 !!! success "found"
-    قُرئ مباشرةً في شيفرة APK المفكوكة.
+    مقروء مباشرة في كود APK المُفكَّك.
 
 !!! warning "inferred"
-    مستنتَج من سياق الشيفرة أو التسمية. لم يُؤكَّد أثناء التشغيل.
+    مُستنتج من سياق الكود أو التسمية. غير مؤكَّد وقت التشغيل.
 
 !!! failure "(2.26.26.4, not re-verified)"
-    منقول من APK أقدم. يُعامَل على أنه قد يكون قديمًا.
+    منقول من إصدار APK أقدم. يُعامَل كمعلومة قد تكون قديمة.
 
-ينتهي كل تقرير بجدول **Changes vs 2.26.26.4**. تتغير أسماء الأصناف المشوَّشة (مثل `C51530MtC`) مع كل إصدار بناء.
+ينتهي كل تقرير بجدول **التغييرات مقابل 2.26.26.4**. أسماء الفئات المُعتَّمة (مثل `C51530MtC`) تتغير مع كل إصدار.
 
 ## النطاق
 
-- نظام الحظر: دورة حياة WFAC، وGraphQL BizIntegrityQuery، ومستويات الثقة
-- وسم الحسابات المشبوهة: متى ولماذا، والإشارات، والوقاية
-- نظام البلاغات: stanzas من نوع SMAX، وspam_list، وأنواع البلاغات
-- تفاصيل XMPP: بنى stanza، وقاموس الرموز الثنائي
-- إشارات جهة العميل: dhash، وسرعة الرسائل، وحدود البث، وWaFA
-- الإبلاغ، وسلامة العميل، وإقران الأجهزة المرتبطة، وأسماء المستخدمين
+- نظام الحظر: دورة حياة WFAC، استعلام GraphQL BizIntegrityQuery، درجات الثقة
+- وضع علامة الاشتباه: متى، لماذا، الإشارات، الوقاية
+- نظام الإبلاغ: stanzas الـSMAX، spam_list، أنواع التقارير
+- تفاصيل XMPP: بنى الـstanza، قاموس الرموز الثنائي
+- إشارات من جهة العميل: dhash، سرعة الرسائل، حدود البث، WaFA
+- الإبلاغ، سلامة العميل، ربط الأجهزة، أسماء المستخدمين

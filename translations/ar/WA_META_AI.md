@@ -1,55 +1,55 @@
-<!-- src-sha1: 92bebfe6214e20e4e50526fbb6583d35cc44e808 -->
+<!-- src-sha1: 7021501262c51a745e30297a03ac102cb47dd821 -->
 # WhatsApp Meta AI — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-17
-**النطاق:** داخليات Meta AI — JIDs، التوجيه، حقول proto، طلبات بيانات Hatch الوصفية، عرض الاستجابة، لماذا يفشل Baileys، الحل
+**النطاق:** تفاصيل Meta AI الداخلية — JIDs، التوجيه (routing)، حقول proto، طلبات Hatch metadata، عرض الاستجابة، سبب فشل Baileys، الحل
 
 ---
 
-## 1. ما هو Meta AI (تقنياً)
+## 1. ما هو Meta AI (من الناحية التقنية)
 
-Meta AI جهة اتصال بوت تُعنوَن بـJIDs بوت خاصة (الخادم `bot`)، بحقول proto خاصة بالبوت على أنواع الرسائل العادية وقناة طلب JSON منفصلة ("بيانات Hatch الوصفية") تُحمَل في `ProtocolMessage`. كل العبارات تحليل ساكن للـAPK المفكَّك. المستوى: **found** = مقروء في الكود، **inferred** = مُستنتَج من الكود، **unknown** = غير محسوم.
+Meta AI هو جهة اتصال بوت (bot) تتم مخاطبتها عبر JIDs خاصة بالبوتات (الخادم `bot`)، مع حقول proto خاصة بالبوتات على أنواع الرسائل العادية، وقناة طلبات JSON منفصلة ("Hatch metadata") تُحمَل داخل `ProtocolMessage`. جميع التصريحات هي تحليل ثابت (static analysis) لملف APK المُفكَّك (decompiled). المستوى: **found** = مقروء في الكود، **inferred** = مُستنتَج من الكود، **unknown** = غير محدد.
 
-الأسماء في هذا التقرير التي كانت مُشوَّشة في 2.26.26.4 (`C1A2`، `B2Y`، `B2C`، `Azz`، `C26654Bv8`) أُعيد حلّها من مراسي ثابتة؛ لا توجد بهذه الأسماء في 2.26.41.6.
+الأسماء في هذا التقرير التي كانت مُعتَّمة (obfuscated) في 2.26.26.4 (`C1A2`, `B2Y`, `B2C`, `Azz`, `C26654Bv8`) أُعيد تحديدها من مراسٍ ثابتة (stable anchors)؛ وهي غير موجودة بهذه الأسماء في 2.26.41.6.
 
 | الكيان | الاسم في 2.26.41.6 | الدور |
 |--------|----------------|------|
-| BotJid | `C24770wv` | صنف JID، الخادم `"bot"`، النوع 26، سلسلة عددية من 1-20 حرفاً، بلا صفر بادئ |
-| ثوابت JID البوت | `AbstractC34361Xw` | ثوابت ومجموعات Hatch / Fallback / LID |
-| تخطيط JID | `AbstractC24760wu` | تخطيط بوت ↔ LID، تحويل الهدف الخارج |
-| الضبط | `C39311it` | ضبط علم الميزة لكل JID (`A0E(Jid)`) |
-| مدير طلب Hatch | `HF1` (`HatchMetadataRequestManager`) | طلبات JSON، خريطة معلَّقة |
-| باني بروتو Hatch | `Hf6` | يبني `ProtocolMessage.aiMetadataOperation` |
-| Message | `C30628DTw` | بروتو `Message` |
-| WebMessageInfo | `C30626DTu` | بروتو `WebMessageInfo` |
-| ProtocolMessage | `BD3` | بروتو `ProtocolMessage` |
+| BotJid | `C24770wv` | فئة JID، الخادم `"bot"`، النوع 26، سلسلة رقمية من 1 إلى 20 حرفًا، بلا صفر بادئ |
+| Bot JID constants | `AbstractC34361Xw` | ثوابت ومجموعات Hatch / Fallback / LID |
+| JID mapping | `AbstractC24760wu` | تعيين bot ↔ LID، تحويل الهدف الصادر |
+| Gating | `C39311it` | تفعيل الميزة (feature-flag gating) لكل JID (`A0E(Jid)`) |
+| Hatch request manager | `HF1` (`HatchMetadataRequestManager`) | طلبات JSON، خريطة الطلبات المعلقة |
+| Hatch proto builder | `Hf6` | يبني `ProtocolMessage.aiMetadataOperation` |
+| Message | `C30628DTw` | proto `Message` |
+| WebMessageInfo | `C30626DTu` | proto `WebMessageInfo` |
+| ProtocolMessage | `BD3` | proto `ProtocolMessage` |
 | MessageContextInfo | `C30624DTs` | يحمل `botMetadata` |
-| BotMetadata | `C30615DTj` | بيانات بوت وصفية لكل رسالة |
-| سجل ملف تعريف البوت | `C199348dm` | الاسم، الوصف، سلسلة معرّف الشخصية، الصورة المصغَّرة |
+| BotMetadata | `C30615DTj` | بيانات تعريف البوت لكل رسالة |
+| Bot profile record | `C199348dm` | الاسم، الوصف، سلسلة معرف الشخصية (persona ID)، الصورة المصغرة |
 
 ---
 
-## 2. JIDs الخاصة بـMeta AI
+## 2. معرّفات Meta AI (JIDs)
 
-### 2.1 JIDs مُعثور عليها في الكود
+### 2.1 JIDs الموجودة في الكود
 
-| الثابت | الصنف | الدور | المستوى |
+| الثابت | الفئة | الدور | المستوى |
 |----------|-------|------|------|
-| `1807055946647697` | `C24770wv` (`bot`) عبر `AbstractC34361Xw.A00` | **Hatch**، الأساسي. يُبنى الملف الشخصي الافتراضي في `C223219iv` من حمولة العلم **26190** | found |
-| `1807055946647698` | `C24770wv` (`bot`) عبر `AbstractC34361Xw.A01` | Fallback. مضبوط بالعلم 27083 | found |
-| `165332417282214` | `C14080dr` (الخادم `"lid"`) عبر `AbstractC34361Xw.A02` | نظير LID لـ`…698` | found |
-| `1807055946647696` | لا شيء | Manus (قديم في 2.26.26.4): **غير موجود** في 2.26.41.6 | found (غائب) |
-| `1807055946647699` | `AbstractC33210EdN.A00` (`C24770wv`)، إضافة إلى `A01` = `DeviceJid` الجهاز 0 | JID خادم بوت يُستخدَم كهدف جلسة/جهاز لـ"غلاف بوت" (معالِج طلب مزامنة CoEx v2 `C53148Nnt` يشفِّر حمولة المزامنة إلى جهازه الأساسي، سجل `coexv2 attached bot envelope`)، يُضاف إلى مجموعات أجهزة المستقبل (`C12M`)، ويُعامَل كمُرسِل بوت في معالجة إيصالات إعادة المحاولة (`C33020EaI`). ليس شخصية دردشة | found (الاستخدام)؛ الغرض بما يتجاوز ذلك مستنتج |
-| `2942131436135992` | `AbstractC24760wu.A00` (`C24770wv`) | JID سجل الملف الشخصي الافتراضي المُضمَّن "Meta AI" (`C9i5.A00`: الاسم `Meta AI`، نص المقدمة الافتراضي). عضو في فحص JID البوت `AbstractC24760wu.A07` إلى جوار الصف التالي | found |
-| `867051314767696555` | `AbstractC24760wu.A01` (مجموعة singleton، `C24770wv`) | العضو الثاني في فحص `A07` لـJID البوت (`A07(jid)` = `C24770wv` يساوي `…135992` أو في هذه المجموعة)؛ يُغذِّي `A07` دالة `AbstractC199328dk.A00` (مُسنَد من فئة JID). الغرض الإضافي غير محسوم | found (الاستخدام)، الغرض غير معروف |
-| `17015557208` | `AbstractC24760wu.A04` | سلسلة مستخدم هاتف. `A04(jid)` صحيحة لـLID `165332417282214` أو لمستخدم هذا الهاتف؛ تُستخدَم مع `A03` (أي JID بوت `C24770wv`، أو PN في نطاقات 13135550000-13135559999 / 13165550000-13165550099) في `E76.A00` (الفئة 10 مقابل 1) وفي المُسنَد `C736539v.ARO` للأهلية. تُقرأ كهوية PN الخاصة بـMeta AI؛ ما يفعله هذان المُستهلِكان بها غير محسوم | found (الاستخدام)، الغرض غير معروف |
+| `1807055946647697` | `C24770wv` (`bot`) عبر `AbstractC34361Xw.A00` | **Hatch**، الأساسي. يُبنى الملف التعريفي الافتراضي في `C223219iv` من حمولة العلم (flag payload) **26190** | found |
+| `1807055946647698` | `C24770wv` (`bot`) عبر `AbstractC34361Xw.A01` | احتياطي (Fallback). مُتحكَّم به بواسطة العلم (flag) 27083 | found |
+| `165332417282214` | `C14080dr` (الخادم `"lid"`) عبر `AbstractC34361Xw.A02` | نظير LID لـ `…698` | found |
+| `1807055946647696` | لا يوجد | Manus (قديم (legacy) في 2.26.26.4): **غير موجود** في 2.26.41.6 | found (absent) |
+| `1807055946647699` | `AbstractC33210EdN.A00` (`C24770wv`)، وكذلك `A01` = `DeviceJid` الجهاز 0 | JID خادم-بوت يُستخدم كهدف جلسة/جهاز لـ"مغلّف بوت" (bot envelope) (معالج طلب مزامنة CoEx v2 `C53148Nnt` يُشفّر حمولة المزامنة إلى جهازه الأساسي، السجل `coexv2 attached bot envelope`)، يُضاف إلى مجموعات أجهزة المستقبل (`C12M`)، ويُعامَل كمرسل بوت في معالجة إيصالات إعادة المحاولة (`C33020EaI`). ليس شخصية محادثة (chat persona) | found (usage); purpose beyond that inferred |
+| `2942131436135992` | `AbstractC24760wu.A00` (`C24770wv`) | JID لسجل الملف التعريفي الافتراضي المدمج "Meta AI" (`C9i5.A00`: الاسم `Meta AI`، نص تمهيدي افتراضي). عضو في اختبار bot-JID `AbstractC24760wu.A07` مع الصف التالي | found |
+| `867051314767696555` | `AbstractC24760wu.A01` (مجموعة فردية (singleton set)، `C24770wv`) | العضو الثاني في اختبار `A07` لـ bot-JID (`A07(jid)` = `C24770wv` يساوي `…135992` أو ضمن هذه المجموعة)؛ يغذّي `A07` دالة `AbstractC199328dk.A00` (مُسند (predicate) من فئة JID). الغرض الإضافي غير محدد | found (usage), purpose unknown |
+| `17015557208` | `AbstractC24760wu.A04` | سلسلة مستخدم الهاتف. `A04(jid)` تكون صحيحة لـ LID `165332417282214` أو لمستخدم الهاتف هذا؛ تُستخدم مع `A03` (أي bot JID من `C24770wv`، أو PN في نطاقات 13135550000-13135559999 / 13165550000-13165550099) في `E76.A00` (الفئة 10 مقابل 1) وفي مُسند الأهلية `C736539v.ARO`. تُقرأ كهوية PN لـ Meta AI؛ ما تفعله هاتان الجهتان المستهلكتان (consumers) بها غير محدد | found (usage), purpose unknown |
 
 المجموعات في `AbstractC34361Xw`: `A05 = {…697, …698}`؛ `A03 = {…697, …698, 165332417282214}`؛ الخريطة `A04`: `…697 → […697]`، `…698 → […698, 165332417282214]`.
 
-نوع JID: أدرج تقرير 2.26.26.4 الأربعة كـ`@s.whatsapp.net`. في 2.26.41.6 JIDs البوت هي `C24770wv` بـ`getServer() = "bot"`؛ والمجموعة/LID هي `C14080dr` بالخادم `"lid"`. ليس `s.whatsapp.net` (found).
+نوع JID: أورد تقرير 2.26.26.4 جميع الأربعة كـ `@s.whatsapp.net`. في 2.26.41.6، معرّفات بوت JID هي `C24770wv` بـ `getServer() = "bot"`؛ ومعرّف المجموعة/LID هو `C14080dr` بالخادم `"lid"`. ليست `s.whatsapp.net` (found).
 
-جدول رقم الهاتف إلى FBID البوت: `AbstractC199338dl.A00` (`HashBiMap`، 1313555xxxx ← FBID، حوالي 200 إدخال، مثل `13135550002 → 867051314767696`). يستخدمه `C0DZ.A08(UserJid)` (`convertPNJidtoBotJidIfExists`) (found).
+جدول تحويل رقم الهاتف إلى bot-FBID: `AbstractC199338dl.A00` (`HashBiMap`، 1313555xxxx ← FBID، نحو 200 إدخال، مثل `13135550002 → 867051314767696`). يُستخدم بواسطة `C0DZ.A08(UserJid)` (`convertPNJidtoBotJidIfExists`) (found).
 
-### 2.2 تحويل التوجيه
+### 2.2 تحويل التوجيه (Routing conversion)
 
 ```java
 // AbstractC24760wu.A01  (getRemoteTargetJidForOutgoingMessage)
@@ -63,16 +63,16 @@ if (jid is bot "1807055946647698") return new C14080dr("165332417282214");  // b
 if (jid is bot)                      return C0DZ.A07(userJid);              // bot -> phone jid
 ```
 
-مُعثور عليه: JID البوت `…698` ↔ LID `165332417282214`؛ جهات اتصال البوت برقم هاتف تُخطَّط إلى JIDs بوت. تطرح الدالة "needs FBID migration" (found).
+found: bot JID `…698` ↔ LID `165332417282214`؛ جهات اتصال البوت برقم الهاتف تُطابَق مع bot JIDs. تُثبت الدالة أن "needs FBID migration" (found).
 
-### 2.3 بادئة `$1`: تغيَّرت
+### 2.3 اللاحقة `$1`: تغيّرت
 
-وضع تقرير 2.26.26.4 `$1` على JID التوجيه ("شكل السلك"، `C1A2.A00()/A01()`). غير مُعثور عليها في 2.26.41.6:
-- لا دالة توجيه تُلحِق `$1` بـJID. التحويل في 2.2 يُنتج JIDs بوت صِرفة.
-- تُلحَق `$1` بسلسلة معرّف الشخصية المُخزَّنة في سجل الملف الشخصي للبوت: `C24121Ab2` تُنفِّذ `personaIdString = botFbid + "$1"`؛ `C223219iv` تُثبِّت `"1807055946647697$1"` للملف الافتراضي الخاص بـHatch (found).
-- تلك السلسلة (`C199348dm.A0A`) هي ما يكتبه `C33473Ehf.A0G` في `BotMetadata.personaId` (found).
+وضع تقرير 2.26.26.4 اللاحقة `$1` على JID التوجيه ("wire format"، `C1A2.A00()/A01()`). غير موجود في 2.26.41.6:
+- لا توجد دالة توجيه تُلحق `$1` بـ JID. التحويل في 2.2 يُنتج bot JIDs عادية.
+- تُلحق `$1` بسلسلة معرف الشخصية (persona ID) المخزّنة في سجل الملف التعريفي للبوت: تنفّذ `C24121Ab2` العملية `personaIdString = botFbid + "$1"`؛ وتُثبّت `C223219iv` القيمة `"1807055946647697$1"` مباشرة في الكود (hardcodes) للملف التعريفي الافتراضي لـ Hatch (found).
+- هذه السلسلة (`C199348dm.A0A`) هي ما تكتبه `C33473Ehf.A0G` في `BotMetadata.personaId` (found).
 
-فـ`$1` تنتمي إلى معرّف الشخصية، لا إلى JID الوجهة.
+إذن `$1` تخص معرف الشخصية (persona ID)، لا JID الوجهة.
 
 ### 2.4 اكتشاف isMetaAI
 
@@ -91,56 +91,56 @@ boolean A0E(Jid jid) {
 }
 ```
 
-فرع Manus (العلم 25119) غائب. معنى `BRD()` والبحث عن القدرة (`C09L.A04`) غير محسوم (غير معروف).
+فرع Manus (العلم 25119) اختفى. معنى `BRD()` وبحث القدرة (capability lookup) (`C09L.A04`) غير محدد (unknown).
 
 ---
 
-## 3. أعلام الميزات
+## 3. أعلام الميزات (Feature Flags)
 
-| معرّف العلم | الاستخدام في 2.26.41.6 | المستوى |
+| رقم العلم | الاستخدام في 2.26.41.6 | المستوى |
 |---------|------------------|------|
-| **25119** | يظهر فقط في جداول الأعلام (`C06510El`، الافتراضي `false` في `C08J`). لا قارئ مُعثور عليه. الاسم القديم `ai_bot_integration_enabled` غير مُعثور عليه كسلسلة | found |
-| **26189** | بوّابة Hatch في `C39311it.A02()`. الافتراضي `false` (`C08J`) | found |
-| **27083** | بوّابة Fallback / LID في `C39311it.A0E()`. الافتراضي `false` | found |
-| **26190** | إعداد JSON (`name`، `description`، `profile_thumb`) للملف الافتراضي الخاص بـHatch، يُقرأ في `C223219iv` | found |
-| **37227** | `C39311it.A03()`؛ `A05() = A02() && A03()`. عندما صحيح، تُعلَن القدرة `HATCH_CONNECTOR_ACTION_CARD_ENABLED` (76) لـHatch (انظر 5)؛ `A05` تضبط أيضاً قياس/واجهة الموصِّل عن بُعد (`C28147CLx`، `C1427261o`، `C36186FnU`) | found |
-| **37852** | `C39311it.A0A() = A02() && flag`. تُعلِن `HATCH_SECURE_CREDENTIAL_CARD_ENABLED` (77)؛ تضبط أيضاً توافر الموصِّل (`AbstractC26695Bhv`) | found |
-| **37054** | `C39311it.A0B() = A02() && flag`. تُعلِن `HATCH_ARTIFACT_CARD_ENABLED` (79)؛ تقرؤها أيضاً `HatchSpacesSync` و`C7WL` | found |
+| **25119** | يظهر فقط في جداول الأعلام (`C06510El`، الافتراضي `false` في `C08J`). لم يُعثر على قارئ. الاسم القديم `ai_bot_integration_enabled` غير موجود كسلسلة نصية | found |
+| **26189** | بوابة Hatch في `C39311it.A02()`. الافتراضي `false` (`C08J`) | found |
+| **27083** | بوابة Fallback / LID في `C39311it.A0E()`. الافتراضي `false` | found |
+| **26190** | تهيئة JSON (`name`، `description`، `profile_thumb`) للملف التعريفي الافتراضي لـ Hatch، تُقرأ في `C223219iv` | found |
+| **37227** | `C39311it.A03()`؛ `A05() = A02() && A03()`. عند الصحة، تُعلَن القدرة `HATCH_CONNECTOR_ACTION_CARD_ENABLED` (76) لـ Hatch (انظر 5)؛ تتحكم `A05` أيضًا في تحليلات/واجهة الموصل (connector telemetry/UI) (`C28147CLx`, `C1427261o`, `C36186FnU`) | found |
+| **37852** | `C39311it.A0A() = A02() && flag`. تُعلَن القدرة `HATCH_SECURE_CREDENTIAL_CARD_ENABLED` (77)؛ وتتحكم أيضًا في توافر الموصل (`AbstractC26695Bhv`) | found |
+| **37054** | `C39311it.A0B() = A02() && flag`. تُعلَن القدرة `HATCH_ARTIFACT_CARD_ENABLED` (79)؛ وتُقرأ أيضًا بواسطة `HatchSpacesSync` و `C7WL` | found |
 
-السلاسل `ai_hatch_integration_enabled`، `ai_maiba_wass_migration_receiving_enabled` ليست أسماء أعلام. إنها إدخالات لقائمة سلاسل ميزات مبنية من الأعلام 26189 / 27083 في `C25056AqU` (إلى جوار `username_supported`، `post_status_in_companion`، ...)؛ تُضاف `ai_fbid_migration_receiving_enabled` دون شرط. مستلِم القائمة والغرض منها غير مؤكَّدين.
+السلسلتان `ai_hatch_integration_enabled` و `ai_maiba_wass_migration_receiving_enabled` ليستا أسماء أعلام. بل هما إدخالان في قائمة سلاسل ميزات (feature-string list) مبنية من الأعلام 26189 / 27083 في `C25056AqU` (إلى جانب `username_supported`، `post_status_in_companion`، ...)؛ تُضاف `ai_fbid_migration_receiving_enabled` دون شرط. المُستقبِل والغرض من القائمة غير مُتحقَّق منهما.
 
 ---
 
 ## 4. حقول Proto
 
-### 4.1 Message (`C30628DTw`) على المستوى الأعلى
+### 4.1 المستوى الأعلى لـ Message (`C30628DTw`)
 
 | الحقل | الرقم | النوع | الاستخدام |
 |-------|--------|------|-----|
-| `botInvokeMessage` | **67** | `BD2` (حقل واحد `message` = 1) | رسالة خارجة مُغلَّفة للبوت؛ تُضبَط في `F2K`، `C33284Eea` |
+| `botInvokeMessage` | **67** | `BD2` (حقل واحد `message` = 1) | رسالة صادرة مُغلّفة للبوت؛ تُضبط في `F2K`، `C33284Eea` |
 | `botTaskMessage` | **100** | `BD2` | مهمة بوت |
-| `botForwardedMessage` | **104** | `BD2` | تُغلِّف رسالة تحمل `richResponseMessage`؛ تُضبَط في `F3E` |
-| `richResponseMessage` | **97** | `DSY` | استجابة الذكاء الاصطناعي. الحقول: `messageType` 1، `submessages` 2، `unifiedResponse` 3، `originalRecipientMetadata` 5 |
+| `botForwardedMessage` | **104** | `BD2` | تُغلّف رسالة تحمل `richResponseMessage`؛ تُضبط في `F3E` |
+| `richResponseMessage` | **97** | `DSY` | استجابة الذكاء الاصطناعي (AI). الحقول: `messageType` 1، `submessages` 2، `unifiedResponse` 3، `originalRecipientMetadata` 5 |
 | `botPlatformRegistrationSuccessMessage` | **131** | `BD2` | موجود |
 | `botGroupParticipantMessage` | **137** | `BD2` | موجود |
 | `messageContextInfo` | **35** | `C30624DTs` | يحمل `botMetadata` |
 | `protocolMessage` | **12** | `BD3` | يحمل `aiMetadataOperation` (31) |
 
-الحقل **77** هو `commentMessage`، لا `richResponseMessage` (كان 77 في تقرير 2.26.26.4؛ خطأ لهذا البناء، ويتسق مع بحث `richResponseMessage` المنفصل: 97).
+الحقل **77** هو `commentMessage`، لا `richResponseMessage` (كان تقرير 2.26.26.4 يذكر 77؛ وهذا غير صحيح لهذا الإصدار، ويتوافق مع بحث richResponseMessage المنفصل: 97).
 
 ### 4.2 WebMessageInfo (`C30626DTu`)، لا ContextInfo
 
-أدرج تقرير 2.26.26.4 هذه كحقول ContextInfo. في 2.26.41.6 هي على `WebMessageInfo`:
+أورد تقرير 2.26.26.4 هذه كحقول ContextInfo. في 2.26.41.6 هي على `WebMessageInfo`:
 
 | الحقل | الرقم | النوع | الاستخدام |
 |-------|--------|------|-----|
-| `botMessageInvokerJid` | **58** | string | تُضبَط في `C34385EwW` من `C0DZ.A09(userJid)` (مستخدم الجهاز الأساسي للمُستدعي) |
-| `isSupportAiMessage` | **70** | bool | تُضبَط في `C34378EwP.C57` عندما تحمل الرسالة بت علم `268435456` وينجح فحص؛ تُقرأ في `C59`. إلى جوار `is1PBizBotMessage` (**56**) |
-| `supportAiCitations` | **72** | رسالة مُكرَّرة | الاستشهادات |
-| `botTargetId` | **73** | string | لا كاتب في العميل: `botTargetId_` تظهر فقط كقيمة افتراضية في الباني وفي جدول مخطط `C30626DTu`، لا تُعيَّن في أي مكان آخر (بحث grep كامل للمصدر) |
+| `botMessageInvokerJid` | **58** | string | تُضبط في `C34385EwW` من `C0DZ.A09(userJid)` (مستخدم الجهاز الأساسي للمستدعي) |
+| `isSupportAiMessage` | **70** | bool | تُضبط في `C34378EwP.C57` عندما تحمل الرسالة بِت العلم `268435456` ويمر فحص معيّن؛ تُقرأ مجددًا في `C59`. مع `is1PBizBotMessage` (**56**) |
+| `supportAiCitations` | **72** | repeated message | استشهادات (Citations) |
+| `botTargetId` | **73** | string | لا كاتب (writer) له في العميل: يظهر `botTargetId_` فقط كقيمة افتراضية للمُنشئ (constructor) وفي جدول المخطط (schema) لـ `C30626DTu`، ولا يُعيَّن في أي مكان آخر (full-source grep) |
 | `agentId` | **47** | string | موجود، لم يُحلَّل |
 
-ما إذا كانت حقول WebMessageInfo هذه تظهر على السلك وكيف، غير مؤكَّد (غير معروف). "`true` لكل رسائل Meta AI" غير مدعوم: تُضبَط بحسب علم كل رسالة، لا دون شرط.
+ما إذا وكيف تظهر حقول WebMessageInfo هذه على السلك (wire) غير مُتحقَّق منه (unknown). العبارة "`true` لجميع رسائل Meta AI" غير مدعومة: فهي تُضبط حسب علم كل رسالة، لا دون شرط.
 
 ### 4.3 MessageContextInfo (`C30624DTs`)
 
@@ -154,22 +154,22 @@ boolean A0E(Jid jid) {
 
 | الحقل | الرقم | النوع | الاستخدام |
 |-------|--------|------|-----|
-| `personaId` | **2** | string | من سجل ملف البوت (`C199348dm.A0A`)، مثل `1807055946647697$1`. ليست `"meta_ai"` ثابتة |
-| `pluginMetadata` | **3** | `DTL` | إعداد الإضافة |
-| `invokerJid` | **5** | string | المُستدعي |
+| `personaId` | **2** | string | من سجل الملف التعريفي للبوت (`C199348dm.A0A`)، مثل `1807055946647697$1`. ليست قيمة ثابتة `"meta_ai"` |
+| `pluginMetadata` | **3** | `DTL` | تهيئة الإضافة (plugin) |
+| `invokerJid` | **5** | string | المستدعي |
 | `aiConversationContext` | **20** | bytes | حالة المحادثة |
-| `botResponseId` | **26** | string | معرّف الاستجابة |
+| `botResponseId` | **26** | string | معرف الاستجابة |
 
-حقول أخرى موجودة (الأسماء من `*_FIELD_NUMBER`، الأنواع غير مقروءة): `suggestedPromptMetadata` 4، `searchMetadata` 6، `memuMetadata` 7، `timezone` 8، `modelMetadata` 10، `messageDisclaimerText` 11، `progressIndicatorMetadata` 12، `capabilityMetadata` 13، `imagineMetadata` 14، `memoryMetadata` 15، `renderingMetadata` 16، `botMetricsMetadata` 17، `botLinkedAccountsMetadata` 18، `richResponseSourcesMetadata` 19، `botPromotionMessageMetadata` 21، `botModeSelectionMetadata` 22، `botQuotaMetadata` 23، `botAgeCollectionMetadata` 24، `conversationStarterPromptId` 25، `verificationMetadata` 27، `unifiedResponseMutation` 28، `botMessageOriginMetadata` 29، `inThreadSurveyMetadata` 30، `botThreadInfo` 31، `sessionTransparencyMetadata` 33، `botDocumentMessageMetadata` 34، `botGroupMetadata` 35، `botRenderingConfigMetadata` 36، `botInfrastructureDiagnostics` 37، `aiMediaCollectionMetadata` 38، `commandMetadata` 39، `resolvedToolCallMetadata` 40، `subscriptionUpsellMetadata` 41، `pttPromptMetadata` 42، `botHistoryShareMetadata` 43، `responseStoppedByUser` 44.
+حقول أخرى موجودة (الأسماء من `*_FIELD_NUMBER`، الأنواع غير مقروءة): `suggestedPromptMetadata` 4, `searchMetadata` 6, `memuMetadata` 7, `timezone` 8, `modelMetadata` 10, `messageDisclaimerText` 11, `progressIndicatorMetadata` 12, `capabilityMetadata` 13, `imagineMetadata` 14, `memoryMetadata` 15, `renderingMetadata` 16, `botMetricsMetadata` 17, `botLinkedAccountsMetadata` 18, `richResponseSourcesMetadata` 19, `botPromotionMessageMetadata` 21, `botModeSelectionMetadata` 22, `botQuotaMetadata` 23, `botAgeCollectionMetadata` 24, `conversationStarterPromptId` 25, `verificationMetadata` 27, `unifiedResponseMutation` 28, `botMessageOriginMetadata` 29, `inThreadSurveyMetadata` 30, `botThreadInfo` 31, `sessionTransparencyMetadata` 33, `botDocumentMessageMetadata` 34, `botGroupMetadata` 35, `botRenderingConfigMetadata` 36, `botInfrastructureDiagnostics` 37, `aiMediaCollectionMetadata` 38, `commandMetadata` 39, `resolvedToolCallMetadata` 40, `subscriptionUpsellMetadata` 41, `pttPromptMetadata` 42, `botHistoryShareMetadata` 43, `responseStoppedByUser` 44.
 
-تُملأ `personaId` في `C33473Ehf.A0G`؛ تُعيد مبكراً إذا لم يحمل الملف الشخصي سلسلة شخصية.
+تُعبَّأ `personaId` في `C33473Ehf.A0G`؛ وتُرجع الدالة مبكرًا إذا لم يكن للملف التعريفي سلسلة شخصية (persona string).
 
 ### 4.5 PluginMetadata (`DTL`)
 
 | الحقل | الرقم | النوع | القيمة |
 |-------|--------|------|-------|
-| `provider` | **1** | int32 | معرّف المزوِّد |
-| `pluginType` | **2** | تعداد `C4E0` | انظر أدناه |
+| `provider` | **1** | int32 | معرف المزود |
+| `pluginType` | **2** | enum `C4E0` | انظر أدناه |
 | `profilePhotoCdnUrl` | **4** | string | |
 | `referenceIndex` | **6** | | |
 | `expectedLinksCount` | **7** | | |
@@ -177,9 +177,9 @@ boolean A0E(Jid jid) {
 | `parentPluginType` | **11** | | |
 | `faviconCdnUrl` | **13** | | |
 
-ثوابت `C4E0` (القيمة = ترتيب الباني؛ تساوي رقم proto مستنتج): UNSET 0، ANIMATE 1، BACKDROP 2، EDIT 3، EDIT_FLASH 4، FEELS 5، FLASH 6، FLASH_TO_BASE 7، **IMAGINE 8**، **MEMU 9**، REIMAGINE 10، RESTYLE 11، SAM 12، STICKERS 13، VIDEO 14، **MEMU_AND_IMAGINE 15**، MEMU_STICKERS 16، IMAGINE_USER_UPLOADED_IMAGE 17. القيم القديمة 8/9/15 غير مُغيَّرة؛ التعداد أكبر.
+ثوابت `C4E0` (القيمة = الرقم الترتيبي للمُنشئ (constructor ordinal)؛ كونها تساوي رقم proto أمر مُستنتَج (inferred)): UNSET 0, ANIMATE 1, BACKDROP 2, EDIT 3, EDIT_FLASH 4, FEELS 5, FLASH 6, FLASH_TO_BASE 7, **IMAGINE 8**, **MEMU 9**, REIMAGINE 10, RESTYLE 11, SAM 12, STICKERS 13, VIDEO 14, **MEMU_AND_IMAGINE 15**, MEMU_STICKERS 16, IMAGINE_USER_UPLOADED_IMAGE 17. القيم القديمة 8/9/15 لم تتغير؛ التعداد (enum) أصبح أكبر.
 
-### 4.6 oneof الإجراء (`C61331Rfl`، تعداد الحالة `EnumC61601RkN`)
+### 4.6 Action oneof (`C61331Rfl`، تعداد الحالة `EnumC61601RkN`)
 
 | الرقم | الحالة | المستوى |
 |--------|------|------|
@@ -188,9 +188,9 @@ boolean A0E(Jid jid) {
 | 3 | `CREATE_A_POLL_ACTION` | found |
 | 0 | `ACTION_NOT_SET` | found |
 
-هذا oneof لحقول إجراء، لا تعداد قيمة صِرف. أين يُضمَّن لم يُتعقَّب (غير معروف).
+هذا oneof لحقول إجراء (action)، لا تعداد قيم بسيط. مكان تضمينه غير مُتتبَّع (unknown).
 
-### 4.7 عملية بيانات الذكاء الاصطناعي الوصفية (ناقل Hatch)
+### 4.7 عملية بيانات تعريف الذكاء الاصطناعي (حامل Hatch)
 
 | الرسالة | الحقل | الرقم | النوع |
 |---------|-------|--------|------|
@@ -203,9 +203,9 @@ boolean A0E(Jid jid) {
 
 ---
 
-## 5. بروتوكول الطلب (بيانات Hatch الوصفية)
+## 5. بروتوكول الطلب (Hatch metadata)
 
-تُبنى الطلبات بواسطة `HF1` (`HatchMetadataRequestManager`)، صنف coroutine `HatchMetadataRequestManager$sendRequest$2`. غلاف JSON يختلف عن 2.26.26.4: `method` و`params` متداخلان تحت `payload`.
+تُبنى الطلبات بواسطة `HF1` (`HatchMetadataRequestManager`)، فئة coroutine هي `HatchMetadataRequestManager$sendRequest$2`. يختلف مغلف JSON (JSON envelope) عن 2.26.26.4: يصبح `method` و `params` متداخلين تحت `payload`.
 
 ```json
 {
@@ -219,7 +219,7 @@ boolean A0E(Jid jid) {
 }
 ```
 
-`params` و`accepts_encoding` اختياريان (found). معرّف الطلب ليس في JSON؛ إنه `BB2.requestId` (سلسلة عشوائية من `C20F.A0x()`).
+`params` و `accepts_encoding` اختياريان (found). معرف الطلب (request ID) ليس في JSON؛ بل هو `BB2.requestId` (سلسلة عشوائية من `C20F.A0x()`).
 
 مسار الإرسال (found):
 ```
@@ -232,208 +232,230 @@ HF1.A01(jid, method, ..., params, viewMode, timeoutMs)
   → Hf6: ProtocolMessage.aiMetadataOperation.hatchMetadataSync = BB2{data, timestampMs, requestId}
 ```
 
-- الطلبات المعلَّقة: `HF1.A04` (`ConcurrentHashMap`، requestId ← continuation) و`HF1.A03` (requestId ← `GuR`). كلاهما يُمحى في `finally`. أدرج تقرير 2.26.26.4 خريطة واحدة فقط باسم `A02`.
-- المهلة: تُعيد `GDB.A00` وتُسجِّل `HatchMetadataRequestManager/sendRequest timed out method=`.
-- العدد الصحيح `138` المُمرَّر إلى `C37393GKy` غير محسوم (غير معروف).
-- الناقل هو `ProtocolMessage.aiMetadataOperation` (الحقل 31)، لا رسالة دردشة صِرفة (مُغيَّر).
-- تحتوي الحزمة `com.whatsapp.bot.infra.message.aimetadata` أصناف `Ideas*Wire` / `Idea*Wire` (found). علاقتها بأسماء الطرق مستنتجة فقط؛ أسماء الطرق لم تُعدَّد.
-- جانب الاستلام الذي يُكمِل `A04` لم يُتعقَّب. مطابقة استجابة بـ`requestId` مستنتجة من خريطة `A04` و`BB2.requestId`.
+- الطلبات المعلقة: `HF1.A04` (`ConcurrentHashMap`، requestId ← continuation) و `HF1.A03` (requestId ← `GuR`). يُمسَح كلاهما في `finally`. سمّى تقرير 2.26.26.4 خريطة واحدة فقط `A02`.
+- انتهاء المهلة (Timeout): تُعيد `GDB.A00` وتُسجّل `HatchMetadataRequestManager/sendRequest timed out method=`.
+- العدد الصحيح `138` المُمرَّر إلى `C37393GKy` غير محدد (unknown).
+- الحامل هو `ProtocolMessage.aiMetadataOperation` (الحقل 31)، لا رسالة محادثة عادية (تغيّر).
+- تحتوي الحزمة `com.whatsapp.bot.infra.message.aimetadata` على فئات `Ideas*Wire` / `Idea*Wire` (found). علاقتها بأسماء الدوال مُستنتَجة فقط (inferred)؛ لم تُعدَّد أسماء الدوال.
+- لم يُتتبَّع جانب الاستقبال الذي يُكمِل `A04`. مطابقة الاستجابة مع `requestId` مُستنتَجة (inferred) من خريطة `A04` و `BB2.requestId`.
 
-زعم **لا نطاق XMPP مخصَّص**: لا معالجة `w:ai` / `wa:ai` مرصودة في المسار المُتعقَّب؛ قائم على الغياب، لا مُعاد التحقق منه باستفاضة.
+دعوى **عدم وجود مساحة اسم XMPP مخصصة**: لم تُلاحظ معالجة `w:ai` / `wa:ai` في المسار المُتتبَّع؛ قائمة على الغياب (absence-based)، ولم يُعاد التحقق منها بشكل شامل.
 
-**الإعلان عن القدرة (found، `C33284Eea`):** عندما تكون الوجهة JID Hatch `…697` (`AbstractC34361Xw.A00`) وتنجح بوّابة، يبني العميل `DPJ` (حقل تعداد مُكرَّر واحد `capabilities` = 1، القيم `EnumC32144E2q`) ويُخزِّن `C33473Ehf.A06` ذلك في `BotMetadata.capabilityMetadata` (13) الخاصة بالرسالة الخارجة، إلى جوار `BotMetadata.timezone` (8) = معرّف `TimeZone` الجهاز. القدرات المُضافة لكل بوّابة:
+**الإعلان عن القدرات (capability advertisement) (found، `C33284Eea`):** عندما تكون الوجهة هي Hatch JID `…697` (`AbstractC34361Xw.A00`) وتنجح إحدى البوابات (gate)، يبني العميل `DPJ` (حقل تعداد مُكرَّر واحد `capabilities` = 1، القيم `EnumC32144E2q`) وتُخزّنه `C33473Ehf.A06` في `BotMetadata.capabilityMetadata` (13) للرسالة الصادرة، مع `BotMetadata.timezone` (8) = معرّف `TimeZone` للجهاز. القدرات المُضافة حسب البوابة:
 
-| البوّابة | القدرة (رقم التعداد) |
+| البوابة | القدرة (رقم التعداد) |
 |------|--------------------------|
 | `C39311it.A04()` | `HATCH_NOTIFICATION_METADATA_EVENT_ENABLED` (72) |
-| العلم **37227** | `HATCH_CONNECTOR_ACTION_CARD_ENABLED` (76) |
-| العلم **37852** | `HATCH_SECURE_CREDENTIAL_CARD_ENABLED` (77) |
+| flag **37227** | `HATCH_CONNECTOR_ACTION_CARD_ENABLED` (76) |
+| flag **37852** | `HATCH_SECURE_CREDENTIAL_CARD_ENABLED` (77) |
 | `C39311it.A0D(userJid)` | `HATCH_BROWSER_TASK_CARD_ENABLED` (78) |
-| العلم **37054** | `HATCH_ARTIFACT_CARD_ENABLED` (79) |
+| flag **37054** | `HATCH_ARTIFACT_CARD_ENABLED` (79) |
 | `C39311it.A09()` | `AI_MUSE_JARVIS_SCHEMA_ENABLED` (81) |
 
-الأعداد هي المعطى الثاني لباني التعداد؛ كونها تساوي أرقام proto مستنتج. يُسرِد التعداد أيضاً قدرات الاستجابة الغنية (`RICH_RESPONSE_TABLE`، `RICH_RESPONSE_CODE`، `AI_MEMORY`، `PROGRESS_INDICATOR`، ...).
+الأرقام هي وسيط المُنشئ الثاني (second constructor argument) للتعداد؛ كونها تساوي أرقام proto أمر مُستنتَج (inferred). يُسرد التعداد أيضًا قدرات الاستجابة الغنية (rich-response): (`RICH_RESPONSE_TABLE`, `RICH_RESPONSE_CODE`, `AI_MEMORY`, `PROGRESS_INDICATOR`, ...).
 
-**أمثلة طلب (found، مفاتيح `params` مقروءة عند مواقع الاستدعاء؛ الهدف JID Hatch `…697` إلا إذا استخدم موقع الاستدعاء JID المحادثة):**
+**أمثلة طلبات (found، مفاتيح `params` مقروءة من مواضع الاستدعاء؛ الهدف هو Hatch JID `…697` إلا إذا استخدم موضع الاستدعاء JID المحادثة):**
 
 | `method` | `params` |
 |----------|----------|
 | `ideas.detail` | `{"ideaCardId": "<id>"}` |
-| `ideas.execute` | مبنية في `HatchIdeasManager$execute$job$1` (المفاتيح غير مقروءة)؛ رد نداء `onPart` مُرفَق |
-| `ideas.complete_all` | `IdeasCompleteAllParamsWire` مُسلسَل إلى JSON؛ رد نداء `onPart` مُرفَق |
+| `ideas.execute` | تُبنى في `HatchIdeasManager$execute$job$1` (المفاتيح غير مقروءة)؛ يُرفَق استدعاء `onPart` |
+| `ideas.complete_all` | `IdeasCompleteAllParamsWire` مُسلسَل (serialised) إلى JSON؛ يُرفَق استدعاء `onPart` |
 | `channel.bootstrap` | `{"sections": [ ... ]}` |
-| `hitl.approval.decide` | `{"approval_id": "...", "decision": "...", "always_scope": "..."}` (`always_scope` فقط عندما تكون غير فارغة) |
+| `hitl.approval.decide` | `{"approval_id": "...", "decision": "...", "always_scope": "..."}` (`always_scope` فقط عندما لا تكون فارغة) |
 | `hitl.payment.select` | `{"approval_id": "...", "payment_id": "..."}` |
 
-شكل البايتات في `BB2.data` (شكل مُعثور عليه، قيم مثال):
+شكل البايتات في `BB2.data` (الشكل found، قيم توضيحية):
 
 ```json
 {"version":1,"type":"req","payload":{"method":"ideas.detail","params":{"ideaCardId":"<id>"},"accepts_encoding":["gzip"]}}
 ```
 
-تُكتَب `accepts_encoding` فقط عندما يكون `acceptsGzipResponse` الخاص بالمُستدعي صحيحاً؛ `params` فقط عندما تكون غير فارغة. يُسجَّل رد النداء `onPart` في `A03` فقط عندما يُمرِّر المُستدعي واحداً.
+تُكتب `accepts_encoding` فقط عندما تكون `acceptsGzipResponse` للمستدعي صحيحة (true)؛ وتُكتب `params` فقط عندما لا تكون null. يُسجَّل استدعاء `onPart` في `A03` فقط عندما يُمرّر المستدعي واحدًا.
 
-**رسالة دردشة للبوت (أجزاء مُعثور عليها):**
-- يُعاد تغليف `Message` الخارجة في `Message.botInvokeMessage` (`F2K`، `C33284Eea`)، ويحمل الغلاف `BD2` الرسالة في الحقل 1. في `F2K` يُتجاوَز التغليف (تُضبَط الرسالة مباشرة) عندما يكون `C13S.A00()` خاطئاً، أو `A10` الخاص بالرسالة خاطئ، أو العلم **10646** مُفعَّل (found).
-- يُبنى `BotMetadata` بواسطة `C33473Ehf.A0E` / `A0G`. يبحث `A0G` عن سجل الملف الشخصي لـJID البوت الهدف (`C199358dn.A06(userJid)`، سلسلة الشخصية `C199348dm.A0A`)؛ إذا كانت تلك السلسلة فارغة تُعيد الدالة دون كتابة بيانات بوت وصفية، وإلا تضبط `personaId` (2) و، عند وجودها، `suggestedPromptMetadata` (4) ورسائل فرعية إضافية. تُخزَّن سلسلة الشخصية عند إنشاء سجل الملف الشخصي (`C24121Ab2` تبني `<id>$1`؛ `C223219iv` تُثبِّت `1807055946647697$1` لـHatch). ما إذا كان `messageContextInfo` يقع على `Message` الخارجية أو على الرسالة داخل `botInvokeMessage` لم يُحسَم.
-- تُضبَط `botMessageInvokerJid` / `isSupportAiMessage` على `WebMessageInfo` بواسطة خطّافات D36 (`C34385EwW`، `C34378EwP`).
+**رسالة محادثة إلى البوت (أجزاء found):**
+- يُعاد تغليف `Message` الصادرة في `Message.botInvokeMessage` (`F2K`، `C33284Eea`)، ويحمل المغلّف `BD2` الرسالة في الحقل 1. في `F2K` يُتخطى التغليف (تُضبط الرسالة مباشرة) عندما تكون `C13S.A00()` خاطئة (false)، أو تكون `A10` للرسالة خاطئة، أو يكون العلم **10646** مُفعَّلًا (found).
+- تُبنى `BotMetadata` بواسطة `C33473Ehf.A0E` / `A0G`. تبحث `A0G` عن سجل الملف التعريفي لـ bot JID الهدف (`C199358dn.A06(userJid)`، سلسلة الشخصية `C199348dm.A0A`)؛ إذا كانت هذه السلسلة فارغة، تُرجع الدالة دون كتابة بيانات تعريف البوت، وإلا فإنها تضبط `personaId` (2) وعند وجودها `suggestedPromptMetadata` (4) ورسائل فرعية إضافية. تُخزَّن سلسلة الشخصية عند إنشاء سجل الملف التعريفي (تبني `C24121Ab2` القيمة `<id>$1`؛ وتُثبّت `C223219iv` القيمة `1807055946647697$1` لـ Hatch). لم يُحدَّد ما إذا كانت `messageContextInfo` تقع على `Message` الخارجية أو على الرسالة داخل `botInvokeMessage`.
+- تُضبط `botMessageInvokerJid` / `isSupportAiMessage` على `WebMessageInfo` بواسطة خطّافات (hooks) D36 (`C34385EwW`، `C34378EwP`).
 
 ---
 
 ## 6. بروتوكول الاستجابة
 
-### 6.1 النقل
+### 6.1 النقل (Transport)
 
-لم يُعَد التحقق منه كما وُرِد في 2.26.26.4 ("رسائل عادية ببايتات `hatchMetadataSync`"، الصنف `Azz`). مُعثور عليه: `hatchMetadataSync` تعيش في `C25754B9o` داخل `ProtocolMessage.aiMetadataOperation`. يُفترَض أن استجابات Hatch تصل بالطريقة نفسها وتُطابَق بـ`requestId` (مستنتج). طلبات Hatch استدعاءات طرق؛ لم يُظهَر أنها مسار ردود الدردشة العادية.
+لم يُعاد التحقق كما ورد في 2.26.26.4 ("رسائل عادية تحمل بايتات `hatchMetadataSync`"، الفئة `Azz`). found: تعيش `hatchMetadataSync` في `C25754B9o` داخل `ProtocolMessage.aiMetadataOperation`. يُفترض أن استجابات Hatch تصل بالطريقة نفسها وتُطابَق عبر `requestId` (inferred). طلبات Hatch هي استدعاءات دوال (method calls)؛ ولم يثبت أنها مسار الردود العادية في المحادثة.
 
-### 6.2 البث/الأجزاء: غير مدعوم كما ورد وصفه
+### 6.2 البث (Streaming) / القطع (chunks): غير مدعوم كما وُصف
 
-جدول 2.26.26.4 (`chunkOrder`، `isLastChunk`، `clientStreaming`، `serverStreaming`، `streamingSidecar`) كآلية بث واحدة لـMeta AI غير مدعوم في 2.26.41.6:
+جدول تقرير 2.26.26.4 (`chunkOrder`, `isLastChunk`, `clientStreaming`, `serverStreaming`, `streamingSidecar`) بصفته آلية بث واحدة لـ Meta AI غير مدعوم في 2.26.41.6:
 
-| الحقل | أين في 2.26.41.6 |
+| الحقل | موضعه في 2.26.41.6 |
 |-------|--------------------------|
-| `chunkOrder` | `C25834BCt` الحقل **7** (إشعار مزامنة تاريخ، `syncType`/`progress`/`oldestMsgInChunkTimestampSec`) و`C25838BCy` الحقل **5** (مزامنة تاريخ) |
-| `isLastChunk` | `C55285Ou6` الحقل **8** (رسالة بـ`attestationBundles`، `teeModelConfig`، `violationSignal`؛ خاص بـTEE) |
-| `streamingSidecar` | الحقل **18** على رسائل الصورة/الفيديو/الصوت (`C30607DTb`، `DTR`، `DTX`، `C30614DTi`) |
-| `clientStreaming`، `serverStreaming` | غير مُعثور عليهما كحقلي proto |
+| `chunkOrder` | الحقل **7** في `C25834BCt` (إشعار مزامنة السجل التاريخي (history-sync notification)، `syncType`/`progress`/`oldestMsgInChunkTimestampSec`) والحقل **5** في `C25838BCy` (مزامنة السجل التاريخي) |
+| `isLastChunk` | الحقل **8** في `C55285Ou6` (رسالة تحمل `attestationBundles`، `teeModelConfig`، `violationSignal`؛ متعلقة بـ TEE) |
+| `streamingSidecar` | الحقل **18** على رسائل الصور/الفيديو/الصوت (`C30607DTb`, `DTR`, `DTX`, `C30614DTi`) |
+| `clientStreaming`, `serverStreaming` | غير موجودين كحقلي proto |
 
-لا إعادة تجميع أجزاء لردود Meta AI مُعثور عليها. ما يوجد لـHatch: `GuR(method, onPart)` — رد نداء `onPart` لكل طلب (found)؛ أنه يحمل نتائج جزئية مستنتج من الاسم.
+لم يُعثر على إعادة تجميع قطع (chunk reassembly) لردود Meta AI. ما هو موجود لـ Hatch: `GuR(method, onPart)` — استدعاء `onPart` لكل طلب (found)؛ كونه يحمل نتائج جزئية أمر مُستنتَج (inferred) من الاسم.
 
-### 6.3 الاستجابة الغنية (الحقل 97)
+### 6.3 الاستجابة الغنية (Rich response) (الحقل 97)
 
-`richResponseMessage` (`DSY`) = الحقل **97** على `Message`. توجد أصناف عرض: `AiRichResponseFooterView` و`UnifiedResponseActionHandlerFactory` (الحزمة `com.whatsapp.conversationrow.botrichresponse`) (found). الاستشهادات: `WebMessageInfo.supportAiCitations` (72). أنواع المحتوى (الصور، الجداول، الكود) لم تُعَد التحقق منها هنا؛ انظر بحث `richResponseMessage` المنفصل.
+`richResponseMessage` (`DSY`) = الحقل **97** على `Message`. توجد فئات عرض (rendering): `AiRichResponseFooterView` و `UnifiedResponseActionHandlerFactory` (الحزمة `com.whatsapp.conversationrow.botrichresponse`) (found). الاستشهادات (Citations): `WebMessageInfo.supportAiCitations` (72). أنواع المحتوى (صور، جداول، كود) لم يُعاد التحقق منها هنا؛ انظر بحث richResponseMessage المنفصل.
 
-### 6.4 مؤشر الكتابة
+### 6.4 مؤشر الكتابة (Typing indicator)
 
-الصادر (found، `C199098dN.A01`، سجل `HandleMeComposing/handleComposing`): حالة دردشة XMPP قياسية، لا نطاق مخصَّص في الكود المقروء.
-- الحالة الصِّرفة (لا بوت مذكور، أو JID بوت مُحلَّل إلى الافتراضي): `<chatstate to="[chat]"><composing [media="audio"]/></chatstate>`.
-- بوت مذكور في الدردشة: `<chatstate to="[chat]"><bot jid="[botJid]"/><composing [media="audio"]/></chatstate>`.
-- يُرسَل عبر `C10140Tq.A0X` بنوع IQ عدداً صحيحاً 4.
+الصادر (found، `C199098dN.A01`، السجل `HandleMeComposing/handleComposing`): حالة محادثة XMPP (chat state) قياسية، بلا مساحة اسم مخصصة في الكود المقروء.
+- الحالة العادية (بلا بوت مذكور، أو bot JID يُحلّ إلى الافتراضي): `<chatstate to="[chat]"><composing [media="audio"]/></chatstate>`.
+- بوت مذكور في المحادثة: `<chatstate to="[chat]"><bot jid="[botJid]"/><composing [media="audio"]/></chatstate>`.
+- يُرسَل عبر `C10140Tq.A0X` بنوع IQ عدد صحيح 4.
 
-الوارد (found، معالِج stanza `C40511kx`): `<chatstate>` بعنصر فرعي `composing` (اختياري `media`) يستدعي رد نداء الكتابة العام بـ`from`/`participant`؛ `paused` يستدعي رد نداء التوقف. لا فرع خاص بالبوت مُعثور عليه في هذا المعالِج، فـ`composing` من JID بوت يمر بنفس المسار كأي جهة اتصال (مستنتج؛ لم تُرصَد stanza كتابة بوت من جهة الخادم). `BotMetadata.progressIndicatorMetadata` (12) والقدرة `PROGRESS_INDICATOR` موجودان كآلية تقدُّم منفصلة داخل الرسالة (أسماء فقط، لم تُتعقَّب).
+الوارد (found، معالج stanza هو `C40511kx`): عنصر `<chatstate>` يحمل عنصرًا فرعيًا `composing` (مع `media` اختياري) يستدعي رد نداء composing العام مع `from`/`participant`؛ وتستدعي `paused` رد نداء paused. لم يُعثر على فرع خاص بالبوت في هذا المعالج، فيسلك `composing` الخاص ببوت-JID المسار نفسه كأي جهة اتصال (inferred؛ لم تُلاحَظ stanza كتابة خاصة بالبوت من جهة الخادم). توجد `BotMetadata.progressIndicatorMetadata` (12) والقدرة `PROGRESS_INDICATOR` كآلية تقدّم منفصلة داخل الرسالة (أسماء فقط، لم تُتتبَّع).
 
-### 6.5 مزامنة ملف تعريف البوت
+### 6.5 مزامنة الملف التعريفي للبوت
 
-تُجدوِل `BotProfileSyncManagerImpl` (`com.whatsapp.bot.home.sync`) `BotProfileForChatListWorker` في `A03()`: طلب WorkManager موسوم `BotProfileSyncManager` بـ`setBackoffCriteria(policy, 1, MINUTES)` وشرط (قيمة النوع غير محسومة). الدقيقة الواحدة هي **تأخير تصاعدي** لإعادة المحاولة، لا فترة دورية. "كل ~دقيقة واحدة" في 2.26.26.4 غير مدعومة (تغيَّرت). يطلب `A02(groupJid, userJid)` ملفاً شخصياً واحداً (`requestBotProfileResult`). ليست جزءاً من مزامنة القائمة العادية (غير مُغيَّر).
+تُجدوِل `BotProfileSyncManagerImpl` (`com.whatsapp.bot.home.sync`) تشغيل `BotProfileForChatListWorker` في `A03()`: طلب WorkManager موسوم بـ `BotProfileSyncManager` مع `setBackoffCriteria(policy, 1, MINUTES)` وقيد (constraint) (قيمة النوع غير محددة). الدقيقة الواحدة هي **تأخير تراجعي** (backoff) لإعادة المحاولة، لا فترة دورية. عبارة "كل ~دقيقة واحدة" من 2.26.26.4 غير مدعومة (تغيّر). تطلب `A02(groupJid, userJid)` ملفًا تعريفيًا واحدًا (`requestBotProfileResult`). ليست جزءًا من مزامنة القائمة (roster sync) العادية (لم يتغيّر).
 
-سجل الملف الشخصي `C199348dm`: نوع البوت (`C1XY`)، JID، اسم العرض (`A09`)، الوصف (`A07`)، سلسلة الشخصية (`A0A`)، الصور المصغَّرة، الطابع الزمني.
+سجل الملف التعريفي `C199348dm`: نوع البوت (`C1XY`)، jid، الاسم المعروض (`A09`)، الوصف (`A07`)، سلسلة الشخصية (`A0A`)، الصور المصغرة، الطابع الزمني.
 
 ### 6.6 سلاسل نوع البوت
 
-يُخطِّط `C718732k.A00(String)`: `meta_ai`، `meta_ai_thread`، `tee_meta_ai_group`، `side_chat`، `manus`، `hatch`، `muse`، `third_party`؛ أي شيء آخر يصبح `AnonymousClass399(str)`. هذه تسميات نوع بوت (تُستخدَم أيضاً في مُرشِّحات الواجهة)، لا قيم `BotMetadata.personaId` (found).
+تُعيّن `C718732k.A00(String)`: `meta_ai`, `meta_ai_thread`, `tee_meta_ai_group`, `side_chat`, `manus`, `hatch`, `muse`, `third_party`؛ وأي قيمة أخرى تصبح `AnonymousClass399(str)`. هذه تسميات نوع بوت (bot-type labels) (تُستخدم أيضًا في مرشحات واجهة المستخدم)، وليست قيم `BotMetadata.personaId` (found).
 
 ---
 
 ## 7. التخزين
 
-- `MetaAiMemoryStore`: لا صنف بهذا الاسم في 2.26.41.6. المُكافئ المُعثور عليه جدول `meta_ai_memory` مُنشَأ بصنف مخطط `C23621AHm` (found): `memory_id` TEXT، `memory_content` TEXT، `bot_jid_row_id` INTEGER، فهرس `meta_ai_memory_memory_content_index` على `memory_content`. أي ملف قاعدة بيانات يحمله غير محسوم. ذو صلة (found): `com.whatsapp.bot.botmemory.MemoryDeprecatedActivity` (واجهة؛ الاسم يقول قديم)، تفضيلات مشترَكة `meta_ai_memory_disclosure_seen` (شاشة تصميم المكالمة الصوتية، `C29434Cpx`)، تعدادات القدرة `AI_MEMORY` 4، `AI_SHARED_MEMORY` 40، `AI_STUDIO_UGC_MEMORY` 23 (`EnumC32144E2q`)، و`BotMetadata.memoryMetadata` (15).
-- مفتاح تفضيلات مشترَكة `"meta_ai_forward_disclosure_seen"`: موجود، منطقي، يُقرأ في `C230589xr.A03` لـ`ForwardMessageToMetaAiBottomSheet` (`com.whatsapp.bot.product.conversation.p027ui`) (found).
-- `MetaAiIncognitoSessionManager`: موجود في `com.whatsapp.metaai.incognito.infra` (found).
-- تخزين منفصل لدردشات Meta AI خارج `msgstore.db` (2.26.26.4، لم يُعَد التحقق منه): لا صنف مخزن دردشة مُعثور عليه؛ `meta_ai_memory` يحمل حقائق ذاكرة فقط، فالزعم غير مدعوم ولا مرفوض.
+- `MetaAiMemoryStore`: لا توجد فئة بهذا الاسم في 2.26.41.6. النظير الموجود هو جدول `meta_ai_memory` الذي تُنشئه فئة المخطط `C23621AHm` (found): `memory_id` TEXT، `memory_content` TEXT، `bot_jid_row_id` INTEGER، فهرس `meta_ai_memory_memory_content_index` على `memory_content`. ملف قاعدة البيانات الذي يحمله غير محدد. ذات صلة (found): `com.whatsapp.bot.botmemory.MemoryDeprecatedActivity` (واجهة مستخدم؛ الاسم يشير إلى أنها متقادمة (deprecated))، SharedPrefs المفتاح `meta_ai_memory_disclosure_seen` (شاشة تصميم مكالمة صوتية، `C29434Cpx`)، تعدادات القدرات `AI_MEMORY` 4، `AI_SHARED_MEMORY` 40، `AI_STUDIO_UGC_MEMORY` 23 (`EnumC32144E2q`)، و `BotMetadata.memoryMetadata` (15).
+- مفتاح SharedPrefs `"meta_ai_forward_disclosure_seen"`: موجود، منطقي (boolean)، يُقرأ في `C230589xr.A03` لـ `ForwardMessageToMetaAiBottomSheet` (`com.whatsapp.bot.product.conversation.p027ui`) (found).
+- `MetaAiIncognitoSessionManager`: موجودة في `com.whatsapp.metaai.incognito.infra` (found).
+- تخزين منفصل لمحادثات Meta AI خارج `msgstore.db` (2.26.26.4، لم يُعاد التحقق منه): لم يُعثر على فئة تخزين محادثات؛ تحمل `meta_ai_memory` حقائق الذاكرة فقط، فالدعوى غير مدعومة ولا مرفوضة.
 
-### 7.1 البحث الخاص كنوع خيط دردشة بوت (جديد في 2.26.45.10، found)
+### 7.1 البحث الخاص (Private Search) كنوع خيط محادثة بوت (جديد في 2.26.45.10، found)
 
-أصناف جديدة (`com.whatsapp.privateai.privatesearch`، `com.whatsapp.searchui.search.psisearch`):
+فئات جديدة (`com.whatsapp.privateai.privatesearch`, `com.whatsapp.searchui.search.psisearch`):
 
-| الصنف | الدور |
+| الفئة | الدور |
 |-------|------|
-| `PrivateSearchSessionManager` | يتعقَّب خيط البحث الخاص النشط/الأحدث الوحيد؛ يرفض استئناف خيط تجاوزه بحث أحدث |
-| `PrivateSearchThreadsManager` | يُنشئ خيط بوت من نوع `PRIVATE_SEARCH`؛ يرث `LX/1gu`، نفس أساس `BotThreadsManager` الذي تستخدمه أصلاً `IncognitoAiThreadsManager` (أعلاه) |
-| `PsiSearchManager` (مُشوَّش `LX/JjA`) | يملك تدفق إرسال الاستعلام/المتابعة ("echo") |
-| `PsiSearchDialogFragment` | واجهة حوار؛ معطى `"kind"` قيمته `"TURN_ON_PRIVATE_PROCESSING"` يُظهر بوّابة الاشتراك في المعالجة الخاصة ضمنياً |
+| `PrivateSearchSessionManager` | يتتبّع خيط البحث الخاص (Private Search) النشط/الأحدث الوحيد؛ يرفض استئناف خيط حلّت محله عملية بحث أحدث |
+| `PrivateSearchThreadsManager` | ينشئ خيط بوت من النوع `PRIVATE_SEARCH`؛ يمتد من `LX/1gu`، نفس قاعدة `BotThreadsManager` التي تستخدمها `IncognitoAiThreadsManager` (أعلاه) بالفعل |
+| `PsiSearchManager` (obfuscated `LX/JjA`) | يملك تدفق إرسال الاستعلام/المتابعة ("echo") |
+| `PsiSearchDialogFragment` | واجهة مستخدم لمربع حوار (Dialog UI)؛ وسيط `"kind"` بقيمة `"TURN_ON_PRIVATE_PROCESSING"` يُظهر بوابة الموافقة على Private Processing ضمن السياق |
 | `PsiSearchUnifiedResponseRenderer` | يعرض رد البوت |
 
-البحث الخاص مُنفَّذ كنوع **خيط دردشة بوت** إضافي، لا بدائية شبكة جديدة. تستدعي `PrivateSearchThreadsManager` باني خيط البوت المشترَك `LX/1gv;->A00(LX/2p4, ...)` بتعداد ذو 5 قيم `LX/2p4`: `UNKNOWN`(0) / `DEFAULT`(1) / `INCOGNITO`(2) / `SIDE_CHAT`(3) / `PRIVATE_SEARCH`(4). تُعيد `PsiSearchManager` التحقق من نوع الخيط مقابل هذا المُميِّز قبل الإرسال، ترفض استعلاماً فارغاً أو خيطاً ليس من نوع `PRIVATE_SEARCH`.
+يُنفَّذ البحث الخاص (Private Search) كنوع آخر من **خيوط محادثة البوت**، لا كبدائية شبكة (network primitive) جديدة. تستدعي `PrivateSearchThreadsManager` مُنشئ خيط البوت المشترك `LX/1gv;->A00(LX/2p4, ...)` مع تعداد ذو 5 قيم `LX/2p4`: `UNKNOWN`(0) / `DEFAULT`(1) / `INCOGNITO`(2) / `SIDE_CHAT`(3) / `PRIVATE_SEARCH`(4). تُعيد `PsiSearchManager` التحقق من نوع الخيط مقابل هذا المُمَيِّز (discriminator) قبل الإرسال، فترفض استعلامًا فارغًا أو خيطًا ليس من نوع `PRIVATE_SEARCH`.
 
-**مسار إرسال الاستعلام (مُعثور عليه).** تبني `PsiSearchManager.onEchoSelected` الرسالة الخارجة عبر نفس أداة إنشاء الرسالة العامة التي تستخدمها إرسالات دردشة أخرى، `LX/D1D;->A05(...)`، ثم تُوزِّع النتيجة عبر قائمة انتظار الرسائل الخارجة العادية (`LX/JjA;->A0H:LX/0JB;->D2A`). لا يظهر أي استدعاء GraphQL/MEX/IQ في أي مكان من هذا المسار — إنها آلية `botInvokeMessage` (الحقل 67) ذاتها المُغلِّفة لـJID البوت الموثَّقة في §11 ("رسالة دردشة للبوت")، مُعاد استخدامها حرفياً ولا تُستنتَج من جديد هنا.
+**مسار إرسال الاستعلام (found).** تبني `PsiSearchManager.onEchoSelected` الرسالة الصادرة عبر أداة إنشاء الرسائل العامة نفسها التي تستخدمها عمليات إرسال المحادثة الأخرى، `LX/D1D;->A05(...)`، ثم تُرسل النتيجة عبر طابور الرسائل الصادرة العادي (`LX/JjA;->A0H:LX/0JB;->D2A`). لا يظهر أي استدعاء GraphQL/MEX/IQ في أي موضع من هذا المسار — فهي آلية `botInvokeMessage` (الحقل 67) نفسها للتغليف إلى bot-JID الموثَّقة في §11 ("رسالة محادثة إلى البوت")، أُعيد استخدامها حرفيًا ولم تُعَد اشتقاقها هنا.
 
-**ما يبقى أصلياً (إشارة متقاطعة).** خط أنابيب الاستخلاص PSI/TEE الذي يُجيب فعلياً عن الاستعلام — `TeeClientToolOrchestrator`، `PsiSearchToolHandler` (أداة عميل `wa_search`)، `IplsdHandshakeExecutor`، مدعوماً بـ`libpsi.so`/`libxplat_psi.so` الأصليَّين — غير مُغيَّر عن 2.26.41.6 وموثَّق في بحث Labyrinth/TEE الخاص بالبرين (لا يُستنتَج من جديد هنا)؛ لا شيء منه تلمسه الأصناف الخمسة أعلاه، التي تبني فقط الرسالة الخارجة وتعرض الرد.
+**ما يبقى أصليًا (native) (مرجع متصالب).** خط أنابيب الاسترجاع PSI/TEE الذي يُجيب فعليًا على الاستعلام — `TeeClientToolOrchestrator`، `PsiSearchToolHandler` (أداة العميل `wa_search`)، `IplsdHandshakeExecutor`، المدعوم بالمكتبتين الأصليتين `libpsi.so`/`libxplat_psi.so` — لم يتغيّر منذ 2.26.41.6؛ لا تلمسه أي من الفئات الخمس أعلاه، التي تبني فقط الرسالة الصادرة وتعرض الرد. سطح `libpsi.so`/`libxplat_psi.so` الأصلي نفسه يُعاد اشتقاقه أدناه (§7.1a)، ولم يُترك للمرجع (brain).
 
-**الحكم على إمكانية الوصول: إرسال قابل للوصول، قيمة غير قابلة للوصول.** إرسال بدء البحث قابل للوصول من عميل طرف ثالث بالضبط بنفس معنى دردشة Meta AI أصلاً (§8، §11) — لا شيء جديد يجب هزيمته. ما ليس قابلاً للوصول هو القيمة الفعلية الحافظة للخصوصية للميزة: البحث PSI على الجهاز في قاعدة بيانات الدردشة المحلية ورحلة الذهاب والعودة عبر الحاوية الموثَّقة أصليان، ولا تحمل `Message` الخارجة أي مادة PSI محسوبة مسبقاً. عميل طرف ثالث يرسل نصاً صِرفاً إلى JID بوت البحث الخاص سيحصل على ما يفعله البوت من جهة الخادم باستعلام نص صِرف بلا PSI، لا دلالات البحث الخاص الحقيقية لـWhatsApp (غير معروف، لم يُؤكَّد بأي اتجاه).
+#### 7.1a سطح مكتبة PSI الأصلية (libpsi.so / libxplat_psi.so، مرجع متصالب، 2.26.36.1، found)
 
-### 7.2 إيقاف التوليد انتقل خارج مسار رسالة السلك (جديد في 2.26.45.10)
+**تصحيح مصطلح.** `PSI` هنا **ليست** *تقاطع المجموعات الخاص* (Private Set Intersection) التشفيري. تُحلَّل رموز C++ غير المُشوَّهة (demangled) إلى `meta::gen_ai::psi::PSI` — **فهرس رسائل دلالي على الجهاز** (on-device semantic message index): نموذج تضمين (embedding model) بالإضافة إلى نموذج ترتيب (ranker model) منفصل (يعملان كلاهما عبر ExecuTorch) يفهرس ويسترجع/يرتّب رسائل المستخدم نفسه محليًا. هذه هي طبقة الاسترجاع على الجهاز بنمط RAG التي تقف خلف Meta-AI-over-your-chats / البحث الخاص (§7.1 أعلاه). اقرأ `psi` على أنها *Personal/Private Semantic Index*، لا تقاطع مجموعات.
 
-سلسلة خطأ `promptMessageKey` (موجودة منذ 2.26.35.8، مرتبطة بـ`FMessageStopGeneration` / `ProtocolMessage.extraJson_`، النوع 26) لها **صفر نتائج** عبر كل ملفات DEX الأربعة عشر في 2.26.45.10 (found، فحص سلسلة شامل). لا يزال الحقل الأساسي `extraJson_` مُعلَناً على `LX/DHC;` (صنف مستضيف `ProtocolMessage`) لكن لا يُشار إليه إلا داخل إعلان حقل الصنف نفسه ومصفوفة الانعكاس (reflection) — لا جالب (getter)، لا صنف آخر في التطبيق يقرأه (found). جرّد D8 معلومات التنقيح بالكامل في هذا البناء (صفر أسماء ملفات `DBG_SET_FILE` قابلة للاستعادة عبر 34,255 طريقة في `classes6.dex`)، فالصنف المُشوَّش الذي كان يدعم `FMessageStopGeneration` لا يمكن تحديده من البيانات الوصفية للتنقيح؛ تنجو سلاسل أسماء ملفات `.kt` الثلاث الخاصة به فقط كإدخالات حوض سلاسل منفردة، لا كود قابل للوصول (found).
+**`libxplat_psi.so` (found، واجهة API كاملة من الرموز غير المُشوَّهة).** 28 دالة مُصدَّرة (exported)، جميعها على فئة `meta::gen_ai::psi::PSI`:
 
-مُعثور عليه بدلاً من ذلك: صنف جديد **غير مُشوَّش** `com/meta/metaai/stopgeneration/data/StopGenerationRepository` تُشغِّل دالته `A00(threadIdentifier, messageIdentifier, messageIdString, surface, mode, Continuation)` طفرة Pando GraphQL `MetaAIStopGenerationMutation` (عملية `xfb_genai_stop_generation`)، بحقول `thread_identifier`، `message_identifier`، `message_id_string`، `surface`، `mode`، مُحقَّقة بفحوصات فراغ عامة غير مُفهرَسة بسلسلة (`LX/00m;->A09`) — لا نص خطأ بنمط `promptMessageKey`.
+| المجموعة | الدوال |
+|-------|---------|
+| الإنشاء/التهيئة | `PSI(PSIConfig)`, `PSI(PSIConfig, PSILoggerInterface)`, `PSI(modelPath, rankerModelPath)`, `~PSI`, `release_resources` |
+| التضمينات (Embeddings) | `batch_generate_embeddings_v2(vector<string>[, bool])`, `stop_embedding_generation`, `get_embedding_size`, `get_embeddings_type` |
+| الفهرس | `index_messages(vector<Message>)`, `delete_indexes(vector<long>)`, `delete_all_indexes`, `delete_table`, `get_index_size`, `get_index_size_on_disk` |
+| الاسترجاع/الترتيب | `query(QueryRequest)`, `rank_messages(query, vector<string>)`, `get_ranker_min/max_batch_size` |
+| بيانات تعريف النموذج | `get_model_asset_name`, `get_model_version[_as_int]`, `get_revision`, `get_min/max_batch_size`, `get_thread_count`, `generate_etdump` |
 
-أفضل تفسير (**مستنتج**، غير مُثبَت): انتقل إيقاف التوليد إلى هذه الطفرة GraphQL لهذا السطح، بدلاً من إعادة تسمية فحص رسالة السلك القديم في مكانه. ما إذا كان مسار `protocolMessage`/النوع-26/`extraJson_` القديم كوداً ميتاً الآن، أو محفوظاً لتوافق العملاء الأقدم، أو لا يزال قابلاً للوصول من مُستدعٍ غير مُتعقَّب، **غير معروف** — لم يُعثر على مُستدعٍ في هذا البناء، لكن فحص ساكن لـDEX واحد لا يمكنه إثبات الإزالة.
+`NEEDED libexecutorch.so` (بيئة تشغيل ML على الجهاز)، بالإضافة إلى `libc++_shared.so`، `libqpl.so`، `liblog.so`. دالة `batch_generate_embeddings_v2` محمية من التزامن (concurrency-guarded) (السلسلة: "Detected concurrent batch_generate_embeddings_v2 call!").
+
+**`libpsi.so` (found).** مغلّف JNI رقيق، بحجم 101,576 بايت، يُصدّر فقط `JNI_OnLoad`. `NEEDED libfbjni.so`، `libxplat_psi.so`، `libc++_shared.so`، `libc.so`؛ يُعيد تصدير سطح `meta::gen_ai::psi::PSI::*` نفسه أعلاه ويُمرّر كل استدعاء إلى `libxplat_psi.so`. هذه هي نقطة الدخول الأصلية (native entry point) التي تستدعيها طبقة `TeeClientToolOrchestrator`/`PsiSearchToolHandler` بلغة Java/Kotlin.
+
+**الدليل.** تحليل ثابت (static analysis) بواسطة `nm -C`/`readelf` لكل من ملفي `.so`، مستخرَج 2.26.36.1 (ملف ثنائي مُستثنى من git / gitignored) — واجهة API/الغرض **found** من الرموز غير المُشوَّهة + السلاسل؛ لا شيء مُختبَر وقت التشغيل (runtime-tested).
+
+**Unknown.** تنسيق الفهرس على القرص، وخوارزمية ANN/الاسترجاع، وبُنى نماذج التضمين/الترتيب **unknown** — فالنموذج أصل (asset) مُنزَّل ولم تُفكَّك أجسام الدوال (per-function bodies). واجهة API غير المُشوَّهة هي كل ما يُوثَّق. لا توجد أدوات تحليل وقت التشغيل (Frida أو غيرها) لأي من ملفي `.so`؛ لا شيء من الواجهة أعلاه `tested`، بل `found` فقط.
+
+**الحكم على إمكانية الوصول: إرسال قابل للوصول، قيمة غير قابلة للوصول.** إرسال بدء البحث قابل للوصول من عميل خارجي (third-party) بالمعنى نفسه الذي تكون عليه محادثة Meta AI بالفعل (§8، §11) — لا جديد يجب تجاوزه. ما لا يمكن الوصول إليه هو القيمة الفعلية لحماية الخصوصية في الميزة: فبحث PSI على الجهاز عبر قاعدة بيانات المحادثة المحلية والرحلة ذهابًا وعودة عبر المنطقة المعزولة المُصادَق عليها (attested enclave) أصليان (native)، ولا تحمل `Message` الصادرة أي مادة PSI محسوبة مسبقًا. عميل خارجي يرسل نصًا عاديًا إلى bot JID الخاص بالبحث الخاص سيحصل على ما يفعله البوت من جهة الخادم باستعلام نص عادي غير مُعالَج بـ PSI، لا دلالات البحث الخاص الحقيقية لواتساب (unknown، غير مُتحقَّق منه في كلا الاتجاهين).
+
+### 7.2 انتقال إيقاف التوليد (Stop-generation) خارج مسار رسالة السلك (wire-message) (جديد في 2.26.45.10)
+
+سلسلة الخطأ `promptMessageKey` (موجودة منذ 2.26.35.8، مرتبطة بـ `FMessageStopGeneration` / `ProtocolMessage.extraJson_`، النوع 26) لها **صفر نتائج** عبر جميع ملفات DEX الأربعة عشر في 2.26.45.10 (found، فحص شامل للسلاسل). لا يزال الحقل الأساسي `extraJson_` مُعلَنًا على `LX/DHC;` (الفئة المُستضيفة لـ `ProtocolMessage`) لكنه يُشار إليه فقط داخل إعلان الحقل الخاص بتلك الفئة ومصفوفة الانعكاس (reflection array) — بلا دالة getter، ولا تقرؤه أي فئة أخرى في التطبيق (found). أزال D8 معلومات التصحيح (debug info) بالكامل في هذا الإصدار (صفر أسماء ملفات `DBG_SET_FILE` قابلة للاستعادة عبر 34,255 دالة في `classes6.dex`)، فلم يتسن تحديد الفئة المُعتَّمة (obfuscated) التي كانت تدعم `FMessageStopGeneration` من بيانات التصحيح؛ تنجو سلاسل أسماء ملفات `.kt` الثلاث الخاصة بها فقط كإدخالات يتيمة في مجمع السلاسل (string pool)، لا كأكواد قابلة للوصول (found).
+
+الموجود بدلًا من ذلك: فئة جديدة **غير مُعتَّمة** (unobfuscated) هي `com/meta/metaai/stopgeneration/data/StopGenerationRepository` تُطلق دالتها `A00(threadIdentifier, messageIdentifier, messageIdString, surface, mode, Continuation)` تحوّلًا (mutation) من Pando GraphQL باسم `MetaAIStopGenerationMutation` (العملية `xfb_genai_stop_generation`)، بحقول `thread_identifier`، `message_identifier`، `message_id_string`، `surface`، `mode`، تُحقَّق بفحوص null عامة غير مرتبطة بمفتاح نصي (`LX/00m;->A09`) — بلا نص خطأ من نوع `promptMessageKey`.
+
+أفضل تفسير (**inferred**، غير مُثبَت): انتقل إيقاف التوليد إلى هذا التحوّل GraphQL لهذا السطح (surface)، بدلًا من إعادة تسمية الفحص القديم في رسالة السلك في مكانه. ما إذا كان مسار `protocolMessage`/النوع-26/`extraJson_` القديم كودًا ميتًا (dead code) الآن، أو مُحتفَظ به للتوافق مع عملاء أقدم، أو لا يزال قابلًا للوصول من مُستدعٍ غير مُتتبَّع، فهو **unknown** — لم يُعثر على مُستدعٍ في هذا الإصدار، لكن فحصًا ثابتًا لملف DEX واحد لا يمكن أن يُثبت الإزالة.
 
 ---
 
-## 8. لماذا لا يحصل Baileys على استجابة
+## 8. سبب عدم حصول Baileys على استجابة
 
-كل الصفوف **مستنتجة**: مقارنة ساكنة لمتطلبات العميل مع مسار إرسال طرف ثالث؛ لا اختبار حي.
+جميع الصفوف **inferred**: مقارنة ثابتة (static) بين متطلبات العميل ومسار إرسال طرف ثالث؛ بلا اختبار مباشر (live).
 
 | المشكلة | الأساس في 2.26.41.6 | المستوى |
 |-------|--------------------|------|
-| نوع JID هدف خاطئ | JIDs البوت تستخدم الخادم `bot` (`C24770wv`)، لا `s.whatsapp.net`؛ بوتات رقم الهاتف تُخطَّط عبر جدول PN←FBID | found (صنف JID)، inferred (الأثر) |
-| `$1` على JID التوجيه | غير موجودة. `$1` على سلسلة معرّف الشخصية | found |
-| غلاف `botInvokeMessage` غائب | يُغلِّف العميل `Message` الخارجة في الحقل 67 (`F2K`) | found، المتطلب مستنتج |
-| `messageContextInfo.botMetadata` غائب | يكتب العميل `personaId`، `invokerJid`، إلخ فيه | found، المتطلب مستنتج |
-| `personaId = "meta_ai"` | ليس ما يرسله العميل؛ يرسل سلسلة شخصية الملف الشخصي (مثل `1807055946647697$1`) | found |
-| `aiConversationContext` غائبة | الحقل 20 من `BotMetadata`؛ السلوك عند أول دور غير معروف | unknown |
-| `isSupportAiMessage` / `botMessageInvokerJid` | حقلا WebMessageInfo تُضبطان بخطّافات العميل؛ متطلب الخادم غير معروف | unknown |
-| `botTargetId` | لا كاتب في كود العميل | found |
-| الرد لا يُحلَّل | `richResponseMessage` هو الحقل 97 في `Message` | found |
-| إعادة تجميع الأجزاء | غير مدعومة بدليل 2.26.41.6 (انظر 6.2) | found |
+| نوع JID الهدف خاطئ | تستخدم bot JIDs الخادم `bot` (`C24770wv`)، لا `s.whatsapp.net`؛ تُطابَق بوتات رقم الهاتف عبر جدول PN←FBID | found (JID class), inferred (effect) |
+| `$1` على JID التوجيه | غير موجودة. `$1` على سلسلة معرف الشخصية | found |
+| غياب مغلّف `botInvokeMessage` | يُغلّف العميل `Message` الصادرة في الحقل 67 (`F2K`) | found, requirement inferred |
+| غياب `messageContextInfo.botMetadata` | يكتب العميل `personaId`، `invokerJid`، وغيرها فيها | found, requirement inferred |
+| `personaId = "meta_ai"` | ليست ما يرسله العميل؛ يرسل سلسلة شخصية الملف التعريفي (مثل `1807055946647697$1`) | found |
+| غياب `aiConversationContext` | الحقل 20 في `BotMetadata`؛ السلوك في الجولة الأولى unknown | unknown |
+| `isSupportAiMessage` / `botMessageInvokerJid` | حقلا WebMessageInfo تُضبطان بخطّافات العميل؛ متطلب الخادم unknown | unknown |
+| `botTargetId` | لا كاتب له في كود العميل | found |
+| لم يُحلَّل الرد | `richResponseMessage` هو الحقل 97 في `Message` | found |
+| إعادة تجميع القطع (chunk reassembly) | غير مدعومة بدليل 2.26.41.6 (انظر 6.2) | found |
 
 ---
 
-## 9. التحقق من توقيع البوت (أصالة المحتوى)
+## 9. التحقق من توقيع البوت (Bot Signature Verification) (صحة المحتوى)
 
-منفصل عن كل ما سبق: آلية تتيح للعميل **المستقبل** التحقق من أن محتوى `richResponseMessage` جاء حقاً من الخلفية التابعة لذكاء Meta الاصطناعي، بصرف النظر عن من رحَّل الرسالة. النتائج الساكنة أدناه `found` في كود 2.26.41.6؛ نتيجة إعادة التشغيل في 9.4 هي `tested` (حية، على حساب المُؤلِّف نفسه — لا اعتراض حركة، عميل مشروع يُنشئ ويُرحِّل رسالته هو نفسه).
+منفصل عن كل ما سبق: آلية تسمح للعميل **المُستقبِل** بالتحقق من أن محتوى `richResponseMessage` جاء بالفعل من خلفية (backend) الذكاء الاصطناعي لدى Meta، بصرف النظر عن من نقل (relayed) الرسالة. النتائج الثابتة (static) أدناه `found` في كود 2.26.41.6؛ نتيجة إعادة التشغيل (replay) في 9.4 `tested` (مباشرة (live)، على حساب المؤلف الخاص — ليس اعتراض حركة بيانات (traffic interception)، بل عميل شرعي يُركّب ويُعيد نقل رسالته الخاصة).
 
-### 9.1 موقع البروتو
+### 9.1 موضع Proto
 
-`BotMetadata.verificationMetadata` — الحقل **27** (`messageContextInfo` (35) ← `botMetadata` (7) ← `verificationMetadata` (27))، النوع `DPC`/`BotSignatureVerificationMetadata` (يكشف `toString` الاسم الحقيقي): `proofs[]`، كل منها `BotSignatureVerificationUseCaseProof` بـ`version` (int)، `useCase` (تعداد `WA_BOT_MSG` / `WA_TEE_BOT_MSG`)، `signature` (bytes)، `certificateChain` (بايتات مُكرَّرة، DER X.509).
+`BotMetadata.verificationMetadata` — الحقل **27** (`messageContextInfo` (35) ← `botMetadata` (7) ← `verificationMetadata` (27))، النوع `DPC`/`BotSignatureVerificationMetadata` (تكشف `toString` الاسم الحقيقي): `proofs[]`، كل عنصر هو `BotSignatureVerificationUseCaseProof` بحقول `version` (عدد صحيح)، `useCase` (تعداد `WA_BOT_MSG` / `WA_TEE_BOT_MSG`)، `signature` (بايتات)، `certificateChain` (بايتات مُكرَّرة، DER X.509).
 
 ### 9.2 خوارزمية التحقق
 
-الصنف `C33259EeB`، الاسم الداخلي `BotSignatureVerificationUtils` (من سلاسل السجل):
+الفئة `C33259EeB`، الاسم الداخلي `BotSignatureVerificationUtils` (من سلاسل السجل):
 
-1. **تحقق سلسلة الشهادات** من `certificateChain` مقابل مرساة ثقة، عبر `HFg.A01(date, certs, true)`.
-2. **بناء البايتات المُوقَّعة**: `"1" + <phone-number string> + <unifiedResponse bytes>` — يربط التوقيع **المحتوى ورقم الهاتف معاً**، لا المحتوى وحده.
-3. **تحقق EdDSA** (سجل: `"EdDSA signature verification result"`) باستخدام مفتاح Ed25519 الخام المُستخرَج من SubjectPublicKeyInfo الخاص بشهادة الورقة (leaf).
-4. **وضع الإنفاذ**، يُقرأ من الإعداد **19590**، تعداد `EnumC32057Dzg`: `NONE` (`"none"`، مُعطَّل، يمر دائماً)، `LOG_ONLY` (`"log_only"`، يحقق + يسجِّل، لا يحجب أبداً)، `ENFORCE_BLOCKING` (`"enforce_blocking"`، فحص فاشل يُعيد `false`). النتيجة تُخزَّن كـ`E05`: `UNKNOWN` / `VALID` / `FAILED` / `DOWNLOAD_CONSENT_ACCEPTED`، تُحفَظ في عمود SQLite `bot_message_info.signature_validation_status` (الجدول يحمل أيضاً `bot_client_public_key`).
+1. **التحقق من سلسلة الشهادات** (certificate-chain validation) لـ `certificateChain` مقابل مرساة ثقة (trust anchor)، عبر `HFg.A01(date, certs, true)`.
+2. **بناء البايتات الموقَّعة**: `"1" + <سلسلة رقم الهاتف> + <بايتات unifiedResponse>` — يربط التوقيع **المحتوى ورقم الهاتف معًا**، لا المحتوى وحده.
+3. **تحقق EdDSA** (السجل: `"EdDSA signature verification result"`) باستخدام مفتاح Ed25519 الخام المُستخرَج من SubjectPublicKeyInfo لشهادة الورقة (leaf certificate).
+4. **وضع التطبيق (Enforcement mode)**، يُقرأ من التهيئة **19590**، تعداد `EnumC32057Dzg`: `NONE` (`"none"`، معطَّل، ينجح دائمًا)، `LOG_ONLY` (`"log_only"`، يتحقق + يسجّل، لا يحظر أبدًا)، `ENFORCE_BLOCKING` (`"enforce_blocking"`، فحص فاشل يُعيد `false`). تُخزَّن النتيجة كـ `E05`: `UNKNOWN` / `VALID` / `FAILED` / `DOWNLOAD_CONSENT_ACCEPTED`، وتُحفَظ في عمود SQLite `bot_message_info.signature_validation_status` (يحتوي الجدول أيضًا على `bot_client_public_key`).
 
-### 9.3 بوّابة عرض الصف
+### 9.3 بوابة عرض الصف (Row rendering gate)
 
-`C30085D6v.A00` (موزِّع نوع الصف) و`EOK`/`C32608EKo`: إذا كانت حالة التوقيع `FAILED` والعلم **27635** مُفعَّل ← صف مُقنَّع `ConversationRowAiUnknownSenderMasked` ("فشل التحقق من التوقيع"). بشكل مستقل، إذا لم يكن JID المُرسِل موجوداً في مخزن ملف البوت المُزامَن محلياً (`C224899mg`، نفس مزامنة `BotProfileSyncManagerImpl`) والعلم **27355** مُفعَّل ← `ConversationRowAiUnknownSenderPreview` ("مُرسِل غير معروف بمحتوى بلا موافقة")، معاينة مضبوطة بموافقة لا حجب صلب.
+`C30085D6v.A00` (موزِّع نوع الصف) و `EOK`/`C32608EKo`: إذا كانت حالة التوقيع `FAILED` والعلم **27635** مُفعَّلًا ← صف مُقنَّع (masked) هو `ConversationRowAiUnknownSenderMasked` ("signature verification failed"). بشكل مستقل، إذا لم يكن JID المرسل موجودًا في مخزن الملفات التعريفية للبوت المُزامَن محليًا (`C224899mg`، نفس مزامنة `BotProfileSyncManagerImpl`) والعلم **27355** مُفعَّلًا ← `ConversationRowAiUnknownSenderPreview` ("unknown sender with unconsented content")، معاينة مشروطة بالموافقة (consent-gated) بدلًا من حظر صارم.
 
-### 9.4 التقاط حقيقي وإعادة تشغيل حية (tested)
+### 9.4 تسجيل حقيقي وإعادة تشغيل مباشرة (tested)
 
-رد حقيقي من Meta AI، مُلتقَط من جانب العميل في محادثة حقيقية (حساب المُؤلِّف الخاص، فُكَّ تشفيره بعميل المُؤلِّف نفسه — لا اعتراض حركة)، حمل:
+رد حقيقي من Meta AI، مُسجَّل من جهة العميل في محادثة حقيقية (الحساب الخاص، فُكّ تشفيره بواسطة عميل المؤلف نفسه — ليس اعتراض حركة بيانات)، يحمل:
 
-- `botMetadata.verificationMetadata.proofs[0]`: `version: 1`، `useCase: "WA_BOT_MSG"`، `signature` بطول 64 بايت (حجم Ed25519)، `certificateChain` بإدخالين.
-- شهادة الورقة: `CN=svc:wa-bot-msg-leaf`، مفتاح Ed25519، صادرة عن `Meta WA SS Int CA 2025-09`، تتسلسل إلى `Meta WA Feature Root CA` (`O=Meta Platforms Inc.`)، صلاحية ≈7 أشهر (شهادة خدمة تتجدد تلقائياً) — مفتاح التوقيع الخاص موجود فقط في خلفية Meta.
-- `botMetadata.botInfrastructureDiagnostics.botBackend: "CLIPPY"` — اسم خلفية بوت لم يُوثَّق سابقاً (انظر أيضاً "Hatch" في الأقسام 1-6).
-- `messageContextInfo.accountEncryptionAttestation.accountType: "NON_E2EE"`، حقل شقيق لـ`botMetadata`.
-- شكل التسليم: `protocolMessage` بـ`type: MESSAGE_EDIT`، `editedMessage.richResponseMessage` (الرد الأول في خيط يصل مُغلَّفاً مسبقاً كتحرير لعنصر نائب)، `key.remoteJid` = JID المُؤلِّف نفسه.
+- `botMetadata.verificationMetadata.proofs[0]`: `version: 1`، `useCase: "WA_BOT_MSG"`، `signature` بحجم 64 بايت (حجم Ed25519)، `certificateChain` بإدخالين.
+- شهادة الورقة (Leaf certificate): `CN=svc:wa-bot-msg-leaf`، مفتاح Ed25519، صادرة عن `Meta WA SS Int CA 2025-09`، تتسلسل إلى `Meta WA Feature Root CA` (`O=Meta Platforms Inc.`)، صلاحية ≈7 أشهر (شهادة خدمة تُدوَّر تلقائيًا) — المفتاح الخاص للتوقيع موجود فقط في خلفية Meta.
+- `botMetadata.botInfrastructureDiagnostics.botBackend: "CLIPPY"` — اسم خلفية بوت (bot backend) غير موثَّق سابقًا (انظر أيضًا "Hatch" في الأقسام 1–6).
+- `messageContextInfo.accountEncryptionAttestation.accountType: "NON_E2EE"`، حقل مجاور (sibling) لـ `botMetadata`.
+- شكل التوصيل (Delivery): `protocolMessage` بالنوع `type: MESSAGE_EDIT`، `editedMessage.richResponseMessage` (يصل أول رد في الخيط مُغلَّفًا مسبقًا كتحرير (edit) لعنصر نائب (placeholder))، `key.remoteJid` = JID المؤلف نفسه.
 
-**الاختبار:** `richResponseMessage` + `messageContextInfo.botMetadata` نفسهما بالضبط (التوقيع وسلسلة الشهادات غير مُغيَّرين بايتياً) رُحِّلا عبر `relayMessage` من جهاز المُؤلِّف نفسه — لا JID البوت `867051314767696@bot` — إلى رقم المُؤلِّف نفسه (نفس الرقم المُضمَّن أصلاً في البايتات المُوقَّعة).
+**الاختبار:** أُعيد نقل `richResponseMessage` + `messageContextInfo.botMetadata` نفسهما بدقة (التوقيع وسلسلة الشهادات بدون تغيير بايت لبايت) عبر `relayMessage` من جهاز المؤلف نفسه — لا من bot JID `867051314767696@bot` — إلى رقم المؤلف نفسه (الرقم نفسه المُضمَّن فعلًا في البايتات الموقَّعة).
 
-**النتيجة:** عُرض المحتوى بتنسيق "الذكاء الاصطناعي" الكامل والنص الحقيقي، موسوماً "Forwarded". بعض تسليمات الحمولة المطابقة عرضت بدلاً من ذلك "WhatsApp can't verify the security of this media. Only download if you trust the sender." بإجراء تنزيل؛ النقر على تنزيل كشف المحتوى نفسه، مُطابِقاً حالة `DOWNLOAD_CONSENT_ACCEPTED` ومسار الكود "مُرسِل غير معروف بمحتوى بلا موافقة" في 9.3. عرض تسليم واحد احتياطي عام "your version of WhatsApp doesn't support it" بدلاً من ذلك؛ السبب غير مُحدَّد (غير معروف).
+**النتيجة:** عُرض المحتوى بتنسيق "AI" الكامل والنص الحقيقي، موسومًا بـ"Forwarded" (مُعاد توجيهها). أظهرت بعض عمليات توصيل الحمولة نفسها بدلًا من ذلك "WhatsApp can't verify the security of this media. Only download if you trust the sender." مع إجراء تنزيل (Download)؛ وكشف النقر على Download المحتوى نفسه، بما يتوافق مع حالة `DOWNLOAD_CONSENT_ACCEPTED` ومسار الكود "unknown sender with unconsented content" في 9.3. أظهرت عملية توصيل واحدة بدلًا من ذلك بديلًا عامًا "your version of WhatsApp doesn't support it"؛ السبب غير مُحدَّد (unknown).
 
-**الخلاصة (tested):** الفحص التشفيري في 9.2 يرتبط بـ*(المحتوى، رقم الهاتف)*، لا بهوية المُرسِل الحي أو JID الخاص به. يمكن إعادة تشغيل `richResponseMessage` موقَّعة بصلاحية من مُرسِل ليس بوتاً وتظل تنجح في التحقق من التوقيع، ما دام رقم المستقبل يطابق الرقم المُضمَّن في التوقيع — يعرضه العميل المستقبل كمحتوى ذكاء اصطناعي حقيقي (محجوباً على الأكثر بخطوة موافقة تجميلية بنقرة واحدة "مُرسِل غير معروف"، لا حجب صلب). هذه آلية أصالة محتوى، لا آلية أصالة مُرسِل؛ تشفير طبقة Signal الخاص بـWhatsApp نفسه، لا هذا التوقيع، هو ما يُوثِّق هوية المُرسِل الحي.
+**الخلاصة (tested):** يرتبط الفحص التشفيري في 9.2 بـ *(المحتوى، رقم الهاتف)*، لا بهوية المرسل الفعلي أو JID الخاص به. يمكن إعادة تشغيل `richResponseMessage` موقَّعة بصلاحية من مرسل غير بوت وتظل تنجح في التحقق من التوقيع، ما دام رقم المستقبِل يطابق الرقم المُضمَّن في التوقيع — ويعرضها العميل المُستقبِل كمحتوى ذكاء اصطناعي حقيقي (مشروطًا في أفضل الأحوال بخطوة موافقة شكلية (cosmetic) بنقرة واحدة "unknown sender"، لا حظرًا صارمًا). هذه آلية لصحة المحتوى (content-authenticity)، لا لصحة المرسل (sender-authenticity)؛ تشفير طبقة Signal الخاص بواتساب نفسه، لا هذا التوقيع، هو ما يُصادق على المرسل الفعلي.
 
-### 9.5 فحص قائمة إلغاء الشهادات (CRL) (جديد في 2.26.45.10، found)
+### 9.5 فحص قائمة إبطال الشهادات (CRL) (جديد في 2.26.45.10، found)
 
-اكتسبت خطوة تحقق السلسلة في 9.2 (الخطوة 1، "تحقق سلسلة الشهادات... عبر `HFg.A01`") فحص CRL مقابل شهادتي الورقة والوسيطة في `certificateChain` كليهما، قبل فحص توقيع Ed25519 على (الهاتف، المحتوى) (9.2 الخطوة 3). الأصناف: `BotPkiCrlGraphQLFetcher`/`BotPkiCrlManager` (`com/whatsapp/bot/infra/message/signature/`)، تُستدعى من صنف تحقق السلسلة في 2.26.45.10 `BotSignatureVerificationCertificateManager` (`LX/HEe` — الخليفة المُعاد تسميته لـ`BotSignatureVerificationUtils`/`C33259EeB` من 9.2؛ نفس الصنف، مؤكَّد بسلاسل سجل مشترَكة `"Certificate chain validation successful"`/`"Parsed <n> certificates from chain"`).
+اكتسبت خطوة التحقق من سلسلة الشهادات في 9.2 (الخطوة 1، "التحقق من سلسلة الشهادات... عبر `HFg.A01`") فحص CRL مقابل شهادتي الورقة والوسيطة (intermediate) في `certificateChain`، قبل فحص توقيع Ed25519 على (الهاتف، المحتوى) (9.2، الخطوة 3). الفئات: `BotPkiCrlGraphQLFetcher`/`BotPkiCrlManager` (`com/whatsapp/bot/infra/message/signature/`)، تُستدعى من فئة التحقق من السلسلة في 2.26.45.10، وهي `BotSignatureVerificationCertificateManager` (`LX/HEe` — الخليفة المُعاد تسميتها لـ `BotSignatureVerificationUtils`/`C33259EeB` من 9.2؛ الفئة نفسها، مؤكَّدة بسلاسل سجل مشتركة: `"Certificate chain validation successful"`/`"Parsed <n> certificates from chain"`).
 
-- **عملية GraphQL**: `FetchBotPKICRL` على `whatsapp-android-mex` — حقل الطلب `crl_name`، الاستجابة `xwa2FetchFeaturePkiCrl` تحمل CRL كـblob بايتات DER خام (لا قائمة تسلسل مُلغى مُحلَّلة مسبقاً) إضافة إلى طوابع زمنية `fetchedAt`/`nextUpdate` وعدد إدخالات مُلغاة.
-- **قائمتا CRL قيد الاستخدام**، بالاسم: `whatsapp_simple_signal` لشهادة **الورقة**، `whatsapp_feature` للشهادة **الوسيطة** (سلاسل سجل `"...Leaf certificate CRL validation passed"` / `"...is revoked"` / `"...CRL unavailable..."`، نفس الزوج لـ"Intermediate").
-- **مرساة الثقة**: شهادة جذر عمرها 40 سنة مُثبَّتة كسلسلة PEM حرفية داخل `LX/HEe` — `CN=Meta WA Feature Root CA`، `O=Meta Platforms Inc.`، مفتاح EC، صالحة من 2025-09-04 إلى 2065-09-04. تُفحَص توقيع كل CRL مُستخرَجة بنفسها مقابل المفتاح العام للمُصدِر المعني (`X509CRL.verify(...)`) قبل الوثوق بقائمتها المُلغاة — إلا `whatsapp_simple_signal`، المعامَلة بشكل خاص لتجاوز خطوة التحقق الذاتي هذه (السبب `مستنتج`، غير محسوم).
-- **التخزين المؤقت/التحديث**: تخزين مؤقت `SharedPreferences` لكل `crlName` (`crl-data`/`crl-fetched-at`/`crl-next-update`)، يُجلَب مسبقاً مرة واحدة عند بدء التطبيق بعد تسجيل المستخدم وجهوزية قاعدة البيانات (سجل: `"BotPkiCrlManager/...starting CRL prefetch"`)، يُحدَّث بمؤقت مرتبط بـ`nextUpdate` الخاصة بـCRL نفسها (بحد أدنى 60 ثانية)، ويُجلَب عند الطلب بنافذة تأخير تصاعدي إذا كان التخزين المؤقت غائباً/قديماً عند تشغيل فحص.
-- **الأثر**: شهادة ورقة أو وسيطة مُلغاة تفشل في تحقق السلسلة بنفس طريقة شهادة منتهية أصلاً — يُغذِّي هذا حالة `E05` الموجودة (`FAILED`) وبوّابة `ENFORCE_BLOCKING`/`LOG_ONLY`/`NONE` من 9.2 الخطوة 4، لا مسار إنفاذ جديد مستقل.
-- **المستوى**: found — العملية، النطاق، كلا اسمي crlName، آليات التخزين المؤقت/التحديث، مواقع الاستدعاء، شهادة الجذر المُثبَّتة. مستنتج — تخطيط بايتات الإدخال المُلغى الدقيق (التسلسل مقابل بايتات الشهادة الكاملة) وسبب تجاوز `whatsapp_simple_signal` التحقق الذاتي من CRL. كل تحليل ساكن؛ لم تُرصَد شهادة مُلغاة عملياً.
-- **سطح العميل/Baileys**: `FetchBotPKICRL` عملية MEX مُسمّاة وملموسة قابلة للوصول بنفس طريقة عمليات `whatsapp-android-mex` الأخرى، لكنها تُغذِّي فقط قرارات ثقة من جانب العميل حول شهادات رسائل البوت — لا أثر لها على ما يستطيع مُرسِل غير عميل ترحيله (نتيجة إعادة التشغيل في 9.4 غير مُتأثِّرة: الإلغاء يُغيِّر النتائج فقط لشهادة مُلغاة فعلياً، وهذا لا يحدث أبداً هنا).
+- **عملية GraphQL**: `FetchBotPKICRL` على `whatsapp-android-mex` — حقل الطلب `crl_name`، استجابة `xwa2FetchFeaturePkiCrl` تحمل CRL كـ blob بايتات DER خام (لا كقائمة أرقام تسلسلية مُبطَلة مُحلَّلة مسبقًا) بالإضافة إلى طوابع زمنية `fetchedAt`/`nextUpdate` وعدد إدخالات مُبطَلة.
+- **قائمتا CRL قيد الاستخدام**، بالاسم: `whatsapp_simple_signal` لشهادة **الورقة**، و `whatsapp_feature` لشهادة **الوسيطة** (سلاسل السجل `"...Leaf certificate CRL validation passed"` / `"...is revoked"` / `"...CRL unavailable..."`، الزوج نفسه لـ "Intermediate").
+- **مرساة الثقة (Trust anchor)**: شهادة جذر (root certificate) صالحة 40 عامًا، مُثبَّتة (pinned) كنص PEM حرفي داخل `LX/HEe` — `CN=Meta WA Feature Root CA`، `O=Meta Platforms Inc.`، مفتاح EC، صالحة من 2025-09-04 إلى 2065-09-04. يُتحقَّق من توقيع كل CRL مُستردَّة بنفسها مقابل المفتاح العام لمُصدِرها ذي الصلة (`X509CRL.verify(...)`) قبل الوثوق بقائمتها المُبطَلة — إلا `whatsapp_simple_signal`، التي تُعامَل كحالة خاصة لتخطّي خطوة التحقق الذاتي هذه (السبب `inferred`، غير محدد).
+- **التخزين المؤقت/التحديث (Caching/refresh)**: مخزن مؤقت SharedPreferences لكل `crlName` (`crl-data`/`crl-fetched-at`/`crl-next-update`)، يُجلَب مسبقًا مرة واحدة عند تهيئة التطبيق بعد تسجيل المستخدم وجهوزية قاعدة البيانات (السجل: `"BotPkiCrlManager/...starting CRL prefetch"`)، ويُحدَّث على مؤقِّت مرتبط بـ `nextUpdate` الخاصة بـ CRL (بحد أدنى 60 ثانية)، ويُجلَب عند الطلب مع نافذة تراجعية (backoff) إذا كان المخزن المؤقت غائبًا/قديمًا عند تشغيل فحص.
+- **الأثر**: شهادة ورقة أو وسيطة مُبطَلة تفشل في التحقق من السلسلة بالطريقة نفسها التي كانت تفشل بها شهادة منتهية الصلاحية بالفعل — وهذا يغذّي حالة `E05` الموجودة (`FAILED`) وبوابة `ENFORCE_BLOCKING`/`LOG_ONLY`/`NONE` من الخطوة 4 في 9.2، لا مسار تطبيق جديدًا ومنفصلًا.
+- **المستوى**: found — العملية، مساحة الاسم، كلا crlName، آليات التخزين المؤقت/التحديث، مواضع الاستدعاء، شهادة الجذر المُثبَّتة. Inferred — تخطيط بايتات الإدخال المُبطَل الدقيق (رقم تسلسلي مقابل بايتات الشهادة الكاملة) وسبب تخطي `whatsapp_simple_signal` للتحقق الذاتي من CRL. كل ذلك تحليل ثابت؛ لم تُلاحَظ شهادة مُبطَلة عمليًا.
+- **سطح العميل/Baileys**: `FetchBotPKICRL` عملية MEX محددة ومُسمَّاة قابلة للوصول بالطريقة نفسها التي تُوصَل بها عمليات `whatsapp-android-mex` الأخرى، لكنها تغذّي فقط قرارات الثقة من جهة العميل بشأن شهادات رسائل البوت — لا أثر لها على ما يمكن لمرسل غير عميل إعادة نقله (نتيجة إعادة التشغيل في 9.4 لا تتأثر: فالإبطال يغيّر النتائج فقط لشهادة مُبطَلة فعليًا، وهذا لا يُستحضَر هنا أبدًا).
 
 ---
 
 ## 10. حل Baileys
 
-لا يُزعَم تنفيذ عامل. ما يلي مخطط بنيوي لأين تعيش الحقول وفق 2.26.41.6، موسوم **inferred**؛ لم يُشغَّل مقابل خادم.
+لا تُزعَم أي تطبيق (implementation) عامل. ما يلي هو مخطط بنيوي (structural sketch) لموضع الحقول وفق 2.26.41.6، مُعلَّم بـ **inferred**؛ ولم يُشغَّل مقابل خادم.
 
 ### 9.1 الهدف
 
@@ -443,9 +465,9 @@ const META_AI_JID = '1807055946647697@bot'   // Hatch (C24770wv server "bot")
 // Do NOT append '$1' to the JID; '$1' is part of the persona ID string (found).
 ```
 
-ما إذا كانت سلسلة خادم `bot` تعمل كهدف ترحيل لـBaileys، وكيف يستخلص الخادم `to` النهائي لـstanza، غير معروف.
+ما إذا كانت سلسلة الخادم `bot` تعمل كهدف ترحيل (relay target) لـ Baileys، وكيف يستنتج الخادم `to` النهائي للـ stanza، أمر unknown.
 
-### 9.2 موضع الحقل (الشكل فقط)
+### 9.2 موضع الحقول (الشكل فقط)
 
 ```ts
 // inferred shape, field numbers found in 2.26.41.6
@@ -468,26 +490,26 @@ const content = {
 }
 ```
 
-- تضمين `botMetadata` في `messageContextInfo` (الحقل 7) **مُعثور عليه**. تُكتَب `capabilityMetadata` (13) و`timezone` (8) من جانب العميل فقط لوجهات Hatch (found)؛ متطلبهما من جهة الخادم غير معروف. ما إذا كان بروتو `baron-baileys-v2` يحمل هذه الحقول أصلاً لم يُفحَص؛ إذا لم يكن، يجب توسيع البروتو (مستنتج).
-- `isSupportAiMessage` (70) و`botMessageInvokerJid` (58) حقلا `WebMessageInfo`. ما إذا كان يجب حضورهما على السلك غير معروف؛ لا تضعهما في `contextInfo` (ذلك كان خاطئاً في تقرير 2.26.26.4).
-- `botTargetId`: لا كاتب للعميل في أي مكان من الكود المفكَّك (found)؛ لا تضبطه.
-- التغليف الدقيق (`botInvokeMessage.message` يحمل الرسالة الحقيقية مقابل بجوارها) يتبع إعادة التغليف في `F2K` / `C33284Eea`؛ النتيجة المُسلسَلة الدقيقة لم تُستنسَخ (غير معروف).
+- تضمين `botMetadata` في `messageContextInfo` (الحقل 7) **found**. تُكتب `capabilityMetadata` (13) و `timezone` (8) من العميل فقط لوجهات Hatch (found)؛ متطلبهما من جهة الخادم unknown. لم يُفحَص ما إذا كان proto الخاص بـ `baron-baileys-v2` يحتوي على هذه الحقول بالفعل؛ إن لم يكن، فيجب توسيع proto (inferred).
+- `isSupportAiMessage` (70) و `botMessageInvokerJid` (58) حقلا `WebMessageInfo`. ما إذا كان يجب وجودهما على السلك (wire) أمر unknown؛ لا تضعهما في `contextInfo` (كان ذلك خطأ في تقرير 2.26.26.4).
+- `botTargetId`: لا كاتب له في العميل في أي موضع من الكود المُفكَّك (found)؛ لا تضبطه.
+- التغليف الدقيق (`botInvokeMessage.message` يحتوي الرسالة الحقيقية مقابل وجودها بجانبها) يتبع إعادة التغليف في `F2K` / `C33284Eea`؛ لم تُستنسَخ النتيجة المُسلسَلة (serialized) الدقيقة (unknown).
 
 ### 9.3 معالجة الاستجابة
 
-- الردود الغنية: `Message.richResponseMessage` هو الحقل **97** (found). حلِّل ذلك، لا الحقل 77.
-- إزالة معالجة الأجزاء: `chunkOrder` / `isLastChunk` ليسا حقلي بث خاصين بـMeta AI (6.2).
-- `ProtocolMessage.aiMetadataOperation` (31) الخاصة بـHatch هي قناة طلب JSON؛ لم يُظهَر أن ردود الدردشة العادية تستخدمها.
+- الردود الغنية (Rich replies): `Message.richResponseMessage` هو الحقل **97** (found). حلّل ذلك الحقل، لا الحقل 77.
+- أزِل معالجة القطع (chunk handling): `chunkOrder` / `isLastChunk` ليسا حقلي بث (streaming) لـ Meta AI (6.2).
+- `ProtocolMessage.aiMetadataOperation` (31) الخاصة بـ Hatch هي قناة طلبات JSON؛ لم يثبت أن ردود المحادثة العادية تستخدمها.
 
 ### 9.4 سياق المحادثة
 
-`BotMetadata.aiConversationContext` (20) موجودة. أن الخادم يُعيد حالة محدَّثة في الردود وأنها يجب أن تُعاد ضمن الصدى هو **مستنتج** (من اسم الحقل وتقرير 2.26.26.4)؛ غير مؤكَّد.
+توجد `BotMetadata.aiConversationContext` (20). كون الخادم يُعيد حالة مُحدَّثة في الردود وأنه يجب إعادة ترديدها (echoed back) أمر **inferred** (من اسم الحقل وتقرير 2.26.26.4)؛ غير مُتحقَّق منه.
 
 ---
 
-## 11. التدفقات
+## 11. التدفقات (Flows)
 
-### 10.1 رسالة دردشة للبوت (مُعثور عليه من جانب العميل، مستنتج من جانب الخادم)
+### 10.1 رسالة محادثة إلى البوت (found من جهة العميل، inferred من جهة الخادم)
 
 ```
 [Client] outgoing Message
@@ -503,7 +525,7 @@ const content = {
 [Client] incoming Message.richResponseMessage (97)  →  AiRichResponseFooterView / UnifiedResponseActionHandlerFactory
 ```
 
-### 10.2 طلب بيانات Hatch الوصفية (مُعثور عليه من جانب العميل)
+### 10.2 طلب بيانات تعريف Hatch (found من جهة العميل)
 
 ```
 [Feature code] HF1.A01(jid, method, params)
@@ -520,31 +542,31 @@ Response: matched by requestId (inferred) → continuation resumes; timeout → 
 
 ---
 
-## 12. التغييرات مقابل 2.26.26.4
+## 12. التغييرات مقارنة بـ 2.26.26.4
 
 | العنصر | 2.26.26.4 | 2.26.41.6 |
 |------|-----------|-----------|
-| JID `1807055946647696` (Manus) | قديم، العلم 25119 | غير موجود. 25119 فقط في جداول الأعلام، لا قارئ |
-| JIDs 697 / 698 / 165332417282214 | `@s.whatsapp.net` | 697، 698 خادم `bot` (`C24770wv`)؛ 165332417282214 خادم `lid` (`C14080dr`) |
-| ثوابت JID جديدة | لا شيء مُدرَج | `1807055946647699` (غلاف بوت CoEx v2 / هدف مجموعة أجهزة)، `2942131436135992` (JID الملف الافتراضي لـMeta AI، فحص JID البوت `A07`)، `867051314767696555` (العضو الثاني في `A07`، الغرض غير معروف)، `17015557208` (PN الخاص بـMeta AI، `A04`) |
-| بادئة `$1` | على JID التوجيه، `C1A2.A00/A01` | ليست على JID؛ تُلحَق بسلسلة معرّف الشخصية (`C24121Ab2`، `C223219iv`) |
-| تحويل التوجيه | إلحاق `$1` | `AbstractC24760wu.A01`: LID `165332417282214` ← بوت `…698`، PN ← بوت عبر جدول FBID |
-| أسماء الأعلام 25119/26189/27083 | أسماء أعلام `ai_*` | السلاسل إدخالات قائمة ميزات (`C25056AqU`)؛ 26190 = JSON ملف Hatch؛ 37227/37852/37054 تضبط قيم قدرة Hatch 76 / 77 / 79 |
+| JID `1807055946647696` (Manus) | قديم (Legacy)، العلم 25119 | غير موجود. 25119 فقط في جداول الأعلام، بلا قارئ |
+| JIDs 697 / 698 / 165332417282214 | `@s.whatsapp.net` | 697، 698 هما خادم `bot` (`C24770wv`)؛ 165332417282214 هو `lid` (`C14080dr`) |
+| ثوابت JID جديدة | لا توجد في القائمة | `1807055946647699` (مغلّف بوت CoEx v2 / هدف مجموعة الأجهزة)، `2942131436135992` (JID الملف التعريفي الافتراضي لـ Meta AI، اختبار bot-JID `A07`)، `867051314767696555` (عضو `A07` الثاني، الغرض unknown)، `17015557208` (رقم هاتف Meta AI، `A04`) |
+| اللاحقة `$1` | على JID التوجيه، `C1A2.A00/A01` | ليست على JID؛ تُلحَق بسلسلة معرف الشخصية (`C24121Ab2`, `C223219iv`) |
+| تحويل التوجيه | إلحاق `$1` | `AbstractC24760wu.A01`: LID `165332417282214` ← bot `…698`، PN ← bot عبر جدول FBID |
+| أسماء الأعلام 25119/26189/27083 | أسماء أعلام `ai_*` | السلاسل هي إدخالات قائمة ميزات (`C25056AqU`)؛ 26190 = JSON ملف تعريف Hatch؛ 37227/37852/37054 تتحكم في قيم قدرات Hatch 76 / 77 / 79 |
 | `richResponseMessage` | الحقل 77 | الحقل 97 (77 = `commentMessage`) |
-| `botInvokeMessage` / `botTaskMessage` / `botForwardedMessage` | 67 / 100 / 104 على "WebMessageInfo" | 67 / 100 / 104 على `Message`؛ أيضاً 131، 137 |
-| `botMessageInvokerJid`، `isSupportAiMessage`، `supportAiCitations`، `botTargetId` | ContextInfo 58/70/72/73 | `WebMessageInfo` 58/70/72/73؛ `botTargetId` لا تُكتَب أبداً |
-| موقع BotMetadata | "مُضمَّن في الرسالة" | `Message.messageContextInfo` (35) ← `botMetadata` (7) |
-| `personaId` | `"meta_ai"` | سلسلة شخصية الملف الشخصي، مثل `1807055946647697$1`؛ `meta_ai` تسمية نوع بوت |
-| أنواع الإضافة | 8، 9، 15 | نفسها، التعداد يحمل 18 قيمة (حتى 17) |
-| تعداد الإجراء | تعداد قيمة 1/2/3 | oneof 1/2/3 + `ACTION_NOT_SET` 0 |
-| غلاف JSON لـHatch | `method`، `params` على المستوى الأعلى | متداخلان تحت `payload`؛ تُضاف `accepts_encoding` |
-| ناقل Hatch | رسالة قياسية، الصنف `Azz` | `ProtocolMessage.aiMetadataOperation` (31) ← `C25754B9o`؛ تُضاف `bizAiMetadataSync` (2) |
-| التحقق من توقيع البوت | غير موثَّق | جديد: `BotMetadata.verificationMetadata` (27)، EdDSA + سلسلة شهادة X.509 على (المحتوى، رقم الهاتف)؛ مُختبَر حياً، يرتبط برقم الهاتف لا بالمُرسِل الحي (القسم 9) |
-| خرائط معلَّقة | واحدة (`A02`) | اثنتان: استمراريات `A04`، ردود نداء جزء `A03` من نوع `GuR` |
-| حقول البث | جدول أجزاء واحد لـMeta AI | `chunkOrder` (مزامنة تاريخ)، `isLastChunk` (رسالة TEE)، `streamingSidecar` (وسائط)؛ `clientStreaming`/`serverStreaming` غير مُعثور عليهما |
-| فترة مزامنة الملف الشخصي | "كل ~دقيقة واحدة" | الدقيقة الواحدة تأخير تصاعدي لـWorkManager، لا فترة دورية |
-| `MetaAiMemoryStore` | موجود | غير مُعثور عليه بالاسم؛ جدول `meta_ai_memory` (`C23621AHm`: `memory_id`، `memory_content`، `bot_jid_row_id`) مُعثور عليه |
+| `botInvokeMessage` / `botTaskMessage` / `botForwardedMessage` | 67 / 100 / 104 على "WebMessageInfo" | 67 / 100 / 104 على `Message`؛ وأيضًا 131، 137 |
+| `botMessageInvokerJid`، `isSupportAiMessage`، `supportAiCitations`، `botTargetId` | ContextInfo 58/70/72/73 | `WebMessageInfo` 58/70/72/73؛ `botTargetId` لم تُكتب أبدًا |
+| موضع BotMetadata | "مُضمَّنة في الرسالة" | `Message.messageContextInfo` (35) ← `botMetadata` (7) |
+| `personaId` | `"meta_ai"` | سلسلة شخصية الملف التعريفي، مثل `1807055946647697$1`؛ `meta_ai` تسمية نوع بوت |
+| أنواع الإضافات (Plugin types) | 8، 9، 15 | نفسها، التعداد يحتوي 18 قيمة (حتى 17) |
+| تعداد Action | تعداد قيم 1/2/3 | oneof 1/2/3 + `ACTION_NOT_SET` 0 |
+| مغلّف JSON لـ Hatch | `method`، `params` في المستوى الأعلى | متداخلان تحت `payload`؛ إضافة `accepts_encoding` |
+| حامل Hatch | رسالة قياسية، الفئة `Azz` | `ProtocolMessage.aiMetadataOperation` (31) ← `C25754B9o`؛ إضافة `bizAiMetadataSync` (2) |
+| التحقق من توقيع البوت | غير موثَّق | جديد: `BotMetadata.verificationMetadata` (27)، EdDSA + سلسلة شهادات X.509 على (المحتوى، رقم الهاتف)؛ اختُبر مباشرة (tested)، يرتبط برقم الهاتف لا بالمرسل الفعلي (القسم 9) |
+| خرائط الطلبات المعلقة | واحدة (`A02`) | اثنتان: `A04` للاستمراريات (continuations)، `A03` لاستدعاءات `GuR` الجزئية |
+| حقول البث (Streaming) | جدول قطع واحد لـ Meta AI | `chunkOrder` (مزامنة السجل)، `isLastChunk` (رسالة TEE)، `streamingSidecar` (وسائط)؛ `clientStreaming`/`serverStreaming` غير موجودين |
+| فترة مزامنة الملف التعريفي | "كل ~دقيقة واحدة" | الدقيقة الواحدة هي تأخير تراجعي (backoff) لـ WorkManager، لا فترة دورية |
+| `MetaAiMemoryStore` | موجودة | غير موجودة بهذا الاسم؛ جدول `meta_ai_memory` (`C23621AHm`: `memory_id`، `memory_content`، `bot_jid_row_id`) موجود |
 | `MetaAiIncognitoSessionManager`، `meta_ai_forward_disclosure_seen`، `AiRichResponseFooterView`، `UnifiedResponseActionHandlerFactory`، `BotProfileSyncManagerImpl`، `BotProfileForChatListWorker` | موجودة | موجودة |
-| مؤشر الكتابة (chatstates) | مُعثور عليه | مُعثور عليه: صادر `<chatstate><composing/></chatstate>`، مع `<bot jid/>` عند ذكر بوت (`C199098dN.A01`)؛ وارد `composing`/`paused` عبر معالِج عام `C40511kx`، لا فرع خاص بالبوت |
-| الإعلان عن القدرة | غير موثَّق | `BotMetadata.capabilityMetadata` (13) + `timezone` (8) لـHatch؛ الأعلام 37227 / 37852 / 37054 تُخطَّط إلى قيم تعداد 76 / 77 / 79 |
-| أمثلة طلب Hatch | غير موثَّقة | `ideas.detail`، `ideas.execute`، `ideas.complete_all`، `channel.bootstrap`، `hitl.approval.decide`، `hitl.payment.select` |
+| مؤشر الكتابة (chatstates) | Found | Found: صادر `<chatstate><composing/></chatstate>`، مع `<bot jid/>` عند ذكر بوت (`C199098dN.A01`)؛ وارد `composing`/`paused` عبر معالج عام `C40511kx`، بلا فرع خاص بالبوت |
+| الإعلان عن القدرات | غير موثَّق | `BotMetadata.capabilityMetadata` (13) + `timezone` (8) لـ Hatch؛ الأعلام 37227 / 37852 / 37054 تُطابَق مع قيم التعداد 76 / 77 / 79 |
+| أمثلة طلبات Hatch | غير موثَّقة | `ideas.detail`، `ideas.execute`، `ideas.complete_all`، `channel.bootstrap`، `hitl.approval.decide`، `hitl.payment.select` |

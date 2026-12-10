@@ -1,4 +1,4 @@
-<!-- src-sha1: 20250c1263de832f47645a977c376c68b42a0615 -->
+<!-- src-sha1: fc8a72cc6a0b2175778aea2e6a4ee1fbf38be47c -->
 ---
 hide:
   - navigation
@@ -330,6 +330,30 @@ Documentação por engenharia reversa dos componentes internos do **WhatsApp And
     Catálogo de atributos e child-nodes do stanza de mensagem, nós `biz`/`meta`/`bot`/`hsm`/`reporting`, inventário de 34 handlers de dispatch, tabela de uso incorreto pelo Baileys.
 
     `APK 2.26.35.8 (re-verified through 2.26.47.6)`
+
+-   :material-graphql: **[GraphQL/Mex Query ID Reference](WA_GRAPHQL_MEX_IDS.md)**
+
+    ---
+
+    Todo `doc_id` conhecido nos 6 sistemas de query-ID first-party (`mex`, `www`, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`), mais a divergência de ID entre Android e Web.
+
+    `APK 2.26.49.6`
+
+-   :material-cube-outline: **[Native Libraries Reference](WA_NATIVE_LIBS.md)**
+
+    ---
+
+    Todas as 79 bibliotecas nativas `.so`: tamanho, exports, procedência, cobertura de decompilação, propósito inferred/found — cada uma com um `.zip` de código-fonte reconstruído para download.
+
+    `APK 2.26.49.6`
+
+-   :material-wrench-cog-outline: **[RE Methodology & Tools](WA_RE_METHODOLOGY.md)**
+
+    ---
+
+    O pipeline de análise estática por trás de cada report: extração de biblioteca nativa Superpack sem dispositivo, recuperação de nomes ofuscados, reconstrução de schema protobuf, decompilação nativa em massa.
+
+    `APK 2.26.49.6`
 
 </div>
 

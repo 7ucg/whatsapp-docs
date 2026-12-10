@@ -1,113 +1,113 @@
-<!-- src-sha1: 6458e557973884f0b2c8c175f4607447365f03a6 -->
-# WhatsApp ربط الأجهزة المرتبطة — Full RE Report
+<!-- src-sha1: 8b221d390fe20be09f2e70b73a1577e94418343c -->
+# WhatsApp Linked-Device Pairing — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-17
-**النطاق:** جانب الجهاز الأساسي في ربط الرفيق، تدفق QR، تدفق رقم الهاتف/رمز الربط، stanzas من نوع `pair-device` و`pair-success`، مادة المفتاح، هوية الجهاز الموقَّعة ADV وقائمة فهرس المفتاح، قائمة الأجهزة وحدودها، فكّ الربط، الأخطاء، مقارنة Baileys
+**النطاق:** جانب الجهاز الأساسي من إقران الأجهزة المرتبطة، مسار رمز QR، مسار رقم الهاتف / رمز الإقران، stanzas `pair-device` و `pair-success`، مادة المفاتيح، هوية الجهاز الموقّعة ADV وقائمة فهرس المفاتيح، قائمة الأجهزة وحدودها، فصل الارتباط، الأخطاء، مقارنة Baileys
 
 ---
 
-## 1. ما هو (تقنياً)
+## 1. ما هي هذه الآلية من الناحية التقنية
 
-الجهاز المرتبط (الرفيق) هو نقطة نهاية ثانية لنفس الحساب. يُصرِّح الهاتف الأساسي به بإنتاج هوية موقَّعة ADV (التحقق من جهاز الحساب) على مفتاح هوية الرفيق. كل العبارات تحليل ساكن للـAPK المفكَّك؛ لم يُلتقط شيء على السلك. المستوى: **found** = مقروء في الكود، **inferred** = مُستنتَج من الكود، **unknown** = غير محسوم.
+الجهاز المرتبط (المرافق) هو نقطة نهاية ثانية لنفس الحساب. يقوم الهاتف الأساسي بتفويضه عبر إصدار هوية موقّعة ADV (account device verification) على مفتاح هوية الجهاز المرافق. كل ما يُذكر هنا تحليل ثابت للـ APK المفكوك؛ لم يُسجَّل أي شيء على السلك. المستوى: **found** = موجود في الكود، **inferred** = مُستنتج من الكود، **unknown** = غير محسوم.
 
-الأسماء المُشوَّشة خاصة بكل بناء وأُعيد حلّها من سلاسل ثابتة في 2.26.41.6.
+الأسماء المشوّشة (obfuscated) تختلف من بنية إلى أخرى، وأُعيد تحديدها هنا من نصوص ثابتة في 2.26.41.6.
 
 | الكيان | الاسم في 2.26.41.6 | الدور |
 |--------|----------------|------|
-| منسِّق QR/الربط | `C45850K0w` (بادئة السجل `CompanionDeviceQrHandler`) | يُحلِّل QR، يبني بروتوهات ADV، يرسل `pair-device` |
-| باني IQ لـ`pair-device` | `RunnableC46606KYf` | يبني IQ |
-| مساعد طلب/استجابة `pair-device` | `KRI` (`devicePairRequest/*`) | الإرسال، إعادة المحاولة، تحليل `device` / `companion-props` / إشارات إعادة المحاولة |
-| موزِّع الخطأ | `C44661Jem` | يُخطِّط رمز خطأ الخادم إلى رد نداء الواجهة |
-| مُحلِّل سلسلة QR | `C45741Jxy` → `C45423Jrn` | حمولة QR إلى بيانات الربط |
-| بيانات الربط المُحلَّلة | `C44423JaU` | المرجع، مفاتيح الرفيق، سرّ adv، المنصة |
-| أداة ADV | `C24270w6` (`CompanionDeviceAdvUtil`) | rawId، فهرس المفتاح، الطابع الزمني، بناء وتوقيع قائمة فهرس المفتاح |
-| مُحدِّث قائمة فهرس المفتاح | `C24250w4` (`DeviceKeyIndexListUpdateHandler`) | يدفع القائمة الموقَّعة للخادم |
-| مُحقِّق ADV | `C24230w2` (`DeviceADVInfoHandler`) | يحقِّق الهويات والقوائم المرصودة على السلك |
-| معالِج إشعار قائمة الأجهزة | صنف مجهول في `C1S0` (`DeviceUpdateNotificationHandler`)، `RunnableC29334CoL` | إشعار `devices` |
-| معالِج إشعار رمز الربط | `C10J` (`LinkCodeCompanionRegNotificationHandler`) | معرّف إشعار 252 |
-| مدير رمز الربط (الأساسي) | `KZ3` (الرمز المُدخَل، `primary_hello`)، `KYB` (`companion_finish`)، `C10L`، `C77` | تدفق رمز الربط |
+| منسّق QR/الإقران | `C45850K0w` (سابقة السجل `CompanionDeviceQrHandler`) | يحلّل QR، يبني بروتوهات ADV، يرسل `pair-device` |
+| باني IQ لـ `pair-device` | `RunnableC46606KYf` | يبني الـ IQ |
+| مساعد طلب/استجابة `pair-device` | `KRI` (`devicePairRequest/*`) | الإرسال، إعادة المحاولة، تحليل `device` / `companion-props` / تلميحات إعادة المحاولة |
+| موجّه الأخطاء | `C44661Jem` | يربط رمز خطأ الخادم بدالة استدعاء واجهة المستخدم |
+| محلّل نص QR | `C45741Jxy` → `C45423Jrn` | من حمولة QR إلى بيانات الإقران |
+| بيانات الإقران المحلَّلة | `C44423JaU` | المرجع (ref)، مفاتيح المرافق، سر ADV، المنصة |
+| أداة ADV | `C24270w6` (`CompanionDeviceAdvUtil`) | rawId، فهرس المفتاح، الطابع الزمني، بناء وتوقيع قائمة فهرس المفاتيح |
+| محدِّث قائمة فهرس المفاتيح | `C24250w4` (`DeviceKeyIndexListUpdateHandler`) | يدفع القائمة الموقّعة إلى الخادم |
+| مُحقِّق ADV | `C24230w2` (`DeviceADVInfoHandler`) | يتحقق من الهويات والقوائم المرصودة على السلك |
+| معالج إشعار قائمة الأجهزة | صنف مجهول داخل `C1S0` (`DeviceUpdateNotificationHandler`)، `RunnableC29334CoL` | إشعار `devices` |
+| معالج إشعار رمز الربط | `C10J` (`LinkCodeCompanionRegNotificationHandler`) | رقم الإشعار 252 |
+| مدير رمز الربط (الجانب الأساسي) | `KZ3` (رمز الإدخال، `primary_hello`)، `KYB` (`companion_finish`)، `C10L`، `C77` | مسار رمز الإقران |
 | أداة تشفير رمز الربط | `K1T` (`CompanionRegWithLinkCodeUtil`) | HKDF، PBKDF2، base32 |
-| مدير الجهاز | `C0XQ` (`companion-device-manager`) | القائمة، تسجيل الخروج |
+| مدير الأجهزة | `C0XQ` (`companion-device-manager`) | القائمة، تسجيل الخروج |
 | مساعد الإزالة | `C28905Ch6` (`DeviceRemoveRequestProtocolHelper`) | `remove-companion-device` |
-| غلاف منحنى Signal | `C38851hm` | مزوِّد `org.whispersystems.curve25519` "best" |
+| غلاف Curve الخاص بـ Signal | `C38851hm` | مزوّد `org.whispersystems.curve25519` "best" |
 | أصناف بروتو ADV | `C25815BBy`، `C25792BBb`، `C25785BAt`، `C25786BAu`، `BCB` | انظر القسم 5 |
-| DeviceProps | `C43105IrG` (تعداد `EnumC25120ArW`) | `companion-props` في نتيجة `pair-device` |
-| خصائص العميل | `C43107IrI` | العنصر الفرعي `client-props` |
+| DeviceProps | `C43105IrG` (التعداد `EnumC25120ArW`) | `companion-props` في نتيجة `pair-device` |
+| خصائص العميل | `C43107IrI` | عنصر `client-props` الفرعي |
 | نوع الحساب/التشفير | `EnumC32116E1o` | `E2EE` 0، `HOSTED` 1، `NON_E2EE` 2 |
 
-توجد ثلاثة أوضاع دخول في واجهة الأساسي (`EnumC26221BZl`): `QR_CODE`، `PHONE_NUMBER_AND_CODE`، `EXTERNAL_DEEPLINK_QR_CODE` (found).
+توجد ثلاثة أنماط دخول في واجهة المستخدم للجهاز الأساسي (`EnumC26221BZl`): `QR_CODE`، `PHONE_NUMBER_AND_CODE`، `EXTERNAL_DEEPLINK_QR_CODE` (found).
 
-يحمل نفس APK أيضاً كود تسجيل دور الرفيق (آلة حالة `C0YS`، سجلات `companion/registration/*`). خارج النطاق؛ تُوصَف فقط الأجزاء اللازمة لشرح ما يستقبله الأساسي (القسم 9.6).
+يحتوي نفس الـ APK أيضًا على كود تسجيل دور المرافق (آلة الحالات `C0YS`، سجلات `companion/registration/*`). هذا خارج نطاق التقرير؛ لا يُشرح سوى الأجزاء التي يحتاجها الجهاز الأساسي لاستلام ما يرسله (القسم 9.6).
 
 ---
 
-## 2. تدفقات الربط بنظرة سريعة
+## 2. مسارات الإقران نظرة عامة
 
-| التدفق | المُحفِّز على الأساسي | يرسل الأساسي | السرّ الذي يربط الأساسي والرفيق |
+| المسار | المُحفِّز على الجهاز الأساسي | ما يرسله الجهاز الأساسي | السر الذي يربط الأساسي بالمرافق |
 |------|--------------------|---------------|----------------------------------------|
-| QR | مسح `https://wa.me/settings/linked_devices#<payload>` (أو `whatsapp://settings/linked_devices#<payload>`) | `iq xmlns=md` `pair-device` | `adv secret` من حقل QR رقم 4 |
-| رقم الهاتف + رمز | `notification` `link_code_companion_reg` بمرحلة `companion_hello`، يكتب المستخدم رمزاً من 8 أحرف | `primary_hello`، ثم (بعد `companion_finish`) نفس `pair-device` | `adv secret` مُستخلَص من نتيجتي X25519 إضافة إلى عشوائي (القسم 4.4) |
+| QR | مسح `https://wa.me/settings/linked_devices#<payload>` (أو `whatsapp://settings/linked_devices#<payload>`) | `iq xmlns=md` `pair-device` | `adv secret` من الحقل الرابع في QR |
+| رقم الهاتف + الرمز | `notification` `link_code_companion_reg` بمرحلة `companion_hello`، يكتب المستخدم رمزًا من 8 خانات | `primary_hello`، ثم (بعد `companion_finish`) نفس `pair-device` | `adv secret` مُشتق من نتيجتي X25519 بالإضافة إلى قيمة عشوائية (القسم 4.4) |
 
-يتقاطع كلا التدفقين على جسم `C44423JaU` واحد وIQ `pair-device` واحدة (found: تبني `KYB` جسم `C44423JaU` من حزمة `companion_finish` بنفس الباني `C45850K0w.A01` المُستخدَم لـQR).
+يتقارب المساران عند كائن واحد `C44423JaU` وعند IQ واحد هو `pair-device` (found: تبني `KYB` كائن `C44423JaU` من حزمة `companion_finish` بنفس المُنشئ (constructor) `C45850K0w.A01` المستخدم لـ QR).
 
 ---
 
-## 3. تدفق QR (جانب الأساسي)
+## 3. مسار QR (جانب الجهاز الأساسي)
 
 ### 3.1 حمولة QR
 
-يحذف `C45741Jxy.A01` البادئة `https://wa.me/settings/linked_devices#` أو `whatsapp://settings/linked_devices#` ويفكّ ترميز URL للباقي. تُقسِّم `A02` على `,` (found):
+تحذف `C45741Jxy.A01` البادئة `https://wa.me/settings/linked_devices#` أو `whatsapp://settings/linked_devices#` ثم تفكّ ترميز URL للباقي. تقسّم `A02` على `,` (found):
 
 | الفهرس | المحتوى | الترميز | الاستخدام |
 |-----|---------|----------|-----|
-| 0 | `ref` | سلسلة | مرجع الربط؛ مرجع يبدأ بـ`CAPI_` يُرفَض (`invalid ref`) |
-| 1 | مفتاح عام للرفيق | base64 | يُرسَل كـ`pub-key`، ملح لمفتاح النونس (3.4). الاسم مستنتج: مفتاح Noise ثابت (`companion_server_auth_key_pub` في مسار الكود) |
-| 2 | مفتاح هوية الرفيق | base64، 32 بايت، يُسبِق المُحلِّل `0x05` (نوع Curve25519) | يُوقَّع عليه بتوقيع الحساب |
+| 0 | `ref` | نص | مرجع الإقران؛ أي `ref` يبدأ بـ `CAPI_` يُرفض (`invalid ref`) |
+| 1 | المفتاح العام للمرافق | base64 | يُرسل كـ `pub-key`، ومِلح (salt) لمفتاح الـ nonce (3.4). الاسم مُستنتج: مفتاح Noise الثابت (`companion_server_auth_key_pub` في مسار الكود) |
+| 2 | مفتاح هوية المرافق | base64، 32 بايت، يضيف المحلّل `0x05` (نوع Curve25519) | يُوقَّع عليه بتوقيع الحساب |
 | 3 | `adv secret` | base64 | مفتاح HMAC لغلاف ADV |
-| 4 | رمز المنصة (اختياري) | حرف واحد | يُخطَّط إلى نوع منصة؛ `j` = جهاز مُستضاف |
+| 4 | رمز المنصة (اختياري) | حرف واحد | يُقابل نوع منصة؛ `j` = جهاز مُستضاف (hosted) |
 
-- أقل من 3 أجزاء: `qrData/processQR/error/invalid_code parts`. مفتاح هوية أو سرّ adv غائب (QR قديم بثلاثة حقول): `invalid qr code, missing companion identity key or adv secret` ← رمز محلي **-9**.
-- جدول حرف المنصة (مستقل عن `EnumC26221BZl`، `EnumC26332BbY`): `0` UNKNOWN، `1` CHROME، `2` EDGE، `3` FIREFOX، `4` IE، `5` OPERA، `6` SAFARI، `7` DESKTOP، `8` UWP، `9` OTHER_WEB، `a` IOS_TABLET، `b` IOS_PHONE، `c` IOS_CATALYST، `d` ANDROID_TABLET، `e` ANDROID_PHONE، `f` ANDROID_AMBIGUOUS، `g` WEAR_OS، `i` AR_DEVICE، `j` HOSTED_DEVICE، `k` VR، `l` SMARTGLASSES، `n` WAIL_WAI، `o` WAIL_ALEXA (found). يُستخدَم فقط لفحص الاستضافة والتسجيل (3.2).
+- أقل من 3 أجزاء: `qrData/processQR/error/invalid_code parts`. غياب مفتاح الهوية أو `adv secret` (QR قديم بثلاثة حقول): `invalid qr code, missing companion identity key or adv secret` ← رمز محلي **-9**.
+- جدول رموز المنصة (مستقل عن `EnumC26221BZl`، `EnumC26332BbY`): `0` UNKNOWN، `1` CHROME، `2` EDGE، `3` FIREFOX، `4` IE، `5` OPERA، `6` SAFARI، `7` DESKTOP، `8` UWP، `9` OTHER_WEB، `a` IOS_TABLET، `b` IOS_PHONE، `c` IOS_CATALYST، `d` ANDROID_TABLET، `e` ANDROID_PHONE، `f` ANDROID_AMBIGUOUS، `g` WEAR_OS، `i` AR_DEVICE، `j` HOSTED_DEVICE، `k` VR، `l` SMARTGLASSES، `n` WAIL_WAI، `o` WAIL_ALEXA (found). يُستخدم فقط لفحص الاستضافة (hosted) والتسجيل (3.2).
 
-### 3.2 فحوصات محلية قبل إرسال أي شيء
+### 3.2 الفحوص المحلية قبل إرسال أي شيء
 
 | الفحص | الكود | الرمز المحلي |
 |-------|------|------------|
-| QR يحمل مفتاح هوية وسرّ adv | `C45850K0w.A01` | -9 |
-| علم الاستضافة متسق: `(accountType == HOSTED) == (platform int == 20)` | `A01` | -13 |
-| ربط آخر قيد التشغيل أصلاً (`kri.A0N`، أو مدير جهاز الرفيق مشغول) | `A04` | -17 |
-| طابع زمني ADV محلي صالح (`C24270w6.A00() != -1`) | `A04` | -8 |
-| رفيق مُستضاف | `A04`: `Hosted pairing is not supported` | -10 |
-| احتكاك وضع الدفاع لازم | `RunnableC46606KYf`: `defense mode friction triggered` | -20 (إعادة محاولة مع تحديات) |
+| يحتوي QR على مفتاح الهوية و `adv secret` | `C45850K0w.A01` | -9 |
+| تطابق علم الاستضافة: `(accountType == HOSTED) == (platform int == 20)` | `A01` | -13 |
+| عملية إقران أخرى قيد التنفيذ (`kri.A0N`، أو مدير الأجهزة المرافقة مشغول) | `A04` | -17 |
+| طابع ADV الزمني المحلي صالح (`C24270w6.A00() != -1`) | `A04` | -8 |
+| جهاز مرافق مُستضاف (hosted) | `A04`: `Hosted pairing is not supported` | -10 |
+| حاجة إلى احتكاك وضع الدفاع (defense mode) | `RunnableC46606KYf`: `defense mode friction triggered` | -20 (إعادة محاولة مع تحديات) |
 
-ربط الاستضافة محجوب من جانب العميل في هذا البناء (`pairing for hosted device is not supported on the consumer build`).
+إقران الأجهزة المُستضافة محظور من جانب العميل في هذه البنية (`pairing for hosted device is not supported on the consumer build`).
 
-### 3.3 قبل IQ: تنظيف syncd وفهرس المفتاح
+### 3.3 قبل الـ IQ: تنظيف syncd وفهرس المفتاح
 
-1. إذا كانت حالة syncd متسخة (`sync-manager/shouldCleanUpSyncdOnPairing`)، يُنظِّف التطبيق أولاً syncd، ثم يستمر (`handleSyncdDirty clean syncD before companion dereg`) (found).
+1. إذا كانت حالة syncd غير نظيفة (`sync-manager/shouldCleanUpSyncdOnPairing`)، يُنظِّف التطبيق syncd أولًا ثم يستمر (`handleSyncdDirty clean syncD before companion dereg`) (found).
 2. `incrementCurrentKeyIndex` (في `RunnableC46617KYr`):
-   - لا rawId أو فهرس مخزَّن: rawId عشوائي جديد، الفهرس 1؛
-   - لا رفقاء مرتبطون: `rawId + 1`، الفهرس يبقى 1؛
-   - رفقاء موجودون: `currentIndex + 1`؛ عند الفائض rawId + 1 وتُسجَّل خروج كل الأجهزة (`C24270w6.A03`).
+   - لا يوجد rawId أو فهرس مخزّن: rawId عشوائي جديد، فهرس 1؛
+   - لا توجد أجهزة مرافقة مرتبطة: `rawId + 1`، الفهرس يبقى 1؛
+   - توجد أجهزة مرافقة: `currentIndex + 1`؛ عند الفائض (overflow) يصبح rawId + 1 وتُسجَّل جميع الأجهزة خروجًا (`C24270w6.A03`).
 3. `ts = C24270w6.A00()` (القسم 5.4).
 
-### 3.4 ما يُبنى
+### 3.4 ما الذي يُبنى
 
-في `C45850K0w.A00`، بـ`E` = مفتاح هوية الرفيق (32 بايت، خام)، `P` = زوج مفتاح هوية الأساسي (Curve25519)، `S` = سرّ adv:
+في `C45850K0w.A00`، حيث `E` = مفتاح هوية المرافق (32 بايت، خام)، `P` = زوج مفاتيح هوية الجهاز الأساسي (Curve25519)، `S` = `adv secret`:
 
 | الخطوة | العملية | المستوى |
 |------|-----------|------|
 | 1 | `ADVDeviceIdentity` `{rawId, timestamp=ts, keyIndex=currentIndex, accountType, deviceType}` | found |
-| 2 | توقيع الحساب = `Curve25519 sign(P.priv, prefix ‖ details ‖ E)`؛ البادئة `06 00` (مستضاف `06 05`) | found |
-| 3 | `ADVSignedDeviceIdentity` `{details, accountSignatureKey = P.pub, accountSignature}` (`deviceSignature` تُترَك فارغة: يضيفها الرفيق) | found |
+| 2 | توقيع الحساب = `Curve25519 sign(P.priv, prefix ‖ details ‖ E)`؛ البادئة `06 00` (للاستضافة `06 05`) | found |
+| 3 | `ADVSignedDeviceIdentity` `{details, accountSignatureKey = P.pub, accountSignature}` (`deviceSignature` يُترك خاليًا: يضيفه المرافق) | found |
 | 4 | `ADVSignedDeviceIdentityHMAC` `{details = serialized step 3, hmac = HMAC-SHA256(key = S, data = step 3 bytes), accountType}`؛ للاستضافة البيانات هي `06 05 ‖ bytes` | found |
-| 5 | `BCB` (ADVKeyIndexList) من `C24270w6.A01`، موقَّعة بـ`A02` ← `ADVSignedKeyIndexList` (5.3) | found |
-| 6 | مفتاح نونس `K = HKDF-SHA256(salt = pub-key, IKM = S, info = "Canonical Ent Companion Nonce Encrypt", 32 B)`، مُغلَّف كعنصر فرعي `pem` | found (الاستخلاص)؛ الغرض مستنتج |
-| 7 | `encryption-metadata` اختياري (`C38898Gvq`): `encrypted_key`، `nonce`، `encrypted_data`، `auth_tag`، من `AuthProofHelper` (تشفير كلمة مرور الحساب، تسمية `rsa2048`) | found (البنية)؛ ما تُثبته غير معروف |
-| 8 | `client-props` اختياري (`C43107IrI`، القسم 3.6) | found |
+| 5 | `BCB` (ADVKeyIndexList) من `C24270w6.A01`، موقّعة بواسطة `A02` ← `ADVSignedKeyIndexList` (5.3) | found |
+| 6 | مفتاح nonce `K = HKDF-SHA256(salt = pub-key, IKM = S, info = "Canonical Ent Companion Nonce Encrypt", 32 B)`، مُغلّف كعنصر فرعي `pem` | found (الاستخلاص)؛ الغرض مُستنتج |
+| 7 | اختياري `encryption-metadata` (`C38898Gvq`): `encrypted_key`، `nonce`، `encrypted_data`، `auth_tag`، من `AuthProofHelper` (تشفير كلمة مرور الحساب، تسمية `rsa2048`) | found (البنية)؛ ما تبرهنه غير معروف |
+| 8 | اختياري `client-props` (`C43107IrI`، القسم 3.6) | found |
 
-تفصيل الخطوة 6: عنصر `pem` موسوم `version=1`، `algorithm=rsa2048`، `ttl ts_s = 5 days`، `key_id=1`، لكن عنصره الفرعي يحمل `key.getEncoded()` لمخرج HKDF بطول 32 بايت (خوارزمية `SecretKeySpec` من نوع `AES-GCM`). التسمية والمحتوى لا يتطابقان؛ السبب غير معروف. الاستخدام من جهة الخادم مستنتج (يشفِّر الخادم نونس خاصاً بالجهاز للرفيق؛ قارن عمود `companion_meta_nonce`).
+تفصيل الخطوة 6: عنصر `pem` يحمل الوسوم `version=1`، `algorithm=rsa2048`، `ttl ts_s = 5 days`، `key_id=1`، لكن عنصره الفرعي يحمل `key.getEncoded()` لخرج HKDF البالغ 32 بايت (`SecretKeySpec` بخوارزمية `AES-GCM`). الوسم والمحتوى لا يتطابقان؛ السبب غير معروف. استخدام الخادم مُستنتج (يُشفّر الخادم nonce خاصًا بكل جهاز للمرافق؛ قارن بعمود `companion_meta_nonce`).
 
-### 3.5 IQ من نوع `pair-device` (الأساسي ← الخادم)
+### 3.5 الـ IQ الخاص بـ `pair-device` (من الجهاز الأساسي إلى الخادم)
 
 ```xml
 <iq to="s.whatsapp.net" type="set" xmlns="md" id="…">
@@ -126,74 +126,74 @@
 </iq>
 ```
 
-مُعثور عليه: كل أسماء العناصر الفرعية، قيمة سمة `ts` (طابع زمني قائمة فهرس المفتاح)، مهلة **32000 ms** (`c10140Tq.A0Q(…, 219, 32000L)`). `companion_qr_origin_source` هي `1` لقيمة إدخال 3 و`2` لقيمة إدخال 5 (معنى أعداد الإدخال غير معروف). ترتيب العناصر الفرعية الدقيق وفرع `companion_qr_origin_source` مُشوَّشان جزئياً بواسطة المُفكِّك؛ عامل الترتيب كغير مؤكَّد.
+found: جميع أسماء العناصر الفرعية، قيمة الوسم `ts` (طابع زمن قائمة فهرس المفاتيح)، زمن الانتظار **32000 ms** (`c10140Tq.A0Q(…, 219, 32000L)`). `companion_qr_origin_source` تساوي `1` لقيمة الدخول 3 و `2` لقيمة الدخول 5 (معنى أعداد الدخول غير معروف). ترتيب العناصر الفرعية الدقيق وفرع `companion_qr_origin_source` مشوَّشان جزئيًا من قِبل أداة فك الترجمة (decompiler)؛ يُعامَل الترتيب كغير مؤكَّد.
 
 ### 3.6 `client-props` (`C43107IrI`)
 
-| الحقل | الرقم | النوع | يُضبَط عندما |
+| الحقل | العدد | النوع | يُضبط عند |
 |-------|--------|------|----------|
-| `isChatDbLidMigrated` | **1** | bool | ترحيل LID لقاعدة بيانات الدردشة اكتمل |
-| `isSyncdPureLidSession` | **2** | bool | علم syncd LID الصِّرف حاضر |
-| `isSyncdSnapshotRecoveryEnabled` | **3** | bool | علم الاسترداد |
-| `isHsThumbnailSyncEnabled` | **4** | bool | علم مزامنة الصورة المصغَّرة لمزامنة التاريخ |
-| `subscriptionSyncPayload` | **5** | bytes | يُبنى عندما تكون مزامنة md مُفعَّلة (`buildSubscriptionSyncPayload`) |
-| `isBotJidDbMigrated` | **6** | bool | JID بوت لقاعدة البيانات مُرحَّل |
+| `isChatDbLidMigrated` | **1** | bool | اكتمال ترحيل قاعدة بيانات الدردشات إلى LID |
+| `isSyncdPureLidSession` | **2** | bool | وجود علم جلسة LID خالصة في syncd |
+| `isSyncdSnapshotRecoveryEnabled` | **3** | bool | علم الاستعادة |
+| `isHsThumbnailSyncEnabled` | **4** | bool | علم مزامنة الصور المصغّرة لتاريخ المحادثات |
+| `subscriptionSyncPayload` | **5** | bytes | يُبنى عند تفعيل مزامنة md (`buildSubscriptionSyncPayload`) |
+| `isBotJidDbMigrated` | **6** | bool | ترحيل قاعدة بيانات JID الخاصة بالبوت |
 
 ### 3.7 معالجة النتيجة (`KRI.CFS`)
 
 عناصر نتيجة النجاح (found):
 
-| العنصر الفرعي | الاستخدام |
+| العنصر | الاستخدام |
 |-------|-----|
-| سمة `jid` في `device` | `DeviceJid` الرفيق الجديد؛ معرّف الجهاز **99** يُخطَّط إلى إدخال منصة الاستضافة |
-| `companion-props` | بروتو `DeviceProps` (`C43105IrG`): `os` **1** (سلسلة)، `version` **2** (رسالة)، `platformType` **3** (تعداد)، `requireFullSync` **4** (منطقي)، `historySyncConfig` **5** (رسالة) |
-| سمة `ts` في `retry-ts` | يطلب الخادم طابعاً زمنياً أحدث؛ يعيد التطبيق المحاولة (`RunnableC46585KXj`) |
-| `retry-after-challenges` | عناصر فرعية `friction` (سمة `variant`، يجب أن تكون `1`، `location` "lat,lon" اختياري) أو `passkey-create` (سمة `created`) |
-| `retry-with-method` | عناصر فرعية `qr-code` أو `shortcake-with-passkeys`؛ إذا وُجد الثاني يُخزَّن مفتاح التسليم بطول 32 بايت (HKDF لسرّ adv، المعلومات `shortcake-passkey-handoff-v1`) (`PairingHandoffKeyHolder`)، مضبوط بخاصية AB |
+| `device` بالوسم `jid` | `DeviceJid` الجديد للمرافق؛ رقم جهاز **99** يُقابَل مع مدخلة منصة الاستضافة |
+| `companion-props` | بروتو `DeviceProps` (`C43105IrG`): `os` **1** (نص)، `version` **2** (رسالة)، `platformType` **3** (تعداد)، `requireFullSync` **4** (bool)، `historySyncConfig` **5** (رسالة) |
+| `retry-ts` بالوسم `ts` | الخادم يطلب طابعًا زمنيًا أحدث؛ يعيد التطبيق المحاولة (`RunnableC46585KXj`) |
+| `retry-after-challenges` | عناصر فرعية `friction` (الوسم `variant`، يجب أن يكون `1`، اختياري `location` بصيغة "lat,lon") أو `passkey-create` (الوسم `created`) |
+| `retry-with-method` | عناصر فرعية `qr-code` أو `shortcake-with-passkeys`؛ إذا وُجد الثاني يُخزَّن مفتاح التسليم (handoff) ذو 32 بايت (HKDF لـ `adv secret`، info `shortcake-passkey-handoff-v1`) (`PairingHandoffKeyHolder`)، محجوب بعلم تجريبي (abprop) |
 
-عند النجاح يخزِّن التطبيق سجل `CJY` (سلسلة base64 عشوائية بطول 24 بايت، `adv_key_index` = الفهرس الحالي، `requireFullSync`)، يحفظ طابع زمني قائمة فهرس المفتاح كـ`adv_timestamp_sec` (`C24270w6.A05`)، ويبدأ حالة مزامنة التاريخ (`C8N`).
+عند النجاح يخزّن التطبيق سجل الجهاز `CJY` (نص عشوائي base64 بطول 24 بايت، `adv_key_index` = الفهرس الحالي، `requireFullSync`)، ويحفظ طابع زمن قائمة فهرس المفاتيح كـ `adv_timestamp_sec` (`C24270w6.A05`)، ويبدأ حالة مزامنة التاريخ (`C8N`).
 
-فشل التسليم (`Bog`): حتى **3** إعادات محاولة، التأخير `3000 * 3^(n-1)` ms (3 ث، 9 ث، 27 ث) إذا كان علم إعادة المحاولة مُفعَّلاً (found)؛ ثم رد نداء الخطأ.
+فشل التسليم (`Bog`): حتى **3** إعادات محاولة، تأخير `3000 * 3^(n-1)` ms (3 ث، 9 ث، 27 ث) إذا كان علم إعادة المحاولة مفعّلًا (found)؛ ثم استدعاء خطأ.
 
 ---
 
-## 4. تدفق رقم الهاتف/رمز الربط (جانب الأساسي)
+## 4. مسار رقم الهاتف / رمز الإقران (جانب الجهاز الأساسي)
 
 ### 4.1 الخطوات
 
-| # | الاتجاه | Stanza/إجراء | الصنف |
+| # | الاتجاه | Stanza / الإجراء | الصنف |
 |---|-----------|-----------------|-------|
-| 1 | الرفيق ← الخادم ← الأساسي | `notification` `link_code_companion_reg`، `stage=companion_hello` | `C10J` (المعرّف 252) |
-| 2 | الأساسي | يخزِّن hello، يعرض إشعار دفع ← `CompanionHelloConfirmationActivity` / شاشة إدخال الرمز | `C10J`، `C77`، `JYJ` |
-| 3 | المستخدم | يكتب الرمز من 8 أحرف | `LinkedDevicesEnterCodeActivity` |
-| 4 | الأساسي ← الخادم | `iq xmlns=md type=set` `link_code_companion_reg stage=primary_hello` | `KZ3` (مهلة 120000 ms) |
-| 5 | الخادم ← الأساسي | `notification` `stage=companion_finish` | `C10J` ← `KYB` الحالة 0 |
-| 6 | الأساسي ← الخادم | IQ `pair-device` (القسم 3.5) | `C45850K0w` |
-| 7 | مراحل أخرى | `refresh_code` (يطلب الأساسي تحديث الرمز، سمة `force_manual_refresh`) | `C10J` |
+| 1 | المرافق ← الخادم ← الجهاز الأساسي | `notification` `link_code_companion_reg`، `stage=companion_hello` | `C10J` (رقم 252) |
+| 2 | الجهاز الأساسي | يخزّن الـ hello، يُظهر إشعارًا ← `CompanionHelloConfirmationActivity` / شاشة إدخال الرمز | `C10J`، `C77`، `JYJ` |
+| 3 | المستخدم | يكتب الرمز المكوَّن من 8 خانات | `LinkedDevicesEnterCodeActivity` |
+| 4 | الجهاز الأساسي ← الخادم | `iq xmlns=md type=set` `link_code_companion_reg stage=primary_hello` | `KZ3` (زمن الانتظار 120000 ms) |
+| 5 | الخادم ← الجهاز الأساسي | `notification` `stage=companion_finish` | `C10J` ← `KYB` الحالة 0 |
+| 6 | الجهاز الأساسي ← الخادم | IQ `pair-device` (القسم 3.5) | `C45850K0w` |
+| 7 | مراحل أخرى | `refresh_code` (الجهاز الأساسي يطلب تحديث الرمز، الوسم `force_manual_refresh`) | `C10J` |
 
 ### 4.2 إشعار `companion_hello` (found)
 
-| العنصر الفرعي | الاستخدام |
+| العنصر | الاستخدام |
 |-------|-----|
-| `link_code_pairing_wrapped_companion_ephemeral_pub` | مفتاح X25519 عابر للرفيق، مُغلَّف بالرمز (4.3) |
-| `companion_server_auth_key_pub` | يصبح لاحقاً `pub-key` في `pair-device` |
-| `link_code_pairing_ref` | مرجع الجلسة (سلسلة) |
-| `companion_platform_id` | سلسلة معرّف المنصة |
+| `link_code_pairing_wrapped_companion_ephemeral_pub` | مفتاح X25519 المؤقت (ephemeral) للمرافق، مُغلَّف بالرمز (4.3) |
+| `companion_server_auth_key_pub` | يصبح لاحقًا `pub-key` في `pair-device` |
+| `link_code_pairing_ref` | مرجع الجلسة (نص) |
+| `companion_platform_id` | نص معرّف المنصة |
 | `companion_platform_display` | اسم العرض |
-| سمة `should_show_push_notification` | `true` ← إشعار دفع |
+| الوسم `should_show_push_notification` | `true` ← إشعار دفع (push) |
 
-الحالة المحفوظة (`C77`/`CE4`، تفضيلات مشترَكة بصيغة JSON `companion_reg_with_link_code_companion_hello_info_json`): المرجع، معرّف المنصة، المفتاح المُغلَّف، مفتاح مصادقة الخادم، انتهاء `now + min(360000, flag 3816 * 1000)` ms. hello منتهٍ أو غائب ← "companion hello is null or expired" (حالة واجهة 2). hello أحدث بمرجع مختلف يُلغي المرجع السابق (`KRJ.A00(oldRef, "true")`).
+الحالة المحفوظة (`C77`/`CE4`، SharedPrefs JSON `companion_reg_with_link_code_companion_hello_info_json`): المرجع، معرّف المنصة، المفتاح المُغلَّف، مفتاح مصادقة الخادم، انتهاء الصلاحية `now + min(360000, flag 3816 * 1000)` ms. انتهاء صلاحية الـ hello أو غيابه ← "companion hello is null or expired" (حالة واجهة المستخدم 2). hello أحدث بمرجع مختلف يلغي المرجع السابق (`KRJ.A00(oldRef, "true")`).
 
 ### 4.3 تشفير الرمز والتغليف (found)
 
 | العنصر | القيمة |
 |------|-------|
-| الرمز | 5 بايتات عشوائية ← 8 أحرف، 5 بتات لكل حرف، الأبجدية `123456789ABCDEFGHJKLMNPQRSTVWXYZ` (32 رمزاً، لا `0 I O U`) (`K1T.A00`، يُولِّده الرفيق) |
-| الرمز ← المفتاح | PBKDF2-HMAC-SHA256، **131072** تكراراً، 256 بتاً، كلمة المرور = أحرف الرمز، الملح = أول 32 بايت من الحمولة المُغلَّفة (`K1T.A02`) |
-| المفتاح العابر المُغلَّف | `[ملح 32 ‖ IV 16 ‖ نص تشفير AES-256-CTR]`، النص الصِّرف = مفتاح عام X25519 بطول 32 بايت؛ يجب أن يكون الطول ≥ 48 |
-| ردّ الأساسي | يُنشئ الأساسي زوج مفتاحه العابر الخاص، يُغلِّف مفتاحه العام بالطريقة نفسها (ملح 32 بايت جديد، IV 16 بايت، نفس الرمز) |
+| الرمز | 5 بايتات عشوائية ← 8 خانات، 5 بتات لكل خانة، الأبجدية `123456789ABCDEFGHJKLMNPQRSTVWXYZ` (32 رمزًا، بدون `0 I O U`) (`K1T.A00`، يولّده المرافق) |
+| الرمز ← المفتاح | PBKDF2-HMAC-SHA256، **131072** تكرارًا، 256 بت، كلمة السر = خانات الرمز، الملح (salt) = أول 32 بايت من الحزمة المُغلَّفة (`K1T.A02`) |
+| المفتاح المؤقت المُغلَّف | `[salt 32 ‖ IV 16 ‖ AES-256-CTR ciphertext]`، النص الصريح = مفتاح عام X25519 بطول 32 بايت؛ يجب أن يكون الطول ≥ 48 |
+| ردّ الجهاز الأساسي | يُنشئ الجهاز الأساسي زوج مفاتيحه المؤقت الخاص، ويُغلّف مفتاحه العام بنفس الطريقة (ملح جديد 32 بايت، IV من 16 بايت، نفس الرمز) |
 
-### 4.4 `primary_hello` و`companion_finish`
+### 4.4 `primary_hello` و `companion_finish`
 
 ```xml
 <iq to="s.whatsapp.net" type="set" xmlns="md">
@@ -205,71 +205,88 @@
 </iq>
 ```
 
-عناصر إشعار `companion_finish`: `link_code_pairing_wrapped_key_bundle`، `companion_identity_public`، `link_code_pairing_ref`. معالجة الأساسي في `KYB` الحالة 0:
+عناصر إشعار `companion_finish`: `link_code_pairing_wrapped_key_bundle`، `companion_identity_public`، `link_code_pairing_ref`. معالجة الجهاز الأساسي في `KYB` الحالة 0:
 
-1. `eph = X25519(primary eph priv, companion eph pub)` (مخزَّن وقت `primary_hello`).
-2. تخطيط الحزمة `[ملح 32 ‖ نونس 12 ‖ نص تشفير+وسم AES-256-GCM]`، الحد الأدنى 44 بايت.
-3. المفتاح = HKDF-SHA256(الملح = ملح الحزمة، IKM = `eph`، المعلومات = `link_code_pairing_key_bundle_encryption_key`، 32 بايت).
-4. النص الصِّرف = `مفتاح هوية الرفيق العام (32) ‖ مفتاح هوية الأساسي العام (32) ‖ عشوائي (32)`.
-5. الفحوصات: يجب أن تساوي هوية الأساسي مفتاح الهوية الخاص به؛ يجب أن تساوي هوية الرفيق `companion_identity_public` من الإشعار؛ وإلا يُستبعَد المرجع وتحصل الواجهة على حالة خطأ.
+1. `eph = X25519(primary eph priv, companion eph pub)` (مخزّن منذ وقت `primary_hello`).
+2. تخطيط الحزمة `[salt 32 ‖ nonce 12 ‖ AES-256-GCM ciphertext+tag]`، بحدٍّ أدنى 44 بايت.
+3. المفتاح = HKDF-SHA256(salt = bundle salt, IKM = `eph`, info = `link_code_pairing_key_bundle_encryption_key`, 32 B).
+4. النص الصريح = `companion identity pub (32) ‖ primary identity pub (32) ‖ random (32)`.
+5. الفحوص: يجب أن تطابق هوية الجهاز الأساسي مفتاح هويته الخاص؛ ويجب أن تطابق هوية المرافق `companion_identity_public` من الإشعار؛ وإلا يُسقَط المرجع ويحصل واجهة المستخدم على حالة خطأ.
 6. `adv secret = HKDF-SHA256(salt = 32 zero bytes, IKM = eph ‖ X25519(primary identity priv, companion identity pub) ‖ random, info = "adv_secret", 32 B)` (`K1T.A03`).
-7. مفتاح التسليم = HKDF(سرّ adv، المعلومات `shortcake-passkey-handoff-v1`) (يُخزَّن أيضاً في `C44423JaU`).
-8. يُبنى `C44423JaU` بـ`pub-key` = `companion_server_auth_key_pub`، هوية الرفيق، سرّ adv ← نفس IQ `pair-device` كـQR.
+7. مفتاح التسليم (handoff) = HKDF(adv secret, info `shortcake-passkey-handoff-v1`) (مخزّن أيضًا في `C44423JaU`).
+8. يُبنى `C44423JaU` بـ `pub-key` = `companion_server_auth_key_pub`، هوية المرافق، `adv secret` ← نفس IQ `pair-device` كما في مسار QR.
 
-تبادل ECDH العابر الخارجي موجود (إنه IKM لـHKDF في الخطوة 3). ملاحظة من بناء سابق ذكرت "لا ECDH في هذه المرحلة"؛ هذا خاطئ لهذا البناء.
+تبادل ECDH المؤقت الخارجي موجود فعلًا (وهو IKM لعملية HKDF في الخطوة 3). ملاحظة من بنية سابقة قالت "لا يوجد ECDH في هذه المرحلة"؛ هذا خاطئ في هذه البنية.
 
-علامات الخطأ على جانب الأساسي: `getCompanionPairingDataOnCompanionFinish ref not exists`، `decryption fail`، `primary identity doesn't match`، `companion identity doesn't match`، `invalid linkCodePairingWrappedKeyBundleDecrypted` (found).
+علامات الخطأ على جانب الجهاز الأساسي: `getCompanionPairingDataOnCompanionFinish ref not exists`، `decryption fail`، `primary identity doesn't match`، `companion identity doesn't match`، `invalid linkCodePairingWrappedKeyBundleDecrypted` (found).
 
 ---
 
-## 5. هوية الجهاز الموقَّعة ADV
+## 5. هوية الجهاز الموقّعة ADV
 
-### 5.1 حقول البروتو (found، من سلاسل تخطيط البروتو الخفيف)
+### 5.1 حقول البروتو (found، من نصوص تخطيط lite-proto)
 
-| الرسالة | الصنف | الحقل | الرقم | النوع |
+| الرسالة | الصنف | الحقل | العدد | النوع |
 |---------|-------|-------|--------|------|
 | `ADVDeviceIdentity` | `C25815BBy` | `rawId` | **1** | uint32 |
 | | | `timestamp` | **2** | uint64 |
 | | | `keyIndex` | **3** | uint32 |
-| | | `accountType` | **4** | تعداد (`EnumC32116E1o`) |
-| | | `deviceType` | **5** | تعداد (`EnumC32116E1o`) |
+| | | `accountType` | **4** | enum (`EnumC32116E1o`) |
+| | | `deviceType` | **5** | enum (`EnumC32116E1o`) |
 | `ADVSignedDeviceIdentity` | `C25792BBb` | `details` | **1** | bytes |
 | | | `accountSignatureKey` | **2** | bytes |
 | | | `accountSignature` | **3** | bytes |
-| | | `deviceSignature` | **4** | bytes (يضبطه الرفيق) |
+| | | `deviceSignature` | **4** | bytes (يُضبط من المرافق) |
 | `ADVSignedDeviceIdentityHMAC` | `C25785BAt` | `details` | **1** | bytes |
 | | | `hmac` | **2** | bytes |
-| | | `accountType` | **3** | تعداد |
+| | | `accountType` | **3** | enum |
 | `ADVKeyIndexList` | `BCB` | `rawId` | **1** | uint32 |
 | | | `timestamp` | **2** | uint64 |
 | | | `currentIndex` | **3** | uint32 |
-| | | `validIndexes` | **4** | uint32 مُكرَّر مُحشوّ |
-| | | `accountType` | **5** | تعداد |
+| | | `validIndexes` | **4** | packed uint32 |
+| | | `accountType` | **5** | enum |
 | `ADVSignedKeyIndexList` | `C25786BAu` | `details` | **1** | bytes |
 | | | `accountSignature` | **2** | bytes |
-| | | `accountSignatureKey` | **3** | bytes (مستضاف فقط) |
+| | | `accountSignatureKey` | **3** | bytes (فقط للاستضافة) |
 
-أرقام الحقول وأنواع السلك مقروءة من معلومات الرسالة المُولَّدة؛ الأسماء تطابق رسائل ADV القياسية. أسماء التعداد: `EnumC32116E1o` القيم E2EE 0، HOSTED 1، NON_E2EE 2.
+أعداد الحقول وأنواع السلك مأخوذة من معلومات الرسالة المُولَّدة؛ الأسماء تطابق رسائل ADV القياسية. أسماء التعداد: `EnumC32116E1o` بالقيم E2EE 0، HOSTED 1، NON_E2EE 2.
 
 ### 5.2 بادئات التوقيع والخوارزميات
 
-| البادئة | الثابت | البيانات المُوقَّعة/المُصادَق عليها بـMAC | الموقِّع | المستوى |
+| البادئة | الثابت | البيانات الموقَّعة / الممهورة بـ MAC | الموقِّع | المستوى |
 |--------|----------|---------------------|--------|------|
-| `06 00` | `AbstractC051108f.A0F` | توقيع الحساب: `‖ details ‖ companion identity pub` | مفتاح هوية الأساسي | found |
-| `06 05` | `A0G` | نسخة الاستضافة من توقيع الحساب؛ تُسبِق أيضاً بيانات HMAC للاستضافة | مفتاح هوية الأساسي / سرّ adv | found |
-| `06 01` | `A0H` | توقيع الجهاز: `‖ details ‖ companion identity pub ‖ accountSignatureKey` | مفتاح هوية الرفيق | found (جانب التحقق) |
-| `06 06` | `A0I` | نسخة الاستضافة من توقيع الجهاز | مفتاح هوية الرفيق | found (جانب التحقق) |
-| `06 02` | `A0J` | `ADVSignedKeyIndexList`: `‖ details` | مفتاح هوية الأساسي | found |
-| `06 07` | `A0K` | إثبات غير E2EE ("هجين") (`AeaUtils`)، لا بادئة قائمة فهرس مفتاح | مفتاح هوية الأساسي | found |
+| `06 00` | `AbstractC051108f.A0F` | توقيع الحساب: `‖ details ‖ companion identity pub` | مفتاح هوية الجهاز الأساسي | found |
+| `06 05` | `A0G` | النسخة المُستضافة من توقيع الحساب؛ تُضاف أيضًا أمام بيانات HMAC للاستضافة | مفتاح هوية الجهاز الأساسي / adv secret | found |
+| `06 01` | `A0H` | توقيع الجهاز: `‖ details ‖ companion identity pub ‖ accountSignatureKey` | مفتاح هوية المرافق | found (جانب التحقق) |
+| `06 06` | `A0I` | النسخة المُستضافة من توقيع الجهاز | مفتاح هوية المرافق | found (جانب التحقق) |
+| `06 02` | `A0J` | `ADVSignedKeyIndexList`: `‖ details` | مفتاح هوية الجهاز الأساسي | found |
+| `06 07` | `A0K` | شهادة غير E2EE ("hybrid") (`AeaUtils`)، وليست بادئة لقائمة فهرس المفاتيح | مفتاح هوية الجهاز الأساسي | found |
 
-- أساسية التوقيع: `C38851hm.A00("best")` يُحمِّل `org.whispersystems.curve25519.OpportunisticCurve25519Provider`؛ `A03` = `calculateSignature(random 64 B, priv, msg)`، `A01` = `verifySignature` (توقيع بطول 64 بايت)، `A02` = `calculateAgreement`. المفاتيح بطول 32 بايت ببايت نوع `5`. فتوقيعات Curve25519 من مكتبة curve25519 الخاصة بـSignal (بنمط XEdDSA، مستنتج من المكتبة، لا من اسم الخوارزمية). اختيار المزوِّد أصلي مقابل Java يُحسَم وقت التشغيل (غير معروف أي منهما يُستخدَم على جهاز معيَّن).
+- أساس التوقيع: `C38851hm.A00("best")` يحمّل `org.whispersystems.curve25519.OpportunisticCurve25519Provider`؛ `A03` = `calculateSignature(random 64 B, priv, msg)`، `A01` = `verifySignature` (توقيع بطول 64 بايت)، `A02` = `calculateAgreement`. المفاتيح بطول 32 بايت مع بايت نوع `5`. أي توقيعات Curve25519 من مكتبة curve25519 الخاصة بـ Signal (بنمط XEdDSA، مُستنتج من اختيار المكتبة لا من اسم الخوارزمية). اختيار المزوّد (أصلي native أم جافا) يُحدَّد وقت التشغيل (غير معروف أيّهما يُستخدم على جهاز معيّن).
 - HMAC: `HmacSHA256` عبر `javax.crypto.Mac` (`AbstractC38971i1.A00`).
 
-### 5.3 قائمة فهرس المفتاح
+#### 5.2a خوارزمية التوقيع مُؤكَّدة أصليًا (natively) — `oxidized-curve25519` / XEdDSA (فك ترجمة أصلي، بنية 2.26.36.1، found)
 
-يبني `C24270w6.A01` `ADVKeyIndexList`؛ `validIndexes` مجموعة مُشكَّلة من (found): إدخال واحد لفتحة الأساسي (القيمة 0 عندما لا يكون في وضع الرفيق؛ شرط الفرع مستنتج)، `adv_key_index` لكل رفيق مخزَّن (`CJY.A07`)، و`currentIndex`. تُوقِّع `A02` على `06 02 ‖ details`.
+يذكر القسم 5.2 الأساس فقط من تحميل المزوّد على جانب جافا، ويصنّفه كـ"XEdDSA-style" مُستنتج من اختيار المكتبة لا من اسم الخوارزمية. فك الترجمة الأصلي لـ `libwhatsapp.so` (2.26.36.1) يحسم هذا بشكل مستقل ويرفع خوارزمية التوقيع لـ ADV `accountSignature`/`deviceSignature` ولـ `ADVSignedKeyIndexList` إلى مستوى **found**: إنها **XEdDSA على Curve25519**.
 
-يدفعها `C24250w4.A00` كـ:
+يشحن WhatsApp تطبيقًا أصليًا ثانيًا غير موثَّق سابقًا لـ Curve25519 — `oxidized-curve25519`، مكتبة Rust مختلفة عن مكدس `org.whispersystems.curve25519` في القسم 5.2 (`C38851hm`/`OpportunisticCurve25519Provider`) وعن `libcurve25519.so` الأصلية الكلاسيكية. مُسجَّلة عبر JNI باسم `Java_com_whatsapp_infra_security_sandbox_OxidizedCurve25519_nativeRegister` (`@0x001124fd`). نصوص مسارات مصدر Rust المُضمَّنة في الملف الثنائي تسمّي الخوارزمية مباشرة:
+
+| مسار المصدر (نص موجود - found string) | المحتوى |
+|---|---|
+| `xplat/whatsapp/security/oxidized-curve25519/src/xeddsa.rs` | **XEdDSA** — بنية التوقيع X25519→Ed25519 (مخطط Signal) |
+| `xplat/whatsapp/security/oxidized-curve25519/src/vrf.rs` | دالة عشوائية قابلة للتحقق (VRF)، مكشوفة أيضًا من نفس المكتبة |
+| `xplat/whatsapp/security/oxidized-curve25519/src/elligator.rs` | خريطة تشفير النقاط Elligator2 |
+| `third-party/rust/vendor/curve25519-dalek-4.1.3/src/{edwards,scalar}.rs` | حساب الحقل/النقاط الأساسي: **curve25519-dalek 4.1.3** |
+
+بالإضافة إلى دليل نصي على مسار التحقق (`VerifySignature: …`، `verifySignature`). إذن: توقيعات حساب/جهاز ADV (`06 00`/`06 01`/`06 05`/`06 06`) وتوقيع قائمة فهرس المفاتيح (`06 02`) تعمل على **XEdDSA على Curve25519**، مبنيَّة على `oxidized-curve25519` / `curve25519-dalek 4.1.3` — found، وليس مُستنتجًا من العرف.
+
+**لا يزال غير معروف** (لم يُحسم بهذا التمرير الأصلي): مواقع الاستدعاء الدقيقة التي تربط هذه المكتبة الأصلية بكود توقيع/تحقق ADV (`C24270w6`/`C24230w2`) لم تُتَابَع. يبقى `inferred` وليس `found` أن سلسلة ADV تستدعي بالتحديد `oxidized-curve25519` بدلًا من مسار كود Curve25519/XEdDSA آخر في نفس الملف الثنائي — `oxidized-curve25519` هي بكل بساطة المكتبة الوحيدة في `libwhatsapp.so` التي تسمّي نصوصها XEdDSA. وهل اختيار المزوّد وقت التشغيل "best" في القسم 5.2 (`C38851hm`، أصلي أم جافا) يحسم لصالح هذه المكتبة أم مسار كود غير مرتبط، فهذا أيضًا لم يُتَابَع. استخلاص IKM من رمز الربط (أي سر يُغذّي HKDF في القسم 4.3) يبقى غير معروف وغير مرتبط بهذا الاكتشاف.
+
+### 5.3 قائمة فهرس المفاتيح
+
+`C24270w6.A01` يبني `ADVKeyIndexList`؛ `validIndexes` مجموعة مكوَّنة (found) من: مدخلة واحدة لفتحة الجهاز الأساسي (القيمة 0 عندما لا يكون في وضع المرافق؛ شرط الفرع مُستنتج)، و `adv_key_index` لكل مرافق مخزّن (`CJY.A07`)، و `currentIndex`. توقّع `A02` بـ `06 02 ‖ details`.
+
+يدفعها `C24250w4.A00` بالشكل:
 
 ```xml
 <iq to="s.whatsapp.net" type="set" xmlns="md" id="…">
@@ -277,58 +294,58 @@
 </iq>
 ```
 
-مهلة 32000 ms. بوّابة `A02`: العلم **477** غير صفري، رفقاء حاضرون (أو وضع رفيق)، ليس في وضع رفيق. عند الفشل يزداد `adv_key_index_list_update_retry_count`؛ فوق **5** يسجِّل التطبيق `adv-key-index-list-update … fails for more than 5 times` ويسجِّل خروج كل الرفقاء (`C24270w6.A03`). يمحو النجاح العدّادات (`A05`).
+زمن الانتظار 32000 ms. بوَّابة `A02`: العلم **477** غير صفري، وجود مرافقين (أو وضع المرافق)، وليس في وضع المرافق. عند الفشل يُزاد `adv_key_index_list_update_retry_count`؛ أعلى من **5** يسجّل التطبيق `adv-key-index-list-update … fails for more than 5 times` ويُسجّل خروج جميع المرافقين (`C24270w6.A03`). النجاح يصفّر العدادات (`A05`).
 
 ### 5.4 قاعدة الطابع الزمني (`C24270w6.A00`)
 
-`last` = تفضيلات مشترَكة `adv_timestamp_sec`؛ `now` = ساعة مُصحَّحة بـNTP، `srv` = وقت الخادم. `ts = max(srv if |srv - now| <= 86400 else now, last + 1)`. إذا كان `last + 1 > now + 86400` تكون القيمة غير صالحة (-1، مُسجَّلة `getTimestampSec invalid ts`)، وهذا يحجب الربط برمز محلي -8. أحادي الاتجاه لكل حساب (found).
+`last` = SharedPrefs `adv_timestamp_sec`؛ `now` = الساعة المصحَّحة بـ NTP، `srv` = زمن الخادم. `ts = max(srv if |srv - now| <= 86400 else now, last + 1)`. إذا كانت `last + 1 > now + 86400` تكون القيمة غير صالحة (-1، مُسجَّلة تحت `getTimestampSec invalid ts`)، ما يمنع الإقران بالرمز المحلي -8. أحادي الاتجاه التصاعدي (monotonic) على مستوى الحساب (found).
 
 ### 5.5 التحقق على السلك (`C24230w2`)
 
-لأي هوية جهاز يراها الأساسي (رفقاؤه ورفقاء جهات اتصاله) يفحص، بالترتيب (found):
+لكل هوية جهاز يراها الجهاز الأساسي (هويته الخاصة وهويات مرافقي جهات الاتصال) يفحص، بالترتيب (found):
 
-1. مفتاح هوية الأساسي معروف (مخزَّن، أو `accountSignatureKey` من القائمة)، وإلا `no primary key`؛
-2. مفتاح هوية الرفيق يُحلَّل (`0x05`+32 بايت)، وإلا `invalid companion public key`؛
+1. مفتاح هوية الجهاز الأساسي معروف (مخزّن، أو `accountSignatureKey` من القائمة)، وإلا `no primary key`؛
+2. مفتاح هوية المرافق قابل للتحليل (`0x05`+32 بايت)، وإلا `invalid companion public key`؛
 3. توقيع الحساب على `prefix ‖ details ‖ companion identity`، وإلا `fail to verify account signature`؛
-4. توقيع الجهاز على `06 01 ‖ details ‖ companion identity ‖ accountSignatureKey` (الاستضافة `06 06`)، وإلا يُرفَض الجهاز؛
-5. قائمة فهرس المفتاح: توقيع على `06 02 ‖ details` بمفتاح الأساسي؛ يجب أن يكون `adv timestamp` الخاص بالقائمة متسقاً (`advTimestampMismatch`، `advListTimestampInvalid`)؛ فهرس مفتاح وارد غير مطابق يُعيد ضبط الحالة المحلية (`incoming key-index not matching local state, resetting`)؛ فهرس أكبر لنفس الجهاز موجود أصلاً يُسقِط الإدخال الأقدم (`filterDeviceWithKeyIndexList`).
+4. توقيع الجهاز على `06 01 ‖ details ‖ companion identity ‖ accountSignatureKey` (للاستضافة `06 06`)، وإلا يُرفض الجهاز؛
+5. قائمة فهرس المفاتيح: توقيع على `06 02 ‖ details` بمفتاح الجهاز الأساسي؛ يجب أن يكون `adv timestamp` للقائمة متسقًا (`advTimestampMismatch`، `advListTimestampInvalid`)؛ فهرس مفتاح وارد غير مطابق يصفّر الحالة المحلية (`incoming key-index not matching local state, resetting`)؛ فهرس أكبر لنفس الجهاز موجود مسبقًا يحذف المدخلة الأقدم (`filterDeviceWithKeyIndexList`).
 
 ---
 
-## 6. قائمة الأجهزة، السجل والحدود
+## 6. قائمة الأجهزة، السجل، والحدود
 
-### 6.1 إشعار `devices` (يستقبله الأساسي)
+### 6.1 إشعار `devices` (يستلمه الجهاز الأساسي)
 
-`notification` بعنصر فرعي `add` أو `remove` (أي شيء آخر: `unknown type of device notification`). السمات والعناصر الفرعية (found): `device_hash`، `device_lid_hash` اختياري إضافة إلى `lid`، إدخالات `device` (JID، فهرس المفتاح)، `key-index-list` اختياري (بايتات، سمة `ts`، `expected_ts`). إذا حمل الإشعار سمة `offline` يُوضَع المستخدم في قائمة انتظار مزامنة لاحقة؛ وإلا تُشغَّل مهمة مزامنة (`SyncDeviceNotificationRunnable`). تُقبَل القائمة فقط إذا لم يكن طابعها الزمني أقدم من `adv_timestamp_sec` المخزَّن (`local ts is larger than notification one` وإلا).
+`notification` بعنصر فرعي `add` أو `remove` (أي شيء آخر: `unknown type of device notification`). السمات والعناصر (found): `device_hash`، اختياريًا `device_lid_hash` مع `lid`، مدخلات `device` (jid، فهرس المفتاح)، اختياريًا `key-index-list` (bytes، الوسم `ts`، `expected_ts`). إذا حمل الإشعار الوسم `offline` يوضع المستخدم في قائمة انتظار للمزامنة اللاحقة؛ وإلا تعمل مهمة مزامنة (`SyncDeviceNotificationRunnable`). تُقبَل القائمة فقط إذا لم يكن طابعها الزمني أقدم من `adv_timestamp_sec` المخزّن (`local ts is larger than notification one` في الحالة المعاكسة).
 
 ### 6.2 سجل الجهاز المخزَّن (جدول `devices`، `C1h8`)
 
 | المجموعة | الأعمدة (found) |
 |-------|-----------------|
 | الهوية | `device_id`، `platform_type`، `device_os`، `adv_key_index`، `companion_meta_nonce`، `instrumentation_device_id`، `nickname`، `place_name` |
-| الوقت | `last_active`، `login_time`، `logout_time` |
+| الزمن | `last_active`، `login_time`، `logout_time` |
 | المزامنة | `full_sync_required`، `full_sync_days_limit`، `full_sync_size_mb_limit`، `recent_sync_days_limit`، `storage_quota_mb`، `inline_initial_hist_sync_payload_enabled`، `history_sync_config_protobuf`، `history_sync_access_type`، `on_demand_ready` |
-| القدرة | `support_hosted_group_msg`، `support_biz_hosted_msg`، `support_group_history`، `support_call_log_history`، `support_message_association`، `support_add_on_history_sync_migration`، `support_guest_chat`، `support_bot_user_agent_chat_history`، `support_fbid_bot_chat_history`، `support_manus_history`، `support_hatch_history`، `support_cag_reactions_and_polls_history`، `support_recent_sync_chunk_message_tuning`، `supported_bot_channel_fbids` |
+| القدرات | `support_hosted_group_msg`، `support_biz_hosted_msg`، `support_group_history`، `support_call_log_history`، `support_message_association`، `support_add_on_history_sync_migration`، `support_guest_chat`، `support_bot_user_agent_chat_history`، `support_fbid_bot_chat_history`، `support_manus_history`، `support_hatch_history`، `support_cag_reactions_and_polls_history`، `support_recent_sync_chunk_message_tuning`، `supported_bot_channel_fbids` |
 
-تأتي قيم `platform_type` من `companion-props.platformType` (`EnumC25120ArW`): 0 UNKNOWN، 1 CHROME، 2 FIREFOX، 3 IE، 4 OPERA، 5 SAFARI، 6 EDGE، 7 DESKTOP، 8 IPAD، 9 ANDROID_TABLET، 10 OHANA، 11 ALOHA، 12 CATALINA، 13 TCL_TV، 14 IOS_PHONE، 15 IOS_CATALYST، 16 ANDROID_PHONE، 17 ANDROID_AMBIGUOUS، 18 WEAR_OS، 19 AR_WRIST، 20 AR_DEVICE، 21 UWP، 22 VR، 23 CLOUD_API، 24 SMARTGLASSES، 25 WAIL، 26 WASS، 27 BUSINESS_BACK_OFFICE، 28 WAIL_WAI، 29 WAIL_ALEXA، 30 AUTOMOTIVE (found).
+قيم `platform_type` تأتي من `companion-props.platformType` (`EnumC25120ArW`): 0 UNKNOWN، 1 CHROME، 2 FIREFOX، 3 IE، 4 OPERA، 5 SAFARI، 6 EDGE، 7 DESKTOP، 8 IPAD، 9 ANDROID_TABLET، 10 OHANA، 11 ALOHA، 12 CATALINA، 13 TCL_TV، 14 IOS_PHONE، 15 IOS_CATALYST، 16 ANDROID_PHONE، 17 ANDROID_AMBIGUOUS، 18 WEAR_OS، 19 AR_WRIST، 20 AR_DEVICE، 21 UWP، 22 VR، 23 CLOUD_API، 24 SMARTGLASSES، 25 WAIL، 26 WASS، 27 BUSINESS_BACK_OFFICE، 28 WAIL_WAI، 29 WAIL_ALEXA، 30 AUTOMOTIVE (found).
 
 ### 6.3 الحدود والأعلام
 
-| العلم/العنصر | المعنى | المستوى |
+| العلم / العنصر | المعنى | المستوى |
 |-------------|---------|------|
-| **15550** | عدد صحيح: الحد الأقصى للأجهزة المرتبطة (`LinkedDevicesSharedViewModel.hasMaxDeviceLimitReached`: `loggedInDeviceCount >= max` يحجب "ربط جهاز"؛ يحصل ماسح QR على `at_device_limit` إضافياً؛ ترفض `OrbitCompanionLinkActivity` عند الوصول للحد) | found (الاستخدام)؛ القيمة الافتراضية غير معروفة (خاصية AB تُسلَّم من الخادم)؛ حقل قياس `md_linked_devices_max_devices_limit` موجود |
-| **3816** | ثوانٍ تبقى `companion_hello` صالحة، بحد أقصى 360 ث | found |
-| **477** | بوّابة (غير صفرية) لتحديثات قائمة فهرس المفتاح | found |
-| **18193** | يضيف `friction` (النسخة 1) إلى `challenges/supported` المُعلَنة | found (الاستخدام)؛ الأثر على الخادم غير معروف |
-| **28161** | يضيف التحدي المُعلَن الثاني (`passkey-create`) | تخطيط مستنتج (فقد المُفكِّك الفرع) |
-| **29500** | بوّابة ربط الاستضافة المُستخدَمة في فحص وضع الدفاع | found (القراءة)، المعنى مستنتج |
-| **31019** | يضيف سمة `exclude_hosted_companion=true` لإزالة الكل لأسباب معيَّنة | found |
+| **15550** | عدد صحيح: الحد الأقصى للأجهزة المرتبطة (`LinkedDevicesSharedViewModel.hasMaxDeviceLimitReached`: `loggedInDeviceCount >= max` يمنع "ربط جهاز"؛ ماسح QR يحصل على `at_device_limit` إضافي؛ `OrbitCompanionLinkActivity` يرفض عند الوصول للحد) | found (الاستخدام)؛ القيمة الافتراضية غير معروفة (علم تجريبي يرسله الخادم)؛ يوجد حقل مقاييس `md_linked_devices_max_devices_limit` |
+| **3816** | عدد الثواني التي يبقى فيها `companion_hello` صالحًا، محدودة عند 360 ث | found |
+| **477** | بوَّابة (غير صفرية) لتحديثات قائمة فهرس المفاتيح | found |
+| **18193** | يضيف `friction` (المتغيّر 1) إلى `challenges/supported` المُعلَن | found (الاستخدام)؛ التأثير على الخادم غير معروف |
+| **28161** | يضيف التحدي الثاني المُعلَن (`passkey-create`) | تعيين مُستنتج (الفرع ضائع من فاكّ الترجمة) |
+| **29500** | بوَّابة إقران الاستضافة المُستخدمة في فحص وضع الدفاع | found (القراءة)، المعنى مُستنتج |
+| **31019** | يضيف الوسم `exclude_hosted_companion=true` إلى إزالة الكل لبعض الأسباب | found |
 
-ما إذا كان الخادم يفرض الحد بشكل مستقل عن فحص العميل غير معروف. لا مهلة خمول من جانب العميل للرفقاء في الكود المقروء هنا؛ انتهاء صلاحية الرفقاء الخاملين من جهة الخادم غير معروف.
+ما إذا كان الخادم يطبّق الحد بشكل مستقل عن فحص العميل غير معروف. لا يوجد للجهاز الأساسي مهلة خمول من جانب العميل للمرافقين في الكود المقروء هنا؛ انتهاء الصلاحية من جانب الخادم للمرافقين الخاملين غير معروف.
 
 ---
 
-## 7. فكّ الربط (جانب الأساسي)
+## 7. فصل الارتباط (جانب الجهاز الأساسي)
 
 ### 7.1 جهاز واحد
 
@@ -338,9 +355,9 @@
 </iq>
 ```
 
-`C28905Ch6.A00`، مهلة 32000 ms. قد تحمل النتيجة عنصراً فرعياً `coex_token` (يُمرَّر إلى معالِج التعايش). فشل التسليم أو الخطأ يستدعي رد نداء الفشل برمز -1 (found).
+`C28905Ch6.A00`، زمن الانتظار 32000 ms. قد تحمل النتيجة عنصرًا فرعيًا `coex_token` (يُمرَّر إلى معالج التعايش - coexistence). فشل التسليم أو خطأ يستدعي دالة الفشل بالرمز -1 (found).
 
-### 7.2 كل الأجهزة
+### 7.2 جميع الأجهزة
 
 `C0XQ.A0Y(reason, removeOnError, isEncryptionTypeTransitioning)`:
 
@@ -348,150 +365,179 @@
 <remove-companion-device all="true" reason="…" [exclude_hosted_companion="true"]/>
 ```
 
-قائمة محلية فارغة تقصر الدائرة إلى رد نداء النجاح. سلاسل الأسباب المرصودة في الكود: `user_initiated`، `unknown_companion`، `invalid_adv_status`، `lid_migration_peer_sync_limit_exceeded`، `lid_migration_peer_sync_message_failed`، `lid_migration_missing_mappings_in_peer_sync_message` (found؛ القائمة قد تكون أطول، تعبير المصدر مُقتطَع).
+قائمة محلية خالية تختصر المسار مباشرة إلى دالة النجاح. نصوص الأسباب المرصودة في الكود: `user_initiated`، `unknown_companion`، `invalid_adv_status`، `lid_migration_peer_sync_limit_exceeded`، `lid_migration_peer_sync_message_failed`، `lid_migration_missing_mappings_in_peer_sync_message` (found؛ القائمة قد تكون أطول، تعبير المصدر مقطوع).
 
-### 7.3 محفِّزات فكّ الربط الآلي (found)
+### 7.3 محفِّزات فصل الارتباط الآلية (found)
 
 | المحفِّز | السبب |
-|---------|--------|
-| فشل تحديث قائمة فهرس المفتاح أكثر من 5 مرات | `adv-key-index-list-update`، تسجيل خروج الجميع |
+|---------|------|
+| فشل تحديث قائمة فهرس المفاتيح أكثر من 5 مرات | `adv-key-index-list-update`، تسجيل خروج الجميع |
 | فائض فهرس المفتاح | إعادة ضبط `A03` |
-| حالة ADV غير صالحة/رفيق غير معروف (`KZD` الحالة 43) | `invalid_adv_status` |
-| انتقال نوع حساب استضافة ↔ E2EE | يُطرَد كل الأجهزة (سجل `handleADVMetadata`) |
-| يرسل الخادم إشعار `devices` من نوع `remove` | يُزال السجل المحلي (مستنتج) |
-| إجراء مستخدم في شاشة الأجهزة المرتبطة / `EavesdropMonitor/disconnectDevice` | `user_initiated` (found للمُراقِب؛ مسار الواجهة مستنتج) |
+| حالة ADV غير صالحة / مرافق غير معروف (`KZD` الحالة 43) | `invalid_adv_status` |
+| تحوّل نوع الحساب بين الاستضافة ↔ E2EE | يطرد جميع الأجهزة (سجل `handleADVMetadata`) |
+| الخادم يرسل إشعار `devices` من نوع `remove` | يُحذف السجل المحلي (مُستنتج) |
+| فعل مستخدم في شاشة الأجهزة المرتبطة / `EavesdropMonitor/disconnectDevice` | `user_initiated` (found بخصوص المراقب؛ مسار واجهة المستخدم مُستنتج) |
 
-إزالة الحساب كاملاً (`urn:xmpp:whatsapp:account` `remove`) IQ مختلفة وغير مرتبطة بفكّ ربط الرفيق.
+إزالة الحساب بالكامل (`urn:xmpp:whatsapp:account` `remove`) هي IQ مختلف ولا علاقة له بفصل ارتباط المرافق.
 
 ---
 
 ## 8. حالات الخطأ
 
-### 8.1 رموز الخادم التي يعالجها `C44661Jem.A01`
+### 8.1 رموز الخادم التي تعالجها `C44661Jem.A01`
 
-| الرمز | رد النداء | الواجهة | المستوى |
+| الرمز | دالة الاستدعاء | واجهة المستخدم | المستوى |
 |------|----------|----|------|
 | **465** | `Blp` ← `onCompanionPlatformRestricted` | `CompanionPlatformRestrictedBottomSheet` | found |
 | **496** | `Blv` ← `onCompanionTooOld` | حالة "companion too old" | found |
-| 404 / 405 / 443 / 445 | `C2w` عام | تخطيط سلسلة `C44648JeY`: 405 و443 لهما نصان مخصَّصان؛ 404/405/443/445 تتشارك عنواناً واحداً | found (السلاسل بالمعرّف)؛ المعنى الدقيق لـ404/443/445 غير معروف |
-| غيره | `C2w` عام | فشل الربط | found |
+| 404 / 405 / 443 / 445 | عام `C2w` | ربط النصوص `C44648JeY`: 405 و443 لهما نصوص مخصَّصة؛ 404/405/443/445 تتشارك عنوانًا واحدًا | found (النصوص بالمعرّف)؛ المعنى الدقيق لـ 404/443/445 غير معروف |
+| غير ذلك | عام `C2w` | فشل الإقران | found |
 
-تُسمِّي `InstrumentationAuthActivity` رموز النتيجة 1 `CONSUMER_SMB_CROSS_PAIRING`، 2 `UNSUPPORTED_PRIMARY_VERSION`، 3 `INVALID_QR_CODE`، 4 `COMPANION_PLATFORM_RESTRICTED`، 5 `COMPANION_TOO_OLD`، 6 `MAX_DEVICE_LIMIT_REACHED`، وإلا `PAIRING_FAILED` (found). تخطيط 405 من الخادم إلى حالة المستهلك/SMB مستنتج من معرّف السلسلة.
+تُسمّي `InstrumentationAuthActivity` رموز النتيجة 1 `CONSUMER_SMB_CROSS_PAIRING`، 2 `UNSUPPORTED_PRIMARY_VERSION`، 3 `INVALID_QR_CODE`، 4 `COMPANION_PLATFORM_RESTRICTED`، 5 `COMPANION_TOO_OLD`، 6 `MAX_DEVICE_LIMIT_REACHED`، وإلا `PAIRING_FAILED` (found). ربط رمز الخادم 405 بحالة المستهلك/SMB مُستنتج من معرّف النص.
 
 ### 8.2 الرموز المحلية
 
 | الرمز | السبب | الحل |
-|------|-------|-----|
-| -8 | طابع زمني ADV محلي غير صالح (الساعة مقابل آخر ts مخزَّن + 1) | تصحيح وقت الجهاز؛ سلسلة واجهة "invalid device time" |
-| -9 | QR يفتقد مفتاح الهوية/سرّ adv | استخدام QR حالي |
-| -10 | ربط استضافة على بناء المستهلك | لا ينطبق |
-| -13 | عدم تطابق علم المنصة مع الاستضافة | لا ينطبق |
-| -17 | ربط آخر قيد التشغيل | الانتظار؛ يدوم الطلب حتى 32 ث |
-| -20 | طلب الخادم تحديات (`retry-after-challenges`) | إكمال تحدي الاحتكاك/مفتاح المرور |
+|------|------|------|
+| -8 | طابع ADV الزمني المحلي غير صالح (الساعة في مقابل آخر طابع مخزّن + 1) | تصحيح وقت الجهاز؛ نص واجهة المستخدم "invalid device time" |
+| -9 | QR يفتقد مفتاح الهوية / adv secret | استخدام QR حالي |
+| -10 | إقران جهاز مُستضاف على بنية المستهلك | غير قابل للتطبيق |
+| -13 | عدم تطابق علم المنصة مع علم الاستضافة | غير قابل للتطبيق |
+| -17 | عملية إقران أخرى قيد التنفيذ | الانتظار؛ الطلب يبقى حيًّا حتى 32 ث |
+| -20 | الخادم طلب تحديات (`retry-after-challenges`) | إتمام تحدي الاحتكاك (friction) / مفتاح المرور (passkey) |
 | -1 | طلب الإزالة لم يُرسَل أو فشل | إعادة المحاولة |
 
-### 8.3 فشل رمز الربط
+### 8.3 أعطال رمز الربط
 
 | العرض (السجل) | السبب |
 |---------------|-------|
-| `companion hello is null or expired` | الرمز مكتوب بعد الانتهاء (العلم 3816، بحد أقصى 360 ث) |
-| `decryption fail` (hello) | رمز خاطئ (مفتاح PBKDF2 يختلف؛ AES-CTR لا وسم له، فرمز خاطئ يُعطي مفتاحاً عشوائياً، يُلتقَط في خطوات لاحقة؛ مستنتج) |
-| `primary identity doesn't match` | الحزمة بُنيت لمفتاح أساسي آخر |
-| `companion identity doesn't match` | الإشعار والحزمة يتعارضان |
-| `invalid-primary-adv-key-length` / `adv public key is 0` | فحوصات دور الرفيق على مفتاح الأساسي العابر |
+| `companion hello is null or expired` | إدخال الرمز بعد انتهاء صلاحيته (العلم 3816، حد أقصى 360 ث) |
+| `decryption fail` (hello) | رمز خاطئ (مفتاح PBKDF2 مختلف؛ AES-CTR بدون علامة (tag)، لذا رمز خاطئ يُعطي مفتاحًا عشوائيًا، يُكتشَف في خطوات لاحقة؛ مُستنتج) |
+| `primary identity doesn't match` | الحزمة بُنيَت لمفتاح جهاز أساسي آخر |
+| `companion identity doesn't match` | الإشعار والحزمة غير متطابقين |
+| `invalid-primary-adv-key-length` / `adv public key is 0` | فحوص دور المرافق على المفتاح المؤقت للجهاز الأساسي |
 
 ---
 
-## 9. فروق أساسية
+## 9. فروق مهمة
 
-### 9.1 لا تخلط بين
+### 9.1 ما يجب عدم الخلط بينه
 
 | A | B |
 |---|---|
-| `pair-device` التي يرسلها **الأساسي** (هذا التقرير) | `pair-device` التي **يستقبلها** تطبيق بدور رفيق (المعالِج `AbstractC40501kw`، المعرّف 242، يحمل مراجع لـQR) |
-| `ADVSignedDeviceIdentity` (موقَّعة، دون HMAC) | `ADVSignedDeviceIdentityHMAC` (الغلاف المُرسَل في `device-identity`) |
-| العنصر الفرعي `device-identity` في `pair-device` (غلاف HMAC) | العنصر الفرعي `device-identity` في stanzas الرسائل الخارجة (هوية الحساب المُرفَقة من رفيق؛ تفضيلة `adv_signed_identity`) |
-| توقيع الحساب (مفتاح الأساسي، البادئة `06 00`) | توقيع الجهاز (مفتاح الرفيق، البادئة `06 01`) |
-| بادئة قائمة فهرس المفتاح `06 02` | `06 07` (إثبات غير E2EE) |
-| `pub-key` / `companion_server_auth_key_pub` في QR | مفتاح هوية الرفيق (الذي يحصل على توقيع الحساب) |
-| `rawId` (معرّف على مستوى الحساب يتغيَّر عند إعادة الضبط) | `keyIndex` (لكل رفيق) |
-| حرف منصة QR (`EnumC26332BbY`) | `DeviceProps.platformType` السلكي (`EnumC25120ArW`)، ترقيم مختلف |
+| `pair-device` المُرسَل من **الجهاز الأساسي** (هذا التقرير) | `pair-device` **المُستلَم** من تطبيق بدور مرافق (المعالج `AbstractC40501kw`، الرقم 242، يحمل مراجع QR) |
+| `ADVSignedDeviceIdentity` (موقَّع، بدون HMAC) | `ADVSignedDeviceIdentityHMAC` (الغلاف المُرسَل في `device-identity`) |
+| عنصر `device-identity` الفرعي في `pair-device` (غلاف HMAC) | عنصر `device-identity` الفرعي في stanzas الرسائل الصادرة (هوية الحساب المُرفَقة من مرافق؛ خاصية `adv_signed_identity`) |
+| توقيع الحساب (مفتاح الجهاز الأساسي، البادئة `06 00`) | توقيع الجهاز (مفتاح المرافق، البادئة `06 01`) |
+| بادئة قائمة فهرس المفاتيح `06 02` | `06 07` (شهادة غير E2EE) |
+| `pub-key`/`companion_server_auth_key_pub` في QR | مفتاح هوية المرافق (الذي يحصل على توقيع الحساب) |
+| `rawId` (معرّف على مستوى الحساب يتغيّر عند إعادة الضبط) | `keyIndex` (لكل مرافق) |
+| حرف منصة QR (`EnumC26332BbY`) | `DeviceProps.platformType` في السلك (`EnumC25120ArW`)، ترقيم مختلف |
 
-### 9.2 الجهاز المُستضاف
+### 9.2 الجهاز المُستضاف (hosted)
 
-معرّف جهاز JID **99** (`device_id should be 99 for hosted device`)، علامة تسجيل/فكّ ربط `hosted_device_pairing`، بادئتا توقيع `06 05` / `06 06`، `exclude_hosted_companion`. يرفض الأساسي ربط جهاز مُستضاف في هذا البناء (محلي -10). كل ما يتجاوز هذه السلاسل غير معروف.
+رقم جهاز JID **99** (`device_id should be 99 for hosted device`)، علامة التسجيل/فصل الارتباط `hosted_device_pairing`، بادئات التوقيع `06 05` / `06 06`، `exclude_hosted_companion`. يرفض الجهاز الأساسي إقران جهاز مُستضاف في هذه البنية (الرمز المحلي -10). كل ما بعد هذه النصوص غير معروف.
 
 ### 9.3 Shortcake
 
-يمكن أن تحمل `retry-with-method` `shortcake-with-passkeys`؛ يخزِّن التطبيق بعد ذلك مفتاح تسليم ويُبدِّل الواجهة. تُعرِّض `ShortcakeJni` `nativeMlkem768GenerateKeypair/Encapsulate/Decapsulate` و`nativeResponderStart/Finish` (found). نصّ المصافحة أصلي ولم يُفكَّك هنا: غير معروف.
+قد تذكر `retry-with-method` خيار `shortcake-with-passkeys`؛ يخزّن التطبيق بعدها مفتاح تسليم (handoff) ويبدّل واجهة المستخدم. يكشف `ShortcakeJni` عن `nativeMlkem768GenerateKeypair/Encapsulate/Decapsulate` و `nativeResponderStart/Finish` (found). نص المحادثة (transcript) الخاص بالمصافحة أصلي ولم يُفَكّ هنا: غير معروف.
 
-#### 9.3أ الربط الصامت — ربط رفيق مُقيَّد/محيطي + ترحيل عصر (جديد في 2.26.45.10، found)
+#### 9.3a الإقران الصامت — إقران الأجهزة المرافقة المربوطة/الطرفية + ترحيل الحقبة (epoch migration) (جديد في 2.26.45.10، found)
 
-آلية ربط **رابعة**، أضيق من الثلاث أعلاه (ADV/QR القياسي، رمز الربط/CRSC، الجهاز المُستضاف): ربط صامت لرفقاء **مُقيَّدين/محيطيين** — أجهزة قابلة للارتداء ونظارات ذكية، `DeviceProps.platformType` `WEAR_OS` / `AR_WRIST` / `AR_DEVICE` / `SMARTGLASSES`. الحزمة `com.whatsapp.instrumentation.product.silentlinking` (`SilentLinkingNativeRegistration`، `SilentLinkingSessionManager$Session`).
+آلية إقران **رابعة**، أضيق مما سبق (ADV/QR الكلاسيكي، رمز الإقران/CRSC، الجهاز المُستضاف): إقران صامت للمرافقين **المربوطين/الطرفيين (tethered/peripheral)** — الأجهزة القابلة للّبس والنظارات الذكية، `DeviceProps.platformType` بالقيم `WEAR_OS` / `AR_WRIST` / `AR_DEVICE` / `SMARTGLASSES`. الحزمة `com.whatsapp.instrumentation.product.silentlinking` (`SilentLinkingNativeRegistration`، `SilentLinkingSessionManager$Session`).
 
-**"صامت" تعني لا مسح QR، لا غياب تفاعل المستخدم.** سلاسل القياس عن بُعد (found) تُظهر تدفق تأكيد برمز قصير: `"code displayed to user"` ← `"user confirmed code on primary"` ← `"companion registration start"`. يعرض الجهاز المحيطي رمزاً قصيراً ويؤكِّده المستخدم على الهاتف — نفس نموذج حضور المستخدم كتدفق رمز الربط (§4)، فقط دون صورة QR. نقطة الدخول هي واجهة ترقية الجهاز القابل للارتداء بعد المكالمة (`PostCallWearableUpsellBottomSheet`، `com.whatsapp.calling.wearableupsell`) تُغذِّي `SilentLinkingVerificationActivity` (`android:exported="false"`، داخلي فقط، لا رابط عميق). المُحفِّز هو واجهة العميل فقط: لم يُعثر على أي نقطة دخول `AlarmManager`/`WorkManager`/دفع من الخادم في أي من الصنفين، ولا يظهر أي منطق `unlink`/`unpair`/"جهاز موجود" في أي منهما — هذا يُنشئ ربطاً، لا يُزيل أحداً صمتاً.
+**"الصامت" يعني عدم مسح QR، لا عدم تفاعل المستخدم.** نصوص التلغرافيا (telemetry) (found) تُظهر مسار تأكيد برمز مختصر: `"code displayed to user"` ← `"user confirmed code on primary"` ← `"companion registration start"`. يعرض الجهاز الطرفي رمزًا مختصرًا ويؤكده المستخدم على الهاتف — نفس نموذج وجود المستخدم كما في مسار رمز الإقران (القسم 4)، لكن بدون صورة QR. نقطة الدخول هي واجهة ترويج الأجهزة القابلة للّبس بعد المكالمة (`PostCallWearableUpsellBottomSheet`، `com.whatsapp.calling.wearableupsell`) التي تُغذّي `SilentLinkingVerificationActivity` (`android:exported="false"`، داخلي فقط، بدون رابط عميق). المحفِّز من واجهة المستخدم فقط على جانب العميل: لم يُعثر على نقطة دخول من `AlarmManager`/`WorkManager`/دفع من الخادم في أيٍّ من الصنفين، ولا يظهر أي منطق `unlink`/`unpair`/"جهاز موجود" في أيٍّ منهما — هذا يُنشئ ارتباطًا، ولا يزيله بصمت.
 
-يستأجر `SilentLinkingNativeRegistration` فتحة تسجيل من القناة الجانبية CRSC v2/v3 الموجودة (`CompanionRegOverSideChannelV2Manager`/`V3Manager`، نفس بنية §4) لنقل تسجيل الهوية الناتج. تبادل مفتاح الرفيق الفعلي عائلة protobuf منفصلة، غير موثَّقة سابقاً:
+يستأجر `SilentLinkingNativeRegistration` فتحة تسجيل من قناة CRSC v2/v3 الجانبية الموجودة (`CompanionRegOverSideChannelV2Manager`/`V3Manager`، نفس بنية القسم 4) لنقل تسجيل الهوية الناتج. تبادل مفتاح المرافق الفعلي هو عائلة بروتوبوف منفصلة وموثَّقة لأول مرة هنا:
 
-**عائلة غلاف RPC الخاصة بـShortcake** (found، أسماء/أرقام الحقول من smali، لم تُفكَّك بشكل مستقل إلى Java):
+**عائلة غلاف RPC الخاصة بـ Shortcake** (found، أسماء/أعداد الحقول من smali، لم تُفكَّك إلى جافا بشكل مستقل):
 
 | الصنف | الدور |
 |-------|------|
-| `LX/R9f` | غلاف `oneof` على المستوى الأعلى: `protocolVersion`(1)، `bootstrapAndHello`(2)، `finishAndReady`(3)، `peripheralAck`(4)، `postCommitProofEnvelope`(5)، `readinessRequestEnvelope`(6)، `readinessResponseEnvelope`(7)، `exactCleanupRequest`(8)، `exactCleanupReceipt`(9) |
-| `LX/RAN` | Bootstrap&Hello: `linkId`(1)، `setupAttemptId`(2)، `epochId`(3)، `purpose`(4)، `hnSignPub`(5)، `hnEpoch1EphPub`(6، ECDH عابر كلاسيكي)، `hnMlkemPub`(7، مفتاح عام ML-KEM-768)، `protocolVersion`(8)، `selectedCapabilities`(9)، `migrationContextHash`(10)، `hnDeviceSerial`(11) |
-| `LX/RA1` | غلاف مُغلَّف بنص تشفير Signal: `signalCiphertext`(1)، `signalMessageType`(2)، `peripheralHello`(3)، `signalRequestId`(4)، `companionAdvFingerprint`(5)، `primarySignalPeerFingerprint`(6) — يربط المصافحة بطابع هوية ADV الخاص بالرفيق نفسه (§5) |
-| `LX/RAW` | غلاف `oneof` ثانٍ، جانب ترحيل العصر: `rpcRequest`(1)، `rpcResponse`(2)، `primaryReady`(3)، `peripheralAck`(4)، `rotationControl`(5)، `requestStatus`(6)، `migrationPostCommitProof`(7)، `migrationStatusRequest`(8)، `migrationStatusResponse`(9)، `migrationProbeRequest`(10)، `migrationProbeResponse`(11) |
-| `LX/RUe` | تعداد `PERIPHERAL_PROPS_PLATFORM_{UNKNOWN,IOS,ANDROID}` — نظام تشغيل الجهاز المحيطي نفسه |
+| `LX/R9f` | غلاف `oneof` من المستوى الأعلى: `protocolVersion`(1)، `bootstrapAndHello`(2)، `finishAndReady`(3)، `peripheralAck`(4)، `postCommitProofEnvelope`(5)، `readinessRequestEnvelope`(6)، `readinessResponseEnvelope`(7)، `exactCleanupRequest`(8)، `exactCleanupReceipt`(9) |
+| `LX/RAN` | Bootstrap&Hello: `linkId`(1)، `setupAttemptId`(2)، `epochId`(3)، `purpose`(4)، `hnSignPub`(5)، `hnEpoch1EphPub`(6، ECDH مؤقت كلاسيكي)، `hnMlkemPub`(7، مفتاح عام ML-KEM-768)، `protocolVersion`(8)، `selectedCapabilities`(9)، `migrationContextHash`(10)، `hnDeviceSerial`(11) |
+| `LX/RA1` | غلاف مُغلَّف بنص مشفَّر Signal: `signalCiphertext`(1)، `signalMessageType`(2)، `peripheralHello`(3)، `signalRequestId`(4)، `companionAdvFingerprint`(5)، `primarySignalPeerFingerprint`(6) — يربط المصافحة ببصمة هوية ADV الخاصة بالمرافق (القسم 5) |
+| `LX/RAW` | غلاف `oneof` ثانٍ، جانب ترحيل الحقبة: `rpcRequest`(1)، `rpcResponse`(2)، `primaryReady`(3)، `peripheralAck`(4)، `rotationControl`(5)، `requestStatus`(6)، `migrationPostCommitProof`(7)، `migrationStatusRequest`(8)، `migrationStatusResponse`(9)، `migrationProbeRequest`(10)، `migrationProbeResponse`(11) |
+| `LX/RUe` | تعداد `PERIPHERAL_PROPS_PLATFORM_{UNKNOWN,IOS,ANDROID}` — نظام تشغيل الجهاز الطرفي نفسه |
 
-`RAN.hnEpoch1EphPub` (كلاسيكي) إلى جوار `RAN.hnMlkemPub` (ML-KEM-768) يؤكِّد **تبادل مفتاح هجيناً من ECDH كلاسيكي + ما بعد الكمّي**، لا PQ فقط. هذه **أول آلية تشفير ما بعد كمّي موثَّقة في هذا التقرير**: ML-KEM-768 (FIPS 203 / Kyber-768)، تُشغَّل عبر `ShortcakeJni` الأصلية (liboqs `OQS_KEM_ml_kem_768`، مُغلَّفة بـ`KEMPublicKey`/`KEMSecretKey` الخاصة بـlibsignal — مُعثور عليها بفك تجميع أصلي في تمرير منفصل، انظر البرين `research/2.26.36.1/shortcake-kem-native.md`). هذا المخطط من جانب Java هو تأطير النصّ الذي تركه التحليل الأصلي وحده غير معروف؛ تبقى المصافحة الفعلية Responder-Start/Finish على مستوى البايت أصلية فقط وغير معروفة.
+`RAN.hnEpoch1EphPub` (كلاسيكي) إلى جانب `RAN.hnMlkemPub` (ML-KEM-768) يؤكد **تبادل مفاتيح هجين كلاسيكي-ECDH + ما بعد الكمّي**، لا تبادلًا PQ فقط. هذا هو **أول آلية تشفير ما بعد كمّي تُوثَّق في هذا التقرير**: ML-KEM-768 (FIPS 203 / Kyber-768)، يعمل عبر `ShortcakeJni` الأصلي (liboqs `OQS_KEM_ml_kem_768`، مُغلَّف بـ `KEMPublicKey`/`KEMSecretKey` الخاصة بـ libsignal — found بفك ترجمة أصلي في تمرير منفصل، انظر brain `research/2.26.36.1/shortcake-kem-native.md`). هذا الاكتشاف على جانب جافا هو تأطير نص المحادثة (transcript framing) الذي تركه التحليل الأصلي وحده غير معروف؛ المصافحة الفعلية على مستوى البايت لـ Responder-Start/Finish تبقى أصلية فقط وغير معروفة.
 
-**تسميات سياق HKDF** (found، سلاسل حرفية في `LX/SdB`، KDF = HMAC-SHA256 / HKDF-SHA256، نفس الأساسية المُستخدَمة في KDF تغليف رمز الربط في §4.3): `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_V1`، `WA_TETHERED_EPOCH1_HN_KEY_POP_V1`، `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_HASH_V1`، `WA_TETHERED_EPOCH1_PRIMARY_FINISH_V1`، `WA_TETHERED_EPOCH1_WA_KEY_POP_V1`، `WA_TETHERED_EPOCH1_HYBRID_KX_V1`، `WA_TETHERED_LINK_IDENTITY_CONTEXT_V1`. ("HN" = جانب الأساسي/الهاتف؛ غير مُوسَّع في أي مكان من الشجرة، على الأرجح "Host/Home Network".)
+**وسوم سياق HKDF** (found، نصوص حرفية في `LX/SdB`، KDF = HMAC-SHA256 / HKDF-SHA256، نفس الأساس الذي يستخدمه KDF في تغليف رمز الربط بالقسم 4.3): `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_V1`، `WA_TETHERED_EPOCH1_HN_KEY_POP_V1`، `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_HASH_V1`، `WA_TETHERED_EPOCH1_PRIMARY_FINISH_V1`، `WA_TETHERED_EPOCH1_WA_KEY_POP_V1`، `WA_TETHERED_EPOCH1_HYBRID_KX_V1`، `WA_TETHERED_LINK_IDENTITY_CONTEXT_V1`. ("HN" = جانب الجهاز الأساسي/الهاتف؛ غير مُفصَّل في أي مكان آخر داخل الشجرة، على الأرجح "Host/Home Network".)
 
-**تدوير/ترحيل العصر (سلاسل مُعثور عليها، الدور مستنتج).** يحمل `LX/TIR` مفردات خطأ ترحيل وافرة (`"Invalid migration frame version"`، `"Migration epoch mismatch"`، `"Migration shadow serial mismatch"`، `migration_shadow`، إلخ)، مع `RAN.epochId` وحقول التدوير/فحص الترحيل/الحالة/إثبات ما بعد الالتزام الخاصة بـ`RAW`. بقراءتها معاً هذا بروتوكول **تدوير مفتاح-عصر في الخلفية لربط مُقيَّد مُؤسَّس أصلاً** — تستدعي `SilentLinkingSessionManager$Session` دورياً `SilentLinkingNativeRegistration` لتدوير مفاتيح Shortcake تحت `epochId` جديد، بمسار فحص/حالة/ترقية/إعادة تشغيل و"إرجاع سجل ظلّ". هذا سرد مستنتج فوق سلاسل/حقول مُعثور عليها؛ ليس آلية استرداد لجلسة رفيق كلاسيكية مفقودة، ولا فكّ ربط مدفوع من الخادم. الشرط الدقيق المُحفِّز لدورة تدوير، والنقل السلكي الدقيق لـ`R9f`/`RAW` (حمولة القناة الجانبية CRSC مقابل stanza/IQ مخصَّصة)، غير معروفان.
+**تدوير/ترحيل الحقبة (نصوص موجودة - found strings، دور مُستنتج).** يحمل `LX/TIR` مفردات أخطاء ترحيل واسعة (`"Invalid migration frame version"`، `"Migration epoch mismatch"`، `"Migration shadow serial mismatch"`، `migration_shadow`، إلخ)، مجتمعة مع `RAN.epochId` وحقول التدوير/فحص الترحيل/الحالة/برهان ما بعد الالتزام الخاصة بـ `RAW`. مقروءة معًا، هذه **آلية تدوير مفاتيح الحقبة في الخلفية لرابط مربوط قائم مسبقًا** — `SilentLinkingSessionManager$Session` يستدعي `SilentLinkingNativeRegistration` بشكل دوري لتدوير مفاتيح Shortcake تحت `epochId` جديد، مع مسار فحص/حالة/ترقية/إعادة تشغيل وتراجع (rollback) بسجل "ظِل" (shadow). هذا سرد مُستنتج فوق نصوص/حقول موجودة؛ ليس آلية استرداد لجلسة مرافق كلاسيكية مفقودة، ولا فصل ارتباط مدفوع من الخادم. شرط التحفيز الملموس لدورة التدوير، والنقل السلكي (wire transport) الدقيق لـ `R9f`/`RAW` (حمولة قناة CRSC الجانبية في مقابل IQ/stanza مخصَّص) غير معروفان.
 
-**صلة صفرية بـBaileys/velowa.** محجوبة خلف تشفير `ShortcakeJni` الأصلي ونشاط داخلي (`exported="false"`) لا يُوصَل إليه إلا من واجهة داخل التطبيق، محدودة كلياً بفئة رفيق الأجهزة القابلة للارتداء/النظارات الذكية الخاصة بـWhatsApp نفسه. لا تلمس ربط الرفيق الكلاسيكي ADV/CRSC (§2-§4، ما يُنفِّذه عميل أجهزة متعددة لطرف ثالث)، ولم يُعثر على أي آلية تفكّ بها ربط رفيق Web/Desktop أو تُعيد ربطه صمتاً.
+**صفر علاقة بـ Baileys/velowa.** محجوب خلف تشفير `ShortcakeJni` الأصلي ونشاط داخلي (`exported="false"`) يُصل إليه فقط من واجهة المستخدم داخل التطبيق، مقصور بالكامل على فئة أجهزة WhatsApp الخاصة القابلة للّبس/النظارات الذكية. لا يلمس إقران المرافق ADV/CRSC الكلاسيكي (القسم 2-4، ما يُنفّذه عميل متعدد الأجهزة من طرف ثالث)، ولم تُعثر آلية يمكنها من خلالها فصل ارتباط مرافق Web/Desktop أو إعادة ربطه بصمت.
 
-### 9.4 الاحتكاك/وضع الدفاع
+#### 9.3b تطبيق `ShortcakeJni` الأصلي — جدول التسجيل، إيفاد ML-KEM، وإعادة استخدام KEM من PQXDH الخاصة بـ libsignal (فك ترجمة أصلي، بنية 2.26.36.1، found)
 
-تُعلِن `pair-device` التحديات المدعومة وتُعيد المُكتمَلة عند إعادة المحاولة. يقرر الأساسي محلياً طلب الاحتكاك عندما يكون وضع الدفاع مُفعَّلاً (`C271211x.A0N()`) وتحدي الاحتكاك لم يكتمل بعد؛ يُتَّخذ هذا القرار قبل أول IQ (`defense mode friction triggered`). سياسة من جهة الخادم تُرسِل `retry-after-challenges` غير ظاهرة (غير معروف).
+يوسّع هذا القسم قائمة أساليب JNI في القسم 9.3 باكتشافات أصلية من فك ترجمة `libwhatsapp.so` (2.26.36.1، Ghidra؛ found، لم يُختبَر وقت التشغيل).
 
-### 9.5 لا إثبات من جانب العميل للرفيق
+**جدول التسجيل والإيفاد (dispatch):**
 
-لا شيء في حمولة pair-device يُثبت أي برنامج يُشغِّله الرفيق: `ref`، `pub-key`، مفتاح الهوية، سرّ adv وحرف المنصة كلها مُعلَنة ذاتياً من QR. ما تُثبته التوقيعات هو أن هذا الحساب الأساسي صرَّح بمفتاح الهوية ذلك. أي فحص "عميل رسمي" من جهة الخادم (الحكم 465 يُعالَج فقط من جانب العميل).
+| الأسلوب | توقيع JNI | المُسجَّل الوسيط ← التطبيق الفعلي |
+|---|---|---|
+| `nativeResponderStart` | `([B[B)[B` | `FUN_0060c698` ← التطبيق الفعلي `FUN_0060a3c4` (Rust) |
+| `nativeResponderFinish` | `([B[B[B[B)V` | `FUN_0060c6d4` |
+| `nativeMlkem768GenerateKeypair` | `([B[B)V` | `FUN_0060c80c` |
+| `nativeMlkem768Encapsulate` / `nativeMlkem768Decapsulate` | — | مُسجَّلة عبر مساعد مشترك (العناوين الفردية غير محسومة) |
 
-### 9.6 كود دور الرفيق في نفس APK (باختصار)
+الأربعة جميعًا مُسجَّلة في استدعاء `RegisterNatives` بنمط `JNI_OnLoad` عند `FUN_0060c2d4`. تأخذ `ResponderStart` مصفوفتي `byte[]` كدخل (رسالة المُبادِر + مادة المفتاح المحلية) وتُرجع `byte[]` واحدة (رسالة المستجيب)؛ تأخذ `ResponderFinish` أربع مصفوفات `byte[]` كدخل ولا تُرجع شيئًا — متوافق مع مصافحة "الرسائل الثلاث" "Missing Shortcake message 1/3" المذكورة سابقًا في القسم 9.3.
 
-| العنصر | النتيجة |
+**إيفاد متغيّرات ML-KEM (found، مُفكَّك):** يختار غلاف الـ encapsulation لـ KEM مجموعة معاملات ML-KEM حسب طول المفتاح العام:
+
+| طول المفتاح العام | المتغيّر | طول النص المُشفَّر | السر المشترك |
+|---:|---|---:|---|
+| 800 بايت (`0x320`) | ML-KEM-512 | 768 بايت (`0x300`) | 32 بايت |
+| **1184 بايت (`0x4a0`)** | **ML-KEM-768** (الخاص بـ Shortcake) | **1088 بايت (`0x440`)** | 32 بايت |
+| 1568 بايت (`0x620`) | ML-KEM-1024 | 1568 بايت (`0x620`) | 32 بايت |
+
+مدخل ثانٍ بطول 32 بايت، يُفحَص `== 0x20`، هو عشوائية/بذور الـ encapsulation — مسار encapsulation محدَّد مسبقًا (مبذور/seeded) يطابق نمط derand الخاص بـ `OQS_KEM_ml_kem_768_keypair_derand`. هذه الأطوال (ek 1184 / ct 1088 / ss 32) هي بالضبط FIPS 203 ML-KEM-768، ما يؤكد المتغيّر الذي سمّاه القسم 9.3 سابقًا.
+
+**لا يوجد كود KEM مخصَّص لـ Shortcake.** الخلفية (backend) لـ ML-KEM هي **liboqs** (رموز `OQS_KEM_ml_kem_{512,768,1024}_{encaps,decaps,keypair,keypair_derand}` موجودة — التطبيق المرجعي لـ FIPS 203 من Open Quantum Safe)، والدالة التي يستدعيها `ShortcakeJni.nativeMlkem768Encapsulate/Decapsulate` ليست غلافًا مخصَّصًا لـ Shortcake: إنها **مكدس JNI الخاص بـ libsignal نفسها لـ PQ-KEM** — `Java_org_whispersystems_libsignal_kem_KEMPublicKey_encapsulateNative` (`@0x0076c660`) و `Java_org_whispersystems_libsignal_kem_KEMSecretKey_decapsulateNative` (`@0x0076c39c`)، نفس صنف KEM الذي تستخدمه libsignal لـ **PQXDH** الخاصة بها (امتداد X3DH ما بعد الكمّي). مصافحة KEM الخاصة بإقران Shortcake المربوط تعيد استخدام أساس PQ-KEM الموجود في libsignal بالكامل، بدلًا من ربط ML-KEM مخصَّص من تأليف WhatsApp.
+
+**لا يزال غير معروف** (يحتاج Frida؛ لم يُحسم بهذا التمرير الأصلي): نص المحادثة (transcript) على مستوى البايت — كيف تُؤطِّر `ResponderStart`/`ResponderFinish` رسائل السلك وتدمج السر المشترك لـ ML-KEM في الجلسة، وآلية AEAD/النقل المُستخدمة — هو كود Rust عند `FUN_0060a3c4` وما تحته، أحادي النمط (monomorphized) وغير عملي للنسخ ثابتًا؛ حسم هذا يحتاج ربط Frida مباشرًا بـ `ShortcakeJni.nativeResponderStart/Finish` لتفريغ بايتات السلك الحقيقية `byte[]`. ما إذا كانت المصافحة هجينة كلاسيكية+PQ لم يُحسم عند هذا المستوى الأصلي فقط؛ اكتشاف القسم 9.3a اللاحق على جانب جافا (`RAN.hnEpoch1EphPub` إلى جانب `RAN.hnMlkemPub`) يحسم ذلك على مستوى تأطير البروتوكول — نص المحادثة الخام على مستوى البايت داخل `ResponderStart`/`Finish` نفسها يبقى مفتوحًا.
+
+### 9.4 الاحتكاك (friction) / وضع الدفاع
+
+يُعلن `pair-device` عن التحديات المدعومة ويُرجع التحديات `completed` عند إعادة المحاولة. يقرّر الجهاز الأساسي محليًا طلب الاحتكاك عندما يكون وضع الدفاع مفعَّلًا (`C271211x.A0N()`) ولم يُكتمَل تحدي الاحتكاك بعد؛ يُتَّخذ هذا القرار قبل الـ IQ الأول (`defense mode friction triggered`). السياسة من جانب الخادم التي تُرسل `retry-after-challenges` غير مرئية (غير معروف).
+
+### 9.5 لا توجد شهادة عميل (attestation) للمرافق
+
+لا شيء في حمولة pair-device يُبرهن أي برنامج يُشغِّله المرافق: `ref`، `pub-key`، مفتاح الهوية، adv secret، وحرف المنصة كلها مُعلَنة ذاتيًا من QR. ما تُبرهنه التوقيعات هو أن هذا الحساب الأساسي فوَّض ذلك مفتاح الهوية. أي فحص "عميل رسمي" هو من جانب الخادم (حكم 465 يُعالَج من جانب العميل فقط).
+
+### 9.6 كود دور المرافق في نفس الـ APK (باختصار)
+
+| العنصر | الاكتشاف |
 |------|---------|
-| عناصر IQ `companion_hello` | `link_code_pairing_wrapped_companion_ephemeral_pub`، `companion_server_auth_key_pub`، `companion_platform_id`، `companion_platform_display`، `link_code_pairing_nonce`؛ سمة `should_show_push_notification` (found، `C0YS`) |
-| الرمز | base32 لـ5 بايتات عشوائية في `K1T.A00` (4.3) |
-| تدوير QR | IQ `pair-device-rotate-qr` بسمات `stage` 0/1/2 و`sentinel` اختيارية، عنصر فرعي `ref` |
-| IQs md الواردة | `pair-device`، `pair-success`، `ref`، `companion_reg_refresh`، `integrity` (المعرّفات 242، 243، 266، 278، 279) |
-| محتوى `pair-success` ورد `pair-device-sign` الخاص بالرفيق | لم يُتعقَّب في هذا البناء: غير معروف |
+| عناصر IQ لـ `companion_hello` | `link_code_pairing_wrapped_companion_ephemeral_pub`، `companion_server_auth_key_pub`، `companion_platform_id`، `companion_platform_display`، `link_code_pairing_nonce`؛ الوسم `should_show_push_notification` (found، `C0YS`) |
+| الرمز | `K1T.A00` base32 لـ 5 بايتات عشوائية (4.3) |
+| تدوير QR | IQ `pair-device-rotate-qr` بالوسوم `stage` 0/1/2 واختياريًا `sentinel`، العنصر الفرعي `ref` |
+| IQs الواردة لـ md | `pair-device`، `pair-success`، `ref`، `companion_reg_refresh`، `integrity` (الأرقام 242، 243، 266، 278، 279) |
+| محتوى `pair-success` ورد `pair-device-sign` من المرافق | لم يُتَابَع في هذه البنية: غير معروف |
 
 ---
 
 ## 10. Baileys (`baron-baileys-v2`)
 
-مُقارَن مع المصدر المحلي؛ فقط التطابقات وفرق واحد تم فحصهما على كلا الجانبين.
+مقارنة مع المصدر المحلي؛ فقط التطابقات وفرق واحد تم فحصهما على الجانبين.
 
 | العنصر | APK 2.26.41.6 | `baron-baileys-v2` | النتيجة |
 |------|---------------|--------------------|--------|
 | حمولة QR | `ref,noisePub,identityPub,advSecret[,platform]` | `[ref, noiseKeyB64, identityKeyB64, advB64].join(',')` (`socket.js`) | تطابق (4 حقول) |
-| استخلاص رمز الربط | PBKDF2-SHA256 131072 تكراراً، الأبجدية `123456789ABCDEFGHJKLMNPQRSTVWXYZ` | `iterations: 2 << 16`، نفس الأبجدية (`crypto.js`، `generics.js`) | تطابق |
-| حزمة المفتاح | `[salt32 ‖ nonce12 ‖ GCM]`، المعلومات `link_code_pairing_key_bundle_encryption_key`، النص الصِّرف identity ‖ identity ‖ random32 | نفس التخطيط (`messages-recv.js`) | تطابق |
-| سرّ adv | HKDF(ملح صفري، `eph ‖ DH(identity) ‖ random`، المعلومات `adv_secret`) | `hkdf(identityPayload, 32, {info:'adv_secret'})` | تطابق |
-| غلاف HMAC | HMAC-SHA256(سرّ adv، [06 05 للاستضافة ‖] بايتات ADVSignedDeviceIdentity) | مطابق (`validate-connection.js`) | تطابق |
-| رسائل توقيع الحساب/الجهاز | `06 00 ‖ details ‖ companionIdentity`؛ `06 01 ‖ details ‖ companionIdentity ‖ accountSignatureKey` | مطابق | تطابق |
-| بادئة قائمة فهرس مفتاح الاستضافة | يستخدم المُحقِّق والموقِّع `06 02` لكل قائمة؛ `06 07` هي بادئة الإثبات غير E2EE | `WA_ADV_HOSTED_KEY_INDEX_LIST_SIG_PREFIX = [6, 7]` مُستخدَمة عندما `accountType == HOSTED` (`chats.js`) | **يختلف**؛ لا يُشغَّل تدفق الاستضافة من هذا بناء المستهلك، فأثر الفرق غير معروف |
+| استخلاص رمز الإقران | PBKDF2-SHA256 131072 تكرارًا، الأبجدية `123456789ABCDEFGHJKLMNPQRSTVWXYZ` | `iterations: 2 << 16`، نفس الأبجدية (`crypto.js`، `generics.js`) | تطابق |
+| حزمة المفتاح | `[salt32 ‖ nonce12 ‖ GCM]`، info `link_code_pairing_key_bundle_encryption_key`، النص الصريح identity ‖ identity ‖ random32 | نفس التخطيط (`messages-recv.js`) | تطابق |
+| adv secret | HKDF(zero salt, `eph ‖ DH(identity) ‖ random`, info `adv_secret`) | `hkdf(identityPayload, 32, {info:'adv_secret'})` | تطابق |
+| غلاف HMAC | HMAC-SHA256(adv secret, [06 05 للاستضافة ‖] ADVSignedDeviceIdentity bytes) | نفس الشيء (`validate-connection.js`) | تطابق |
+| رسائل توقيع الحساب / الجهاز | `06 00 ‖ details ‖ companionIdentity`؛ `06 01 ‖ details ‖ companionIdentity ‖ accountSignatureKey` | نفس الشيء | تطابق |
+| بادئة قائمة فهرس المفاتيح للاستضافة | المُحقِّق والموقِّع يستخدمان `06 02` لكل قائمة؛ `06 07` هي بادئة شهادة غير E2EE | `WA_ADV_HOSTED_KEY_INDEX_LIST_SIG_PREFIX = [6, 7]` مُستخدَمة عندما `accountType == HOSTED` (`chats.js`) | **تختلف**؛ مسار الاستضافة لا يُمارَس في بنية المستهلك هذه، لذا تأثير الفرق غير معروف |
 
-لا يُطرَح زعم "لماذا يفشل": رفيق Baileys يتبع الصفوف المتطابقة متسق مع ما يُحلِّله الأساسي هنا؛ القبول من الخادم غير قابل للتحقق ساكناً.
+لا يُطرَح أي زعم "لماذا يفشل": مرافق Baileys يتبع الصفوف المتطابقة متوافق مع ما يحلّله الجهاز الأساسي هنا؛ القبول من الخادم غير قابل للتحقق ثابتًا.
 
 ---
 
 ## 11. التدفقات الكاملة
 
-### 11.1 تدفق QR
+### 11.1 مسار QR
 
 ```
 [Companion]  shows QR  https://wa.me/settings/linked_devices#ref,noisePub,identityPub,advSecret[,platform]
@@ -522,7 +568,7 @@ Result to primary: <device jid/> <companion-props/>   (or retry-ts / retry-after
 [Server → Primary]  notification devices add{device_hash, device…, key-index-list ts}  → SyncDeviceNotificationRunnable → verify (5.5)
 ```
 
-### 11.2 تدفق رمز الربط
+### 11.2 مسار رمز الإقران
 
 ```
 [Companion]  iq link_code_companion_reg stage=companion_hello
@@ -547,7 +593,7 @@ Result to primary: <device jid/> <companion-props/>   (or retry-ts / retry-after
 (11.1 continues)
 ```
 
-### 11.3 فكّ الربط
+### 11.3 فصل الارتباط
 
 ```
 [Primary UI / auto trigger]

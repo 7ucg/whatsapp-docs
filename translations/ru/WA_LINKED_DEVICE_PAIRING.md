@@ -1,111 +1,111 @@
-<!-- src-sha1: 6458e557973884f0b2c8c175f4607447365f03a6 -->
-# WhatsApp Привязка связанного устройства — Full RE Report
+<!-- src-sha1: 8b221d390fe20be09f2e70b73a1577e94418343c -->
+# WhatsApp Привязка связанных устройств — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-17
-**Область:** сторона основного устройства при привязке companion-устройства, поток QR, поток номер телефона/код привязки, стансы `pair-device` и `pair-success`, ключевой материал, подписанная идентичность устройства ADV и список индекса ключей, список устройств и лимиты, отвязка, ошибки, сравнение с Baileys
+**Область:** сторона основного устройства при привязке компаньона, QR-поток, поток номер телефона / код привязки, станзы `pair-device` и `pair-success`, ключевой материал, подписанная идентичность устройства ADV и список индексов ключей, список устройств и лимиты, отвязка, ошибки, сравнение с Baileys
 
 ---
 
-## 1. Что это (технически)
+## 1. Что это такое (технически)
 
-Связанное устройство (companion) — это второй endpoint того же аккаунта. Основной телефон авторизует его, производя подписанную идентичность ADV (account device verification) над ключом идентичности companion-устройства. Все утверждения — статический анализ декомпилированного APK; ничего не было захвачено по протоколу. Уровень: **found** = прочитано в коде, **inferred** = выведено из кода, **unknown** = не разрешено.
+Связанное устройство (компаньон) — это второй endpoint того же аккаунта. Основной телефон авторизует его, создавая ADV (account device verification) подпись над ключом идентичности компаньона. Все утверждения — результат статического анализа декомпилированного APK; ничего не перехватывалось на проводе. Уровень достоверности: **found** = прочитано в коде, **inferred** = выведено из кода, **unknown** = не выяснено.
 
-Обфусцированные имена специфичны для сборки и были повторно разрешены из стабильных строк в 2.26.41.6.
+Обфусцированные имена привязаны к конкретной сборке и были заново определены по устойчивым строкам в 2.26.41.6.
 
 | Сущность | Имя в 2.26.41.6 | Роль |
 |--------|----------------|------|
-| Оркестратор QR/привязки | `C45850K0w` (префикс лога `CompanionDeviceQrHandler`) | разбирает QR, строит proto ADV, отправляет `pair-device` |
+| QR/pair-оркестратор | `C45850K0w` (лог-префикс `CompanionDeviceQrHandler`) | парсит QR, строит ADV-протобуфы, отправляет `pair-device` |
 | Строитель IQ `pair-device` | `RunnableC46606KYf` | строит IQ |
-| Помощник запроса/ответа `pair-device` | `KRI` (`devicePairRequest/*`) | отправка, повтор, разбор подсказок `device` / `companion-props` / повтора |
-| Маршрутизатор ошибок | `C44661Jem` | сопоставляет серверный код ошибки с колбэком UI |
-| Парсер строки QR | `C45741Jxy` → `C45423Jrn` | полезная нагрузка QR в данные привязки |
-| Разобранные данные привязки | `C44423JaU` | ref, ключи companion, секрет adv, платформа |
-| Утилита ADV | `C24270w6` (`CompanionDeviceAdvUtil`) | rawId, индекс ключа, метка времени, построение и подпись списка индекса ключей |
-| Обновлятор списка индекса ключей | `C24250w4` (`DeviceKeyIndexListUpdateHandler`) | отправляет подписанный список на сервер |
-| Верификатор ADV | `C24230w2` (`DeviceADVInfoHandler`) | проверяет идентичности и списки, видимые по протоколу |
-| Обработчик уведомления о списке устройств | анонимный класс в `C1S0` (`DeviceUpdateNotificationHandler`), `RunnableC29334CoL` | уведомление `devices` |
-| Обработчик уведомления с кодом привязки | `C10J` (`LinkCodeCompanionRegNotificationHandler`) | id уведомления 252 |
-| Менеджер кода привязки (основной) | `KZ3` (ввод кода, `primary_hello`), `KYB` (`companion_finish`), `C10L`, `C77` | поток с кодом привязки |
-| Утилита криптографии кода привязки | `K1T` (`CompanionRegWithLinkCodeUtil`) | HKDF, PBKDF2, base32 |
-| Менеджер устройств | `C0XQ` (`companion-device-manager`) | список, выход |
-| Помощник удаления | `C28905Ch6` (`DeviceRemoveRequestProtocolHelper`) | `remove-companion-device` |
-| Обёртка Signal curve | `C38851hm` | провайдер `org.whispersystems.curve25519` "best" |
-| Proto-классы ADV | `C25815BBy`, `C25792BBb`, `C25785BAt`, `C25786BAu`, `BCB` | см. раздел 5 |
+| Хелпер запроса/ответа `pair-device` | `KRI` (`devicePairRequest/*`) | отправка, повтор, парсинг `device` / `companion-props` / подсказок повтора |
+| Маршрутизатор ошибок | `C44661Jem` | маппит код ошибки сервера на UI-callback |
+| Парсер строки QR | `C45741Jxy` → `C45423Jrn` | payload QR в данные привязки |
+| Разобранные данные привязки | `C44423JaU` | ref, ключи компаньона, adv secret, платформа |
+| Утилита ADV | `C24270w6` (`CompanionDeviceAdvUtil`) | rawId, индекс ключа, timestamp, построение и подпись списка индексов ключей |
+| Обновлятель списка индексов ключей | `C24250w4` (`DeviceKeyIndexListUpdateHandler`) | отправляет подписанный список на сервер |
+| Верификатор ADV | `C24230w2` (`DeviceADVInfoHandler`) | проверяет идентичности и списки, увиденные на проводе |
+| Обработчик уведомлений о списке устройств | анонимный класс в `C1S0` (`DeviceUpdateNotificationHandler`), `RunnableC29334CoL` | уведомление `devices` |
+| Обработчик уведомления о коде привязки | `C10J` (`LinkCodeCompanionRegNotificationHandler`) | notification id 252 |
+| Менеджер кода привязки (основное устройство) | `KZ3` (ввод кода, `primary_hello`), `KYB` (`companion_finish`), `C10L`, `C77` | поток pair-code |
+| Криптоутилита кода привязки | `K1T` (`CompanionRegWithLinkCodeUtil`) | HKDF, PBKDF2, base32 |
+| Менеджер устройств | `C0XQ` (`companion-device-manager`) | список, логаут |
+| Хелпер удаления | `C28905Ch6` (`DeviceRemoveRequestProtocolHelper`) | `remove-companion-device` |
+| Обёртка Signal-кривой | `C38851hm` | провайдер `org.whispersystems.curve25519` "best" |
+| Протобуф-классы ADV | `C25815BBy`, `C25792BBb`, `C25785BAt`, `C25786BAu`, `BCB` | см. раздел 5 |
 | DeviceProps | `C43105IrG` (enum `EnumC25120ArW`) | `companion-props` в результате `pair-device` |
-| Свойства клиента | `C43107IrI` | дочерний `client-props` |
+| Client props | `C43107IrI` | дочерний узел `client-props` |
 | Тип аккаунта/шифрования | `EnumC32116E1o` | `E2EE` 0, `HOSTED` 1, `NON_E2EE` 2 |
 
-В UI основного устройства существуют три режима входа (`EnumC26221BZl`): `QR_CODE`, `PHONE_NUMBER_AND_CODE`, `EXTERNAL_DEEPLINK_QR_CODE` (found).
+В основном UI существуют три режима входа (`EnumC26221BZl`): `QR_CODE`, `PHONE_NUMBER_AND_CODE`, `EXTERNAL_DEEPLINK_QR_CODE` (found).
 
-Тот же APK также содержит код регистрации для роли companion (конечный автомат `C0YS`, логи `companion/registration/*`). Это вне области; описаны только части, нужные для объяснения того, что получает основное устройство (раздел 9.6).
+Тот же APK содержит и код регистрации в роли компаньона (конечный автомат `C0YS`, логи `companion/registration/*`). Он вне области этого отчёта; описаны только те части, которые нужны, чтобы объяснить, что получает основное устройство (раздел 9.6).
 
 ---
 
-## 2. Пути привязки — обзор
+## 2. Пути привязки в общих чертах
 
-| Путь | Триггер на основном устройстве | Основное устройство отправляет | Секрет, связывающий основное и companion-устройство |
+| Путь | Триггер на основном устройстве | Основное устройство отправляет | Секрет, связывающий основное устройство и компаньона |
 |------|--------------------|---------------|----------------------------------------|
 | QR | сканирование `https://wa.me/settings/linked_devices#<payload>` (или `whatsapp://settings/linked_devices#<payload>`) | `iq xmlns=md` `pair-device` | `adv secret` из поля 4 QR |
-| Номер телефона + код | `notification` `link_code_companion_reg` стадия `companion_hello`, пользователь вводит 8-символьный код | `primary_hello`, затем (после `companion_finish`) тот же `pair-device` | `adv secret`, выводимый из двух результатов X25519 плюс случайное значение (раздел 4.4) |
+| Номер телефона + код | `notification` `link_code_companion_reg` стадия `companion_hello`, пользователь вводит 8-символьный код | `primary_hello`, затем (после `companion_finish`) тот же `pair-device` | `adv secret`, выведенный из двух результатов X25519 плюс случайное значение (раздел 4.4) |
 
-Оба пути сходятся в одном объекте `C44423JaU` и одном IQ `pair-device` (found: `KYB` строит `C44423JaU` из bundle `companion_finish` тем же конструктором `C45850K0w.A01`, что используется для QR).
+Оба пути сходятся на одном объекте `C44423JaU` и одном IQ `pair-device` (found: `KYB` строит `C44423JaU` из бандла `companion_finish` тем же конструктором `C45850K0w.A01`, что и для QR).
 
 ---
 
-## 3. Поток QR (сторона основного устройства)
+## 3. QR-поток (сторона основного устройства)
 
-### 3.1 Полезная нагрузка QR
+### 3.1 Payload QR
 
-`C45741Jxy.A01` отрезает префикс `https://wa.me/settings/linked_devices#` или `whatsapp://settings/linked_devices#` и URL-декодирует остальное. `A02` разбивает по `,` (found):
+`C45741Jxy.A01` отрезает префикс `https://wa.me/settings/linked_devices#` или `whatsapp://settings/linked_devices#` и URL-декодирует остаток. `A02` разбивает по `,` (found):
 
 | Idx | Содержимое | Кодирование | Использование |
 |-----|---------|----------|-----|
-| 0 | `ref` | string | ссылка привязки; ref, начинающийся с `CAPI_`, отклоняется (`invalid ref`) |
-| 1 | публичный ключ companion-устройства | base64 | отправляется как `pub-key`, соль для ключа nonce (3.4). Имя предположено: статический ключ Noise (`companion_server_auth_key_pub` в пути кода) |
-| 2 | ключ идентичности companion-устройства | base64, 32 байта, парсер добавляет `0x05` (тип Curve25519) | подписывается подписью аккаунта |
-| 3 | `adv secret` | base64 | ключ HMAC для обёртки ADV |
-| 4 | код платформы (опционально) | один символ | сопоставляется с типом платформы; `j` = hosted-устройство |
+| 0 | `ref` | строка | ссылка привязки; ref, начинающийся на `CAPI_`, отклоняется (`invalid ref`) |
+| 1 | публичный ключ компаньона | base64 | отправляется как `pub-key`, соль для nonce-ключа (3.4). Имя выведено: статический Noise-ключ (`companion_server_auth_key_pub` в пути кода) |
+| 2 | ключ идентичности компаньона | base64, 32 байта, парсер добавляет `0x05` (тип Curve25519) | над ним ставится подпись аккаунта |
+| 3 | `adv secret` | base64 | HMAC-ключ для ADV-обёртки |
+| 4 | код платформы (опционально) | один символ | маппится на тип платформы; `j` = hosted-устройство |
 
-- Менее 3 частей: `qrData/processQR/error/invalid_code parts`. Отсутствующий ключ идентичности или секрет adv (старый 3-польный QR): `invalid qr code, missing companion identity key or adv secret` → локальный код **-9**.
-- Таблица символов платформы (не связана с `EnumC26221BZl`, `EnumC26332BbY`): `0` UNKNOWN, `1` CHROME, `2` EDGE, `3` FIREFOX, `4` IE, `5` OPERA, `6` SAFARI, `7` DESKTOP, `8` UWP, `9` OTHER_WEB, `a` IOS_TABLET, `b` IOS_PHONE, `c` IOS_CATALYST, `d` ANDROID_TABLET, `e` ANDROID_PHONE, `f` ANDROID_AMBIGUOUS, `g` WEAR_OS, `i` AR_DEVICE, `j` HOSTED_DEVICE, `k` VR, `l` SMARTGLASSES, `n` WAIL_WAI, `o` WAIL_ALEXA (found). Используется только для проверки hosted и логирования (3.2).
+- Меньше 3 частей: `qrData/processQR/error/invalid_code parts`. Отсутствует ключ идентичности или adv secret (старый 3-полевой QR): `invalid qr code, missing companion identity key or adv secret` → локальный код **-9**.
+- Таблица символов платформы (независима от `EnumC26221BZl`, `EnumC26332BbY`): `0` UNKNOWN, `1` CHROME, `2` EDGE, `3` FIREFOX, `4` IE, `5` OPERA, `6` SAFARI, `7` DESKTOP, `8` UWP, `9` OTHER_WEB, `a` IOS_TABLET, `b` IOS_PHONE, `c` IOS_CATALYST, `d` ANDROID_TABLET, `e` ANDROID_PHONE, `f` ANDROID_AMBIGUOUS, `g` WEAR_OS, `i` AR_DEVICE, `j` HOSTED_DEVICE, `k` VR, `l` SMARTGLASSES, `n` WAIL_WAI, `o` WAIL_ALEXA (found). Используется только для проверки hosted-статуса и логирования (3.2).
 
-### 3.2 Локальные проверки до отправки чего-либо
+### 3.2 Локальные проверки перед отправкой чего-либо
 
 | Проверка | Код | Локальный код |
 |-------|------|------------|
-| У QR есть ключ идентичности и secret adv | `C45850K0w.A01` | -9 |
-| Флаг hosted согласован: `(accountType == HOSTED) == (platform int == 20)` | `A01` | -13 |
-| Другая привязка уже выполняется (`kri.A0N`, или менеджер companion-устройств занят) | `A04` | -17 |
-| Локальная метка времени ADV валидна (`C24270w6.A00() != -1`) | `A04` | -8 |
-| Hosted companion-устройство | `A04`: `Hosted pairing is not supported` | -10 |
-| Требуется защитное трение (friction) | `RunnableC46606KYf`: `defense mode friction triggered` | -20 (повтор с вызовами) |
+| QR содержит ключ идентичности и adv secret | `C45850K0w.A01` | -9 |
+| согласованность hosted-флага: `(accountType == HOSTED) == (platform int == 20)` | `A01` | -13 |
+| уже выполняется другая привязка (`kri.A0N`, или менеджер устройств-компаньонов занят) | `A04` | -17 |
+| локальный ADV-timestamp валиден (`C24270w6.A00() != -1`) | `A04` | -8 |
+| hosted-компаньон | `A04`: `Hosted pairing is not supported` | -10 |
+| требуется friction режима защиты | `RunnableC46606KYf`: `defense mode friction triggered` | -20 (повтор с challenges) |
 
 Hosted-привязка блокируется на стороне клиента в этой сборке (`pairing for hosted device is not supported on the consumer build`).
 
 ### 3.3 Перед IQ: очистка syncd и индекс ключа
 
-1. Если состояние syncd "грязное" (`sync-manager/shouldCleanUpSyncdOnPairing`), приложение сначала очищает syncd, затем продолжает (`handleSyncdDirty clean syncD before companion dereg`) (found).
+1. Если состояние syncd "грязное" (`sync-manager/shouldCleanUpSyncdOnPairing`), приложение сначала чистит syncd, затем продолжает (`handleSyncdDirty clean syncD before companion dereg`) (found).
 2. `incrementCurrentKeyIndex` (в `RunnableC46617KYr`):
    - нет сохранённого rawId или индекса: новый случайный rawId, индекс 1;
-   - нет привязанных companion-устройств: `rawId + 1`, индекс остаётся 1;
-   - companion-устройства существуют: `currentIndex + 1`; при переполнении rawId + 1, и все устройства разлогиниваются (`C24270w6.A03`).
+   - нет привязанных компаньонов: `rawId + 1`, индекс остаётся 1;
+   - компаньоны существуют: `currentIndex + 1`; при переполнении rawId + 1 и все устройства разлогиниваются (`C24270w6.A03`).
 3. `ts = C24270w6.A00()` (раздел 5.4).
 
 ### 3.4 Что строится
 
-В `C45850K0w.A00`, с `E` = ключ идентичности companion-устройства (32 Б, сырой), `P` = пара ключей идентичности основного устройства (Curve25519), `S` = secret adv:
+В `C45850K0w.A00`, где `E` = ключ идентичности компаньона (32 Б, raw), `P` = пара ключей идентичности основного устройства (Curve25519), `S` = adv secret:
 
 | Шаг | Операция | Уровень |
 |------|-----------|------|
 | 1 | `ADVDeviceIdentity` `{rawId, timestamp=ts, keyIndex=currentIndex, accountType, deviceType}` | found |
 | 2 | подпись аккаунта = `Curve25519 sign(P.priv, prefix ‖ details ‖ E)`; префикс `06 00` (hosted `06 05`) | found |
-| 3 | `ADVSignedDeviceIdentity` `{details, accountSignatureKey = P.pub, accountSignature}` (`deviceSignature` оставлена пустой: companion-устройство добавляет её) | found |
-| 4 | `ADVSignedDeviceIdentityHMAC` `{details = сериализация шага 3, hmac = HMAC-SHA256(key = S, data = байты шага 3), accountType}`; для hosted данные — `06 05 ‖ bytes` | found |
+| 3 | `ADVSignedDeviceIdentity` `{details, accountSignatureKey = P.pub, accountSignature}` (`deviceSignature` оставлена пустой: её добавляет компаньон) | found |
+| 4 | `ADVSignedDeviceIdentityHMAC` `{details = сериализованный шаг 3, hmac = HMAC-SHA256(key = S, data = байты шага 3), accountType}`; для hosted данные — `06 05 ‖ bytes` | found |
 | 5 | `BCB` (ADVKeyIndexList) из `C24270w6.A01`, подписывается `A02` → `ADVSignedKeyIndexList` (5.3) | found |
-| 6 | ключ nonce `K = HKDF-SHA256(salt = pub-key, IKM = S, info = "Canonical Ent Companion Nonce Encrypt", 32 Б)`, оборачивается как дочерний `pem` | found (вывод); назначение предположено |
+| 6 | nonce-ключ `K = HKDF-SHA256(salt = pub-key, IKM = S, info = "Canonical Ent Companion Nonce Encrypt", 32 Б)`, оборачивается как дочерний узел `pem` | found (вывод); назначение inferred |
 | 7 | опциональный `encryption-metadata` (`C38898Gvq`): `encrypted_key`, `nonce`, `encrypted_data`, `auth_tag`, из `AuthProofHelper` (шифрование пароля аккаунта, метка `rsa2048`) | found (структура); что это доказывает — unknown |
 | 8 | опциональный `client-props` (`C43107IrI`, раздел 3.6) | found |
 
-Деталь по шагу 6: узел `pem` помечен `version=1`, `algorithm=rsa2048`, `ttl ts_s = 5 дней`, `key_id=1`, но его дочерний элемент несёт `key.getEncoded()` 32-байтного вывода HKDF (`SecretKeySpec`, алгоритм `AES-GCM`). Метка и содержимое не совпадают; причина unknown. Использование сервером предположено (сервер шифрует посообщенческий nonce для companion-устройства; см. столбец `companion_meta_nonce`).
+Детали по шагу 6: узел `pem` помечен `version=1`, `algorithm=rsa2048`, `ttl ts_s = 5 дней`, `key_id=1`, но его дочерний узел содержит `key.getEncoded()` от 32-байтового вывода HKDF (`SecretKeySpec` с алгоритмом `AES-GCM`). Метка и содержимое не совпадают; почему — неизвестно. Использование на сервере выведено (сервер шифрует per-device nonce для компаньона; ср. столбец `companion_meta_nonce`).
 
 ### 3.5 IQ `pair-device` (основное устройство → сервер)
 
@@ -126,72 +126,72 @@ Hosted-привязка блокируется на стороне клиент�
 </iq>
 ```
 
-Found: все имена дочерних элементов, значение атрибута `ts` (метка времени списка индекса ключей), таймаут **32000 мс** (`c10140Tq.A0Q(…, 219, 32000L)`). `companion_qr_origin_source` — `1` для значения записи 3 и `2` для значения записи 5 (значение этих целых чисел unknown). Точный порядок дочерних элементов и ветка `companion_qr_origin_source` частично искажены декомпилятором; считать порядок непроверенным.
+Found: все имена дочерних узлов, значение атрибута `ts` (timestamp списка индексов ключей), таймаут **32000 мс** (`c10140Tq.A0Q(…, 219, 32000L)`). `companion_qr_origin_source` равен `1` для значения входа 3 и `2` для значения входа 5 (смысл этих целых значений входа неизвестен). Точный порядок дочерних узлов и ветвление `companion_qr_origin_source` частично повреждены декомпилятором; порядок считать непроверенным.
 
 ### 3.6 `client-props` (`C43107IrI`)
 
-| Поле | Номер | Тип | Устанавливается когда |
+| Поле | Номер | Тип | Когда установлено |
 |-------|--------|------|----------|
-| `isChatDbLidMigrated` | **1** | bool | миграция LID БД чатов завершена |
-| `isSyncdPureLidSession` | **2** | bool | присутствует флаг чистой сессии LID syncd |
+| `isChatDbLidMigrated` | **1** | bool | миграция LID в БД чатов завершена |
+| `isSyncdPureLidSession` | **2** | bool | присутствует флаг pure-LID syncd |
 | `isSyncdSnapshotRecoveryEnabled` | **3** | bool | флаг восстановления |
 | `isHsThumbnailSyncEnabled` | **4** | bool | флаг синхронизации миниатюр истории |
-| `subscriptionSyncPayload` | **5** | bytes | строится, когда включена синхронизация md (`buildSubscriptionSyncPayload`) |
-| `isBotJidDbMigrated` | **6** | bool | JID бота БД мигрирован |
+| `subscriptionSyncPayload` | **5** | bytes | строится, когда включена md-синхронизация (`buildSubscriptionSyncPayload`) |
+| `isBotJidDbMigrated` | **6** | bool | JID бота мигрирован в БД |
 
 ### 3.7 Обработка результата (`KRI.CFS`)
 
-Дочерние элементы успешного результата (found):
+Дочерние узлы успешного результата (found):
 
-| Дочерний | Использование |
+| Дочерний узел | Использование |
 |-------|-----|
-| `device` атрибут `jid` | новый `DeviceJid` companion-устройства; id устройства **99** сопоставляется с записью платформы hosted |
-| `companion-props` | proto `DeviceProps` (`C43105IrG`): `os` **1** (string), `version` **2** (message), `platformType` **3** (enum), `requireFullSync` **4** (bool), `historySyncConfig` **5** (message) |
-| атрибут `ts` у `retry-ts` | сервер запрашивает более новую метку времени; приложение повторяет (`RunnableC46585KXj`) |
-| `retry-after-challenges` | дочерние `friction` (атрибут `variant`, должен быть `1`, опциональный `location` "lat,lon") или `passkey-create` (атрибут `created`) |
-| `retry-with-method` | дочерние `qr-code` или `shortcake-with-passkeys`; если присутствует второй, 32-байтный ключ передачи (HKDF от adv secret, info `shortcake-passkey-handoff-v1`) сохраняется (`PairingHandoffKeyHolder`), ограничено abprop |
+| `device`, атрибут `jid` | новый `DeviceJid` компаньона; id устройства **99** маппится на hosted-запись платформы |
+| `companion-props` | протобуф `DeviceProps` (`C43105IrG`): `os` **1** (строка), `version` **2** (сообщение), `platformType` **3** (enum), `requireFullSync` **4** (bool), `historySyncConfig` **5** (сообщение) |
+| `retry-ts`, атрибут `ts` | сервер просит более новый timestamp; приложение повторяет (`RunnableC46585KXj`) |
+| `retry-after-challenges` | дочерние узлы `friction` (атрибут `variant`, должен быть `1`, опционально `location` "lat,lon") или `passkey-create` (атрибут `created`) |
+| `retry-with-method` | дочерние узлы `qr-code` или `shortcake-with-passkeys`; если присутствует второй, 32-байтовый ключ передачи (HKDF от adv secret, info `shortcake-passkey-handoff-v1`) сохраняется (`PairingHandoffKeyHolder`), под контролем abprop |
 
-При успехе приложение сохраняет запись устройства `CJY` (случайная 24-байтная base64 строка, `adv_key_index` = текущий индекс, `requireFullSync`), сохраняет метку времени списка индекса ключей как `adv_timestamp_sec` (`C24270w6.A05`) и запускает состояние синхронизации истории (`C8N`).
+При успехе приложение сохраняет запись устройства `CJY` (случайная 24-байтовая base64-строка, `adv_key_index` = текущий индекс, `requireFullSync`), сохраняет timestamp списка индексов ключей как `adv_timestamp_sec` (`C24270w6.A05`) и запускает состояние синхронизации истории (`C8N`).
 
-Сбой доставки (`Bog`): до **3** повторов, задержка `3000 * 3^(n-1)` мс (3 с, 9 с, 27 с), если флаг повтора включён (found); затем колбэк ошибки.
+Сбой доставки (`Bog`): до **3** повторов, задержка `3000 * 3^(n-1)` мс (3 с, 9 с, 27 с), если включён флаг повтора (found); затем callback ошибки.
 
 ---
 
-## 4. Поток номер телефона/код привязки (сторона основного устройства)
+## 4. Поток номер телефона / pair-code (сторона основного устройства)
 
 ### 4.1 Шаги
 
-| # | Направление | Станса / действие | Класс |
+| # | Направление | Станза / действие | Класс |
 |---|-----------|-----------------|-------|
-| 1 | companion → сервер → основное устройство | `notification` `link_code_companion_reg`, `stage=companion_hello` | `C10J` (id 252) |
+| 1 | компаньон → сервер → основное устройство | `notification` `link_code_companion_reg`, `stage=companion_hello` | `C10J` (id 252) |
 | 2 | основное устройство | сохраняет hello, показывает push-уведомление → `CompanionHelloConfirmationActivity` / экран ввода кода | `C10J`, `C77`, `JYJ` |
 | 3 | пользователь | вводит 8-символьный код | `LinkedDevicesEnterCodeActivity` |
 | 4 | основное устройство → сервер | `iq xmlns=md type=set` `link_code_companion_reg stage=primary_hello` | `KZ3` (таймаут 120000 мс) |
-| 5 | сервер → основное устройство | `notification` `stage=companion_finish` | `C10J` → `KYB` кейс 0 |
+| 5 | сервер → основное устройство | `notification` `stage=companion_finish` | `C10J` → `KYB` case 0 |
 | 6 | основное устройство → сервер | IQ `pair-device` (раздел 3.5) | `C45850K0w` |
-| 7 | другие стадии | `refresh_code` (основное устройство запрашивает обновление кода, атрибут `force_manual_refresh`) | `C10J` |
+| 7 | другие стадии | `refresh_code` (основное устройство просит обновить код, атрибут `force_manual_refresh`) | `C10J` |
 
 ### 4.2 Уведомление `companion_hello` (found)
 
-| Дочерний | Использование |
+| Дочерний узел | Использование |
 |-------|-----|
-| `link_code_pairing_wrapped_companion_ephemeral_pub` | эфемерный ключ X25519 companion-устройства, обёрнутый кодом (4.3) |
+| `link_code_pairing_wrapped_companion_ephemeral_pub` | эфемерный ключ X25519 компаньона, обёрнутый кодом (4.3) |
 | `companion_server_auth_key_pub` | позже становится `pub-key` в `pair-device` |
-| `link_code_pairing_ref` | ссылка сессии (строка) |
+| `link_code_pairing_ref` | ref сессии (строка) |
 | `companion_platform_id` | строка id платформы |
 | `companion_platform_display` | отображаемое имя |
 | атрибут `should_show_push_notification` | `true` → push-уведомление |
 
-Сохраняемое состояние (`C77`/`CE4`, SharedPrefs JSON `companion_reg_with_link_code_companion_hello_info_json`): ref, id платформы, обёрнутый ключ, ключ сервера auth, срок действия `сейчас + min(360000, флаг 3816 * 1000)` мс. Истёкшее или отсутствующее hello → "companion hello is null or expired" (состояние UI 2). Более новое hello с другим ref отменяет предыдущий ref (`KRJ.A00(oldRef, "true")`).
+Хранимое состояние (`C77`/`CE4`, JSON в SharedPrefs `companion_reg_with_link_code_companion_hello_info_json`): ref, id платформы, обёрнутый ключ, ключ server auth, срок действия `now + min(360000, flag 3816 * 1000)` мс. Истёкшее или отсутствующее hello → "companion hello is null or expired" (состояние UI 2). Более новое hello с другим ref отменяет предыдущий ref (`KRJ.A00(oldRef, "true")`).
 
 ### 4.3 Криптография кода и обёртки (found)
 
-| Элемент | Значение |
+| Пункт | Значение |
 |------|-------|
-| Код | 5 случайных байт → 8 символов, по 5 бит, алфавит `123456789ABCDEFGHJKLMNPQRSTVWXYZ` (32 символа, без `0 I O U`) (`K1T.A00`, генерируется companion-устройством) |
+| Код | 5 случайных байт → 8 символов, по 5 бит каждый, алфавит `123456789ABCDEFGHJKLMNPQRSTVWXYZ` (32 символа, без `0 I O U`) (`K1T.A00`, генерируется компаньоном) |
 | Код → ключ | PBKDF2-HMAC-SHA256, **131072** итераций, 256 бит, пароль = символы кода, соль = первые 32 байта обёрнутого блоба (`K1T.A02`) |
-| Обёрнутый эфемерный ключ | `[salt 32 ‖ IV 16 ‖ AES-256-CTR ciphertext]`, открытый текст = 32-байтный публичный ключ X25519; длина должна быть ≥ 48 |
-| Ответ основного устройства | основное устройство создаёт собственную пару эфемерных ключей, оборачивает свой публичный ключ тем же образом (свежая 32-байтная соль, 16-байтный IV, тот же код) |
+| Обёрнутый эфемерный ключ | `[salt 32 ‖ IV 16 ‖ AES-256-CTR шифртекст]`, открытый текст = 32-байтовый публичный ключ X25519; длина должна быть ≥ 48 |
+| Ответ основного устройства | основное устройство создаёт свою пару эфемерных ключей, оборачивает свой публичный ключ тем же способом (свежая 32-байтовая соль, 16-байтовый IV, тот же код) |
 
 ### 4.4 `primary_hello` и `companion_finish`
 
@@ -205,18 +205,18 @@ Found: все имена дочерних элементов, значение �
 </iq>
 ```
 
-Дочерние элементы уведомления `companion_finish`: `link_code_pairing_wrapped_key_bundle`, `companion_identity_public`, `link_code_pairing_ref`. Обработка на основном устройстве в `KYB` кейс 0:
+Дочерние узлы уведомления `companion_finish`: `link_code_pairing_wrapped_key_bundle`, `companion_identity_public`, `link_code_pairing_ref`. Обработка на основном устройстве в `KYB`, case 0:
 
-1. `eph = X25519(primary eph priv, companion eph pub)` (сохранён при `primary_hello`).
-2. Раскладка bundle `[salt 32 ‖ nonce 12 ‖ AES-256-GCM ciphertext+tag]`, минимум 44 байта.
-3. Ключ = HKDF-SHA256(salt = salt bundle, IKM = `eph`, info = `link_code_pairing_key_bundle_encryption_key`, 32 Б).
-4. Открытый текст = `companion identity pub (32) ‖ primary identity pub (32) ‖ random (32)`.
-5. Проверки: идентичность основного устройства должна равняться собственному ключу идентичности; идентичность companion-устройства должна равняться `companion_identity_public` из уведомления; иначе ref отбрасывается, и UI получает состояние ошибки.
-6. `adv secret = HKDF-SHA256(salt = 32 нулевых байт, IKM = eph ‖ X25519(primary identity priv, companion identity pub) ‖ random, info = "adv_secret", 32 Б)` (`K1T.A03`).
+1. `eph = X25519(primary eph priv, companion eph pub)` (сохранён на момент `primary_hello`).
+2. Разметка бандла `[salt 32 ‖ nonce 12 ‖ AES-256-GCM шифртекст+тег]`, минимум 44 байта.
+3. Ключ = HKDF-SHA256(salt = соль бандла, IKM = `eph`, info = `link_code_pairing_key_bundle_encryption_key`, 32 Б).
+4. Открытый текст = `публичный ключ идентичности компаньона (32) ‖ публичный ключ идентичности основного устройства (32) ‖ случайное (32)`.
+5. Проверки: идентичность основного устройства должна совпадать с собственным ключом идентичности; идентичность компаньона должна совпадать с `companion_identity_public` из уведомления; иначе ref отбрасывается и UI получает состояние ошибки.
+6. `adv secret = HKDF-SHA256(salt = 32 нулевых байта, IKM = eph ‖ X25519(приватный ключ идентичности основного устройства, публичный ключ идентичности компаньона) ‖ случайное, info = "adv_secret", 32 Б)` (`K1T.A03`).
 7. Ключ передачи = HKDF(adv secret, info `shortcake-passkey-handoff-v1`) (также хранится в `C44423JaU`).
-8. `C44423JaU` строится с `pub-key` = `companion_server_auth_key_pub`, идентичностью companion-устройства, adv secret → тот же IQ `pair-device`, что у QR.
+8. `C44423JaU` строится с `pub-key` = `companion_server_auth_key_pub`, идентичностью компаньона, adv secret → тот же IQ `pair-device`, что и для QR.
 
-Внешний эфемерный ECDH существует (это IKM HKDF шага 3). Замечание из более ранней сборки говорило "на этой стадии нет ECDH"; для этой сборки это неверно.
+Внешний эфемерный ECDH существует (это IKM для HKDF на шаге 3). В заметке к более ранней сборке говорилось "в этой стадии нет ECDH"; для данной сборки это неверно.
 
 Маркеры ошибок на стороне основного устройства: `getCompanionPairingDataOnCompanionFinish ref not exists`, `decryption fail`, `primary identity doesn't match`, `companion identity doesn't match`, `invalid linkCodePairingWrappedKeyBundleDecrypted` (found).
 
@@ -224,7 +224,7 @@ Found: все имена дочерних элементов, значение �
 
 ## 5. Подписанная идентичность устройства ADV
 
-### 5.1 Поля proto (found, из строк раскладки lite-proto)
+### 5.1 Поля протобуфа (found, из строк разметки lite-proto)
 
 | Сообщение | Класс | Поле | Номер | Тип |
 |---------|-------|-------|--------|------|
@@ -236,7 +236,7 @@ Found: все имена дочерних элементов, значение �
 | `ADVSignedDeviceIdentity` | `C25792BBb` | `details` | **1** | bytes |
 | | | `accountSignatureKey` | **2** | bytes |
 | | | `accountSignature` | **3** | bytes |
-| | | `deviceSignature` | **4** | bytes (устанавливается companion-устройством) |
+| | | `deviceSignature` | **4** | bytes (устанавливается компаньоном) |
 | `ADVSignedDeviceIdentityHMAC` | `C25785BAt` | `details` | **1** | bytes |
 | | | `hmac` | **2** | bytes |
 | | | `accountType` | **3** | enum |
@@ -249,25 +249,42 @@ Found: все имена дочерних элементов, значение �
 | | | `accountSignature` | **2** | bytes |
 | | | `accountSignatureKey` | **3** | bytes (только hosted) |
 
-Номера полей и типы протокола читаются из сгенерированной информации о сообщении; имена совпадают с каноническими сообщениями ADV. Имена enum: значения `EnumC32116E1o`: E2EE 0, HOSTED 1, NON_E2EE 2.
+Номера полей и wire-типы прочитаны из сгенерированной информации о сообщении; имена совпадают с каноническими ADV-сообщениями. Имена enum: `EnumC32116E1o` значения E2EE 0, HOSTED 1, NON_E2EE 2.
 
 ### 5.2 Префиксы подписей и алгоритмы
 
-| Префикс | Константа | Подписываемые/MAC-защищаемые данные | Подписывающий | Уровень |
+| Префикс | Константа | Подписываемые/MAC-данные | Подписант | Уровень |
 |--------|----------|---------------------|--------|------|
-| `06 00` | `AbstractC051108f.A0F` | подпись аккаунта: `‖ details ‖ идентичность companion-устройства` | ключ идентичности основного устройства | found |
-| `06 05` | `A0G` | hosted-вариант подписи аккаунта; также добавляется перед данными HMAC для hosted | ключ идентичности основного устройства / secret adv | found |
-| `06 01` | `A0H` | подпись устройства: `‖ details ‖ идентичность companion-устройства ‖ accountSignatureKey` | ключ идентичности companion-устройства | found (сторона проверки) |
-| `06 06` | `A0I` | hosted-вариант подписи устройства | ключ идентичности companion-устройства | found (сторона проверки) |
+| `06 00` | `AbstractC051108f.A0F` | подпись аккаунта: `‖ details ‖ публичный ключ идентичности компаньона` | ключ идентичности основного устройства | found |
+| `06 05` | `A0G` | hosted-вариант подписи аккаунта; также добавляется к HMAC-данным для hosted | ключ идентичности основного устройства / adv secret | found |
+| `06 01` | `A0H` | подпись устройства: `‖ details ‖ публичный ключ идентичности компаньона ‖ accountSignatureKey` | ключ идентичности компаньона | found (сторона верификации) |
+| `06 06` | `A0I` | hosted-вариант подписи устройства | ключ идентичности компаньона | found (сторона верификации) |
 | `06 02` | `A0J` | `ADVSignedKeyIndexList`: `‖ details` | ключ идентичности основного устройства | found |
-| `06 07` | `A0K` | аттестация не-E2EE ("гибридная") (`AeaUtils`), не префикс списка индекса ключей | ключ идентичности основного устройства | found |
+| `06 07` | `A0K` | non-E2EE ("гибридная") аттестация (`AeaUtils`), не префикс списка индексов ключей | ключ идентичности основного устройства | found |
 
-- Примитив подписи: `C38851hm.A00("best")` загружает `org.whispersystems.curve25519.OpportunisticCurve25519Provider`; `A03` = `calculateSignature(random 64 Б, priv, msg)`, `A01` = `verifySignature` (64-байтная подпись), `A02` = `calculateAgreement`. Ключи — 32 байта с типом-байтом `5`. Так что это подписи Curve25519 библиотеки Signal curve25519 (в стиле XEdDSA, предположено из библиотеки, не из названия алгоритма). Выбор провайдера нативный vs Java решается в runtime (неизвестно, какой используется на конкретном устройстве).
+- Примитив подписи: `C38851hm.A00("best")` загружает `org.whispersystems.curve25519.OpportunisticCurve25519Provider`; `A03` = `calculateSignature(random 64 Б, priv, msg)`, `A01` = `verifySignature` (64-байтовая подпись), `A02` = `calculateAgreement`. Ключи 32-байтовые с байтом типа `5`. То есть подписи Curve25519 из библиотеки Signal curve25519 (в стиле XEdDSA, выведено из выбора библиотеки, а не из названия алгоритма). Выбор провайдера — native или Java — определяется во время выполнения (неизвестно, какой используется на конкретном устройстве).
 - HMAC: `HmacSHA256` через `javax.crypto.Mac` (`AbstractC38971i1.A00`).
 
-### 5.3 Список индекса ключей
+#### 5.2a Алгоритм подписи подтверждён нативно — `oxidized-curve25519` / XEdDSA (нативная декомпиляция, сборка 2.26.36.1, found)
 
-`C24270w6.A01` строит `ADVKeyIndexList`; `validIndexes` — это набор, состоящий из (found): одной записи для слота основного устройства (значение 0, когда не в режиме companion-устройства; условие ветки предположено), `adv_key_index` каждого сохранённого companion-устройства (`CJY.A07`) и `currentIndex`. `A02` подписывает `06 02 ‖ details`.
+§5.2 называет примитив только на основании загрузки провайдера с Java-стороны и помечает "в стиле XEdDSA" как выведенное из выбора библиотеки, а не из названия алгоритма. Нативная декомпиляция `libwhatsapp.so` (2.26.36.1) подтверждает это независимо и повышает алгоритм подписи ADV `accountSignature`/`deviceSignature` и `ADVSignedKeyIndexList` до уровня **found**: это **XEdDSA над Curve25519**.
+
+WhatsApp поставляет вторую, ранее недокументированную нативную реализацию Curve25519 — `oxidized-curve25519`, библиотеку на Rust, отличную от стека `org.whispersystems.curve25519` из §5.2 (`C38851hm`/`OpportunisticCurve25519Provider`) и от классической нативной `libcurve25519.so`. Она регистрируется через JNI как `Java_com_whatsapp_infra_security_sandbox_OxidizedCurve25519_nativeRegister` (`@0x001124fd`). Встроенные в бинарь строки пути исходников на Rust прямо называют алгоритм:
+
+| Путь исходника (найденная строка) | Содержимое |
+|---|---|
+| `xplat/whatsapp/security/oxidized-curve25519/src/xeddsa.rs` | **XEdDSA** — конструкция подписи X25519→Ed25519 (схема Signal) |
+| `xplat/whatsapp/security/oxidized-curve25519/src/vrf.rs` | Верифицируемая случайная функция (VRF), также экспортируемая этой же библиотекой |
+| `xplat/whatsapp/security/oxidized-curve25519/src/elligator.rs` | Отображение точек Elligator2 |
+| `third-party/rust/vendor/curve25519-dalek-4.1.3/src/{edwards,scalar}.rs` | Базовая арифметика поля/точек: **curve25519-dalek 4.1.3** |
+
+Плюс строковое свидетельство пути верификации (`VerifySignature: …`, `verifySignature`). Итак: подписи account/device ADV (`06 00`/`06 01`/`06 05`/`06 06`) и подпись списка индексов ключей (`06 02`) работают на **XEdDSA над Curve25519**, построенной на `oxidized-curve25519` / `curve25519-dalek 4.1.3` — found, а не выведено из соглашения.
+
+**Всё ещё неизвестно** (не выяснено этим нативным проходом): точные места вызова, связывающие эту нативную библиотеку с кодом подписи/верификации ADV (`C24270w6`/`C24230w2`), не прослежены. Остаётся `inferred`, а не `found`, что цепочка ADV именно вызывает `oxidized-curve25519`, а не какой-то другой путь кода Curve25519/XEdDSA в том же бинаре — `oxidized-curve25519` — просто единственная библиотека в `libwhatsapp.so`, чьи строки называют XEdDSA. Разрешается ли выбор провайдера "best" во время выполнения из §5.2 (`C38851hm`, native vs Java) именно в эту библиотеку, или это несвязанный путь кода, также не прослежено. Вывод IKM из link-code (какой секрет питает HKDF в §4.3) остаётся неизвестным и не связан с этой находкой.
+
+### 5.3 Список индексов ключей
+
+`C24270w6.A01` строит `ADVKeyIndexList`; `validIndexes` — это набор, составленный из (found): одной записи для слота основного устройства (значение 0, когда не в режиме компаньона; условие ветвления inferred), `adv_key_index` каждого сохранённого компаньона (`CJY.A07`) и `currentIndex`. `A02` подписывает `06 02 ‖ details`.
 
 `C24250w4.A00` отправляет его как:
 
@@ -277,31 +294,31 @@ Found: все имена дочерних элементов, значение �
 </iq>
 ```
 
-Таймаут 32000 мс. Ограничение `A02`: флаг **477** не нулевой, companion-устройства присутствуют (или режим companion-устройства), не в режиме companion-устройства. При сбое `adv_key_index_list_update_retry_count` увеличивается; выше **5** приложение логирует `adv-key-index-list-update … fails for more than 5 times` и разлогинивает все companion-устройства (`C24270w6.A03`). Успех очищает счётчики (`A05`).
+Таймаут 32000 мс. Условие `A02`: флаг **477** отличен от нуля, компаньоны есть (или режим компаньона), не в режиме компаньона. При сбое увеличивается `adv_key_index_list_update_retry_count`; выше **5** приложение логирует `adv-key-index-list-update … fails for more than 5 times` и разлогинивает всех компаньонов (`C24270w6.A03`). Успех сбрасывает счётчики (`A05`).
 
-### 5.4 Правило метки времени (`C24270w6.A00`)
+### 5.4 Правило timestamp (`C24270w6.A00`)
 
-`last` = SharedPrefs `adv_timestamp_sec`; `now` = часы, скорректированные NTP, `srv` = серверное время. `ts = max(srv if |srv - now| <= 86400 else now, last + 1)`. Если `last + 1 > now + 86400`, значение недействительно (-1, логируется `getTimestampSec invalid ts`), что блокирует привязку локальным кодом -8. Монотонно на каждый аккаунт (found).
+`last` = SharedPrefs `adv_timestamp_sec`; `now` = скорректированные по NTP часы, `srv` = время сервера. `ts = max(srv, если |srv - now| <= 86400, иначе now, last + 1)`. Если `last + 1 > now + 86400`, значение недействительно (-1, логируется `getTimestampSec invalid ts`), что блокирует привязку с локальным кодом -8. Монотонно в пределах аккаунта (found).
 
-### 5.5 Проверка по протоколу (`C24230w2`)
+### 5.5 Верификация на проводе (`C24230w2`)
 
-Для любой идентичности устройства, которую видит основное устройство (собственные и companion-устройства контактов), оно проверяет, по порядку (found):
+Для любой идентичности устройства, которую видит основное устройство (своих и компаньонов контактов), оно проверяет по порядку (found):
 
-1. ключ идентичности основного устройства известен (сохранён, или `accountSignatureKey` из списка), иначе `no primary key`;
-2. ключ идентичности companion-устройства разбирается (`0x05`+32 Б), иначе `invalid companion public key`;
-3. подпись аккаунта над `prefix ‖ details ‖ идентичность companion-устройства`, иначе `fail to verify account signature`;
-4. подпись устройства над `06 01 ‖ details ‖ идентичность companion-устройства ‖ accountSignatureKey` (hosted `06 06`), иначе устройство отклоняется;
-5. список индекса ключей: подпись над `06 02 ‖ details` ключом основного устройства; `adv timestamp` списка должен быть согласован (`advTimestampMismatch`, `advListTimestampInvalid`); несовпадающий входящий индекс ключа сбрасывает локальное состояние (`incoming key-index not matching local state, resetting`); больший индекс для того же уже присутствующего устройства отбрасывает более старую запись (`filterDeviceWithKeyIndexList`).
+1. ключ идентичности основного устройства известен (сохранён, либо `accountSignatureKey` из списка), иначе `no primary key`;
+2. ключ идентичности компаньона парсится (`0x05`+32 Б), иначе `invalid companion public key`;
+3. подпись аккаунта над `prefix ‖ details ‖ companion identity`, иначе `fail to verify account signature`;
+4. подпись устройства над `06 01 ‖ details ‖ companion identity ‖ accountSignatureKey` (hosted `06 06`), иначе устройство отвергается;
+5. список индексов ключей: подпись над `06 02 ‖ details` ключом основного устройства; `adv timestamp` списка должен быть согласован (`advTimestampMismatch`, `advListTimestampInvalid`); несовпадающий входящий индекс ключа сбрасывает локальное состояние (`incoming key-index not matching local state, resetting`); больший индекс для того же устройства, уже присутствующего, отбрасывает более старую запись (`filterDeviceWithKeyIndexList`).
 
 ---
 
 ## 6. Список устройств, запись и лимиты
 
-### 6.1 Уведомление `devices` (получает основное устройство)
+### 6.1 Уведомление `devices` (принимает основное устройство)
 
-`notification` с дочерним `add` или `remove` (что-либо иное: `unknown type of device notification`). Атрибуты и дочерние элементы (found): `device_hash`, опциональный `device_lid_hash` плюс `lid`, записи `device` (jid, индекс ключа), опциональный `key-index-list` (bytes, атрибут `ts`, `expected_ts`). Если уведомление несёт атрибут `offline`, пользователь ставится в очередь на более позднюю синхронизацию; иначе выполняется задача синхронизации (`SyncDeviceNotificationRunnable`). Список принимается только если его метка времени не старше сохранённого `adv_timestamp_sec` (иначе `local ts is larger than notification one`).
+`notification` с дочерним узлом `add` или `remove` (что-то иное: `unknown type of device notification`). Атрибуты и дочерние узлы (found): `device_hash`, опционально `device_lid_hash` плюс `lid`, записи `device` (jid, индекс ключа), опциональный `key-index-list` (bytes, атрибут `ts`, `expected_ts`). Если уведомление несёт атрибут `offline`, пользователь ставится в очередь для последующей синхронизации; иначе запускается задание синхронизации (`SyncDeviceNotificationRunnable`). Список принимается только если его timestamp не старше хранимого `adv_timestamp_sec` (иначе `local ts is larger than notification one`).
 
-### 6.2 Сохранённая запись устройства (таблица `devices`, `C1h8`)
+### 6.2 Хранимая запись устройства (таблица `devices`, `C1h8`)
 
 | Группа | Столбцы (found) |
 |-------|-----------------|
@@ -314,17 +331,17 @@ Found: все имена дочерних элементов, значение �
 
 ### 6.3 Лимиты и флаги
 
-| Флаг / элемент | Значение | Уровень |
+| Флаг / пункт | Значение | Уровень |
 |-------------|---------|------|
-| **15550** | целое число: максимум связанных устройств (`LinkedDevicesSharedViewModel.hasMaxDeviceLimitReached`: `loggedInDeviceCount >= max` блокирует "привязать устройство"; сканер QR получает дополнительный `at_device_limit`; `OrbitCompanionLinkActivity` отказывает при достижении) | found (использование); значение по умолчанию unknown (abprop, доставляемый сервером); существует метрическое поле `md_linked_devices_max_devices_limit` |
-| **3816** | секунды, в течение которых `companion_hello` остаётся валидным, ограничено 360 с | found |
-| **477** | ограничение (не ноль) для обновлений списка индекса ключей | found |
-| **18193** | добавляет `friction` (вариант 1) к анонсируемым `challenges/supported` | found (использование); эффект на сервере unknown |
-| **28161** | добавляет второй анонсируемый вызов (`passkey-create`) | сопоставление предположено (декомпилятор потерял ветку) |
-| **29500** | ограничение hosted-привязки, используемое в проверке защитного режима | found (чтение), значение предположено |
-| **31019** | добавляет атрибут `exclude_hosted_companion=true` к удалению всех по некоторым причинам | found |
+| **15550** | целое число: максимум связанных устройств (`LinkedDevicesSharedViewModel.hasMaxDeviceLimitReached`: `loggedInDeviceCount >= max` блокирует "привязать устройство"; QR-сканер получает дополнительный `at_device_limit`; `OrbitCompanionLinkActivity` отказывает при достижении лимита) | found (использование); значение по умолчанию неизвестно (abprop, доставляемый сервером); существует поле метрики `md_linked_devices_max_devices_limit` |
+| **3816** | секунды, в течение которых действительно `companion_hello`, с ограничением 360 с | found |
+| **477** | условие (ненулевое) для обновлений списка индексов ключей | found |
+| **18193** | добавляет `friction` (variant 1) к анонсированным `challenges/supported` | found (использование); эффект на сервере неизвестен |
+| **28161** | добавляет второй анонсируемый challenge (`passkey-create`) | выведенный маппинг (декомпилятор потерял ветвление) |
+| **29500** | условие hosted-привязки, используемое в проверке режима защиты | found (чтение), смысл inferred |
+| **31019** | добавляет атрибут `exclude_hosted_companion=true` к удалению всех устройств для некоторых причин | found |
 
-Применяет ли сервер ограничение независимо от клиентской проверки — unknown. У основного устройства нет клиентского таймаута неактивности для companion-устройств в прочитанном здесь коде; серверное истечение неактивных companion-устройств — unknown.
+Неизвестно, применяет ли сервер лимит независимо от проверки на клиенте. У основного устройства нет клиентского таймаута неактивности для компаньонов в прочитанном здесь коде; серверный таймаут истечения срока для неактивных компаньонов неизвестен.
 
 ---
 
@@ -338,7 +355,7 @@ Found: все имена дочерних элементов, значение �
 </iq>
 ```
 
-`C28905Ch6.A00`, таймаут 32000 мс. Результат может нести дочерний `coex_token` (передаётся обработчику совместного существования). Сбой доставки или ошибка вызывает колбэк сбоя с кодом -1 (found).
+`C28905Ch6.A00`, таймаут 32000 мс. Результат может содержать дочерний узел `coex_token` (передаётся обработчику coexistence). Сбой доставки или ошибка вызывает callback сбоя с кодом -1 (found).
 
 ### 7.2 Все устройства
 
@@ -348,150 +365,179 @@ Found: все имена дочерних элементов, значение �
 <remove-companion-device all="true" reason="…" [exclude_hosted_companion="true"]/>
 ```
 
-Пустой локальный список сразу переходит к колбэку успеха. Строки причин, замеченные в коде: `user_initiated`, `unknown_companion`, `invalid_adv_status`, `lid_migration_peer_sync_limit_exceeded`, `lid_migration_peer_sync_message_failed`, `lid_migration_missing_mappings_in_peer_sync_message` (found; список может быть длиннее, исходное выражение обрезано).
+Пустой локальный список сразу вызывает callback успеха. Строки причин, встреченные в коде: `user_initiated`, `unknown_companion`, `invalid_adv_status`, `lid_migration_peer_sync_limit_exceeded`, `lid_migration_peer_sync_message_failed`, `lid_migration_missing_mappings_in_peer_sync_message` (found; список может быть длиннее, исходное выражение обрезано).
 
 ### 7.3 Автоматические триггеры отвязки (found)
 
 | Триггер | Причина |
 |---------|--------|
-| Обновление списка индекса ключей не удалось более 5 раз | `adv-key-index-list-update`, выход для всех |
-| Переполнение индекса ключа | сброс `A03` |
-| Неверный статус ADV / неизвестное companion-устройство (`KZD` кейс 43) | `invalid_adv_status` |
-| Переход типа аккаунта hosted ↔ E2EE | исключает все устройства (лог `handleADVMetadata`) |
-| Сервер отправляет уведомление `devices` типа `remove` | локальная запись удаляется (предположено) |
-| Действие пользователя на экране связанных устройств / `EavesdropMonitor/disconnectDevice` | `user_initiated` (found для монитора; путь UI предположен) |
+| обновление списка индексов ключей не удалось более 5 раз | `adv-key-index-list-update`, разлогин всех |
+| переполнение индекса ключа | сброс `A03` |
+| недействительный ADV-статус / неизвестный компаньон (`KZD` case 43) | `invalid_adv_status` |
+| переход типа аккаунта hosted ↔ E2EE | выкидывает все устройства (лог `handleADVMetadata`) |
+| сервер присылает уведомление `devices` типа `remove` | локальная запись удаляется (inferred) |
+| действие пользователя на экране связанных устройств / `EavesdropMonitor/disconnectDevice` | `user_initiated` (found для монитора; путь UI inferred) |
 
-Удаление аккаунта целиком (`urn:xmpp:whatsapp:account` `remove`) — это другой IQ, не связанный с отвязкой companion-устройства.
+Удаление аккаунта целиком (`urn:xmpp:whatsapp:account` `remove`) — это другой IQ, не связанный с отвязкой компаньона.
 
 ---
 
 ## 8. Случаи ошибок
 
-### 8.1 Серверные коды, обрабатываемые `C44661Jem.A01`
+### 8.1 Коды сервера, обрабатываемые `C44661Jem.A01`
 
-| Код | Колбэк | UI | Уровень |
+| Код | Callback | UI | Уровень |
 |------|----------|----|------|
 | **465** | `Blp` → `onCompanionPlatformRestricted` | `CompanionPlatformRestrictedBottomSheet` | found |
 | **496** | `Blv` → `onCompanionTooOld` | состояние "companion too old" | found |
-| 404 / 405 / 443 / 445 | обычный `C2w` | сопоставление строк `C44648JeY`: у 405 и 443 отдельные тексты; 404/405/443/445 делят один заголовок | found (строки по id); точное значение 404/443/445 unknown |
-| прочее | обычный `C2w` | привязка не удалась | found |
+| 404 / 405 / 443 / 445 | общий `C2w` | маппинг строк `C44648JeY`: у 405 и 443 — отдельные тексты; 404/405/443/445 делят один заголовок | found (строки по id); точный смысл 404/443/445 неизвестен |
+| прочие | общий `C2w` | привязка не удалась | found |
 
-`InstrumentationAuthActivity` называет коды результата 1 `CONSUMER_SMB_CROSS_PAIRING`, 2 `UNSUPPORTED_PRIMARY_VERSION`, 3 `INVALID_QR_CODE`, 4 `COMPANION_PLATFORM_RESTRICTED`, 5 `COMPANION_TOO_OLD`, 6 `MAX_DEVICE_LIMIT_REACHED`, иначе `PAIRING_FAILED` (found). Сопоставление серверного 405 со случаем consumer/SMB предположено из id строки.
+`InstrumentationAuthActivity` называет коды результата: 1 `CONSUMER_SMB_CROSS_PAIRING`, 2 `UNSUPPORTED_PRIMARY_VERSION`, 3 `INVALID_QR_CODE`, 4 `COMPANION_PLATFORM_RESTRICTED`, 5 `COMPANION_TOO_OLD`, 6 `MAX_DEVICE_LIMIT_REACHED`, иначе `PAIRING_FAILED` (found). Соответствие серверного 405 случаю consumer/SMB выведено из id строки.
 
 ### 8.2 Локальные коды
 
 | Код | Причина | Исправление |
-|------|-------|-----|
-| -8 | неверная локальная метка времени ADV (часы vs последний сохранённый ts + 1) | исправить время устройства; строка UI "invalid device time" |
-| -9 | у QR отсутствует ключ идентичности / adv secret | использовать текущий QR |
+|------|------|------|
+| -8 | недействителен локальный ADV-timestamp (часы vs сохранённый last ts + 1) | исправить время устройства; строка UI "invalid device time" |
+| -9 | в QR отсутствует ключ идентичности / adv secret | использовать актуальный QR |
 | -10 | hosted-привязка на consumer-сборке | н/д |
-| -13 | несоответствие платформы и флага hosted | н/д |
+| -13 | несовпадение платформы и hosted-флага | н/д |
 | -17 | выполняется другая привязка | подождать; запрос живёт до 32 с |
-| -20 | сервер запросил вызовы (`retry-after-challenges`) | завершить вызов friction / passkey |
+| -20 | сервер запросил challenges (`retry-after-challenges`) | выполнить friction / passkey challenge |
 | -1 | запрос удаления не отправлен или не удался | повторить |
 
-### 8.3 Сбои кода привязки
+### 8.3 Сбои link-code
 
 | Симптом (лог) | Причина |
 |---------------|-------|
 | `companion hello is null or expired` | код введён после истечения срока (флаг 3816, максимум 360 с) |
-| `decryption fail` (hello) | неверный код (ключ PBKDF2 отличается; AES-CTR без тега, так что неверный код даёт случайный ключ, перехватывается на более поздних шагах; предположено) |
-| `primary identity doesn't match` | bundle был построен для другого ключа основного устройства |
-| `companion identity doesn't match` | уведомление и bundle не согласуются |
-| `invalid-primary-adv-key-length` / `adv public key is 0` | проверки роли companion-устройства на эфемерном ключе основного устройства |
+| `decryption fail` (hello) | неверный код (ключ PBKDF2 отличается; у AES-CTR нет тега, поэтому неверный код даёт мусорный ключ, что отлавливается на последующих шагах; inferred) |
+| `primary identity doesn't match` | бандл был построен для другого ключа основного устройства |
+| `companion identity doesn't match` | уведомление и бандл расходятся |
+| `invalid-primary-adv-key-length` / `adv public key is 0` | проверки на стороне роли компаньона над эфемерным ключом основного устройства |
 
 ---
 
-## 9. Ключевые различия
+## 9. Важные различия
 
-### 9.1 Не путать
+### 9.1 Что не путать
 
 | A | B |
 |---|---|
-| `pair-device`, отправленный **основным устройством** (этот отчёт) | `pair-device`, **получаемый** приложением в роли companion (обработчик `AbstractC40501kw`, id 242, несёт ссылки для QR) |
+| `pair-device`, отправляемый **основным устройством** (этот отчёт) | `pair-device`, **получаемый** приложением в роли компаньона (обработчик `AbstractC40501kw`, id 242, несёт ссылки для QR) |
 | `ADVSignedDeviceIdentity` (подписан, без HMAC) | `ADVSignedDeviceIdentityHMAC` (обёртка, отправляемая в `device-identity`) |
-| дочерний `device-identity` у `pair-device` (обёртка HMAC) | дочерний `device-identity` в исходящих стансах сообщений (идентичность аккаунта, прикреплённая companion-устройством; настройка `adv_signed_identity`) |
-| подпись аккаунта (ключ основного устройства, префикс `06 00`) | подпись устройства (ключ companion-устройства, префикс `06 01`) |
-| префикс списка индекса ключей `06 02` | `06 07` (аттестация не-E2EE) |
-| QR `pub-key` / `companion_server_auth_key_pub` | ключ идентичности companion-устройства (тот, что получает подпись аккаунта) |
-| `rawId` (id на весь аккаунт, меняется при сбросе) | `keyIndex` (на каждое companion-устройство) |
-| символ платформы QR (`EnumC26332BbY`) | протокольный `DeviceProps.platformType` (`EnumC25120ArW`), иная нумерация |
+| дочерний узел `device-identity` у `pair-device` (обёртка HMAC) | дочерний узел `device-identity` в исходящих станзах сообщений (идентичность аккаунта, присоединённая компаньоном; настройка `adv_signed_identity`) |
+| подпись аккаунта (ключ основного устройства, префикс `06 00`) | подпись устройства (ключ компаньона, префикс `06 01`) |
+| префикс списка индексов ключей `06 02` | `06 07` (non-E2EE аттестация) |
+| `pub-key` из QR / `companion_server_auth_key_pub` | ключ идентичности компаньона (тот, на который ставится подпись аккаунта) |
+| `rawId` (id на уровне аккаунта, меняющийся при сбросе) | `keyIndex` (на каждого компаньона) |
+| символ платформы в QR (`EnumC26332BbY`) | `DeviceProps.platformType` на проводе (`EnumC25120ArW`), другая нумерация |
 
 ### 9.2 Hosted-устройство
 
-Id устройства JID **99** (`device_id should be 99 for hosted device`), маркер регистрации/отвязки `hosted_device_pairing`, префиксы подписи `06 05` / `06 06`, `exclude_hosted_companion`. Основное устройство отказывается привязывать hosted-устройство в этой сборке (локальный -10). Всё, что сверх этих строк — unknown.
+Id устройства JID **99** (`device_id should be 99 for hosted device`), маркер регистрации/отвязки `hosted_device_pairing`, префиксы подписи `06 05` / `06 06`, `exclude_hosted_companion`. Основное устройство отказывается привязывать hosted-устройство в этой сборке (локальный -10). Всё за пределами этих строк — неизвестно.
 
 ### 9.3 Shortcake
 
-`retry-with-method` может перечислять `shortcake-with-passkeys`; приложение затем сохраняет ключ передачи и переключает UI. `ShortcakeJni` выставляет `nativeMlkem768GenerateKeypair/Encapsulate/Decapsulate` и `nativeResponderStart/Finish` (found). Транскрипт handshake нативный и здесь не декомпилирован: unknown.
+`retry-with-method` может содержать `shortcake-with-passkeys`; затем приложение сохраняет ключ передачи и переключает UI. `ShortcakeJni` экспортирует `nativeMlkem768GenerateKeypair/Encapsulate/Decapsulate` и `nativeResponderStart/Finish` (found). Транскрипт хендшейка нативный и здесь не декомпилировался: неизвестно.
 
-#### 9.3a Тихая привязка — привязка tethered/periferальных companion-устройств + миграция эпохи (новое в 2.26.45.10, found)
+#### 9.3a Тихая привязка — привязка tethered/periферийного компаньона + миграция эпох (новое в 2.26.45.10, found)
 
-**Четвёртый** механизм привязки, уже трёх вышеперечисленных (классический ADV/QR, код привязки/CRSC, hosted-устройство): тихая привязка **tethered/периферийных companion-устройств** — носимых устройств и умных очков, `DeviceProps.platformType` `WEAR_OS` / `AR_WRIST` / `AR_DEVICE` / `SMARTGLASSES`. Пакет `com.whatsapp.instrumentation.product.silentlinking` (`SilentLinkingNativeRegistration`, `SilentLinkingSessionManager$Session`).
+**Четвёртый** механизм привязки, более узкий, чем три вышеперечисленных (классический ADV/QR, pair-code/CRSC, hosted-устройство): тихая привязка **tethered/периферийных компаньонов** — носимых устройств и смарт-очков, `DeviceProps.platformType` `WEAR_OS` / `AR_WRIST` / `AR_DEVICE` / `SMARTGLASSES`. Пакет `com.whatsapp.instrumentation.product.silentlinking` (`SilentLinkingNativeRegistration`, `SilentLinkingSessionManager$Session`).
 
-**"Тихая" означает без сканирования QR, не без взаимодействия с пользователем.** Строки телеметрии (found) показывают поток подтверждения коротким кодом: `"code displayed to user"` → `"user confirmed code on primary"` → `"companion registration start"`. Периферийное устройство показывает короткий код, и пользователь подтверждает его на телефоне — та же модель присутствия пользователя, что у потока кода привязки (§4), только без изображения QR. Точка входа — UI апселла носимого устройства после звонка (`PostCallWearableUpsellBottomSheet`, `com.whatsapp.calling.wearableupsell`), питающий `SilentLinkingVerificationActivity` (`android:exported="false"`, только внутреннее, без deep link). Триггер — только клиентский UI: ни в одном из классов не найдено точки входа `AlarmManager`/`WorkManager`/серверного push, и логики "отвязать"/"распарить"/"существующее устройство" где-либо в них не встречается — это устанавливает привязку, а не тихо удаляет существующую.
+**"Тихая" означает отсутствие сканирования QR, а не отсутствие взаимодействия с пользователем.** Строки телеметрии (found) показывают поток подтверждения коротким кодом: `"code displayed to user"` → `"user confirmed code on primary"` → `"companion registration start"`. Периферийное устройство показывает короткий код, и пользователь подтверждает его на телефоне — та же модель присутствия пользователя, что и в потоке pair-code (§4), просто без изображения QR. Точка входа — UI апселла носимого устройства после звонка (`PostCallWearableUpsellBottomSheet`, `com.whatsapp.calling.wearableupsell`), ведущая к `SilentLinkingVerificationActivity` (`android:exported="false"`, только внутренняя, без deep link). Триггер исключительно клиентский/UI: ни в одном из этих классов не найдено точки входа через `AlarmManager`/`WorkManager`/серверный push, и ни в одном из них не встречается логики `unlink`/`unpair`/"существующее устройство" — это устанавливает привязку, а не тихо удаляет её.
 
-`SilentLinkingNativeRegistration` берёт слот регистрации из уже существующего бокового канала CRSC v2/v3 (`CompanionRegOverSideChannelV2Manager`/`V3Manager`, та же инфраструктура, что в §4) для передачи получившейся регистрации идентичности. Собственно обмен ключами companion-устройства — отдельное, ранее не документированное семейство protobuf:
+`SilentLinkingNativeRegistration` арендует слот регистрации у существующего побочного канала CRSC v2/v3 (`CompanionRegOverSideChannelV2Manager`/`V3Manager`, та же инфраструктура, что в §4) для передачи итоговой регистрации идентичности. Собственно обмен ключами компаньона — отдельное, ранее не документированное семейство протобуфов:
 
-**Семейство конвертов RPC Shortcake** (found, имена/номера полей из smali, не декомпилировано отдельно в Java):
+**Семейство RPC-конвертов Shortcake** (found, имена/номера полей из smali, не декомпилировано самостоятельно в Java):
 
 | Класс | Роль |
 |-------|------|
-| `LX/R9f` | Верхнеуровневый `oneof`-конверт: `protocolVersion`(1), `bootstrapAndHello`(2), `finishAndReady`(3), `peripheralAck`(4), `postCommitProofEnvelope`(5), `readinessRequestEnvelope`(6), `readinessResponseEnvelope`(7), `exactCleanupRequest`(8), `exactCleanupReceipt`(9) |
+| `LX/R9f` | Верхнеуровневый конверт `oneof`: `protocolVersion`(1), `bootstrapAndHello`(2), `finishAndReady`(3), `peripheralAck`(4), `postCommitProofEnvelope`(5), `readinessRequestEnvelope`(6), `readinessResponseEnvelope`(7), `exactCleanupRequest`(8), `exactCleanupReceipt`(9) |
 | `LX/RAN` | Bootstrap&Hello: `linkId`(1), `setupAttemptId`(2), `epochId`(3), `purpose`(4), `hnSignPub`(5), `hnEpoch1EphPub`(6, классический эфемерный ECDH), `hnMlkemPub`(7, публичный ключ ML-KEM-768), `protocolVersion`(8), `selectedCapabilities`(9), `migrationContextHash`(10), `hnDeviceSerial`(11) |
-| `LX/RA1` | Конверт, обёрнутый шифротекстом Signal: `signalCiphertext`(1), `signalMessageType`(2), `peripheralHello`(3), `signalRequestId`(4), `companionAdvFingerprint`(5), `primarySignalPeerFingerprint`(6) — связывает handshake с отпечатком собственной идентичности ADV companion-устройства (§5) |
-| `LX/RAW` | Второй `oneof`-конверт, сторона миграции эпохи: `rpcRequest`(1), `rpcResponse`(2), `primaryReady`(3), `peripheralAck`(4), `rotationControl`(5), `requestStatus`(6), `migrationPostCommitProof`(7), `migrationStatusRequest`(8), `migrationStatusResponse`(9), `migrationProbeRequest`(10), `migrationProbeResponse`(11) |
+| `LX/RA1` | Конверт, обёрнутый Signal-шифртекстом: `signalCiphertext`(1), `signalMessageType`(2), `peripheralHello`(3), `signalRequestId`(4), `companionAdvFingerprint`(5), `primarySignalPeerFingerprint`(6) — связывает хендшейк с собственным отпечатком ADV-идентичности компаньона (§5) |
+| `LX/RAW` | Второй конверт `oneof`, сторона миграции эпох: `rpcRequest`(1), `rpcResponse`(2), `primaryReady`(3), `peripheralAck`(4), `rotationControl`(5), `requestStatus`(6), `migrationPostCommitProof`(7), `migrationStatusRequest`(8), `migrationStatusResponse`(9), `migrationProbeRequest`(10), `migrationProbeResponse`(11) |
 | `LX/RUe` | Enum `PERIPHERAL_PROPS_PLATFORM_{UNKNOWN,IOS,ANDROID}` — собственная ОС периферийного устройства |
 
-`RAN.hnEpoch1EphPub` (классический) рядом с `RAN.hnMlkemPub` (ML-KEM-768) подтверждает **гибридный обмен ключами классический-ECDH + постквантовый**, не только PQ. Это **первый постквантовый криптографический механизм, документированный в этом отчёте**: ML-KEM-768 (FIPS 203 / Kyber-768), выполняемый через нативный `ShortcakeJni` (liboqs `OQS_KEM_ml_kem_768`, оборачиваемый `KEMPublicKey`/`KEMSecretKey` libsignal — найдено нативной декомпиляцией в отдельном проходе, см. brain `research/2.26.36.1/shortcake-kem-native.md`). Эта схема на стороне Java — это фрейминг транскрипта, который одного только нативного анализа оставил unknown; сам байтовый handshake Responder-Start/Finish остаётся только нативным и unknown.
+`RAN.hnEpoch1EphPub` (классический) наряду с `RAN.hnMlkemPub` (ML-KEM-768) подтверждает **гибридный обмен ключами: классический ECDH + постквантовый**, а не только PQ. Это **первый постквантовый криптографический механизм, документированный в этом отчёте**: ML-KEM-768 (FIPS 203 / Kyber-768), работающий через нативный `ShortcakeJni` (liboqs `OQS_KEM_ml_kem_768`, обёрнутый классами libsignal `KEMPublicKey`/`KEMSecretKey` — найдено нативной декомпиляцией в отдельном проходе, см. в brain `research/2.26.36.1/shortcake-kem-native.md`). Эта схема на стороне Java — разметка транскрипта, которую один только нативный анализ оставил неизвестной; сам побайтовый хендшейк Responder-Start/Finish остаётся только нативным и неизвестным.
 
-**Метки контекста HKDF** (found, строковые литералы в `LX/SdB`, KDF = HMAC-SHA256 / HKDF-SHA256, тот же примитив, что у KDF обёртки кода привязки в §4.3): `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_V1`, `WA_TETHERED_EPOCH1_HN_KEY_POP_V1`, `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_HASH_V1`, `WA_TETHERED_EPOCH1_PRIMARY_FINISH_V1`, `WA_TETHERED_EPOCH1_WA_KEY_POP_V1`, `WA_TETHERED_EPOCH1_HYBRID_KX_V1`, `WA_TETHERED_LINK_IDENTITY_CONTEXT_V1`. ("HN" = сторона основного устройства/телефона; не раскрыто где-либо в дереве, вероятно "Host/Home Network".)
+**Контекстные метки HKDF** (found, буквальные строки в `LX/SdB`, KDF = HMAC-SHA256 / HKDF-SHA256, тот же примитив, что у KDF обёртки link-code в §4.3): `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_V1`, `WA_TETHERED_EPOCH1_HN_KEY_POP_V1`, `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_HASH_V1`, `WA_TETHERED_EPOCH1_PRIMARY_FINISH_V1`, `WA_TETHERED_EPOCH1_WA_KEY_POP_V1`, `WA_TETHERED_EPOCH1_HYBRID_KX_V1`, `WA_TETHERED_LINK_IDENTITY_CONTEXT_V1`. ("HN" = сторона основного устройства/телефона; не раскрыто где-либо в дереве, вероятно "Host/Home Network".)
 
-**Ротация/миграция эпохи (найденные строки, предположенная роль).** `LX/TIR` несёт обширный словарь ошибок миграции (`"Invalid migration frame version"`, `"Migration epoch mismatch"`, `"Migration shadow serial mismatch"`, `migration_shadow` и т.д.), в сочетании с `RAN.epochId` и полями ротации/probe-миграции/статуса/доказательства фиксации у `RAW`. Читая всё вместе, это фоновый **протокол ротации ключевой эпохи для уже установленной tethered-связи** — `SilentLinkingSessionManager$Session` периодически повторно вызывает `SilentLinkingNativeRegistration`, чтобы прокрутить ключи Shortcake под новым `epochId`, с путём probe/status/promotion/replay и откатом "теневой" записи. Это предположенное повествование над найденными строками/полями; это не механизм восстановления для утраченной классической сессии companion-устройства и не серверно-инициированная отвязка. Конкретное условие триггера для цикла ротации и точный транспорт по протоколу для `R9f`/`RAW` (полезная нагрузка бокового канала CRSC vs. выделенная станса/IQ) — unknown.
+**Ротация/миграция эпох (найденные строки, роль выведена).** `LX/TIR` содержит обширный словарь ошибок миграции (`"Invalid migration frame version"`, `"Migration epoch mismatch"`, `"Migration shadow serial mismatch"`, `migration_shadow` и т. д.), в сочетании с `RAN.epochId` и полями ротации/probe-миграции/статуса/post-commit-proof у `RAW`. В совокупности это фоновый **протокол ротации ключевых эпох для уже установленной tethered-связи** — `SilentLinkingSessionManager$Session` периодически повторно вызывает `SilentLinkingNativeRegistration`, чтобы сменить ключи Shortcake под новым `epochId`, с путём probe/статус/продвижение/replay и "shadow"-записью для откатов. Это выведенное повествование над найденными строками/полями; это не механизм восстановления для потерянной классической сессии компаньона и не серверный push отвязки. Конкретное условие триггера цикла ротации и точный транспорт на проводе для `R9f`/`RAW` (payload побочного канала CRSC или выделенная станза/IQ) неизвестны.
 
-**Нулевая релевантность для Baileys/velowa.** Ограничено нативной криптографией `ShortcakeJni` и внутренней (`exported="false"`) активностью, достижимой только из внутриприложенческого UI, целиком в пределах собственной категории носимых устройств/умных очков WhatsApp. Это не затрагивает классическую привязку companion-устройства ADV/CRSC (§2-§4, то, что реализует сторонний клиент multi-device), и не найдено механизма, которым это могло бы отвязать или тихо повторно привязать Web/Desktop companion-устройство.
+**Нулевая релевантность для Baileys/velowa.** Закрыто за нативной криптографией `ShortcakeJni` и внутренней (`exported="false"`) activity, доступной только из UI внутри приложения, полностью ограничено собственной категорией компаньонов-носимых устройств/смарт-очков WhatsApp. Это не затрагивает классическую привязку компаньона ADV/CRSC (§2-§4, то, что реализует клиент multi-device от третьей стороны), и не найдено механизма, которым это могло бы отвязать или тихо перепривязать компаньона Web/Desktop.
 
-### 9.4 Трение / защитный режим
+#### 9.3b Нативная реализация ShortcakeJni — таблица регистрации, диспетчеризация ML-KEM и повторное использование KEM PQXDH из libsignal (нативная декомпиляция, сборка 2.26.36.1, found)
 
-`pair-device` анонсирует поддерживаемые вызовы и возвращает выполненные при повторе. Основное устройство решает локально требовать трение, когда защитный режим включён (`C271211x.A0N()`) и вызов трения ещё не выполнен; это решение принимается до первого IQ (`defense mode friction triggered`). Серверная политика, которая отправляет `retry-after-challenges`, не видна (unknown).
+Дополняет список методов JNI из §9.3 находками на нативной стороне, полученными декомпиляцией `libwhatsapp.so` (2.26.36.1, Ghidra; found, не протестировано во время выполнения).
 
-### 9.5 Нет клиентской аттестации companion-устройства
+**Таблица регистрации и диспетчеризация:**
 
-Ничто в полезной нагрузке pair-device не доказывает, какое программное обеспечение запускает companion-устройство: `ref`, `pub-key`, ключ идентичности, secret adv и символ платформы самодекларируются QR. Что доказывают подписи — это то, что это основное устройство авторизовало именно этот ключ идентичности. Любая проверка "официальный клиент" — на стороне сервера (вердикт 465 обрабатывается только на стороне клиента).
+| Метод | Сигнатура JNI | Зарегистрированная заглушка → реализация |
+|---|---|---|
+| `nativeResponderStart` | `([B[B)[B` | `FUN_0060c698` → настоящая реализация `FUN_0060a3c4` (Rust) |
+| `nativeResponderFinish` | `([B[B[B[B)V` | `FUN_0060c6d4` |
+| `nativeMlkem768GenerateKeypair` | `([B[B)V` | `FUN_0060c80c` |
+| `nativeMlkem768Encapsulate` / `nativeMlkem768Decapsulate` | — | регистрируются через общий хелпер (отдельные адреса не выяснены) |
 
-### 9.6 Код роли companion-устройства в том же APK (кратко)
+Все четыре регистрируются в вызове `RegisterNatives` в стиле `JNI_OnLoad` по адресу `FUN_0060c2d4`. `ResponderStart` принимает два `byte[]` на входе (сообщение инициатора + локальный ключевой материал) и возвращает один `byte[]` (сообщение отвечающей стороны); `ResponderFinish` принимает четыре `byte[]` на входе и возвращает void — согласуется с 3-сообщенческим хендшейком "Missing Shortcake message 1/3", уже названным в §9.3.
 
-| Элемент | Находка |
-|------|---------|
-| Дочерние элементы IQ `companion_hello` | `link_code_pairing_wrapped_companion_ephemeral_pub`, `companion_server_auth_key_pub`, `companion_platform_id`, `companion_platform_display`, `link_code_pairing_nonce`; атрибут `should_show_push_notification` (found, `C0YS`) |
+**Диспетчеризация варианта ML-KEM (found, декомпилировано):** обёртка инкапсуляции KEM выбирает набор параметров ML-KEM по длине публичного ключа:
+
+| Длина публичного ключа | Вариант | Длина шифртекста | Общий секрет |
+|---:|---|---:|---|
+| 800 Б (`0x320`) | ML-KEM-512 | 768 Б (`0x300`) | 32 Б |
+| **1184 Б (`0x4a0`)** | **ML-KEM-768** (у Shortcake) | **1088 Б (`0x440`)** | 32 Б |
+| 1568 Б (`0x620`) | ML-KEM-1024 | 1568 Б (`0x620`) | 32 Б |
+
+Второй 32-байтовый вход, проверяемый на `== 0x20`, — это случайность/коины инкапсуляции — детерминированный (с seed) путь инкапсуляции, соответствующий стилю derand у `OQS_KEM_ml_kem_768_keypair_derand`. Эти размеры (ek 1184 / ct 1088 / ss 32) — это ровно FIPS 203 ML-KEM-768, что подтверждает вариант, уже названный в §9.3.
+
+**Нет собственного кода KEM для Shortcake.** Бэкенд ML-KEM — это **liboqs** (присутствуют символы `OQS_KEM_ml_kem_{512,768,1024}_{encaps,decaps,keypair,keypair_derand}` — эталонная реализация FIPS 203 от Open Quantum Safe), и функция, в которую вызывает `ShortcakeJni.nativeMlkem768Encapsulate/Decapsulate`, — не Shortcake-специфичная обёртка: это **собственный стек JNI PQ-KEM libsignal** — `Java_org_whispersystems_libsignal_kem_KEMPublicKey_encapsulateNative` (`@0x0076c660`) и `Java_org_whispersystems_libsignal_kem_KEMSecretKey_decapsulateNative` (`@0x0076c39c`), тот же класс KEM, что libsignal использует для собственного **PQXDH** (постквантового расширения X3DH). Хендшейк KEM для tethered-привязки в Shortcake целиком повторно использует существующий PQ-KEM примитив libsignal, а не отдельную привязку ML-KEM, написанную WhatsApp.
+
+**Всё ещё неизвестно** (требуется Frida; не выяснено этим нативным проходом): побайтовый транскрипт хендшейка — как `ResponderStart`/`ResponderFinish` формируют сообщения на проводе и смешивают общий секрет ML-KEM в сессию, а также используемый AEAD/транспорт — это Rust-код по адресу `FUN_0060a3c4` и ниже, мономорфизированный и непрактичный для статической расшифровки; для закрытия этого вопроса нужен живой хук `ShortcakeJni.nativeResponderStart/Finish`, чтобы снять реальные байты `byte[]` с провода. Был ли хендшейк гибридным классический+PQ, не определено на этом чисто нативном уровне; более позднее нахождение схемы на стороне Java в §9.3a (`RAN.hnEpoch1EphPub` наряду с `RAN.hnMlkemPub`) отвечает на это на уровне разметки протокола — сам побайтовый транскрипт внутри `ResponderStart`/`Finish` остаётся открытым.
+
+### 9.4 Friction / режим защиты
+
+`pair-device` анонсирует поддерживаемые challenges и возвращает завершённые при повторе. Основное устройство решает локально требовать friction, когда включён режим защиты (`C271211x.A0N()`), а challenge friction ещё не выполнен; это решение принимается до первого IQ (`defense mode friction triggered`). Серверная политика, присылающая `retry-after-challenges`, не видна (неизвестно).
+
+### 9.5 Нет клиентской аттестации компаньона
+
+Ничто в payload pair-device не доказывает, какое программное обеспечение запускает компаньон: `ref`, `pub-key`, ключ идентичности, adv secret и символ платформы самодекларируются QR-кодом. Подписи доказывают лишь то, что этот основной аккаунт авторизовал данный ключ идентичности. Любая проверка "официального клиента" — на стороне сервера (вердикт 465 обрабатывается только на стороне клиента).
+
+### 9.6 Код роли компаньона в том же APK (кратко)
+
+| Пункт | Находка |
+|------|------|
+| Дочерние узлы IQ `companion_hello` | `link_code_pairing_wrapped_companion_ephemeral_pub`, `companion_server_auth_key_pub`, `companion_platform_id`, `companion_platform_display`, `link_code_pairing_nonce`; атрибут `should_show_push_notification` (found, `C0YS`) |
 | код | `K1T.A00` base32 от 5 случайных байт (4.3) |
-| ротация QR | IQ `pair-device-rotate-qr` с атрибутами `stage` 0/1/2 и опциональным `sentinel`, дочерний `ref` |
-| входящие IQ md | `pair-device`, `pair-success`, `ref`, `companion_reg_refresh`, `integrity` (id 242, 243, 266, 278, 279) |
-| содержимое `pair-success` и ответ companion-устройства `pair-device-sign` | не трассировано в этой сборке: unknown |
+| ротация QR | IQ `pair-device-rotate-qr` с атрибутами `stage` 0/1/2 и опционально `sentinel`, дочерний узел `ref` |
+| входящие md IQ | `pair-device`, `pair-success`, `ref`, `companion_reg_refresh`, `integrity` (id 242, 243, 266, 278, 279) |
+| содержимое `pair-success` и ответ компаньона `pair-device-sign` | не прослежено в этой сборке: неизвестно |
 
 ---
 
 ## 10. Baileys (`baron-baileys-v2`)
 
-Сравнение с локальным исходным кодом; только совпадения и одно различие, которые были проверены с обеих сторон.
+Сравнено с локальным исходным кодом; только совпадения и одно различие, проверенные с обеих сторон.
 
-| Элемент | APK 2.26.41.6 | `baron-baileys-v2` | Результат |
+| Пункт | APK 2.26.41.6 | `baron-baileys-v2` | Результат |
 |------|---------------|--------------------|--------|
-| Полезная нагрузка QR | `ref,noisePub,identityPub,advSecret[,platform]` | `[ref, noiseKeyB64, identityKeyB64, advB64].join(',')` (`socket.js`) | совпадает (4 поля) |
-| Вывод кода привязки | PBKDF2-SHA256 131072 итераций, алфавит `123456789ABCDEFGHJKLMNPQRSTVWXYZ` | `iterations: 2 << 16`, тот же алфавит (`crypto.js`, `generics.js`) | совпадает |
-| Bundle ключа | `[salt32 ‖ nonce12 ‖ GCM]`, info `link_code_pairing_key_bundle_encryption_key`, открытый текст identity ‖ identity ‖ random32 | та же раскладка (`messages-recv.js`) | совпадает |
-| adv secret | HKDF(нулевая соль, `eph ‖ DH(identity) ‖ random`, info `adv_secret`) | `hkdf(identityPayload, 32, {info:'adv_secret'})` | совпадает |
-| Обёртка HMAC | HMAC-SHA256(adv secret, [06 05 для hosted ‖] байты ADVSignedDeviceIdentity) | то же (`validate-connection.js`) | совпадает |
-| Сообщения подписи аккаунта / устройства | `06 00 ‖ details ‖ companionIdentity`; `06 01 ‖ details ‖ companionIdentity ‖ accountSignatureKey` | то же | совпадает |
-| Hosted-префикс списка индекса ключей | верификатор и подписывающий используют `06 02` для каждого списка; `06 07` — префикс аттестации не-E2EE | `WA_ADV_HOSTED_KEY_INDEX_LIST_SIG_PREFIX = [6, 7]` используется, когда `accountType == HOSTED` (`chats.js`) | **отличается**; поток hosted не используется этой consumer-сборкой, так что эффект различия unknown |
+| Payload QR | `ref,noisePub,identityPub,advSecret[,platform]` | `[ref, noiseKeyB64, identityKeyB64, advB64].join(',')` (`socket.js`) | совпадение (4 поля) |
+| Вывод pair-code | PBKDF2-SHA256, 131072 итераций, алфавит `123456789ABCDEFGHJKLMNPQRSTVWXYZ` | `iterations: 2 << 16`, тот же алфавит (`crypto.js`, `generics.js`) | совпадение |
+| Ключевой бандл | `[salt32 ‖ nonce12 ‖ GCM]`, info `link_code_pairing_key_bundle_encryption_key`, открытый текст identity ‖ identity ‖ random32 | та же разметка (`messages-recv.js`) | совпадение |
+| adv secret | HKDF(нулевая соль, `eph ‖ DH(identity) ‖ random`, info `adv_secret`) | `hkdf(identityPayload, 32, {info:'adv_secret'})` | совпадение |
+| Обёртка HMAC | HMAC-SHA256(adv secret, [06 05 для hosted ‖] байты ADVSignedDeviceIdentity) | то же (`validate-connection.js`) | совпадение |
+| Сообщения подписи аккаунта / устройства | `06 00 ‖ details ‖ companionIdentity`; `06 01 ‖ details ‖ companionIdentity ‖ accountSignatureKey` | то же | совпадение |
+| Hosted-префикс списка индексов ключей | верификатор и подписант используют `06 02` для любого списка; `06 07` — префикс non-E2EE аттестации | `WA_ADV_HOSTED_KEY_INDEX_LIST_SIG_PREFIX = [6, 7]`, используется при `accountType == HOSTED` (`chats.js`) | **отличается**; hosted-поток не упражняется в этой consumer-сборке, так что эффект различия неизвестен |
 
-Утверждения "почему это не работает" не делается: companion-устройство Baileys, следующее совпадающим строкам, согласуется с тем, что здесь разбирает основное устройство; принятие сервером статически не проверяемо.
+Утверждение "почему не работает" не делается: компаньон Baileys, следующий совпадающим строкам, согласуется с тем, что здесь разбирает основное устройство; принятие сервером статически не проверяется.
 
 ---
 
 ## 11. Полные потоки
 
-### 11.1 Поток QR
+### 11.1 QR-поток
 
 ```
 [Companion]  shows QR  https://wa.me/settings/linked_devices#ref,noisePub,identityPub,advSecret[,platform]
@@ -522,7 +568,7 @@ Result to primary: <device jid/> <companion-props/>   (or retry-ts / retry-after
 [Server → Primary]  notification devices add{device_hash, device…, key-index-list ts}  → SyncDeviceNotificationRunnable → verify (5.5)
 ```
 
-### 11.2 Поток кода привязки
+### 11.2 Поток pair-code
 
 ```
 [Companion]  iq link_code_companion_reg stage=companion_hello

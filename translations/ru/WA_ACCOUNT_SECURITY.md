@@ -1,29 +1,29 @@
-<!-- src-sha1: b8a925dee480430088a421b7aba690bc2f641a5f -->
+<!-- src-sha1: fb9152e4bff950c8049931bade8201eea2a37799 -->
 # WhatsApp Безопасность аккаунта — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-22
-**Область:** верификация номера телефона для существующего аккаунта (регистрационный HTTP `/v2/*`), методы второго фактора, PIN двухэтапной проверки и резервный email, пароль аккаунта (конверт `#PWD_WA`, зависимость от canonical user), нативный код OPAQUE / VOPRF и что он реально обслуживает, вход и управление passkey, доверенные устройства, восстановление аккаунта (обмен nonce canonical user), soft logout / login-back, операции w:mex (doc_id, переменные, корни ответов), feature-флаги, заметки по Baileys
+**Область:** верификация номера телефона в существующий аккаунт (регистрационный HTTP `/v2/*`), методы второго фактора, PIN двухэтапной верификации и email восстановления, пароль аккаунта (конверт `#PWD_WA`, зависимость от canonical-user), нативный код OPAQUE / VOPRF и то, чему он реально служит, вход и управление passkey, доверенные устройства, восстановление аккаунта (обмен nonce canonical user), мягкий логаут / login-back, операции w:mex (doc_id, переменные, корни ответов), feature flags, заметки для Baileys
 
 ---
 
-## 1. Что это (технически)
+## 1. Что это такое (технически)
 
-«Безопасность аккаунта» в Android-клиенте не является единой подсистемой. Это пять независимых механизмов поверх процесса регистрации по номеру телефона. Все утверждения основаны на статическом анализе декомпилированного APK; в сети ничего не перехватывалось. Уровни: **found** = прочитано в коде или ассетах, **inferred** = выведено из кода, **unknown** = не выяснено. Обфусцированные имена зависят от сборки и заново определены в 2.26.41.6.
+"Безопасность аккаунта" в Android-клиенте — это не одна подсистема. Это пять независимых механизмов, наслоенных на поток регистрации по номеру телефона. Все утверждения — статический анализ декомпилированного APK; ничего не захватывалось на проводе. Уровень: **found** = прочитано в коде или ассетах, **inferred** = выведено из кода, **unknown** = не выяснено. Обфусцированные имена привязаны к конкретной сборке и были переразрешены в 2.26.41.6.
 
-| Механизм | Где применяется | Учётные данные | Основные клиентские классы (2.26.41.6) |
+| Механизм | Где применяется | Credential | Основные классы клиента (2.26.41.6) |
 |-----------|---------------------|------------|-------------------------------|
-| Верификация телефона (OTP) | регистрационный HTTP, `/v2/exist` → `/v2/code` → `/v2/register` | SMS / голос / flash / старое устройство / email OTP / silent auth | `K49` (`RegistrationHttpManager`), `KotlinRegistrationBridge`, `AbstractC45307Jps` |
-| Второй фактор при регистрации | `/v2/register` с причиной `security_code`, затем `VerifyTwoFactorAuth` | 6-значный PIN, пароль аккаунта, email OTP | `VerifyTwoFactorAuth`, `EnumC43759JAu`, `HOZ` |
-| Двухэтапная проверка (PIN + email) | IQ `urn:xmpp:whatsapp:account` `<2fa>` | 6-значный PIN, необязательный резервный email | `C1DP` (`TwoFactorAuthManager`), `C1DT` (`TwoFactorXmppMethods`) |
+| Верификация номера (OTP) | регистрационный HTTP, `/v2/exist` → `/v2/code` → `/v2/register` | SMS / голос / flash / старое устройство / email OTP / тихая авторизация | `K49` (`RegistrationHttpManager`), `KotlinRegistrationBridge`, `AbstractC45307Jps` |
+| Второй фактор при регистрации | `/v2/register` reason `security_code`, затем `VerifyTwoFactorAuth` | 6-значный PIN, пароль аккаунта, email OTP | `VerifyTwoFactorAuth`, `EnumC43759JAu`, `HOZ` |
+| Двухэтапная верификация (PIN + email) | IQ `urn:xmpp:whatsapp:account` `<2fa>` | 6-значный PIN, опционально email восстановления | `C1DP` (`TwoFactorAuthManager`), `C1DT` (`TwoFactorXmppMethods`) |
 | Пароль аккаунта | w:mex (`whatsapp-android-mex`, `whatsapp-android-www`) | 8-20 символов, буква + цифра | `PasswordRepository`, `PasswordServerApiImpl`, `CanonicalPasswordService` |
 | Passkey (WebAuthn) | `/v2/passkey_auth` при входе; IQ `passkey` или w:mex для управления | платформенный passkey через Credential Manager | `PasskeyServerApiImpl`, `PasskeyCreateFlow`, `PasskeyVerifier`, `K15` |
-| Доверенное устройство | w:mex | серверная запись с ключом в виде хешированного `ANDROID_ID` | `TrustedDevicesServerApiImpl`, `RegTrustedDeviceGraphQLHelper` |
-| Soft logout / login-back | w:mex | нет (флаг состояния) | `LogoutManager`, `LogoutPushManager` |
-| Восстановление аккаунта | w:mex, Meta canonical user | RSA/AES-конверт секрета, сгенерированного клиентом | `AccountRecoveryManager` |
+| Доверенное устройство | w:mex | серверная запись, ключ — хешированный `ANDROID_ID` | `TrustedDevicesServerApiImpl`, `RegTrustedDeviceGraphQLHelper` |
+| Мягкий логаут / login-back | w:mex | нет (флаг состояния) | `LogoutManager`, `LogoutPushManager` |
+| Восстановление аккаунта | w:mex, Meta canonical user | конверт RSA/AES секрета, сгенерированного клиентом | `AccountRecoveryManager` |
 
-Два момента, определяющих весь отчёт:
+Два момента, определяющие весь отчёт:
 
-- Конечный автомат OPAQUE в `libwhatsapp.so` привязан к паролю **сквозного шифрованного бэкапа** (обработчики `encb/*`), а не к паролю аккаунта (раздел 6).
-- Пароль аккаунта в этой сборке создаётся и меняется через `XfbWaCreatePasswordMutation` / `XfbWaChangePasswordMutation` с RSA/AES-конвертом (`#PWD_WA:11`), и только если у приложения есть учётные данные Meta canonical user (раздел 5).
+- Конечный автомат OPAQUE в `libwhatsapp.so` связан с паролем **end-to-end зашифрованного бэкапа** (обработчики `encb/*`), а не с паролем аккаунта (раздел 6).
+- Пароль аккаунта в этой сборке создаётся и меняется через `XfbWaCreatePasswordMutation` / `XfbWaChangePasswordMutation` конвертом RSA/AES (`#PWD_WA:11`), и только если у приложения есть Meta canonical-user credentials (раздел 5).
 
 ---
 
@@ -31,37 +31,37 @@
 
 ### 2.1 Четыре транспорта
 
-| Транспорт | Назначение | Подтверждение |
+| Транспорт | Используется для | Доказательство |
 |-----------|----------|----------|
-| HTTPS `/v2/<name>` (регистрационный стек) | верификация телефона, второй фактор при входе, passkey-assertion, подтверждение устройства | found: константы путей в `AbstractC45307Jps` (раздел 3.1) |
-| IQ `xmlns="urn:xmpp:whatsapp:account"` | установка / проверка / получение PIN и email; OTP email аккаунта; username и т. д. | found |
-| IQ `xmlns="passkey"` (smax id 125, 126, 129) | устаревшие passkey start / finish / clear | found, под флагами 10452 / 10453 / 10461 |
+| HTTPS `/v2/<name>` (регистрационный стек) | верификация номера, второй фактор при входе, assertion passkey, подтверждение устройства | found: константы путей в `AbstractC45307Jps` (раздел 3.1) |
+| IQ `xmlns="urn:xmpp:whatsapp:account"` | установка / проверка / получение PIN и email; email OTP аккаунта; username и т.д. | found |
+| IQ `xmlns="passkey"` (smax id 125, 126, 129) | legacy passkey start / finish / clear | found, под флагами 10452 / 10453 / 10461 |
 | IQ `xmlns="w:mex"` | все GraphQL-операции ниже | found |
 
 ### 2.2 Конверт w:mex и источник doc_id
 
-Переменные отправляются как JSON. Почти каждая мутация оборачивает свои поля в один объект: хелпер `AbstractC197058a0.A17(obj, vars)` сохраняет объект под ключом `input` (found). Исключения: две мутации паролей `Xfb*` кладут `encrypted_password` под `data` (found); `PasskeyDeleteMutation` тоже использует `input` (через `c16770ig.A00(obj, "input")`).
+Переменные отправляются как JSON. Почти каждая мутация оборачивает свои поля в один объект: хелпер `AbstractC197058a0.A17(obj, vars)` сохраняет объект под ключом `input` (found). Исключения: обе мутации пароля `Xfb*` помещают `encrypted_password` под `data` (found); `PasskeyDeleteMutation` тоже использует `input` (через `c16770ig.A00(obj, "input")`).
 
-doc_id не являются литералами в коде. Клиент отправляет имя операции и имя конфига (`whatsapp-android-mex`, `whatsapp-android-www`, `whatsapp-android-facebook-schema`); числовой id читается из `assets/whatsapp-android-{mex,www,facebook-schema}_client_persist_ids.json` (found). Каждый doc_id ниже прочитан из этих ассетов в 2.26.41.6, а имя операции сверено с местом вызова. Ни один не `tested`.
+doc_id не являются литералами в коде. Клиент отправляет имя операции плюс имя конфигурации (`whatsapp-android-mex`, `whatsapp-android-www`, `whatsapp-android-facebook-schema`); числовой id читается из `assets/whatsapp-android-{mex,www,facebook-schema}_client_persist_ids.json` (found). Каждый doc_id ниже был прочитан из этих ассетов в 2.26.41.6, а имя операции сверено с точкой вызова. Ни один не является `tested`.
 
-### 2.3 Каталог операций (места вызова есть)
+### 2.3 Каталог операций (точки вызова присутствуют)
 
-Переменные находятся внутри `input`, если не указано иное. «Корень» — имя объекта ответа, которое читает клиент.
+Переменные находятся внутри `input`, если не указано иное. "Root" — имя объекта ответа, которое читает клиент.
 
-| Операция | doc_id | Конфиг | Переменные | Корень и читаемые поля |
+| Операция | doc_id | Конфигурация | Переменные | Root и читаемые поля |
 |-----------|--------|--------|-----------|----------------------|
 | `HasPasswordQuery` | `25379221318423478` | mex | нет | `xwa2_has_password`: `has_password`, `upgrade_needed` |
-| `DeletePasswordMutation` | `27247058691550586` | mex | нет | `xwa2_delete_password`: `success`, `twofa_auto_disabled`; ошибка 409 означает «нужен email» |
+| `DeletePasswordMutation` | `27247058691550586` | mex | нет | `xwa2_delete_password`: `success`, `twofa_auto_disabled`; ошибка 409 означает "нужен email" |
 | `GetTwofaQuery` | `27608881388708005` | mex | `device_id` | `xwa2_get_twofa`: `twofa_enabled`, `twofa_methods[]{method,value,state}`, `is_device_trusted`, `latitude`, `longitude` |
 | `SetTwofaMutation` | `28092515560345874` | mex | `twofa_enabled` (bool), `device_id` | `xwa2_set_twofa`: `success`, `twofa_already_enabled`, `is_device_trusted` |
 | `WaPasswordEncryptionKeyQuery` | `27318258844468227` | www | нет | `wa_password_encryption_key`: `public_key` (PEM), `key_id` |
-| `XfbWaCreatePasswordMutation` | `36595298760118580` | www | `data.encrypted_password` (не под `input`) | `xfb_wa_create_password` (поля успеха / ошибки не выяснены) |
+| `XfbWaCreatePasswordMutation` | `36595298760118580` | www | `data.encrypted_password` (не под `input`) | `xfb_wa_create_password` (поля success / error не выяснены) |
 | `XfbWaChangePasswordMutation` | `27534818572826036` | www | `data.encrypted_password` | `xfb_wa_change_password` |
 | `AddTrustedDeviceMutation` | `24522952587403287` | mex | `device_id`, `device_name` | `xwa2_add_trusted_device.list_of_trusted_device[]` |
-| `UntrustTrustedDeviceMutation` | `26574930682133620` | mex | `device_id`, `reason` (`"REREG"` в единственном вызове) | корень не выяснен |
+| `UntrustTrustedDeviceMutation` | `26574930682133620` | mex | `device_id`, `reason` (`"REREG"` в единственном вызове) | root не выяснен |
 | `DeleteTrustedDeviceMutation` | `33867503889559538` | mex | `device_id` | `xwa2_delete_trusted_device` (bool) |
 | `GetTrustedDevicesQuery` | `27391232653862770` | mex | `device_id` | `xwa2_get_trusted_devices.list_of_trusted_device[]`: `device_id`, `device_name`, `latitude`, `longitude`, `last_ts` |
-| `WhatsappTrustedDeviceRegistration` | `27335489319457030` | facebook-schema | `client_mutation_id`, `payment_type="TRUST_BINDING"`, `platform_trust_token`, null `actor_id` / `logging_id` / `product_id` | trust binding платежей (`RunnableC53437NtS`), а не доверенное устройство для входа |
+| `WhatsappTrustedDeviceRegistration` | `27335489319457030` | facebook-schema | `client_mutation_id`, `payment_type="TRUST_BINDING"`, `platform_trust_token`, null `actor_id` / `logging_id` / `product_id` | привязка доверия платежей (`RunnableC53437NtS`), не доверенное устройство входа |
 | `RegistrationPasskeyStartRegisterMutation` | `25415371271434748` | mex | нет | `xwa2_passkey_start_register.credential_create` (строка) |
 | `RegistrationPasskeyFinishRegisterMutation` | `24611221275218156` | mex | `credential`, `key_attestation` | `xwa2_passkey_finish_register` (bool) |
 | `RegistrationPasskeyEnableMutation` | `25147880151540247` | mex | `credential` | `xwa2_passkey_enable` (bool) |
@@ -69,18 +69,18 @@ doc_id не являются литералами в коде. Клиент от
 | `RegistrationPasskeyUpdateClientEncryptionStatusMutation` | `24866837389649930` | mex | `credential`, `status` (true) | `xwa2_passkey_update_client_encryption_status` (bool) |
 | `PasskeyListExistResponseQuery` | `26930537423220681` | mex | нет | `xwa2_passkey_exist_v2`: `result`, `uuid`, `passkeys[]{credential,create_ts_s,used_ts_s,password_manager,aaguid,usecases,is_disabled}` |
 | `PasskeyDeleteMutation` | `25225683640428243` | mex | `credential_ids` (список) | `xwa2_passkey_delete.credential_ids` |
-| `AccountLoginMutation` | `27298465499757127` | mex | `phone_number` (сырая строка JID) | не читается |
-| `AccountLogoutMutation` | `26863447609979194` | mex | `enabled_biometric` (bool), `phone_number` | не читается; клиентский таймаут 5 с |
+| `AccountLoginMutation` | `27298465499757127` | mex | `phone_number` (строка JID в сыром виде) | не читается |
+| `AccountLogoutMutation` | `26863447609979194` | mex | `enabled_biometric` (bool), `phone_number` | не читается; таймаут клиента 5 с |
 | `WWWTriggerAcountRecovery` | `24896267680055094` | mex | `nonce_encryption_key` (base64 PEM), `use_case`, `registration_trace_id`, `request_id` | nonce доставляется уведомлением (раздел 9) |
 | `WWWExchangeNonceForAccessToken` | `25727187160203620` | mex | `nonce`, `use_case`, `encrypted_password`, `request_id`, `registration_trace_id` | access token |
-| `WWWGetNonceForCompanionDevice` | `24635485196143064` | mex | `fbid`, `nonce_encryption_key`, `encrypted_password`, `request_id`, `registration_trace_id` | canonical user для companion |
+| `WWWGetNonceForCompanionDevice` | `24635485196143064` | mex | `fbid`, `nonce_encryption_key`, `encrypted_password`, `request_id`, `registration_trace_id` | canonical user сопутствующего устройства |
 | `RegAccountTransferVerifyTokenMutation` | `7580940708621318` | mex | `token` | проверка OTP переноса аккаунта, таймаут 60 с |
-| `ValidateVerifierConfidence` | `25879669248324812` | mex | `authResponse` (base64) | ping уровня доверия autoconf |
-| `GetRegistrationUpsells` / `GetDynamicRegistrationUpsells` / `RegistrationDynamicUpsellShown` | `24265038133175291` / `32273353145641323` / `25435755019399064` | mex | shown: `input="PASSKEYS"` (строка) | планирование upsell при регистрации |
+| `ValidateVerifierConfidence` | `25879669248324812` | mex | `authResponse` (base64) | пинг доверия autoconf |
+| `GetRegistrationUpsells` / `GetDynamicRegistrationUpsells` / `RegistrationDynamicUpsellShown` | `24265038133175291` / `32273353145641323` / `25435755019399064` | mex | shown: `input="PASSKEYS"` (строка) | планирование регистрационных upsell |
 
-### 2.4 Операции в ассетах без места вызова в этой сборке
+### 2.4 Операции в ассетах без точки вызова в этой сборке
 
-Поиск по имени в `java_src` и smali; ссылок нет (found). Их переменные и ответы неизвестны.
+Искались в `java_src` и smali по имени; ссылка не найдена (found). Их переменные и ответы неизвестны.
 
 | Операция | doc_id |
 |-----------|--------|
@@ -91,133 +91,133 @@ doc_id не являются литералами в коде. Клиент от
 | `PasskeyVerifyChallengeMutation` | `26876394218624479` |
 | `RegistrationPasskeyDisableMutation` | `27775237998742831` |
 
-В 2.26.41.6 вход по passkey не использует мутации request / verify; он использует `/v2/passkey_auth` (раздел 7.1). Операции passkey для платежей (`PaymentsPasskey*`) и Бразилии (`BrPasskey*`) — отдельные поверхности и здесь не рассматриваются.
+В 2.26.41.6 вход по passkey не использует мутации request / verify; он использует `/v2/passkey_auth` (раздел 7.1). Операции passkey для платежей (`PaymentsPasskey*`) и Бразилии (`BrPasskey*`) — отдельные поверхности, здесь не рассматриваются.
 
 ---
 
-## 3. Верификация номера телефона для существующего аккаунта
+## 3. Верификация номера телефона в существующий аккаунт
 
 ### 3.1 Регистрационный стек и эндпоинты
 
-`K49` (`RegistrationHttpManager`) строит запросы и разбирает результаты. Существуют два HTTP-стека: Kotlin-мост (`KotlinRegistrationBridge`, `RetryingHttpClient`) и нативный клиент `wamsys`, доступный через `AbstractC45509Jtc` и `JniBridge.jvidispatch*`. Селектор `K49.A0b` возвращает true, если установлен конфиг 24762 или флаг **24763** (found); теги логов заканчиваются на `/kotlin` или `/wamsys`.
+`K49` (`RegistrationHttpManager`) строит запросы и парсит результаты. Существуют два HTTP-стека: Kotlin-мост (`KotlinRegistrationBridge`, `RetryingHttpClient`) и нативный клиент `wamsys`, достижимый через `AbstractC45509Jtc` и `JniBridge.jvidispatch*`. Селектор `K49.A0b` возвращает true, если установлена конфигурация 24762 или флаг **24763** (found); теги логов заканчиваются на `/kotlin` или `/wamsys`.
 
 Пути обфусцированы XOR 0x12 в `AbstractC45307Jps` и декодируются в (found):
 
-| Путь | Kotlin-функция | Отправляемые поля (помимо полей устройства / e2e) |
+| Путь | Kotlin-функция | Отправляемые поля (кроме полей устройства / e2e) |
 |------|-----------------|------------------------------------------|
 | `/v2/exist` | `performSameDeviceCheck` / `checkIfExists` | `lg`, `cc`, `in`, `foa_backup_token`, `client_capabilities`, `advertising_id`, `context`, `id`, `backup_token` |
-| `/v2/challenge` | `challengeRequest` | challenge при входе; ответ `login`, `challenge`, `retry_after` |
+| `/v2/challenge` | `challengeRequest` | login-challenge; ответ `login`, `challenge`, `retry_after` |
 | `/v2/code` | `generateAuthCode` | `token`, `method`, `context`, `advertising_id`, `clicked_education_link`, `manage_call_permission`, `call_log_permission`, `client_start_message` |
 | `/v2/register` | `registerPhoneNumber` | `code`, `auth_response` (байты), `method`, `context`, `advertising_id`, плюс записи карты, такие как `security_code`, `reset`, `wipe_token`, `cred_token` |
-| `/v2/security` | `verifySecurityCode` | `code`, `reset`, `wipe_token` (устаревший путь, флаг 26215 выключен) |
+| `/v2/security` | `verifySecurityCode` | `code`, `reset`, `wipe_token` (legacy путь, флаг 26215 отключён) |
 | `/v2/passkey_auth` | `passkeyAuth` | `lg`, `context`, `credential` (результат assertion) |
 | `/v2/device_logout_send`, `/v2/device_logout_fetch` | `sendAccountDefenceDeviceConfirmation`, `fetchAccountDefenceDeviceConfirmation` | `token` |
-| `/v2/wfs` | `wfsAuth` | Meta SSO («WFS») auth, ответ `login`, `wa_ac_machine_id`, `lid` |
-| `/v2/consent`, `/v2/client_log`, `/v2/pre_pn_client_log`, `/v2/autoconf`, `/v2/autoconf_verifier`, `/v2/invite_preview`, `/v2/reg_onboard_abprop` | согласие, логи воронки, silent-верификация, AB-свойства | не относятся к безопасности |
+| `/v2/wfs` | `wfsAuth` | Meta SSO ("WFS") авторизация, ответ `login`, `wa_ac_machine_id`, `lid` |
+| `/v2/consent`, `/v2/client_log`, `/v2/pre_pn_client_log`, `/v2/autoconf`, `/v2/autoconf_verifier`, `/v2/invite_preview`, `/v2/reg_onboard_abprop` | consent, логи воронки, тихая верификация, AB-свойства | не специфичны для безопасности |
 
 ### 3.2 Шаги
 
-| # | Шаг | Подтверждение |
-|---|------|----------|
+| № | Шаг | Доказательство |
+|---|------|------|
 | 1 | `/v2/exist` возвращает состояние аккаунта: какие методы OTP доступны, время ожидания, `second_factor_methods`, `is_device_trusted`, `passkey_auth_challenge`, `password_eligible`, состояние wipe | found (3.3) |
-| 2 | Если `passkey_auth_challenge` присутствует и не истёк, предлагается вход по passkey (раздел 7.1) | found |
+| 2 | Если присутствует `passkey_auth_challenge` и он не просрочен, предлагается вход по passkey (раздел 7.1) | found |
 | 3 | Пользователь выбирает метод; `/v2/code` с `method` | found |
 | 4 | Пользователь вводит OTP; `/v2/register` с `code` и `method` | found |
 | 5 | `status=ok` завершает регистрацию (из результата читаются `login`, `lid`, `ent_access_token`, `ent_canonical_fbid`). `status=fail` с причиной (3.5) | found |
-| 6 | Причина `security_code` означает, что у аккаунта есть второй фактор: `VerifyTwoFactorAuth` собирает PIN, пароль или email OTP и снова вызывает `/v2/register` (3.6) | имя причины found; навигация inferred |
-| 7 | После успеха: `RegisterName`, регистрация доверенного устройства (раздел 8), passkey upsell (раздел 7.2) | found |
+| 6 | Причина `security_code` означает, что у аккаунта есть второй фактор: `VerifyTwoFactorAuth` собирает PIN, пароль или email OTP и снова вызывает `/v2/register` (3.6) | имя причины найдено; навигация выведена |
+| 7 | После успеха: `RegisterName`, регистрация доверенного устройства (раздел 8), upsell passkey (раздел 7.2) | found |
 
-«Существующий аккаунт» — не отдельный API: сервер отвечает на `/v2/exist` и `/v2/register` для номера, у которого уже есть аккаунт, с тем же словарём status / reason. Поля вроде `possible_migration`, `need_chat_restore_pn_verify`, `acc_tr_eligible` (перенос аккаунта) и `wa_old_eligible` (верификация через старый телефон) показывают, что сервер направляет сценарии существующих аккаунтов через те же два вызова (поля found, значение inferred по именам).
+"Существующий аккаунт" — не отдельный API: сервер отвечает на `/v2/exist` и `/v2/register` для номера, у которого уже есть аккаунт, той же словарной базой статусов / причин. Поля `possible_migration`, `need_chat_restore_pn_verify`, `acc_tr_eligible` (перенос аккаунта) и `wa_old_eligible` (верификация через старый телефон) показывают, что сервер направляет потоки для существующего аккаунта через те же два вызова (поля found, смысл выведен из имён).
 
 ### 3.3 Поля ответа `/v2/exist`, читаемые клиентом
 
-| Поле | Тип | Использование |
+| Поле | Тип | Назначение |
 |-------|------|-----|
-| `status` (`ok`/`fail`), `reason` | string | результат |
-| `login`, `lid` | string | идентификаторы аккаунта, возвращаемые клиенту (потребитель не прослежен) |
+| `status` (`ok`/`fail`), `reason` | строка | результат |
+| `login`, `lid` | строка | идентификаторы аккаунта, возвращаемые клиенту (потребитель не отслежен) |
 | `is_device_trusted` | bool | сохраняется как `pref_is_device_trusted`; скрывает чекбокс доверенного устройства |
 | `second_factor_methods` | массив строк | сохраняется как `pref_second_factor_methods`; значения — wire-строки `EnumC43759JAu` |
-| `passkey_auth_challenge`, `passkey_credential` | string | challenge сохраняется как `reg_passkey_auth_challenge` с отметкой времени; подсказка с id credential |
-| `password_eligible` | int | допустимость upsell пароля |
-| `sms_wait`, `voice_wait`, `wa_old_wait`, `email_otp_wait`, `send_sms_wait`, `silent_auth_wait`, `retry_after` | string | кулдауны по каналам |
+| `passkey_auth_challenge`, `passkey_credential` | строка | challenge сохраняется как `reg_passkey_auth_challenge` с таймстампом; credential id — подсказка |
+| `password_eligible` | int | право на upsell пароля |
+| `sms_wait`, `voice_wait`, `wa_old_wait`, `email_otp_wait`, `send_sms_wait`, `silent_auth_wait`, `retry_after` | строка | задержки по каждому каналу |
 | `sms_length`, `voice_length`, `wa_old_length`, `email_otp_length` | int | ожидаемая длина кода |
-| `email_otp_eligible`, `wa_old_eligible`, `silent_auth_eligible`, `carrier_silent_auth_eligible`, `send_sms_eligible`, `acc_tr_eligible` | int | допустимость метода |
-| `email`, `wa_old_device_name` | string | замаскированный email / метка старого устройства (маскирование не проверено) |
-| `reset_method`, `wipe_type`, `wipe_token`, `wipe_wait`, `wipe_expiry_time`, `server_time` | смешанный | сценарий «забыл PIN» (3.7) |
-| `fallback_methods`, `recommended_method`, `num_visible_dbs_methods` | массив / int | порядок элементов UI |
-| `ent_access_token`, `ent_canonical_fbid` (в `/v2/register`) | string | учётные данные Meta canonical user |
-| `violation_type`, `violated_policy`, `appeal_token`, `in_app_ban_appeal`, `version_upgrade`, `custom_block_screen` | смешанный | экраны бана / обновления (см. отчёт о банах) |
+| `email_otp_eligible`, `wa_old_eligible`, `silent_auth_eligible`, `carrier_silent_auth_eligible`, `send_sms_eligible`, `acc_tr_eligible` | int | право на метод |
+| `email`, `wa_old_device_name` | строка | маскированный email / метка старого устройства (маскирование не проверено) |
+| `reset_method`, `wipe_type`, `wipe_token`, `wipe_wait`, `wipe_expiry_time`, `server_time` | смешанный | поток "забыли PIN" (3.7) |
+| `fallback_methods`, `recommended_method`, `num_visible_dbs_methods` | массив / int | порядок в UI |
+| `ent_access_token`, `ent_canonical_fbid` (в `/v2/register`) | строка | Meta canonical-user credentials |
+| `violation_type`, `violated_policy`, `appeal_token`, `in_app_ban_appeal`, `version_upgrade`, `custom_block_screen` | смешанный | экраны блокировки / апгрейда (см. отчёт по банам) |
 
 ### 3.4 Методы OTP
 
-Серверно управляемый лист запроса кода (`RequestServerDrivenOtpCodeBottomSheetFragment`, `C46760Kbq`) предлагает следующие строки `method` (found): `sms`, `voice`, `flash`, `wa_old`, `email_otp`, `password`, `passkey`, `send_sms`. У `silent_auth` и `account transfer` есть собственные поля допустимости.
+Лист запроса кода, управляемый сервером (`RequestServerDrivenOtpCodeBottomSheetFragment`, `C46760Kbq`), предлагает следующие строки `method` (found): `sms`, `voice`, `flash`, `wa_old`, `email_otp`, `password`, `passkey`, `send_sms`. `silent_auth` и "перенос аккаунта" имеют собственные поля права доступа.
 
 ### 3.5 Причины отказа `/v2/register` (парсер в `KotlinRegistrationBridge`)
 
-| `reason` | Значение (found: имя; значение inferred) |
+| `reason` | Значение (found: имя; значение выведено) |
 |----------|-----------------------------------------|
 | `incorrect` | неверный код или неверный PIN |
 | `security_code` | требуется второй фактор |
 | `second_code`, `device_confirm_or_second_code` | требуется второй фактор или подтверждение устройства |
-| `too_many_guesses`, `guessed_too_fast` | ограничение частоты попыток; возвращается `guess_wait` |
+| `too_many_guesses`, `guessed_too_fast` | лимит скорости попыток; возвращается `guess_wait` |
 | `stale`, `mismatch`, `missing`, `format_wrong` | код просрочен / не совпадает / отсутствует / неверного формата |
-| `sms_required` | нужно верифицироваться по SMS |
-| `blocked`, `not_allowed`, `limited_release` | заблокирован, запрещён, ограничение раскатки |
-| `temporarily_unavailable` | временная ошибка |
+| `sms_required` | обязательна верификация через SMS |
+| `blocked`, `not_allowed`, `limited_release` | забанен, не разрешено, ограничение раскатки |
+| `temporarily_unavailable` | временно |
 | `challenge` | требуется раунд challenge (`/v2/challenge`) |
-| `reset_too_soon` | сброс PIN запрошен слишком рано |
+| `reset_too_soon` | сброс "забыли PIN" запрошен слишком рано |
 | `consent`, `consent_parent_linking_already_registered` | экраны согласия |
 
 ### 3.6 Методы второго фактора
 
-`EnumC43759JAu` (found): `twofac_pin`, `password`, `email_otp`, `oauth_email`, `sms`, `voice`, `flash`, `wipe_full`, `wipe_offline`. При флаге **28755** экран управляется `second_factor_methods` («динамическая 2FA», строка контекста `twofac_dynamic`), а «подтвердить другим способом» открывает `Dynamic2faMethodSelectionBottomSheet`.
+`EnumC43759JAu` (found): `twofac_pin`, `password`, `email_otp`, `oauth_email`, `sms`, `voice`, `flash`, `wipe_full`, `wipe_offline`. При флаге **28755** экран управляется `second_factor_methods` ("динамический 2FA", строка контекста `twofac_dynamic`), а "подтвердить другим способом" открывает `Dynamic2faMethodSelectionBottomSheet`.
 
 `K49.A0o` (`verifySecurityCode`):
 
-| Условие | Wire |
+| Условие | Провод |
 |-----------|------|
-| флаг 26215 выключен | устаревший путь: `/v2/security` с `code` (и `reset`, `wipe_token` при сбросе) |
-| флаг 26215 включён, метод не `password` | `/v2/register` с `security_code` = секрет открытым текстом в карте запроса, `method` |
-| флаг 26215 включён, метод `password` | пароль сначала шифруется `HOZ.A08` в `#PWD_WA:11:<epoch>:<blob>` (раздел 5.3); blob отправляется в позиции `code` в `/v2/register`; при сбое шифрования QPL сообщает `PASSWORD_ENCRYPT_FAILED` |
+| флаг 26215 отключён | legacy: `/v2/security` с `code` (и `reset`, `wipe_token` при сбросе) |
+| флаг 26215 включён, метод не `password` | `/v2/register` с `security_code` = секрет в открытом виде в карте запроса, `method` |
+| флаг 26215 включён, метод `password` | пароль сначала шифруется `HOZ.A08` в `#PWD_WA:11:<epoch>:<blob>` (раздел 5.3); блоб отправляется на позиции `code` в `/v2/register`; при ошибке шифрования QPL сообщает `PASSWORD_ENCRYPT_FAILED` |
 
-Ключ для конверта приходит из `WaPasswordEncryptionKeyQuery` через `CanonicalPasswordService.A04(..., true)` (вызывается из `C47204KjV`, found). Какое именно поле запроса несёт blob на wire, определено по порядку аргументов конструктора, а не по перехваченному запросу (inferred).
+Ключ для конверта берётся из `WaPasswordEncryptionKeyQuery` через `CanonicalPasswordService.A04(..., true)` (вызывается из `C47204KjV`, found). Какое именно поле запроса несёт блоб на проводе, было прочитано из порядка аргументов конструктора, а не из захваченного запроса (inferred).
 
 ### 3.7 Забытый PIN, wipe и сброс по email
 
-`/v2/exist` или `/v2/register` могут вернуть `reset_method`, `wipe_type` (`offline` или `full`), `wipe_wait` (секунды), `wipe_token`, `wipe_expiry_time`, `server_time` (found). `VerifyTwoFactorAuth.A03` отображает их в четыре состояния (found): 0 не разрешено, 1 в кулдауне («0_7 days, offline_info»), 2 `offline` («7_30»), 3 `full` («over 30»). Вызов сброса отправляет `reset=<mode>` и `wipe_token`; `wipe_full` и `wipe_offline` — методы второго фактора (3.6). Что сервер удаляет при `offline` и `full` wipe, неизвестно.
+`/v2/exist` или `/v2/register` могут вернуть `reset_method`, `wipe_type` (`offline` или `full`), `wipe_wait` (секунды), `wipe_token`, `wipe_expiry_time`, `server_time` (found). `VerifyTwoFactorAuth.A03` отображает их на четыре состояния (found): 0 не разрешено, 1 в режиме ожидания ("0_7 дней, offline_info"), 2 `offline` ("7_30"), 3 `full` ("более 30"). Вызов сброса отправляет `reset=<mode>` и `wipe_token`; `wipe_full` и `wipe_offline` — методы второго фактора (3.6). Что сервер удаляет при wipe `offline` в сравнении с `full` — неизвестно.
 
 ---
 
-## 4. Двухэтапная проверка (PIN) и резервный email
+## 4. Двухэтапная верификация (PIN) и email восстановления
 
 ### 4.1 Состояние клиента
 
-`C1DP` (`TwoFactorAuthManager`) хранит PIN локально (found): pref `two_factor_auth_code`, при необходимости зашифрованный (`two_factor_auth_using_encryption`, расшифровывается `C1DP.A01` через хелпер keystore). Используется для периодического напоминания «подтвердите PIN»: интервалы 6 ч, 12 ч, 1 д, 1 д, 3 д, 7 д (`C1DP.A0I`, prefs `two_factor_auth_nag_time`, `two_factor_auth_nag_interval`). Другие prefs: `two_factor_auth_email_set`, `two_factor_auth_dynamic_validated`, `two_factor_auth_last_code_correctness`, `pref_2fa_{sms,voice,flash,email_otp}_wait_time`.
+`C1DP` (`TwoFactorAuthManager`) хранит PIN локально (found): pref `two_factor_auth_code`, опционально зашифрован (`two_factor_auth_using_encryption`, расшифровывается `C1DP.A01` через хелпер keystore). Используется для периодического запроса "подтвердите ваш PIN": интервалы напоминания 6 ч, 12 ч, 1 д, 1 д, 3 д, 7 д (`C1DP.A0I`, prefs `two_factor_auth_nag_time`, `two_factor_auth_nag_interval`). Другие prefs: `two_factor_auth_email_set`, `two_factor_auth_dynamic_validated`, `two_factor_auth_last_code_correctness`, `pref_2fa_{sms,voice,flash,email_otp}_wait_time`.
 
 ### 4.2 IQ-станзы (`xmlns="urn:xmpp:whatsapp:account"`, таймаут 32 с)
 
 | Действие | Станза | Читаемый ответ | Класс |
 |--------|--------|---------------|-------|
-| Получить статус (smax 114) | `type=get` `<2fa/>` | `<2fa>`: наличие дочернего `code` означает, что PIN задан; наличие дочернего `email` устанавливает `two_factor_auth_email_set` | `C1DT.A00`, `C28896Cgx` |
-| Задать PIN / email | `type=set` `<2fa><code>PIN</code><email>addr</email></2fa>` (каждый дочерний элемент необязателен) | успех записывает prefs; код ошибки + текст передаются слушателям | `C1DP.A07`, `C28899Ch0` |
-| Проверить PIN | `type=get` `<2fa><code>PIN</code></2fa>` | `<2fa>` с `code` означает верный PIN | путь `VerifyTwoFactorAuthCodeDialogFragment`, `HandlerC25225AtN` |
+| Получить статус (smax 114) | `type=get` `<2fa/>` | `<2fa>`: наличие дочернего `code` означает, что PIN установлен; наличие дочернего `email` устанавливает `two_factor_auth_email_set` | `C1DT.A00`, `C28896Cgx` |
+| Установить PIN / email | `type=set` `<2fa><code>PIN</code><email>addr</email></2fa>` (каждый потомок опционален) | успех записывает prefs; код ошибки + текст слушателям | `C1DP.A07`, `C28899Ch0` |
+| Проверить PIN | `type=get` `<2fa><code>PIN</code></2fa>` | `<2fa>`, содержащий `code`, означает верно | путь `VerifyTwoFactorAuthCodeDialogFragment`, `HandlerC25225AtN` |
 
-PIN состоит из 6 цифр (`SetCodeFragment`, проверка длины `== 6`). Установка — тип 1, подтверждение — тип 2. `Fetch2FAEmailStatusJob` перечитывает статус (32 с), чтобы узнать, подтверждён ли email. Возвращает ли сервер больше дочерних элементов, чем `code` / `email`, неизвестно.
+PIN состоит из 6 цифр (`SetCodeFragment`, проверка длины `== 6`). Установка — тип 1, подтверждение — тип 2. `Fetch2FAEmailStatusJob` перечитывает статус (32 с), чтобы узнать, подтверждён ли email. Возвращает ли сервер больше, чем дочерние `code` / `email`, неизвестно.
 
-### 4.3 OTP email аккаунта (отдельно от `<2fa><email>`)
+### 4.3 Email OTP аккаунта (отдельно от `<2fa><email>`)
 
-`C31107Dfz` строит, `KRB` разбирает (префикс лога `EmailVerificationXmppMethods`):
+`C31107Dfz` строит, `KRB` парсит (префикс лога `EmailVerificationXmppMethods`):
 
 | Шаг | Станза | Ответ |
-|------|--------|----------|
+|------|--------|---------|
 | запрос OTP | `type=set` `<verify_email><lg/><lc/></verify_email>` (язык / локаль, 2-3 символа) | `verify_email.wait_time` |
 | проверка OTP | `type=get` `<verify_email><code>NNNNNN</code></verify_email>` (6 символов) | `verify_email.code_match` (`true`/`false`), `wait_time` |
 
-Сам адрес email в этих станзах отсутствует (задаётся раньше, путь не прослежен). Используется `VerifyEmailActivity` и вторым фактором `email_otp`.
+Сам адрес email в этих станзах не содержится (установлен раньше, путь не отслежен). Используется `VerifyEmailActivity` и вторым фактором `email_otp`.
 
 ### 4.4 PIN против пароля против GetTwofa
 
-`GetTwofaQuery` возвращает `twofa_methods[]{method,value,state}`. `PasswordUpsellEligibility` ищет в этом списке строки `password` и `pin` (found). `SetTwofaMutation` вызывается только после создания пароля, по принципу best effort, с хешированным id устройства (раздел 5.2); `twofa_auto_enabled` / `twofa_auto_disabled` — флаги результата. Сам PIN через w:mex никогда не отправляется.
+`GetTwofaQuery` возвращает `twofa_methods[]{method,value,state}`. `PasswordUpsellEligibility` проверяет наличие строк `password` и `pin` в этом списке (found). `SetTwofaMutation` вызывается только после создания пароля, best effort, с хешированным device id (раздел 5.2); `twofa_auto_enabled` / `twofa_auto_disabled` — результирующие флаги. Сам PIN никогда не отправляется через w:mex.
 
 ---
 
@@ -227,16 +227,16 @@ PIN состоит из 6 цифр (`SetCodeFragment`, проверка длин
 
 | Сущность | Роль |
 |--------|------|
-| `PasswordRepository` | оркестрация: `setPassword`, `getTwofa`, id устройства (`computeDeviceId`) |
+| `PasswordRepository` | оркестрация: `setPassword`, `getTwofa`, device id (`computeDeviceId`) |
 | `PasswordServerApiImpl` | `HasPasswordQuery`, `DeletePasswordMutation`, `GetTwofaQuery`, `SetTwofaMutation` |
-| `CanonicalPasswordService` | получение ключа, `A03` создание, `A02` смена (мутации `Xfb*`, схема `whatsapp-android-www`) |
+| `CanonicalPasswordService` | получение ключа, `A03` создание, `A02` изменение (мутации `Xfb*`, схема `whatsapp-android-www`) |
 | `HOZ` | шифрование конверта (`A08` → `#PWD_WA:11`) |
 | `PasswordCredentialManager` | сохраняет credential в Android Credential Manager (`saveCredential`, пропускается без номера E.164) |
 | UI | `CreatePasswordActivity`, `ReplacePinWithPasswordActivity`, `PasswordUpgradeFragment`, `SettingsPassword`, `TrustThisDeviceActivity` |
 
-### 5.2 Установка / смена / удаление
+### 5.2 Установка / изменение / удаление
 
-`PasswordRepository.setPassword` сначала требует canonical-учётные данные; без них завершается ошибкой «No canonical credentials available to set password» (found). Таким образом, пароль привязан к Meta canonical user, а не только к номеру WhatsApp.
+`PasswordRepository.setPassword` сначала требует canonical credentials; без них завершается ошибкой "No canonical credentials available to set password" (found). Таким образом пароль привязан к Meta canonical user, а не только к номеру WhatsApp.
 
 ```
 setPassword(pw, isChange, enableTwofa)
@@ -246,7 +246,7 @@ setPassword(pw, isChange, enableTwofa)
 each: A04 = key fetch (WaPasswordEncryptionKeyQuery) + HOZ.A08 -> data.encrypted_password
 ```
 
-`device_id` — это `K2M.A01(android_id)` = Base64 (флаг 2, без переноса) от SHA-256 от `Settings.Secure.ANDROID_ID` (found). Удаление не отправляет переменных; HTTP-подобный код 409 отображается в результат «заблокировано, нужен email» (found). Локальные правила в `CreatePasswordActivity`: длина от 8 до 20, минимум одна буква и одна цифра, подтверждение должно совпадать (found).
+`device_id` — это `K2M.A01(android_id)` = Base64 (флаг 2, без переноса строк) от SHA-256 от `Settings.Secure.ANDROID_ID` (found). Удаление не отправляет переменных; HTTP-подобный код 409 отображается в результат "блокировано, нужен email" (found). Локальные правила в `CreatePasswordActivity`: длина от 8 до 20, хотя бы одна буква и одна цифра, подтверждение должно совпадать (found).
 
 ### 5.3 Конверт `#PWD_WA:11` (`HOZ.A02` / `A08`)
 
@@ -259,7 +259,7 @@ blob    = 0x01 | key_id(1 B) | iv(12) | len(wrapped) as uint16 LE | wrapped | ta
 out     = "#PWD_WA:11:" + epoch + ":" + base64(blob, URL_SAFE | NO_WRAP | NO_PADDING)
 ```
 
-`key_id` должен быть от 1 до 255 (`CanonicalPasswordService.A01`). RSA-ключ разбирается из PEM как X.509 SPKI; путь PKCS1 не проверяет размер модуля (проверка ≥ 4096 бит есть только в `HOZ.A06`, другом варианте OAEP). Один и тот же конверт используется в трёх местах (found): второй фактор при регистрации (3.6), canonical create / change (5.2) и восстановление (`exchangeNonce`, раздел 9, обёрнут в JSON `{version:1,timestamp,password}`).
+`key_id` должен быть от 1 до 255 (`CanonicalPasswordService.A01`). RSA-ключ парсится из PEM как X.509 SPKI; путь PKCS1 не проверяет размер модуля (проверка ≥ 4096 бит существует только в `HOZ.A06`, другой вариант OAEP). Один и тот же конверт используется в трёх местах (found): второй фактор регистрации (3.6), создание / изменение canonical (5.2), и восстановление (`exchangeNonce`, раздел 9, обёрнутое в JSON `{version:1,timestamp,password}`).
 
 Другие варианты в `HOZ` (не `#PWD_WA:11`): `A03` и `A06` используют RSA-OAEP-SHA-256 с нулевым IV и AAD (путь Waffle SSO записывает `#PWD_WAFFLE` в `C40069Hd8` / `C40090HdT`).
 
@@ -273,50 +273,73 @@ out     = "#PWD_WA:11:" + epoch + ":" + base64(blob, URL_SAFE | NO_WRAP | NO_PAD
 |------|-------|------|
 | `WESOpaqueClientRegistrationStartResult` (.rodata `0xaebae`), `...LoginStartResult` (`0xaebd5`), `...RegistrationFinishResult` (`0xaeda9`), `...LoginFinishResult` (`0xaedd1`), `...RegistrationState` (`0x115042`), `...LoginState` (`0x115072`) | строки `libwhatsapp.so` | found |
 | `OPAQUE_PBKDF2_SALT` (`0x17e129`), `VOPRF06-HashToGroup-` (`0x19465a`), `VOPRF06-Finalize-` (`0x19466f`) | строки `libwhatsapp.so` | found |
-| `org/whispersystems/curve25519/NativeVOPRFExtension` | та же библиотека; у Java-класса есть `nativeBlind`, `nativeUnBlind`, `nativePcdBlind` | found |
+| `org/whispersystems/curve25519/NativeVOPRFExtension` | та же библиотека; Java-класс имеет `nativeBlind`, `nativeUnBlind`, `nativePcdBlind` | found |
 | `libvoprf-ed25519.so`, `libvoprf-ristretto.so` | отдельные библиотеки, экспортируют только `JNI_OnLoad`; Java-обёртки `com.facebook.privacy.acs.VoprfEd25519` / `VoprfRistretto` | found |
 
-### 6.2 Функции, ссылающиеся на строки (arm64, vaddr)
+### 6.2 Функции, ссылающиеся на эти строки (arm64, vaddr)
 
-| Функция | Размер | Содержимое | Уровень |
+| Функция | Размер | Содержание | Уровень |
 |----------|------|---------|------|
-| `fcn.0075a1c0` | 644 B | ссылается на `VOPRF06-HashToGroup-`; mbedTLS SHA-512 init / update ×6 / finish, затем второй проход SHA-512 | found |
-| `fcn.0075b550` | 712 B | ссылается на `VOPRF06-Finalize-` и `OPAQUE_PBKDF2_SALT`; SHA-512 по транскрипту finalize, затем `mbedtls_pkcs5_pbkdf2_hmac` | found |
-| `fcn.0075a618`, `fcn.0075ad40` | - | обе вызывают `fcn.0075b550`, затем `mbedtls_hkdf_extract` + три `mbedtls_hkdf_expand` (md type `0xb`) | found |
+| `fcn.0075a1c0` | 644 Б | ссылается на `VOPRF06-HashToGroup-`; инициализация mbedTLS SHA-512 / update ×6 / finish, затем второй проход SHA-512 | found |
+| `fcn.0075b550` | 712 Б | ссылается на `VOPRF06-Finalize-` и `OPAQUE_PBKDF2_SALT`; SHA-512 над транскриптом finalize, затем `mbedtls_pkcs5_pbkdf2_hmac` | found |
+| `fcn.0075a618`, `fcn.0075ad40` | - | обе вызывают `fcn.0075b550`, затем `mbedtls_hkdf_extract` + три `mbedtls_hkdf_expand` (тип md `0xb`) | found |
 | `fcn.0075a0d4` | - | вызывает `fcn.0075a1c0` | found |
 
-Вызов PBKDF2 в `fcn.0075b550` (дизассемблирование): длина пароля `0x40` (64 B, вывод OPRF), длина соли `0x12` = 18 = длина метки `OPAQUE_PBKDF2_SALT`, причём буфер инициализируется из этой метки, длина выходного ключа `0x40`, число итераций передаётся вызывающим (в этой функции не константа), md type `0xb`. Md type `0xb` соответствует SHA-512 в нумерации mbedTLS 3.6 (inferred по значению enum и 64-байтовым длинам). Итак, вывод OPRF подаётся в PBKDF2-HMAC-SHA-512 с ASCII-меткой в качестве соли (found для формы вызова, inferred для хеша).
+Вызов PBKDF2 в `fcn.0075b550` (дизассемблирование): длина пароля `0x40` (64 Б, выход OPRF), длина соли `0x12` = 18 = длина метки `OPAQUE_PBKDF2_SALT`, и буфер инициализируется этой меткой, длина выхода `0x40`, количество итераций передаётся вызывающей стороной (не константа в этой функции), тип md `0xb`. Тип md `0xb` равен SHA-512 в нумерации mbedTLS 3.6 (inferred из значения enum и 64-байтовых длин). Таким образом выход OPRF подаётся в PBKDF2-HMAC-SHA-512 с ASCII-меткой в качестве соли (found для формы вызова, inferred для хеша).
 
-Роли функций (blind, finalize, registration-finish, login-finish) выведены по форме вызовов (inferred). Группа / ciphersuite (кривая, id, добавляемый к префиксам `VOPRF06-`), раскладки байтов KE1 / KE2 / KE3, содержимое конверта и вариант AKE — **unknown**; нативный код читался как дизассемблирование указанных функций, а не как декомпиляция.
+Роли функций (blind, finalize, registration-finish, login-finish) выведены из формы вызова. Группа / набор шифров (кривая, id, добавляемый после префиксов `VOPRF06-`), раскладка байт KE1 / KE2 / KE3, содержимое envelope и вариант AKE **неизвестны**; нативный код был прочитан как дизассемблирование указанных функций, а не декомпилирован.
 
 ### 6.3 Кто его вызывает: зашифрованный бэкап, а не пароль аккаунта
 
-Java-вход для конечного автомата — протокол зашифрованного бэкапа (префикс лога `encb/`):
+Java-точка входа в конечный автомат — протокол зашифрованного бэкапа (префикс лога `encb/`):
 
 | Класс | Роль (found) |
 |-------|--------------|
 | `EncBackupViewModel` | создаёт `C61447Rhg` (обработчик входа) со строкой пароля бэкапа пользователя |
 | `AbstractC62498S8e` | отправляет IQ `sendInitRegIq`, `sendBeginRegIq`, `sendFinishRegIq`, `sendInitLoginIq`, `finishLoginOnSuccess`, `sendDeleteAccountIq` (`EncryptedBackupProtocolHelper`) |
-| `C62510S8q` (smali `X/S8q`) | обработчик ответов; `jvidispatchOOO(0xb, password, ...)` возвращает состояние входа (`Rtz`), `jvidispatchOO(0x20, state)` — следующее сообщение |
-| `C62511S8r` | ответ begin-login: проверяет `l2` по `l2_sig` и `ed_pub` (Ed25519), читает `count`, `backoff`, `max_attempts`, затем `jvidispatchOIOOO(1, 100000L, state, ...)` |
-| `RunnableC29321Co8` | finish-login: `jvidispatchOIOO(1, 100000L, state, ...)`, читает поля модели, расшифровывает ключ бэкапа через AES-GCM, строит proto `C25803BBm` (`backupKeyData_`, `r3_`, `opaqueChallenge_`, `transcript_`) |
+| `C62510S8q` (smali `X/S8q`) | обработчик ответа; `jvidispatchOOO(0xb, password, ...)` возвращает состояние входа (`Rtz`), `jvidispatchOO(0x20, state)` — следующее сообщение |
+| `C62511S8r` | ответ begin-login: проверяет `l2` с `l2_sig` и `ed_pub` (Ed25519), читает `count`, `backoff`, `max_attempts`, затем `jvidispatchOIOOO(1, 100000L, state, ...)` |
+| `RunnableC29321Co8` | finish-login: `jvidispatchOIOO(1, 100000L, state, ...)`, читает поля модели, расшифровывает ключ бэкапа AES-GCM, строит proto `C25803BBm` (`backupKeyData_`, `r3_`, `opaqueChallenge_`, `transcript_`) |
 
-`100000` передаётся в нативные finish-вызовы и при регистрации, и при входе (found). Это вероятное число итераций PBKDF2 (inferred: нативная функция принимает его как параметр). То, что эти индексы `jvidispatch` попадают в код `WESOpaque*`, выведено по аргументам (строка пароля на входе, объекты состояния между вызовами, поля `l2` / `r3`) и по отсутствию других потребителей (inferred); ни одно Java-имя не упоминает OPAQUE. Код пароля аккаунта (раздел 5) к ним никогда не обращается.
+`100000` передаётся в нативные finish-вызовы как при регистрации, так и при входе (found). Это вероятное количество итераций PBKDF2 (inferred: нативная функция принимает его как параметр). Что эти индексы `jvidispatch` попадают в код `WESOpaque*`, выведено из аргументов (строка пароля на входе, объекты состояния между вызовами, поля `l2` / `r3`) и из отсутствия какого-либо другого потребителя; никакое Java-имя не называет OPAQUE. Код пароля аккаунта (раздел 5) никогда к ним не обращается.
 
 ### 6.4 Другой VOPRF: токены Meta ACS
 
-У `NativeVOPRFExtension` и `libvoprf-ed25519.so` есть Java-потребители `C1N9` (`ACSTokenProviderImpl`, префикс лога `ACSToken/`) и `KYL`: blinding factor, подписанный blinded-токен, DLEQ-доказательство, unblind, shared secret (found строки `blinding_factor_string`, `shared_secret_string`, `ACSToken/processSignedBlindedToken`). Соответствующие операции в ассетах — `WaAcsGetConfig` (`27388182297440754`) и `WaAcsIssueCredentials` (`26645395115100537`); ни одно имя не встречается в коде, поэтому транспорт запроса токена не прослежен. Это токен анонимных credentials, а не вход по паролю.
+У `NativeVOPRFExtension` и `libvoprf-ed25519.so` есть Java-потребители `C1N9` (`ACSTokenProviderImpl`, префикс лога `ACSToken/`) и `KYL`: коэффициент слепления, подписанный blinded-токен, доказательство DLEQ, unblind, общий секрет (найдены строки `blinding_factor_string`, `shared_secret_string`, `ACSToken/processSignedBlindedToken`). Соответствующие операции в ассетах — `WaAcsGetConfig` (`27388182297440754`) и `WaAcsIssueCredentials` (`26645395115100537`); ни одно из имён не встречается в коде, поэтому транспорт запроса токена не отслежен. Это анонимный токен доказательства, а не вход по паролю.
 
-### 6.5 Что это значит для «входа по паролю»
+#### 6.4a Нативная алгебра `libvoprf-ed25519.so`: аддитивное слепление VOPRF над Ed25519 (нативный декомпил: 2.26.36.1, found)
+
+§6.4 выше называет библиотеку только по строкам экспорта JNI и Java-обёртке. Декомпиляция Ghidra ARM64 `.so` (связанного через JNI-мост `libfbandroid_java_com_facebook_privacy_acs_jni_jni-bridge-helpers.so`, экспорты `initVoprfBuffer`, `blind`/`cleanUpBlind`, `unblind`/`cleanUpUnblind`, `unblindBatched`, `computeSharedSecret`/`cleanUpComputeSharedSecret`, `verifyEd25519`) показывает группу и арифметику, которую он реально выполняет:
+
+| Примитив | Функция(и) | Уровень |
+|-----------|-------------|------|
+| Группа: Ed25519, вариант noclamp | `crypto_scalarmult_ed25519_noclamp`, `crypto_scalarmult_ed25519_base_noclamp`, `crypto_core_ed25519_{add,sub,is_valid_point,scalar_random,scalar_reduce,from_uniform}` | found |
+| Хеш | `crypto_hash_sha512` | found |
+| Отображение в кривую | Elligator2, через `crypto_core_ed25519_from_uniform` на 64-байтовом дайджесте SHA-512 | found |
+
+`blind(msg)` — `FUN_00106dc8` (found, декомпилировано):
+1. `r = crypto_core_ed25519_scalar_random()` — 32-байтовый слепящий скаляр (выходной аргумент).
+2. `B = crypto_scalarmult_ed25519_base_noclamp(r)` = `r·G`.
+3. `h = crypto_hash_sha512(msg)` (64 Б).
+4. `H = crypto_core_ed25519_from_uniform(h)` — отображение Elligator2 `h` в точку Ed25519.
+5. `blinded = crypto_core_ed25519_add(H, B)` → **`blinded = HashToPoint(SHA512(msg)) + r·G`**.
+
+Это **аддитивное** слепление (`H + r·G`), а не мультипликативное `r·HashToPoint(msg)`, которое используют наборы шифров VOPRF в стиле RFC 9497. 32-байтовые проверки длины защищают скаляр/точку; строки ошибок `"Blinded message doesn't represent a point on Ed25519 curve"` и `"Failed to add hashedMessagePoint to blindingFactor"` подтверждают шаг сложения точек.
+
+`computeSharedSecret(...)` — `FUN_0010689c` (found, частично): принимает вычисленный ответ сервера плюс сохранённый слепящий скаляр/ключевой материал, выделяет выходной буфер 0x40 (64 байта) и выводит общий секрет через SHA-512 после удаления слепящего члена `r·G`. 64-байтовый общий секрет на базе SHA-512 найден; точная алгебра unblind и любая метка KDF/domain-separation на шаге finalize не были полностью извлечены из декомпила (unknown).
+
+Это уточняет только описание ACS из §6.4, не вопрос о пароле аккаунта в OPAQUE: парная библиотека `libvoprf-ristretto.so` не декомпилировалась, поэтому неизвестно, выполняет ли она ту же аддитивную конструкцию над Ed25519 или другую (например, стандартную мультипликативную) схему; какую библиотеку VOPRF реально вызывает конечный автомат OPAQUE из §6.1-§6.3 — этот путь Ed25519 ACS против пути libsignal VOPRF06, подразумеваемого тегами строк `VOPRF06-*` в §6.2, — остаётся нерешённым, как уже указано в §6.5 и §16. Ничего здесь не взято из перехвата трафика или Frida; это статическая декомпиляция только поставляемого `.so`.
+
+### 6.5 Что это значит для "входа по паролю"
 
 | Утверждение | Статус в 2.26.41.6 |
 |-------|---------------------|
-| Вход по паролю аккаунта использует OPAQUE | кодом не подтверждается: пароль отправляется как RSA/AES-конверт (`#PWD_WA:11`), в прочитанных путях ни одно сообщение OPAQUE не строится; у `SetPasswordMutation` и `CheckPasswordMutation` нет места вызова |
-| Нативный клиент OPAQUE существует | found |
-| Он обслуживает пароль зашифрованного бэкапа | found (Java-вызывающий), привязка к нативным символам inferred |
+| Вход по паролю аккаунта использует OPAQUE | не подтверждено кодом: пароль отправляется как конверт RSA/AES (`#PWD_WA:11`), ни одно сообщение OPAQUE не строится на прочитанных путях; у `SetPasswordMutation` и `CheckPasswordMutation` нет точки вызова |
+| Существует нативный клиент OPAQUE | found |
+| Он служит паролю зашифрованного бэкапа | found (Java-вызывающий код), привязка к нативным символам выведена |
 | Сервер хранит verifier вместо пароля для пароля аккаунта | unknown |
 
-Java-строки, похожие на свидетельство OPAQUE, но не связанные с ним (found): `opaqueChallenge_` (proto начальной загрузки бэкапа выше), `opaquePayload_` (`C61318RfY`, фрейм tethered-миграции), `OpaqueConfig` / `prefersOpaqueConfig` (битовая карта конфигурации в `EnumC167127Ba`), `OpaqueKey(` (`C44715Jfl`, строковая обёртка), `KE1` (`X.KE1` — класс Android Compose), `opaque_client_data` (столбец history-sync).
+Java-строки, похожие на доказательство OPAQUE, но не относящиеся к нему (found): `opaqueChallenge_` (proto bootstrap бэкапа выше), `opaquePayload_` (`C61318RfY`, фрейм tethered-миграции), `OpaqueConfig` / `prefersOpaqueConfig` (конфигурация bitmap в `EnumC167127Ba`), `OpaqueKey(` (`C44715Jfl`, строковая обёртка), `KE1` (`X.KE1` — класс Android Compose), `opaque_client_data` (столбец истории синхронизации).
 
 ---
 
@@ -324,32 +347,32 @@ Java-строки, похожие на свидетельство OPAQUE, но �
 
 ### 7.1 Вход во время регистрации
 
-| Шаг | Подтверждение |
+| Шаг | Доказательство |
 |------|----------|
 | `/v2/exist` возвращает `passkey_auth_challenge`; `K15.A03` принимает его, пока он моложе `SignalCredentialStateController.MAX_RETRY_TIME` | found |
-| `PasskeyVerifier.onPasskeyChallengeReceived` выполняет assertion discoverable credential через `androidx.credentials` (`PasskeyLowLevelAndroidApiImpl.loginWithPasskey`); стадия хранится в pref `passkey_login_stage` | found |
+| `PasskeyVerifier.onPasskeyChallengeReceived` выполняет discoverable-credential assertion через `androidx.credentials` (`PasskeyLowLevelAndroidApiImpl.loginWithPasskey`); этап хранится в pref `passkey_login_stage` | found |
 | `K49.A0l` отправляет результат как `credential` в `/v2/passkey_auth` | found |
-| Ответ: `status` (`ok`/`fail`), `reason` (`temporarily_unavailable`, `disabled`), `credential_create` (string), `login`, `cred_token` | found |
-| `cred_token` сохраняется для каждого номера телефона в `passkey_disabled_cred_token_map` и отправляется обратно как `cred_token` в последующих запросах при включённом флаге **25565** | found; назначение (доказать, что passkey был отключён) inferred |
+| Ответ: `status` (`ok`/`fail`), `reason` (`temporarily_unavailable`, `disabled`), `credential_create` (строка), `login`, `cred_token` | found |
+| `cred_token` хранится по номеру телефона в `passkey_disabled_cred_token_map` и отправляется обратно как `cred_token` в последующих запросах, когда включён флаг **25565** | found; назначение (доказать, что passkey был отключён) выведено |
 
 Клиентские исходы логируются как `passkey_client_login_{cancelled,nopasskey,ineligible,error,success}`. `prepareGetCredential` используется только на Android 14+ (SDK 34) и при флаге **21638** (found).
 
 ### 7.2 Создание и управление
 
-Upsell после шага 2FA: `VerifyTwoFactorAuth.onCheckPasskeyUpsellAfter2FA` использует `PasskeyCreateEducationScreen` или bottom sheet; флаг **20409** переключает между контрольным сценарием и путём quick-promotion (QP), флаг **16591** добавляет проверку допустимости (found).
+Upsell после шага 2FA: `VerifyTwoFactorAuth.onCheckPasskeyUpsellAfter2FA` использует `PasskeyCreateEducationScreen` или bottom sheet; флаг **20409** переключает между контрольным потоком и путём быстрого продвижения (QP), флаг **16591** добавляет проверку права доступа (found).
 
-| Операция | Гейт MEX | Резерв IQ (`xmlns="passkey"`) |
+| Операция | Шлюз MEX | Резерв IQ (`xmlns="passkey"`) |
 |-----------|----------|---------------------------------|
 | start register | флаг **10453** | smax 125, `type=get` |
 | finish register | флаг **10452** | smax 126, `type=set` |
 | clear | флаг **10461** | smax 129, `type=set` |
 | list / exists, delete, enable, update encryption status | всегда MEX | нет |
 
-`credential_create` из start-register кэшируется в `passkey_create_challenge`. Finish register отправляет `credential` и `key_attestation`; payload attestation строится только при включённом флаге **28809** (base64 key attestation, `getKeyAttestationPayload`). Флаг **8877** оборачивает start / finish в хелпер retry / timeout (`C29707Cw7`, роль inferred). `PasskeyRandomizedDailyCronJob` и `PasskeyExistsCache` обновляют список exists; ответ exists сохраняет `uuid` в `reg_passkey_exists_uuid`.
+`credential_create` из start-register кешируется в `passkey_create_challenge`. Finish register отправляет `credential` и `key_attestation`; payload attestation строится только если включён флаг **28809** (base64 от key attestation, `getKeyAttestationPayload`). Флаг **8877** оборачивает start / finish в хелпер retry / timeout (`C29707Cw7`, роль выведена). `PasskeyRandomizedDailyCronJob` и `PasskeyExistsCache` обновляют список exists; ответ exists хранит `uuid` в `reg_passkey_exists_uuid`.
 
-### 7.3 PRF и клиентское шифрование
+### 7.3 PRF и шифрование на стороне клиента
 
-`PasskeyPrfSecrets` использует статический вход PRF `WhatsAppPasskeyStaticPrfInputV1` и хранит корневой ключ, выведенный через PRF, в `prf_derived_root_key.key` (метка ключа инкапсуляции `prf_derived_root_key_file_encapsulation_key`). `RegistrationPasskeyUpdateClientEncryptionStatusMutation` сообщает серверу, что passkey используется для клиентского шифрования. Потребитель — сценарий зашифрованного бэкапа (`VerifyPasskeyFragment`, inferred по расположению класса).
+`PasskeyPrfSecrets` использует статический вход PRF `WhatsAppPasskeyStaticPrfInputV1` и хранит корневой ключ, выведенный из PRF, в `prf_derived_root_key.key` (метка encapsulation-ключа `prf_derived_root_key_file_encapsulation_key`). `RegistrationPasskeyUpdateClientEncryptionStatusMutation` сообщает серверу, что passkey используется для шифрования на стороне клиента. Потребитель — поток зашифрованного бэкапа (`VerifyPasskeyFragment`, выведено из расположения класса).
 
 ---
 
@@ -357,68 +380,68 @@ Upsell после шага 2FA: `VerifyTwoFactorAuth.onCheckPasskeyUpsellAfter2F
 
 | Элемент | Значение |
 |------|-------|
-| `device_id` | `Base64(SHA-256(ANDROID_ID))` (без переноса), `K2M.A01` |
+| `device_id` | `Base64(SHA-256(ANDROID_ID))` (без переноса строк), `K2M.A01` |
 | `device_name` | `<MANUFACTURER>-<MODEL>` (`HO4.A00`) |
-| Чекбокс | показывается на `VerifyPhoneNumber` и `VerifyTwoFactorAuth`, когда флаг **30530** включён и `pref_is_device_trusted` равен false; prefs `pref_trusted_device_checkbox_shown` / `_checked` |
-| Завершение регистрации (`RegisterName`) | согласился: `AddTrustedDeviceMutation`; не согласился: `UntrustTrustedDeviceMutation` с `reason="REREG"` (`C29652Cu9`, found) |
-| Настройки | `TrustedDevicesRepository` выводит список (`GetTrustedDevicesQuery`) и удаляет (`DeleteTrustedDeviceMutation`); `TrustThisDeviceActivity` |
-| Эффект | `is_device_trusted` возвращается `/v2/exist`, `/v2/register`, `GetTwofa` и `SetTwofa`; клиент использует его, чтобы пропустить чекбокс. То, что доверенное устройство пропускает запрос PIN / пароля, — inferred; клиентский код второй фактор не пропускает |
+| Чекбокс | показывается на `VerifyPhoneNumber` и `VerifyTwoFactorAuth`, когда включён флаг **30530** и `pref_is_device_trusted` ложно; prefs `pref_trusted_device_checkbox_shown` / `_checked` |
+| Завершение регистрации (`RegisterName`) | согласились: `AddTrustedDeviceMutation`; не согласились: `UntrustTrustedDeviceMutation` с `reason="REREG"` (`C29652Cu9`, found) |
+| Настройки | `TrustedDevicesRepository` перечисляет (`GetTrustedDevicesQuery`) и удаляет (`DeleteTrustedDeviceMutation`); `TrustThisDeviceActivity` |
+| Эффект | `is_device_trusted` возвращается `/v2/exist`, `/v2/register`, `GetTwofa` и `SetTwofa`; клиент использует его, чтобы пропустить чекбокс. Что доверенное устройство пропускает запрос PIN / пароля — выведено; никакой клиентский код не пропускает второй фактор |
 
-Записи `list_of_trusted_device[]` содержат `device_id`, `device_name`, `latitude`, `longitude`, `last_ts` (местоположение последнего использования предоставляет сервер; как оно определяется, неизвестно).
+Записи `list_of_trusted_device[]` несут `device_id`, `device_name`, `latitude`, `longitude`, `last_ts` (местоположение последнего использования предоставляется сервером; как оно выводится — неизвестно).
 
 ---
 
 ## 9. Восстановление аккаунта (Meta canonical user)
 
-`AccountRecoveryManager` не восстанавливает чаты WhatsApp или аккаунт по номеру телефона. Он заново создаёт учётные данные Meta canonical user для аккаунта, связанного с FB (found).
+`AccountRecoveryManager` не восстанавливает чаты WhatsApp или аккаунт по номеру телефона. Он пересоздаёт Meta canonical-user credentials FB-связанного аккаунта (found).
 
-| Шаг | Подробности |
+| Шаг | Детали |
 |------|--------|
-| Триггер | `maybeRecoverAccount`: нет canonical user или учётные данные недействительны; отложенный вариант под флагом **16017** |
-| Ключ клиента | генерирует пару ключей, отправляет публичный ключ (PEM, base64) как `nonce_encryption_key` в `WWWTriggerAcountRecovery` с `use_case`, `registration_trace_id`, `request_id` |
-| Nonce | приходит уведомлением; таймаут даёт «Account Recovery Failed due to Nonce notification timeout» |
+| Триггер | `maybeRecoverAccount`: нет canonical user, либо credentials недействительны; отложенный вариант под флагом **16017** |
+| Клиентский ключ | генерирует пару ключей, отправляет публичный ключ (PEM, base64) как `nonce_encryption_key` в `WWWTriggerAcountRecovery` с `use_case`, `registration_trace_id`, `request_id` |
+| Nonce | приходит уведомлением; таймаут выдаёт "Account Recovery Failed due to Nonce notification timeout" |
 | Обмен | `WWWExchangeNonceForAccessToken` с `nonce`, `use_case`, `request_id`, `registration_trace_id`, `encrypted_password` = конверт `#PWD_WA:11` случайного клиентского секрета внутри JSON `{version:1,timestamp,password}` |
-| Companion | `WWWGetNonceForCompanionDevice`, `WWWTradeNonceForAccessTokens` делают то же для связанных устройств (`CompanionCanonicalUserNonceManager`, `CompanionCanonicalUserAccessTokenJob`) |
-| Связанное | `WWWValidateCanonicalUser`, `WWWCanonicalUserValid`, `WWWAppGenerateCanonicalNonce` (места вызова есть; поля не читаются) |
+| Сопутствующее устройство | `WWWGetNonceForCompanionDevice`, `WWWTradeNonceForAccessTokens` делают то же для связанных устройств (`CompanionCanonicalUserNonceManager`, `CompanionCanonicalUserAccessTokenJob`) |
+| Связанное | `WWWValidateCanonicalUser`, `WWWCanonicalUserValid`, `WWWAppGenerateCanonicalNonce` (точки вызова есть; поля не читаются) |
 
-Написание `Acount` — собственное написание WhatsApp. Какой алгоритм у ключа шифрования nonce (пара приходит из `N6T.A02`), не выяснено.
+Написание `Acount` — собственная орфография WhatsApp. Алгоритм ключа шифрования nonce (пара берётся из `N6T.A02`) не выяснен.
 
 ---
 
 ## 10. Вход и выход
 
-`LogoutManager` реализует soft logout (мультиаккаунт) и путь login-back (found).
+`LogoutManager` реализует мягкий логаут (мультиаккаунт) и путь login-back (found).
 
-| Действие | Wire | Примечания |
+| Действие | Провод | Примечания |
 |--------|------|-------|
-| Logout | `AccountLogoutMutation` `{phone_number, enabled_biometric}` | `enabled_biometric` из биометрической настройки; таймаут 5 с, затем выход продолжается локально («timed out, proceeding with logout») |
+| Logout | `AccountLogoutMutation` `{phone_number, enabled_biometric}` | `enabled_biometric` — из настройки биометрии; таймаут 5 с, затем логаут продолжается локально ("timed out, proceeding with logout") |
 | Push | `LogoutPushManager` отключает / повторно включает GCM push (`"re-enable"` при откате) | found |
-| Локально | `markCurrentAccountLoggedOut`, `removeLoggedOutAccountWithCleanup`, `deleteGmsBackupState`, необязательный UI удаления чатов (`DeleteChatsOnLogoutDialog`, `LoggedOutChatsFragmentDialog`) | found |
-| Login back | `AccountLoginMutation` `{phone_number}`, затем `loginBack` → `actionReconnect`; ожидание соединения до 7 с | `PrimaryLoginBackActivity` |
+| Локально | `markCurrentAccountLoggedOut`, `removeLoggedOutAccountWithCleanup`, `deleteGmsBackupState`, опциональный UI удаления чатов (`DeleteChatsOnLogoutDialog`, `LoggedOutChatsFragmentDialog`) | found |
+| Login back | `AccountLoginMutation` `{phone_number}`, затем `loginBack` → `actionReconnect`; ожидание подключения до 7 с | `PrimaryLoginBackActivity` |
 
-Это флаг состояния на серверной стороне мультиаккаунтной конфигурации, а не вход по номеру телефона из раздела 3 и не удаление связанного устройства. Флаг **28385** читается в `LogoutManager` (роль не выяснена).
+Это флаг состояния на стороне сервера в мультиаккаунтной настройке, а не вход по номеру телефона из раздела 3 и не удаление связанного устройства. Флаг **28385** читается в `LogoutManager` (роль не выяснена).
 
 ---
 
-## 11. Feature-флаги
+## 11. Feature flags
 
-ID выделены жирным. Типы: B = boolean AB prop, C = config. Имён в клиенте нет; роль — это то, что код делает с флагом.
+ID выделены полужирным. Типы: B = boolean AB-свойство, C = config. Имена отсутствуют в клиенте; роль — то, что код делает с флагом.
 
-| ID | Где | Что контролирует |
+| ID | Где | Управляет |
 |----|-------|----------|
-| **24762** (C) / **24763** (B) | `K49.A0b` | Kotlin-стек регистрации вместо нативного `wamsys` |
-| **26215** | `K49` verify / reset security code | второй фактор регистрации через `/v2/register`, включает конверт пароля; выкл. = устаревший `/v2/security` |
+| **24762** (C) / **24763** (B) | `K49.A0b` | Kotlin-регистрационный стек вместо нативного `wamsys` |
+| **26215** | `K49` verify / reset security code | второй фактор регистрации через `/v2/register`, включает конверт пароля; выключено = legacy `/v2/security` |
 | **25565** | `K49.A0M` | отправка сохранённого `cred_token` |
 | **28755** | `VerifyTwoFactorAuth` | динамический выбор метода 2FA из `second_factor_methods` |
 | **30530** | `VerifyPhoneNumber`, `VerifyTwoFactorAuth` | чекбокс доверенного устройства |
-| **20409** | `VerifyTwoFactorAuth` | passkey upsell через QP после 2FA против контроля |
-| **16591** | `VerifyTwoFactorAuth` | проверка допустимости passkey перед upsell |
+| **20409** | `VerifyTwoFactorAuth` | QP-upsell passkey после 2FA против контрольного пути |
+| **16591** | `VerifyTwoFactorAuth` | проверка права на passkey перед upsell |
 | **21638** | `PasskeyAndroidApi` | `prepareGetCredential` (Android 14+) |
 | **10452** / **10453** / **10461** | `PasskeyServerApiImpl` | MEX вместо IQ для finish / start / clear |
 | **28809** | `PasskeyServerApiImpl` | payload key attestation |
-| **8877**, **31281** | `PasskeyCreateFlow` | обёртка retry; альтернативный путь passkey для платежей (роли inferred) |
-| **5156** | `SetCodeFragment` | предложить «добавить email» после установки PIN |
-| **5711** | `TwoFactorAuthActivity`, `SetCodeFragment` | только раскладка (скрывает индикатор страниц) |
+| **8877**, **31281** | `PasskeyCreateFlow` | retry-обёртка; альтернативный путь passkey платежей (роли выведены) |
+| **5156** | `SetCodeFragment` | предложить "добавить email" после установки PIN |
+| **5711** | `TwoFactorAuthActivity`, `SetCodeFragment` | только layout (скрывает индикатор страницы) |
 | **16017** | `AccountRecoveryManager` | отложенная обработка nonce |
 | **28385** | `LogoutManager` | не выяснено |
 
@@ -426,19 +449,19 @@ ID выделены жирным. Типы: B = boolean AB prop, C = config. И�
 
 ## 12. Случаи ошибок
 
-| Симптом | Причина | Исправление / примечание |
+| Симптом | Причина | Решение / примечание |
 |---------|-------|------------|
-| `/v2/register` с причиной `security_code` или `second_code` | у аккаунта есть второй фактор | отправить PIN / пароль / email OTP через `/v2/register` (3.6) |
-| `PASSWORD_ENCRYPT_FAILED` (QPL) | сбой получения ключа, `key_id` вне 1-255 или исключение криптографии (логи `encryptRegistrationPassword/*`) | повторить; клиент прерывает попытку |
-| `reset_too_soon` | сброс забытого PIN до истечения `wipe_wait` | подождать; состояние UI 1 |
+| `/v2/register` причина `security_code` или `second_code` | у аккаунта есть второй фактор | отправить PIN / пароль / email OTP через `/v2/register` (3.6) |
+| `PASSWORD_ENCRYPT_FAILED` (QPL) | не удалось получить ключ, `key_id` вне диапазона 1-255, или исключение криптографии (логи `encryptRegistrationPassword/*`) | повторить; клиент прерывает попытку |
+| `reset_too_soon` | сброс "забыли PIN" до истечения `wipe_wait` | подождать; состояние UI 1 |
 | `too_many_guesses` / `guessed_too_fast` | лимит попыток PIN или OTP | подождать `guess_wait` |
 | `No canonical credentials available to set password` | на устройстве нет Meta canonical user | сначала завершить настройку canonical user |
-| Не удалось создать / сменить пароль | payload `xfb_wa_*` неуспешен; код ошибки отображается `CanonicalPasswordService.A00` | enum ошибок UI `EnumC49982M3j` |
-| `DeletePassword` 409 | перед удалением нужен email аккаунта | сначала добавить email |
+| Создание / изменение пароля не удалось | payload `xfb_wa_*` неуспешен; код ошибки отображается `CanonicalPasswordService.A00` | enum ошибки UI `EnumC49982M3j` |
+| `DeletePassword` 409 | перед удалением требуется email аккаунта | сначала добавить email |
 | `Account Recovery Failed due to Nonce notification timeout` | уведомление не получено | повторить триггер |
-| `...passwordPublicKeyStr is null` / `passwordKeyIdStr is null` | сертификат шифрования отсутствует при обмене восстановления | повторить |
-| `LogoutManager/callLogoutApi/timed out` | нет ответа за 5 с | выход продолжается локально |
-| Passkey: `NoCredentialException`, `NotAllowedError`, слишком старый GMS, отсутствуют сервисы Play | сбои Credential Manager | переход к другим методам |
+| `...passwordPublicKeyStr is null` / `passwordKeyIdStr is null` | отсутствует сертификат шифрования в обмене восстановления | повторить |
+| `LogoutManager/callLogoutApi/timed out` | нет ответа за 5 с | логаут продолжается локально |
+| Passkey: `NoCredentialException`, `NotAllowedError`, устаревший GMS, отсутствуют Play services | сбои Credential Manager | откат на другие методы |
 
 ---
 
@@ -446,17 +469,17 @@ ID выделены жирным. Типы: B = boolean AB prop, C = config. И�
 
 | A | B |
 |---|---|
-| Нативный код OPAQUE (пароль зашифрованного бэкапа, IQ `encb/*` с HSM) | пароль аккаунта (`XfbWa*` + `#PWD_WA:11`) |
+| Нативный код OPAQUE (пароль зашифрованного бэкапа, HSM-IQ `encb/*`) | пароль аккаунта (`XfbWa*` + `#PWD_WA:11`) |
 | `libvoprf-*.so` + `NativeVOPRFExtension` (анонимные токены ACS) | конечный автомат OPAQUE (`WESOpaque*`) |
 | PIN (IQ `<2fa>`, 6 цифр) | пароль (w:mex, 8-20 символов) |
-| `<2fa><email>` (резервный email для сброса PIN) | сценарий OTP `<verify_email>` и второй фактор `email_otp` |
-| `SetTwofaMutation` (флаг для каждого id устройства после пароля) | IQ установки PIN |
-| Доверенное устройство (вход, `AddTrustedDeviceMutation`) | `WhatsappTrustedDeviceRegistration` (trust binding платежей) |
-| `AccountLogoutMutation` (soft logout) | отвязка companion (`remove-companion-device`) и выход при бане |
-| `WWWTriggerAcountRecovery` (учётные данные canonical user) | wipe забытого PIN (`wipe_*`, `/v2/security`) |
+| `<2fa><email>` (email восстановления для сброса PIN) | поток OTP `<verify_email>` и второй фактор `email_otp` |
+| `SetTwofaMutation` (флаг по device id после пароля) | IQ установки PIN |
+| Доверенное устройство (вход, `AddTrustedDeviceMutation`) | `WhatsappTrustedDeviceRegistration` (привязка доверия платежей) |
+| `AccountLogoutMutation` (мягкий логаут) | отвязка сопутствующего устройства (`remove-companion-device`) и логаут из-за бана |
+| `WWWTriggerAcountRecovery` (canonical-user credentials) | wipe "забыли PIN" (`wipe_*`, `/v2/security`) |
 | `#PWD_WA:11` (WhatsApp) | `#PWD_WAFFLE` (Waffle SSO) |
-| операции `PasskeyServerApiImpl` (passkey аккаунта) | `PaymentsPasskey*`, `BrPasskey*` |
-| `/v2/passkey_auth` (assertion при входе) | `PasskeyRequestChallengeMutation` / `PasskeyVerifyChallengeMutation` (нет места вызова) |
+| Операции `PasskeyServerApiImpl` (passkey аккаунта) | `PaymentsPasskey*`, `BrPasskey*` |
+| `/v2/passkey_auth` (assertion входа) | `PasskeyRequestChallengeMutation` / `PasskeyVerifyChallengeMutation` (нет точки вызова) |
 
 ---
 
@@ -466,19 +489,19 @@ ID выделены жирным. Типы: B = boolean AB prop, C = config. И�
 
 | Элемент | APK 2.26.41.6 | Baileys | Результат |
 |------|---------------|---------|--------|
-| doc_id для доверенных устройств, входа, выхода, паролей, passkey | ассеты | те же номера | совпадает |
+| doc_id для доверенных устройств, входа, выхода, паролей, passkey | ассеты | те же числа | совпадает |
 | `accountLogin` / `accountLogout` | `input{phone_number}` / `input{phone_number, enabled_biometric}` | то же | совпадает |
-| `getTrustedDevices` | `input{device_id}` отправляется всегда | `{}` | отличается; поведение сервера без `device_id` неизвестно |
-| причина `untrustTrustedDevice` по умолчанию | `"REREG"` в единственном вызове | `'USER_INITIATED'` | отличается, другие причины неизвестны |
-| операции passkey | переменные `credential`, `key_attestation`, `credential_ids`; корни `xwa2_passkey_*` | не реализованы в прочитанных файлах | использовать формы из APK |
-| `SetPassword` / `CheckPassword` | нет места вызова | только doc_id | не проверено, не полагаться |
+| `getTrustedDevices` | `input{device_id}` всегда отправляется | `{}` | отличается; поведение сервера без `device_id` неизвестно |
+| причина по умолчанию `untrustTrustedDevice` | `"REREG"` в единственном вызове | `'USER_INITIATED'` | отличается, другие причины неизвестны |
+| операции passkey | переменные `credential`, `key_attestation`, `credential_ids`; корни `xwa2_passkey_*` | не реализовано ни в одном из прочитанных файлов | использовать формы из APK |
+| `SetPassword` / `CheckPassword` | нет точки вызова | только doc_id | не проверено, не использовать |
 | шифрование `#PWD_WA:11` | раздел 5.3 | отсутствует в прочитанном дереве `src` | реализовать по разделу 5.3 |
 
-Почему самостоятельный клиент не работает на этих путях (inferred, ничего не тестировалось): регистрационные эндпоинты ожидают защищённые e2e поля запроса, которые строит приложение (`C45446JsB`); вызовы пароля и восстановления требуют учётных данных canonical user; passkey-assertion требует платформенного аутентификатора.
+Почему автономный клиент терпит неудачу на этих путях (inferred, ничего не протестировано): регистрационные эндпоинты ожидают поля запроса, защищённые e2e, которые строит приложение (`C45446JsB`); вызовы пароля и восстановления требуют canonical-user credentials; assertion passkey требует платформенного аутентификатора.
 
 ---
 
-## 15. Полные сценарии
+## 15. Полные потоки
 
 ### 15.1 Верификация номера, у которого уже есть аккаунт
 
@@ -505,7 +528,7 @@ ID выделены жирным. Типы: B = boolean AB prop, C = config. И�
   forgot PIN ─────► reset=<mode>, wipe_token (after wipe_wait) ─►│
 ```
 
-### 15.2 Установка PIN и резервного email
+### 15.2 Установка PIN и email восстановления
 
 ```
 [Client]  IQ get <2fa/> ───────────────► [Server]  <2fa>[<code/>][<email/>]
@@ -530,16 +553,18 @@ ID выделены жирным. Типы: B = boolean AB prop, C = config. И�
 
 | Тема | Причина |
 |-------|--------|
-| Ciphersuite OPAQUE (группа, id после `VOPRF06-`), раскладки KE1 / KE2 / KE3 и конверта, вариант AKE | нативный код, прочитано только дизассемблирование 4 функций |
-| Привязка индексов `jvidispatch` зашифрованного бэкапа к коду `WESOpaque*` | по форме аргументов, а не по символу |
-| Число итераций PBKDF2 для KSF OPAQUE | передаётся параметром; `100000` — литерал, который передают Java-вызывающие |
-| Отправляет ли какой-либо путь пароль аккаунта через OPAQUE | такой путь не найден; обёртки за числовой диспетчеризацией исключить нельзя |
-| Ответы `XfbWa*`, `AccountLogin`, `AccountLogout`, `UntrustTrustedDevice` | корень и поля не прочитаны |
-| Операции без места вызова (2.4) | переменные и ответы неизвестны |
-| Точное поле, несущее blob `#PWD_WA` в `/v2/register` | выведено из порядка аргументов конструктора |
-| Значение полей `login`, `lid`, возвращаемых `/v2/exist` и `/v2/passkey_auth` | потребители не прослежены |
+| Набор шифров OPAQUE (группа, id после `VOPRF06-`), раскладки KE1 / KE2 / KE3 и envelope, вариант AKE | нативный код, прочитан только как дизассемблирование 4 функций |
+| Выполняет ли `libvoprf-ristretto.so` ту же аддитивную конструкцию над Ed25519, что и `libvoprf-ed25519.so` (§6.4a) | не декомпилировалась |
+| Точная алгебра unblind `computeSharedSecret` и любая метка KDF/domain-separation на её шаге finalize (§6.4a) | не полностью извлечена из декомпила `FUN_0010689c` |
+| Привязка индексов `jvidispatch` зашифрованного бэкапа к коду `WESOpaque*` | по форме аргументов, не по символу |
+| Количество итераций PBKDF2 для KSF OPAQUE | передаётся как параметр; `100000` — литерал, передаваемый Java-вызывающими |
+| Отправляет ли какой-либо путь пароль через OPAQUE для пароля аккаунта | такой путь не найден; обёртки, скрытые за числовой диспетчеризацией, нельзя исключить |
+| Ответы `XfbWa*`, `AccountLogin`, `AccountLogout`, `UntrustTrustedDevice` | root и поля не читаются |
+| Операции без точки вызова (2.4) | переменные и ответы неизвестны |
+| Точное поле, несущее блоб `#PWD_WA` в `/v2/register` | выведено из порядка конструктора |
+| Значение полей `login`, `lid`, возвращаемых `/v2/exist` и `/v2/passkey_auth` | потребители не отслежены |
 | Эффект `wipe_full` / `wipe_offline` на сервере | клиент показывает только текст |
-| Пропускает ли доверенное устройство второй фактор | на стороне сервера; клиентской логики пропуска нет |
+| Пропускает ли доверенное устройство второй фактор | серверная сторона; логики пропуска на клиенте нет |
 | Алгоритм пары ключей восстановления (`N6T.A02`) | не прочитан |
-| Роли флагов 8877, 31281, 28385 | только гейты |
-| Фактический трафик | только статический анализ |
+| Роли флагов 8877, 31281, 28385 | только шлюзы |
+| Реальный трафик | только статический анализ |

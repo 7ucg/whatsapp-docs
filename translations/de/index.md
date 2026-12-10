@@ -1,4 +1,4 @@
-<!-- src-sha1: 20250c1263de832f47645a977c376c68b42a0615 -->
+<!-- src-sha1: fc8a72cc6a0b2175778aea2e6a4ee1fbf38be47c -->
 ---
 hide:
   - navigation
@@ -7,7 +7,7 @@ hide:
 
 # WhatsApp Docs
 
-Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Analyse der APK, kein Abfangen von Traffic.
+Reverse-engineerte Dokumentation der **WhatsApp Android**-Internals. Statische Analyse der APK, keine Traffic-Interception.
 
 <div class="grid cards" markdown>
 
@@ -15,7 +15,7 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    WFAC-Lebenszyklus, BizIntegrityQuery, Suspicious-Markierung, Spam-Signale, Prävention.
+    WFAC-Lifecycle, BizIntegrityQuery, Suspicious Marking, Spam-Signale, Prävention.
 
     `APK 2.26.41.6`
 
@@ -39,7 +39,7 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    Report-Typen, SMAX-spam_list-Stanza, 97 spam_flow-Werte, Reporting-Tokens, Block-Flow.
+    Report-Typen, SMAX spam_list Stanza, 97 spam_flow-Werte, Reporting-Tokens, Block-Flow.
 
     `APK 2.26.41.6`
 
@@ -55,7 +55,7 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    QR- und Pair-Code-Flows, ADV-signierte Identität, Geräteliste, Unlink.
+    QR- und Pair-Code-Flows, ADV Signed Identity, Device-Liste, Unlink.
 
     `APK 2.26.41.6`
 
@@ -63,19 +63,19 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    Username-Operationen, Username-Key, LID-Bezug, w:mex-doc_ids.
+    Username-Operationen, Username-Key, LID-Relation, w:mex doc_ids.
 
     `APK 2.26.41.6`
 
--   :material-lock-check: **[Kontosicherheit](WA_ACCOUNT_SECURITY.md)**
+-   :material-lock-check: **[Account Security](WA_ACCOUNT_SECURITY.md)**
 
     ---
 
-    Passwort-Login (#PWD_WA-Envelope), PIN, Recovery-E-Mail, Passkeys, vertrauenswürdige Geräte, natives OPAQUE.
+    Passwort-Login (#PWD_WA Envelope), PIN, Recovery-E-Mail, Passkeys, Trusted Devices, native OPAQUE.
 
     `APK 2.26.41.6`
 
--   :material-sync: **[App-State-Sync](WA_APPSTATE_SYNC.md)**
+-   :material-sync: **[App-State Sync](WA_APPSTATE_SYNC.md)**
 
     ---
 
@@ -83,27 +83,27 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     `APK 2.26.41.6`
 
--   :material-lan-connect: **[Noise-Transport](WA_NOISE_TRANSPORT.md)**
+-   :material-lan-connect: **[Noise Transport](WA_NOISE_TRANSPORT.md)**
 
     ---
 
-    chatd über TCP, Noise-XX-Handshake, ClientPayload, Binary-Node-Encoding, Reconnect-Backoff, Tigon.
+    chatd über TCP, Noise-XX-Handshake, ClientPayload, binäre Node-Kodierung, Reconnect-Backoff, Tigon.
 
     `APK 2.26.41.6`
 
--   :material-phone-in-talk: **[Anruf-Signalisierung](WA_CALL_SIGNALING.md)**
+-   :material-phone-in-talk: **[Call Signaling](WA_CALL_SIGNALING.md)**
 
     ---
 
-    Call-Stanzas, Offer und Call-Key, Rekey, Relay und Medienpfad, Gruppenanrufe, Links, Anrufliste.
+    Call-Stanzas, Offer und Call-Key, Rekey, Relay- und Media-Pfad, Gruppenanrufe, Links, Call-Log.
 
     `APK 2.26.41.6`
 
--   :material-cloud-upload: **[Medien-Upload](WA_MEDIA_UPLOAD.md)**
+-   :material-cloud-upload: **[Media Upload](WA_MEDIA_UPLOAD.md)**
 
     ---
 
-    media_conn, Upload- und Download-URLs, HKDF-Medienschlüssel, AES-CBC + HMAC, Resume und Retry, Ergebniscodes, natives Hardening.
+    media_conn, Upload- und Download-URLs, HKDF-Media-Keys, AES-CBC + HMAC, Resume und Retry, Result-Codes, native Hardening.
 
     `APK 2.26.41.6`
 
@@ -111,55 +111,55 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    USync-Stanza, 4 Modi, 10 Kontexte, 30 Sync-Typen, Kontakt- und Geräteabgleich, LID-Mapping.
+    USync-Stanza, 4 Modi, 10 Kontexte, 30 Sync-Typen, Kontakt- und Device-Sync, LID-Mapping.
 
     `APK 2.26.41.6`
 
--   :material-account-group: **[Gruppen-Historie](WA_GROUP_HISTORY.md)**
+-   :material-account-group: **[Group History](WA_GROUP_HISTORY.md)**
 
     ---
 
-    History-Bundle für neue Mitglieder, History-Sync der Companion-Geräte, Adressierungsmodi, Limits.
+    History-Bundle für neue Mitglieder, History-Sync von Companion-Devices, Addressing-Modi, Limits.
 
     `APK 2.26.41.6`
 
--   :material-bullhorn: **[Broadcast-Listen](WA_BROADCAST_LISTS.md)**
+-   :material-bullhorn: **[Broadcast Lists](WA_BROADCAST_LISTS.md)**
 
     ---
 
-    w:b-Listen-IQs, Fan-out, monatliches Kontingent, Spam-Warn-Sperren, status@broadcast.
+    w:b List-IQs, Fan-out, Monatsquote, Spam-Warning-Bans, status@broadcast.
 
     `APK 2.26.41.6`
 
--   :material-chart-line: **[WAM-Analytics](WA_WAM_ANALYTICS.md)**
+-   :material-chart-line: **[WAM Analytics](WA_WAM_ANALYTICS.md)**
 
     ---
 
-    WAM-Eventmodell, 4 Kanäle, w:stats-Upload, private Statistiken, tägliche Events, Buffer-Format.
+    WAM-Event-Modell, 4 Channels, w:stats-Upload, Private Stats, Daily Events, Buffer-Format.
 
     `APK 2.26.41.6`
 
--   :material-flag: **[AB-Props](WA_AB_PROPS.md)**
+-   :material-flag: **[AB Props](WA_AB_PROPS.md)**
 
     ---
 
-    Flag-Tabellen (21.424 IDs), MobileConfig, Props-Sync, Speicherung, Overrides, Flag-Katalog.
+    Flag-Tabellen (21.424 IDs), MobileConfig, Props-Sync, Storage, Overrides, Flag-Katalog.
 
     `APK 2.26.41.6`
 
--   :material-database: **[Lokaler Speicher](WA_LOCAL_STORAGE.md)**
+-   :material-database: **[Local Storage](WA_LOCAL_STORAGE.md)**
 
     ---
 
-    msgstore.db und wa.db, wichtige Tabellen, Prefs, Caches, Backups, Löschpfade beim Logout.
+    msgstore.db und wa.db, Key-Tabellen, Prefs, Caches, Backups, Logout-Wipe-Pfade.
 
     `APK 2.26.41.6`
 
--   :material-key-chain-variant: **[Nachrichten-Secrets](WA_MESSAGE_SECRETS.md)**
+-   :material-key-chain-variant: **[Message Secrets](WA_MESSAGE_SECRETS.md)**
 
     ---
 
-    messageSecret, HKDF-Use-Case-Schlüssel, verschlüsselte Reaktionen, Umfragen und Events, Stanza-Erweiterungen.
+    messageSecret, HKDF Use-Case-Keys, verschlüsselte Reactions, Polls und Events, Stanza-Extensions.
 
     `APK 2.26.41.6`
 
@@ -167,47 +167,47 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    Chat-Interop mit Drittanbietern (abgeschaltet): w:interop-IQs, InteropMessage, JID-Domains, Einwilligung.
+    Chat-Interop mit Drittanbietern (deaktiviert): w:interop IQs, InteropMessage, JID-Domains, Consent.
 
     `APK 2.26.41.6`
 
--   :material-shield-off: **[Zensurumgehung](WA_CENSORSHIP_CIRCUMVENTION.md)**
+-   :material-shield-off: **[Censorship Circumvention](WA_CENSORSHIP_CIRCUMVENTION.md)**
 
     ---
 
-    WhatsApp-Proxy, Psiphon-SOCKS-Tunnel, Unblocking-Push, Registrierungs-Relay, was fehlt.
+    WhatsApp Proxy, Psiphon-SOCKS-Tunnel, Unblocking-Push, Registration-Relay, was fehlt.
 
     `APK 2.26.41.6`
 
--   :material-view-dashboard: **[Server-gesteuerte UI](WA_SERVER_DRIVEN_UI.md)**
+-   :material-view-dashboard: **[Server-Driven UI](WA_SERVER_DRIVEN_UI.md)**
 
     ---
 
-    Phoenix, Bloks, Native Flows und WhatsApp Flows, Payload-Formate, Aktionen, Sicherheit.
+    Phoenix, Bloks, native Flows und WhatsApp Flows, Payload-Formate, Actions, Security.
 
     `APK 2.26.41.6`
 
--   :material-account-off: **[Oberfläche ohne Konto](WA_ACCOUNT_LESS_SURFACE.md)**
+-   :material-account-off: **[Account-less Surface](WA_ACCOUNT_LESS_SURFACE.md)**
 
     ---
 
-    Bildschirme vor der Registrierung, Deep-Links, Hosts, Kennungen, 97 exportierte Komponenten.
+    Pre-Registration-Screens, Deep Links, Hosts, Identifier, 97 exportierte Komponenten.
 
     `APK 2.26.41.6`
 
--   :material-credit-card-outline: **[Zahlungen](WA_PAYMENTS.md)**
+-   :material-credit-card-outline: **[Payments](WA_PAYMENTS.md)**
 
     ---
 
-    Zahlungsnachrichtentypen, UPI/NPCI-CL-Credential-Schicht (Indien), GraphQL-doc_ids, Ablehnungen/Fehler.
+    Payment-Message-Typen, India-UPI/NPCI-CL-Credential-Layer, GraphQL-doc_ids, Decline-/Error-Handling.
 
     `APK 2.26.41.6`
 
--   :material-account-child-outline: **[Verwaltetes Konto](WA_MANAGED_ACCOUNT.md)**
+-   :material-account-child-outline: **[Managed Account](WA_MANAGED_ACCOUNT.md)**
 
     ---
 
-    Elterliche Aufsicht (Sponsor/Dependent), abgegrenzt von BSP/Cloud-API-Business-Delegation.
+    Elterliche Aufsicht (Sponsor/Dependent), abgegrenzt von BSP-/Cloud-API-Business-Delegation.
 
     `APK 2.26.41.6`
 
@@ -215,39 +215,39 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    Proto-Markierung, FLAG_SECURE-Durchsetzung, lokaler Löschjob, der unavailable-Fehlerfall.
+    Proto-Markierung, FLAG_SECURE-Enforcement, lokaler Deletion-Job, der Unavailable-Error-Fall.
 
     `APK 2.26.41.6`
 
--   :material-shield-bug-outline: **[Client-Mod-Erkennung](WA_CLIENT_MOD_DETECTION.md)**
+-   :material-shield-bug-outline: **[Client Mod Detection](WA_CLIENT_MOD_DETECTION.md)**
 
     ---
 
-    Mod-/Tamper-Erkennungsfläche, generische ACRA-Mod-Sonde, WaEnhancer-Angriffsfläche.
+    Mod-/Tamper-Detection-Surface, die generische ACRA-Mod-Probe, WaEnhancer-Angriffsfläche.
 
     `APK 2.26.41.6`
 
--   :material-bullhorn-variant-outline: **[Channels & Newsletter](WA_CHANNELS_NEWSLETTERS.md)**
+-   :material-bullhorn-variant-outline: **[Channels & Newsletters](WA_CHANNELS_NEWSLETTERS.md)**
 
     ---
 
-    Channel-JID/Follow-Flow, Admin-Einladungen, Newsletter-Nachrichtentypen, das xmlns=newsletter-IQ-Protokoll.
+    Channel-JID/Follow-Flow, Admin-Invites, Newsletter-Message-Typen, das xmlns=newsletter IQ-Protokoll.
 
     `APK 2.26.41.6`
 
--   :material-poll: **[Umfragen](WA_POLLS.md)**
+-   :material-poll: **[Polls](WA_POLLS.md)**
 
     ---
 
-    Versionshistorie der Umfrage-Nachrichten (v2-v6), Abstimmungs-Privacy-Modell, Ergebnis-Snapshots, Options-Hashing.
+    Poll-Message-Versionsgeschichte (v2-v6), Vote-Privacy-Modell, Result-Snapshots, Option-Hashing.
 
     `APK 2.26.41.6`
 
--   :material-sticker-emoji: **[Sticker](WA_STICKERS.md)**
+-   :material-sticker-emoji: **[Stickers](WA_STICKERS.md)**
 
     ---
 
-    Sticker-/Lottie-/Paket-Nachrichtentypen, Intent- und Content-Provider-Vertrag für Drittanbieter-Pakete.
+    Sticker-/Lottie-/Pack-Message-Typen, Third-Party-Pack-Intent & Content-Provider-Contract.
 
     `APK 2.26.41.6`
 
@@ -255,55 +255,55 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    Kalender-artige Events, verschlüsselte RSVP-Antworten, Lebenszyklus, Sichtbarkeitsmodell.
+    Kalender-artige Events, verschlüsselte RSVP-Antworten, Lifecycle, Visibility-Modell.
 
     `APK 2.26.41.6`
 
--   :material-link-variant: **[Anruf-Links](WA_CALL_LINKS.md)**
+-   :material-link-variant: **[Call Links](WA_CALL_LINKS.md)**
 
     ---
 
-    Gast-Anruf-Links, link_query/link_join-Handshake, Warteraum, Gast-JID-Zuteilung, Relay-/Schlüssel-Übergabe.
+    Guest-Call-Links, link_query/link_join-Handshake, Waiting Room, Guest-JID-Allocation, Relay-/Key-Handoff.
 
     `APK 2.26.41.6`
 
--   :material-account-group: **[Gruppen & Communities](WA_GROUPS_AND_COMMUNITIES.md)**
+-   :material-account-group: **[Groups & Communities](WA_GROUPS_AND_COMMUNITIES.md)**
 
     ---
 
-    Gruppen- vs. Community-Struktur, `w:g2`/`w:gp2`, vollständiger Group+Community-MEX-Op-Katalog, Einladungen, Admin-Einstellungen, Community-Join-Approval.
+    Gruppen- vs. Community-Struktur, `w:g2`/`w:gp2`, vollständiger Gruppen+Community-MEX-Op-Katalog, Invites, Admin-Settings, Community-Join-Approval.
 
     `APK 2.26.41.6 / 2.26.45.10`
 
--   :material-domain: **[Org-Accounts](WA_ORG_ACCOUNTS.md)**
+-   :material-domain: **[Org Accounts](WA_ORG_ACCOUNTS.md)**
 
     ---
 
-    Org-Account-Entitätsmodell, Invite-Link- + E-Mail-OTP-Join-Flow, `GraphQlOrgApi`/`OrgEmailCodeClient`-Ops, Abgrenzung von Managed Account und Business-API-Delegation.
+    Org-Account-Entity-Modell, Invite-Link- + E-Mail-OTP-Join-Flow, `GraphQlOrgApi`/`OrgEmailCodeClient`-Ops, Abgrenzung von Managed Account und Business-API-Delegation.
 
     `APK 2.26.45.10`
 
--   :material-robot-outline: **[Hatch/Muse-KI-Agent](WA_HATCH_MUSE.md)**
+-   :material-robot-outline: **[Hatch/Muse AI Agent](WA_HATCH_MUSE.md)**
 
     ---
 
-    Attestiertes Noise-Gateway-VM-Transport, native Carrier- + SEV-SNP-Attestation, Agent-Browser-noVNC-Stream, Workspace, Vesta-OPAQUE-Identität/PIN-Recovery, Paid-Tier, Reachability-Verdict.
+    Attestierter Noise-Gateway-VM-Transport, native Carrier- + SEV-SNP-Attestation, Agent-Browser-noVNC-Stream, Workspace, Vesta OPAQUE-Identity/PIN-Recovery, Paid Tier, Reachability-Verdict.
 
     `APK 2.26.41.6 / 2.26.45.10`
 
--   :material-briefcase-outline: **[Business-App](WA_BUSINESS_APP.md)**
+-   :material-briefcase-outline: **[Business App](WA_BUSINESS_APP.md)**
 
     ---
 
-    Struktureller Diff der Business-APK vs. Consumer-WhatsApp — exklusive Package-Roots, der React-Native-Stack, Native-Lib-Diff, GraphQL/MEX-doc_id-Asymmetrie.
+    Struktureller Diff der Business-APK vs. Consumer-WhatsApp — exklusive Package-Roots, der React-Native-Stack, Native-Lib-Diff, GraphQL-/MEX-doc_id-Asymmetrie.
 
     `APK 2.26.45.7 / 2.26.45.10`
 
--   :material-account-child-outline: **[Teenager-Accounts](WA_TEEN_ACCOUNTS.md)**
+-   :material-account-child-outline: **[Teen Accounts](WA_TEEN_ACCOUNTS.md)**
 
     ---
 
-    Eltern/Sponsor-Review-Flow für das Konto eines Minderjährigen, Navigationsmodell, Age-Verification-Gate, Approve/Decline/Cannot-Review-Outcomes.
+    Eltern-/Guardian-Sponsor-Review-Flow für den Account eines Minderjährigen, Navigationsmodell, Age-Verification-Gate, Approve-/Decline-/Cannot-Review-Ausgänge.
 
     `APK 2.26.45.10`
 
@@ -311,9 +311,9 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    Binär-XMPP-Stanza-Codec unterhalb des Transports: Frame-Flags, Tag-Byte-Tabelle, Node-Layout, String-Kompression, JID-Encoding, Token-Dictionary v3.
+    Binary-XMPP-Stanza-Codec unterhalb des Transports: Frame-Flags, Tag-Byte-Tabelle, Node-Layout, String-Kompression, JID-Kodierung, Token-Dictionary v3.
 
-    `APK 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6)`
+    `APK 2.26.36.1 (re-verifiziert 2.26.45.10, 2.26.47.6)`
 
 -   :material-xml: **[XML Stanzas](WA_XML_STANZAS.md)**
 
@@ -327,43 +327,69 @@ Reverse-engineerte Dokumentation der **WhatsApp-Android**-Interna. Statische Ana
 
     ---
 
-    Katalog der Message-Stanza-Attribute und Child-Nodes, `biz`/`meta`/`bot`/`hsm`/`reporting`-Nodes, 34-Handler-Dispatch-Inventar, Baileys-Caller-Misuse-Tabelle.
+    Message-Stanza-Attribut- und Child-Node-Katalog, `biz`/`meta`/`bot`/`hsm`/`reporting`-Nodes, 34-Handler-Dispatch-Inventar, Baileys-Caller-Misuse-Tabelle.
 
-    `APK 2.26.35.8 (re-verified through 2.26.47.6)`
+    `APK 2.26.35.8 (re-verifiziert bis 2.26.47.6)`
+
+-   :material-graphql: **[GraphQL/Mex Query ID Reference](WA_GRAPHQL_MEX_IDS.md)**
+
+    ---
+
+    Jede bekannte `doc_id` über die 6 First-Party-Query-ID-Systeme (`mex`, `www`, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`), plus die Android-vs-Web-ID-Divergenz.
+
+    `APK 2.26.49.6`
+
+-   :material-cube-outline: **[Native Libraries Reference](WA_NATIVE_LIBS.md)**
+
+    ---
+
+    Alle 79 native `.so`-Libraries: Größe, Exports, Herkunft, Decompilation-Coverage, inferred/found Zweck — jede mit downloadbarem rekonstruiertem Source-`.zip`.
+
+    `APK 2.26.49.6`
+
+-   :material-wrench-cog-outline: **[RE Methodology & Tools](WA_RE_METHODOLOGY.md)**
+
+    ---
+
+    Die Static-Analysis-Pipeline hinter jedem Report: geräte-freie Superpack-Native-Library-Extraction, Obfuscated-Name-Recovery, Protobuf-Schema-Rekonstruktion, Bulk-Native-Decompilation.
+
+    `APK 2.26.49.6`
 
 </div>
 
-!!! info "Bald mehr"
-    Bald kommen weitere Reports: neue Themen und Aktualisierungen für jede neue APK-Version.
+!!! info "Coming soon"
+    Weitere Reports folgen in Kürze: neue Themen und Updates für jede neue APK-Version.
 
-## Mitwirken
+## Contribute
 
-Fehler entdeckt, ein Feature gewünscht oder ein Thema, das noch kein Report abdeckt? Erstelle ein Issue — das ist der schnellste Weg.
+Einen Fehler gefunden, einen Wunsch für ein Feature, oder ein Thema, das noch kein Report abdeckt? Ein Issue öffnen — das ist der schnellste Weg.
 
-[:material-bug: Fehler melden](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: Feature vorschlagen](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: Thema anfragen](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
+[:material-bug: Report an error](https://github.com/7ucg/whatsapp-docs/issues/new?template=report_error.yml){ .md-button } [:material-lightbulb-on: Suggest a feature](https://github.com/7ucg/whatsapp-docs/issues/new?template=feature_request.yml){ .md-button } [:material-plus-box: Request a topic](https://github.com/7ucg/whatsapp-docs/issues/new?template=new_topic.yml){ .md-button }
 
 ## Links
 
 [:fontawesome-brands-github: GitHub](https://github.com/7ucg){ .md-button } [:material-source-repository: Repository](https://github.com/7ucg/whatsapp-docs){ .md-button } [:material-package-variant-closed: velowa](https://github.com/7ucg/velowa){ .md-button } [:fontawesome-brands-discord: Discord](https://discord.gg/R77JyK2Fu6){ .md-button } [:fontawesome-brands-telegram: Telegram](https://t.me/wegschleifen){ .md-button } [:material-history: Changelog](CHANGELOG.md){ .md-button }
 
-## So werden die Reports gelesen
+## How to read the reports
 
 !!! success "found"
     Direkt im dekompilierten APK-Code gelesen.
 
 !!! warning "inferred"
-    Aus Code-Kontext oder Benennung abgeleitet. Nicht zur Laufzeit bestätigt.
+    Aus Code-Kontext oder Namensgebung abgeleitet. Nicht zur Laufzeit bestätigt.
 
 !!! failure "(2.26.26.4, not re-verified)"
-    Aus einer älteren APK übernommen. Kann veraltet sein.
+    Aus einer älteren APK übernommen. Als möglicherweise veraltet behandeln.
 
-Jeder Report endet mit einer Tabelle **Changes vs 2.26.26.4**. Obfuskierte Klassennamen (z. B. `C51530MtC`) ändern sich mit jedem Build.
+Jeder Report endet mit einer **Changes vs 2.26.26.4**-Tabelle. Obfuscated Class-Namen (z. B. `C51530MtC`) ändern sich mit jedem Build.
 
-## Umfang
+## Scope
 
-- Ban System: WFAC-Lebenszyklus, GraphQL BizIntegrityQuery, Trust-Tiers
-- Suspicious-Markierung: wann, warum, Signale, Prävention
+- Ban-System: WFAC-Lifecycle, GraphQL BizIntegrityQuery, Trust-Tiers
+- Suspicious Marking: wann, warum, Signale, Prävention
 - Report-System: SMAX-Stanzas, spam_list, Report-Typen
-- XMPP-Details: Stanza-Strukturen, binäres Token-Wörterbuch
-- Client-seitige Signale: dhash, Message Velocity, Broadcast-Limits, WaFA
+- XMPP-Details: Stanza-Strukturen, binäres Token-Dictionary
+- Client-seitige Signale: dhash, Message-Velocity, Broadcast-Limits, WaFA
 - Reporting, Client Integrity, Linked-Device Pairing, Usernames
+</content>
+</invoke>
