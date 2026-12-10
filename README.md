@@ -1,9 +1,19 @@
 # whatsapp-docs
 
-Reverse-engineered documentation of WhatsApp Android internals.
-All findings are based on static analysis of the WhatsApp Android APK (apktool smali/resource decode, targeted JADX/Kotlin decompilation of individual classes).
+Reverse-engineered documentation of WhatsApp Android internals: 43 reports covering the protocol, crypto, GraphQL/Mex query surface, native libraries, and the methodology/tooling behind all of it.
+All findings are based on static analysis of the WhatsApp Android APK (apktool smali/resource decode, targeted JADX/Kotlin decompilation of individual classes, bulk native-library decompilation) — never live traffic interception.
 
 > More reports are coming soon: new topics and updates for every new APK version.
+
+## Contents
+
+- [Links](#links)
+- [Languages](#languages)
+- [Evidence tiers](#evidence-tiers)
+- [Reports](#reports)
+- [Scope](#scope)
+- [Notes](#notes)
+- [License](#license)
 
 ## Links
 
@@ -18,6 +28,19 @@ All findings are based on static analysis of the WhatsApp Android APK (apktool s
 ## Languages
 
 English is the original. Full translations: Deutsch, Español, Português (BR), Русский, العربية, Türkçe, available on https://docs.baron0.com (language switcher in the header) and in [`translations/`](./translations). Translated files carry the SHA-1 of their English source; the site build warns when a translation is outdated.
+
+## Evidence tiers
+
+Every report marks its claims with one of these tiers — look for the words in backticks inline (e.g. "`found` in `C39321ha`"):
+
+| Tier | Meaning |
+|------|---------|
+| `found` | Read directly from the APK (decompiled code, a first-party asset, an ELF export/string) — the strongest static tier. |
+| `tested` | Verified by actually running something (a decoder, a decrypt, an emulated extraction) against real data, still offline. |
+| `inferred` | A reasonable reading of `found`/`tested` evidence (e.g. a purpose guessed from a name, dependencies and strings) — not a direct read. |
+| `unknown` | Explicitly not resolved. Recorded as unknown rather than guessed at or silently omitted. |
+
+A tier is never upgraded without new evidence, and `inferred` is never presented as `found`. All analysis in this repo is static — no traffic interception, no live server calls — so nothing here is ever marked beyond `tested`.
 
 ## Reports
 
@@ -69,20 +92,22 @@ English is the original. Full translations: Deutsch, Español, Português (BR), 
 
 ## Scope
 
-- Ban system (WFAC lifecycle, GraphQL BizIntegrityQuery, trust tiers)
-- Suspicious marking (when, why, ML signals, prevention)
-- Report system (SMAX stanzas, spam_list, all report types)
-- XMPP protocol details (stanza structures, binary token dictionary)
-- Client-side signal collection (dhash, message velocity, broadcast limits, WaFA)
-- Meta AI bots (JIDs, proto fields, Hatch/Muse AI agent, Private Search)
-- Reporting, client integrity/attestation, linked-device pairing, usernames
-- Groups and communities (structure, addressing, membership, join approval), org accounts
+- **Transport & wire protocol** — Noise XX handshake, binary XMPP/node encoding, XML stanza and namespace catalogs, message stanza extensions, app-state sync, USync
+- **Identity, security & trust** — ban system (WFAC lifecycle, trust tiers), reporting, client integrity/attestation (Play Integrity, WASafe), linked-device pairing, account security (password/PIN/passkeys/OPAQUE), usernames, client mod detection
+- **Messaging features** — message secrets, polls, stickers, events, view-once, broadcast lists, group history, channels & newsletters, call signaling & call links
+- **Groups, communities & accounts** — groups and communities (addressing, membership, join approval), org accounts, managed/teen accounts, business app
+- **Payments & commerce** — payment message types, India UPI/NPCI credential layer
+- **Meta AI & bots** — Meta AI JIDs and protocol, Hatch/Muse AI agent, Private Search
+- **Media & storage** — media upload/download, local storage (msgstore.db, wa.db), WAM analytics, AB Props/feature flags
+- **Infrastructure & access** — censorship circumvention, server-driven UI (Bloks/Flows), account-less surface, interop
+- **Reference & methodology** — every known GraphQL/Mex `doc_id`, all 79 native `.so` libraries with downloadable reconstructed source, and the static-analysis pipeline/tooling behind all of it
 
 ## Notes
 
-- All analysis is static — no traffic interception
-- Obfuscated class names (e.g. `C39833Hhl`) reflect JADX output
+- All analysis is static — no traffic interception (see [Evidence tiers](#evidence-tiers))
+- Obfuscated class names (e.g. `C39833Hhl`) reflect JADX output and churn between APK versions — don't reuse a name across reports without re-checking it
 - Server-side ML logic is inferred from client-collected metrics
+- Each report's header states the exact APK version(s) it was verified against; a report not yet re-verified on the latest version still stands until contradicted
 
 ## License
 

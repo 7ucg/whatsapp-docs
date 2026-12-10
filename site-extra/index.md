@@ -330,6 +330,30 @@ Reverse-engineered documentation of **WhatsApp Android** internals. Static analy
 
     `APK 2.26.35.8 (re-verified through 2.26.47.6)`
 
+-   :material-graphql: **[GraphQL/Mex Query ID Reference](WA_GRAPHQL_MEX_IDS.md)**
+
+    ---
+
+    Every known `doc_id` across the 6 first-party query-ID systems (`mex`, `www`, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`), plus the Android-vs-Web ID divergence.
+
+    `APK 2.26.49.6`
+
+-   :material-cube-outline: **[Native Libraries Reference](WA_NATIVE_LIBS.md)**
+
+    ---
+
+    All 79 native `.so` libraries: size, exports, provenance, decompilation coverage, inferred/found purpose — each with a downloadable reconstructed-source `.zip`.
+
+    `APK 2.26.49.6`
+
+-   :material-wrench-cog-outline: **[RE Methodology & Tools](WA_RE_METHODOLOGY.md)**
+
+    ---
+
+    The static-analysis pipeline behind every report: device-free Superpack native-library extraction, obfuscated-name recovery, protobuf schema reconstruction, bulk native decompilation.
+
+    `APK 2.26.49.6`
+
 </div>
 
 !!! info "Coming soon"
