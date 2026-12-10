@@ -388,3 +388,4 @@ nav:
     - Message Stanza Extensions: WA_MESSAGE_STANZA_EXTENSIONS.md
     - GraphQL/Mex Query ID Reference: WA_GRAPHQL_MEX_IDS.md
     - Native Libraries Reference: WA_NATIVE_LIBS.md
+    - RE Methodology & Tools: WA_RE_METHODOLOGY.md

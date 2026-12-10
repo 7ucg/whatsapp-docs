@@ -65,6 +65,7 @@ English is the original. Full translations: Deutsch, Español, Português (BR), 
 | [WA Binary Node Encoding](./WA_BINARY_NODE_ENCODING.md) | 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6) | Binary-XMPP stanza codec below the transport: frame flags byte, tag-byte table, node layout, string compression ladder, JID encoding, token dictionary v3, obfuscated class map across three builds, Cobalt (Web) vs Android discrepancies |
 | [WA GraphQL/Mex Query ID Reference](./WA_GRAPHQL_MEX_IDS.md) | 2.26.49.6 | Every known `doc_id` across the 6 first-party query-ID systems (`mex`, `www`, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`), Android-vs-Web ID divergence |
 | [WA Native Libraries Reference](./WA_NATIVE_LIBS.md) | 2.26.49.6 | All 79 native `.so` libraries: size, exports, provenance, decompilation coverage, inferred/found purpose, downloadable reconstructed source per library |
+| [WA RE Methodology & Tools](./WA_RE_METHODOLOGY.md) | 2.26.49.6 | The static-analysis pipeline behind every report: Superpack native-library extraction (device-free emulation, 84/84 byte-exact), obfuscated-name recovery, protobuf schema reconstruction, bulk native decompilation, binary config/crypto decoding |
 
 ## Scope
 
