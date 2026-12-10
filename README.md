@@ -63,6 +63,8 @@ English is the original. Full translations: Deutsch, Español, Português (BR), 
 | [WA XML Stanzas](./WA_XML_STANZAS.md) | WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8 (namespaces re-verified through 2.26.41.6) | Web Smax RPC IQ corpus, Web server-push stanza dispatch, Android `xmlns` namespace catalog, Android `<call>` VoIP stanza protocol, SyncD, companion pairing, cross-platform namespace deltas |
 | [WA Message Stanza Extensions](./WA_MESSAGE_STANZA_EXTENSIONS.md) | 2.26.35.8 (vocabulary re-verified through 2.26.45.10 / WA Business 2.26.45.7 / 2.26.47.6) | Message-stanza top-level attribute and child-node catalog, `biz`/`meta`/`bot`/`hsm`/`reporting` nodes, 34-handler static dispatch-map inventory, `deprecated_lid_session` removal, Baileys implementation and caller-misuse table |
 | [WA Binary Node Encoding](./WA_BINARY_NODE_ENCODING.md) | 2.26.36.1 (re-verified 2.26.45.10, 2.26.47.6) | Binary-XMPP stanza codec below the transport: frame flags byte, tag-byte table, node layout, string compression ladder, JID encoding, token dictionary v3, obfuscated class map across three builds, Cobalt (Web) vs Android discrepancies |
+| [WA GraphQL/Mex Query ID Reference](./WA_GRAPHQL_MEX_IDS.md) | 2.26.49.6 | Every known `doc_id` across the 6 first-party query-ID systems (`mex`, `www`, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`), Android-vs-Web ID divergence |
+| [WA Native Libraries Reference](./WA_NATIVE_LIBS.md) | 2.26.49.6 | All 79 native `.so` libraries: size, exports, provenance, decompilation coverage, inferred/found purpose, downloadable reconstructed source per library |
 
 ## Scope
 

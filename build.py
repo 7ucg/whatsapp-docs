@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Assemble .site-src (English sources + translations) and build the site."""
-import hashlib, pathlib, re, shutil, subprocess, sys
+
+import hashlib
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SRC = ROOT / ".site-src"
@@ -34,7 +40,9 @@ def main():
     stale, missing = [], []
     for lang in LANGS:
         d = ROOT / "translations" / lang
-        for name, p in list(en.items()) + [("index.md", ROOT / "site-extra" / "index.md")]:
+        for name, p in list(en.items()) + [
+            ("index.md", ROOT / "site-extra" / "index.md")
+        ]:
             if name == "CHANGELOG.md":
                 continue
             t = d / name
@@ -48,16 +56,30 @@ def main():
                 stale.append(f"{lang}/{name}")
                 body = f'!!! warning ""\n    {STALE[lang]}\n\n' + body
             if name.startswith("WA_"):
-                body = re.sub(r"(?m)^(\*\*(?:Version|الإصدار|Versión|Versão|Версия|Sürüm):\*\*.*)$", r"\1  ", body)
+                body = re.sub(
+                    r"(?m)^(\*\*(?:Version|الإصدار|Versión|Versão|Версия|Sürüm):\*\*.*)$",
+                    r"\1  ",
+                    body,
+                )
             out = SRC / (name[:-3] + f".{lang}.md")
             out.write_text(body)
     cfg = (ROOT / "mkdocs.yml").read_text()
-    h = hashlib.sha1(b"".join(p.read_bytes() for p in (ROOT / "site-extra").rglob("*") if p.is_file() and p.suffix in (".js", ".css"))).hexdigest()[:8]
+    h = hashlib.sha1(
+        b"".join(
+            p.read_bytes()
+            for p in (ROOT / "site-extra").rglob("*")
+            if p.is_file() and p.suffix in (".js", ".css")
+        )
+    ).hexdigest()[:8]
     cfg = re.sub(r"(stylesheets/extra\.css|javascripts/extra\.js)", rf"\1?v={h}", cfg)
     tmp = ROOT / ".mkdocs.build.yml"
     tmp.write_text(cfg)
     try:
-        r = subprocess.run([str(ROOT / ".venv/bin/mkdocs"), "build", "-q", "-f", str(tmp)], capture_output=True, text=True)
+        r = subprocess.run(
+            [str(ROOT / ".venv/bin/mkdocs"), "build", "-q", "-f", str(tmp)],
+            capture_output=True,
+            text=True,
+        )
         if r.returncode:
             sys.exit(r.stdout + r.stderr)
     finally:
@@ -66,10 +88,15 @@ def main():
     if sm.exists():
         for lang in LANGS:
             shutil.copy(sm, ROOT / "site" / lang / "sitemap.xml")
-    print(f"built: {ROOT/'site'} (v={h}); stale={len(stale)} missing={len(missing)}")
-    for s in stale: print("  stale:", s)
+    dl = ROOT / "site-extra" / "downloads"
+    if dl.exists():
+        shutil.copytree(dl, ROOT / "site" / "downloads", dirs_exist_ok=True)
+    print(f"built: {ROOT / 'site'} (v={h}); stale={len(stale)} missing={len(missing)}")
+    for s in stale:
+        print("  stale:", s)
     if "-v" in sys.argv:
-        for s in missing: print("  missing:", s)
+        for s in missing:
+            print("  missing:", s)
 
 
 main()

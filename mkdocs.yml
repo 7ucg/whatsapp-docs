@@ -386,3 +386,5 @@ nav:
     - Binary Node Encoding: WA_BINARY_NODE_ENCODING.md
     - XML Stanzas: WA_XML_STANZAS.md
     - Message Stanza Extensions: WA_MESSAGE_STANZA_EXTENSIONS.md
+    - GraphQL/Mex Query ID Reference: WA_GRAPHQL_MEX_IDS.md
+    - Native Libraries Reference: WA_NATIVE_LIBS.md
