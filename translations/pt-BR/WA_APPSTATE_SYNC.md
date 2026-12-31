@@ -1,7 +1,7 @@
-<!-- src-sha1: f9c1d644c604d99d2f1b54082218c3f75d2cf8a7 -->
+<!-- src-sha1: 200e8467d2968cb1a493eaf2d17c6da9f7756364 -->
 # WhatsApp App-State Sync — Full RE Report
 **Versão:** 2.26.41.6 | **Data:** 2026-10-23
-**Escopo:** sincronização de app-state (syncd) no Android: cinco coleções, IQ `w:sync:app:state`, patches / snapshots / blobs externos, mutações SET/REMOVE, derivação de chaves de mutação e criptografia de registros, MACs de índice / valor, LT-Hash, MACs de snapshot e patch, chaves de sincronização (geração, compartilhamento, requisição, expiração), validação de saída e entrada, catálogo de sync actions (96 ações: chat, label, contact, nctSalt …), tratamento de falhas fatais e retentativas, recuperação de snapshot, feature flags, comparação com o Baileys
+**Escopo:** sincronização de app-state (syncd) no Android: cinco coleções, IQ `w:sync:app:state`, patches / snapshots / blobs externos, mutações SET/REMOVE, derivação de chaves de mutação e criptografia de registros, MACs de índice / valor, LT-Hash, MACs de snapshot e patch, chaves de sincronização (geração, compartilhamento, requisição, expiração), validação de saída e entrada, catálogo de sync actions (96 ações em 2.26.41.6, 102 em 2.27.2.2: chat, label, contact, nctSalt …), tratamento de falhas fatais e retentativas, recuperação de snapshot, feature flags, comparação com o Baileys
 
 ---
 
@@ -15,8 +15,8 @@ A sincronização de app-state replica pequenos estados por conta (silenciar, fi
 | Request handler / construtor de IQ / parser | `C53148Nnt` / `C46361ux` / `N90` | enviar IQ, montar `<sync>`, interpretar o resultado |
 | Response handler legado | `SyncResponseHandler` (`consumer/companiondevice/p049iq`) | caminho legado de aplicação, tratamento de fatal `A08` |
 | Engine KMP | `com.whatsapp.kmp.syncd.syncdengine.*` | `OutgoingProcessor`, `IncomingProcessor`, `SyncdResponseHandler`, `SyncdResponseProcessor`, `CollectionHandler`, `crypto/*` |
-| Enum de coleções / enum de ações | `EnumC24862AnK` / `EnumC24865AnN` | 5 coleções / 96 nomes de ações no wire |
-| Ação para coleção | `AbstractC24863AnL.A00` | switch por ordinal |
+| Enum de coleções / enum de ações | `EnumC24862AnK` / `EnumC24865AnN` | 5 coleções / 96 nomes de ações no wire (2.27.2.2: `X/P92` / `X/P9L`, **102** nomes no wire) |
+| Ação para coleção | `AbstractC24863AnL.A00` | switch por ordinal (2.27.2.2: `X/P93.A00`, 102 entradas) |
 | Base de mutação / base de handler | `AbstractC24864AnM` / `AbstractC25077Aqp` | mutação pendente / handler de ação |
 | Gerenciador / armazenamento de chaves | `C12800bm` (`SyncdKeyManager`) / `C13620d6` (tabela `crypto_info`) | gerar, compartilhar, requisitar, expirar, persistir chaves |
 | ID da chave / chave / dados da chave | `CGH` / `C51259MoT` / `C51361MqC` | id de 6 bytes / id + dados / dados, fingerprint `C8H`, ts |
@@ -32,21 +32,40 @@ Duas implementações do mesmo protocolo coexistem. A engine KMP é selecionada 
 
 Primário e companion executam o mesmo código. Diferenças encontradas: apenas um primário cria mutações `contact` / `lid_contact` (`Companion cannot create contact mutations`); apenas um companion envia `return_snapshot="true"`; o tratamento de fatal difere (11.3).
 
+### 1.1 Reverificação em 2.27.2.2 (parcial, tags inline)
+
+O cabeçalho continua 2.26.41.6: apenas as partes abaixo foram reverificadas contra 2.27.2.2 (smali do consumer, research archive `Protocols/appstate-sync` "2.27.2.2 re-verification" e "proto deltas"; somente estático, nada testado). Todo o restante mantém a base 2.26.41.6; os ids ofuscados acima não valem para 2.27.2.2, a menos que sejam listados de novo aqui.
+
+| Afirmação | Resultado em 2.27.2.2 | Tier |
+|-----------|-----------------------|------|
+| Cinco nomes de coleções; conjunto crítico `{critical_block, critical_unblock_low}`; `critical_block` = `setting_securityNotification`, `setting_pushName`, `setting_locale`, `generated_wui`; `contact` / `lid_contact` em `critical_unblock_low` | inalterado; enum de coleções `X/P92` (ordinais regular 0, regular_low 1, regular_high 2, critical_block 3, critical_unblock_low 4), registro `X/P9L`, mapeamento `X/P93.A00` | found |
+| Número de ações | **102** nomes no wire (96 + 6), todos distintos, nenhum removido ou movido para outra coleção; divisão regular 36 / regular_low 38 / regular_high 22 / critical_block 4 / critical_unblock_low 2 (10.1) | found |
+| Campos 1-99 de `SyncActionValue` | números inalterados (proto comparado entre 2.26.41.6 e 2.27.2.2); novos **100-105** (10.1); classe `PXV` | found |
+| HKDF da chave de mutação, "WhatsApp Mutation Keys", 160 bytes, cinco fatias de 32 bytes | inalterado; `X/QRv` (chaves), `X/1l8` (HKDF, salt zero, HmacSHA256) | found |
+| LT-Hash: "WhatsApp Patch Integrity", 128 bytes, 64 lanes u16 LE, soma / subtração mod 2^16 | inalterado; `X/QCW.A00` (soma vs subtração escolhida por um argumento booleano; qual valor significa SET é inferred) | found (mapeamento das lanes inferred) |
+| MAC do valor HMAC-SHA512 cortado em 32 bytes, AES/CBC/PKCS5, blob dividido em 16 e len-32 | inalterado; `X/RC9` | found |
+| Protos do envelope syncd (`SyncdPatch`, `SyncdSnapshot`, `SyncdRecord`, `SyncActionData`, `KeyId`) | números de campo inalterados | found |
+| Handles de string estáveis | presentes em 2.27.2.2: `w:sync:app:state`, `data_namespace`, `return_snapshot`, `has_more_patches`, `delete_all_data`, `md-app-state`, `WhatsApp App State Keys` (`X/0m9`), `syncd-critical-bootstrap-timeout` (`X/RR0`), `app-state-sync-handle-fatal-exception`, `Companion cannot create contact mutations` (`X/0kd`), `one of a peer device is no longer registered` (`X/0kv`), `Only companion devices that are undergoing bootstrap ...`, `applySnapshot keyMap contains null value, retry` | found |
+| Mudanças de classes | `SyncResponseHandler` agora em `com/whatsapp/consumer/companiondevice/iq/` (antes `p049iq`); pacote da engine KMP `com.whatsapp.kmp.syncd.syncdengine.*` inalterado (acrescenta `KmpSyncdMmsHelper`, `KmpSyncdKeyResolveHelper`, `KmpSyncdEncryptionPreprocessor` entre suas 23 classes; não foi verificado se são novas) | found |
+| Detentor do tipo fatal | `X/PpM` (carrega a coleção `X/P92`, um tipo inteiro e uma mensagem) agora existe; sua tabela de nomes tem 68 casos (3-70) e não foi comparada com os 70 tipos de 11.1 | found (estrutura); mapeamento unknown |
+
+Não reverificado em 2.27.2.2: ordem de concatenação do MAC de snapshot / patch (research archive: strings do validador presentes, ordem não redecompilada), layout do IQ e códigos de erro (3), tipos fatais e códigos legados (11), ids e padrões de flags (12), ciclo de vida das chaves (7), recuperação de snapshot, a árvore Business e a comparação com o Baileys (15).
+
 ---
 
 ## 2. Coleções
 
 | Nome no wire | Ordinal do enum | Crítica | Bit de log (`C17530jy.A00`) | Ações |
 |--------------|-----------------|---------|-----------------------------|-------|
-| `regular` | 0 | não | 3 | 35 |
-| `regular_low` | 1 | não | 5 | 36 |
-| `regular_high` | 2 | não | 4 | 19 |
-| `critical_block` | 3 | sim | 1 | 4 |
-| `critical_unblock_low` | 4 | sim | 2 | 2 |
+| `regular` | 0 | não | 3 | 35 (36 em 2.27.2.2) |
+| `regular_low` | 1 | não | 5 | 36 (38 em 2.27.2.2) |
+| `regular_high` | 2 | não | 4 | 19 (22 em 2.27.2.2) |
+| `critical_block` | 3 | sim | 1 | 4 (inalterado em 2.27.2.2) |
+| `critical_unblock_low` | 4 | sim | 2 | 2 (inalterado em 2.27.2.2) |
 
 Conjunto crítico = `{critical_block, critical_unblock_low}` (`EnumC24862AnK.A01`). `A00()` mapeia o ordinal para 1..5; consumidor não rastreado.
 
-No Android, `critical_block` contém ações de configuração da conta (`setting_pushName`, `setting_locale`, `setting_securityNotification`, `generated_wui`), **não** uma lista de bloqueio; `contact` e `lid_contact` ficam em `critical_unblock_low`. Nenhuma ação do enum de 96 entradas tem nome relacionado a bloqueio (found).
+No Android, `critical_block` contém ações de configuração da conta (`setting_pushName`, `setting_locale`, `setting_securityNotification`, `generated_wui`), **não** uma lista de bloqueio; `contact` e `lid_contact` ficam em `critical_unblock_low`. Nenhuma ação do enum de 96 entradas tem nome relacionado a bloqueio (found; continua sem nenhuma entre as 102 de 2.27.2.2).
 
 **Bootstrap (companion, parcialmente inferred).** `syncd_bootstrap_state` (`C24986ApL`) percorre 0 → 4. Found: conjunto crítico sincronizado → estado 2 e um sinal de "critical blocking complete"; todas as coleções não críticas sincronizadas → estado 4; o estado 3 é a etapa de history sync (inferred). Motivos de falha: `critical_sync_timeout`, `history_sync_failure`, `syncd_failure`; log do watchdog `syncd-critical-bootstrap-timeout`. No primário, o pareamento de um companion executa `prepareCriticalDataUpload`: history sync, depois `shareAllKeys`; sem chave e com a flag **27528**, uma chave é gerada primeiro.
 
@@ -130,7 +149,7 @@ Os números foram recuperados das classes da 2.26.41.6, conferidos com a ordem d
 | `SyncDSnapshotFatalRecoveryResponse` | collectionSnapshot **1**, isCompressed **2** |
 | `SyncdSnapshotRecovery` (`C49432Loo`) * / `SyncdPlainTextRecord` (`C49416LoY`) * | version **1**, collectionName **2**, mutationRecords **3**, collectionLthash **4** / value **1** `SyncActionData`, keyId **2**, mac **3** |
 | `KeyExpiration` (`B8Y`) | expiredKeyEpoch **1** |
-| `SyncActionValue` (`BD4`) * | timestamp **1** (int64; um SET sem ele falha), um campo por ação (10.1) |
+| `SyncActionValue` (`BD4`) * | timestamp **1** (int64; um SET sem ele falha), um campo por ação (10.1; 2.27.2.2: classe `PXV`, novos campos 100-105) |
 
 Carriers (found, `*`): `ProtocolMessage` (`BD3`) `appStateSyncKeyShare` campo **7** / tipo **6**, `appStateSyncKeyRequest` campo **8** / tipo **7**, `appStateFatalExceptionNotification` campo **10** / tipo **10** (`EnumC26463Bdz`). `PeerDataOperationRequestMessage.syncdCollectionFatalRecoveryRequest` campo **7**, tipo de requisição `COMPANION_SYNCD_SNAPSHOT_FATAL_RECOVERY` = **8** (`EnumC26460Bdv`); resposta `syncdSnapshotFatalRecoveryResponse` campo **8** (`C25828BCm`). Client-props do companion (`C43107IrI`): `isSyncdPureLidSession` **2**, `isSyncdSnapshotRecoveryEnabled` **3**. Números internos de FMessage: compartilhamento de chave **38**, requisição de chave **39**, notificação fatal **50**. Compartilhamento e requisição trafegam como mensagens peer para um único `DeviceJid` (`SendPeerMessageJob`), prioridade do compartilhamento `high`.
 
@@ -286,19 +305,19 @@ Snapshots: apenas um companion em bootstrap recebe um (`Only companion devices t
 
 ## 10. Tipos de sync action
 
-### 10.1 Catálogo (found, `EnumC24865AnN` + `AbstractC24863AnL.A00`)
+### 10.1 Catálogo (found, `EnumC24865AnN` + `AbstractC24863AnL.A00`; 2.27.2.2: `X/P9L` + `X/P93.A00`)
 
 Número = campo de `SyncActionValue` do valor; `-` = sem constante correspondente em `BD4` (campo do valor unknown). O elemento 0 do índice é o nome no wire; os demais elementos são específicos de cada ação e não são enumerados.
 
 | Coleção | Nome no wire = campo |
 |---------|----------------------|
-| `critical_block` (4) | `setting_securityNotification` -, `setting_pushName` 7, `setting_locale` 16, `generated_wui` 52 |
-| `critical_unblock_low` (2) | `contact` 3, `lid_contact` 61 |
-| `regular_high` (19) | `star` 2, `mute` 4, `deleteMessageForMe` 18, `clearChat` 21, `deleteChat` 22, `userStatusMute` 29, `ugc_bot` 43, `status_privacy` 44, `favorites` 56, `waffle_account_link_state` 58, `ctwaPerCustomerDataSharing` 62, `maiba_ai_features_control` 68, `status_post_opt_in_notification_preferences_action` 71, `private_processing_setting` 74, **`nct_salt_sync` 80**, `biz_ai_settings_nudge` 87, `wasa_root_secret` 89, `shared_device_allowlist` 94, `ai_thread_delete` - |
-| `regular` (35) | `quick_reply` 8, `label_message` -, `label_edit` 14, `label_jid` 15, `primary_feature` 24, `deviceAgent` 27, `subscription` 28, `agentChatAssignment` 35, `agentChatAssignmentOpenedStatus` 36, `pnForLidChat` 37, `marketingMessage` 38, `marketingMessageBroadcast` 39, `external_web_beta` 40, `setting_relayAllCalls` 41, `call_log` 42, `delete_individual_call_log` 46, `label_reordering` 47, `setting_disableLinkPreviews` 53, `usernameChatStartMode` 59, `notificationActivitySetting` 60, `setting_channels_personalised_recommendation_optout` -, `broadcast_jid` -, `detected_outcomes_status_action` 66, `business_broadcast_list` 69, `music_user_id` 70, `avatar_updated_action` 72, `galaxy_flow_action` -, `newsletter_saved_interests` 75, `business_broadcast_campaign` 81, `business_broadcast_insights_sync` 82, `subscriptions_sync_v2` 84, `label_sublist` 91, `ctwa_message_received` 93, `shareOwnPn` -, `broadcast` - |
-| `regular_low` (36) | `pin_v1` 5, `recent_emoji_weights_action` 11, `archive` 17, `sentinel` 19, `markChatAsRead` 20, `setting_unarchiveChats` 23, `android_unsupported_actions` 26, `time_format` 30, `nux` 31, `primary_version` 32, `favoriteSticker` 33, `removeRecentSticker` 34, `bot_welcome_request` 45, `payment_info` 48, `custom_payment_methods` 49, `lock` 50, `setting_chatLock` 51, `device_capabilities` 54, `note_edit` 55, `merchant_payment_partner` 57, `payment_tos` 63, `ai_thread_rename` 76, `interactive_message_action` 77, `settings_sync` 78, `out_contact` 79, `customer_data` 83, `thread_pin` 85, `setting_autoOrganizeBusinessChat` 86, `coexV2Version` 88, `lock_message` 90, `device_capabilities_v2` 92, `contact_manager_metadata` 95, `business_folder_activation` 96, `group_history_toggle` 97, `bb_pro_pending_customer_base_action` 98, `community_nesting_state` 99 |
+| `critical_block` (4, igual em 2.27.2.2) | `setting_securityNotification` -, `setting_pushName` 7, `setting_locale` 16, `generated_wui` 52 |
+| `critical_unblock_low` (2, igual em 2.27.2.2) | `contact` 3, `lid_contact` 61 |
+| `regular_high` (19; 22 em 2.27.2.2) | `star` 2, `mute` 4, `deleteMessageForMe` 18, `clearChat` 21, `deleteChat` 22, `userStatusMute` 29, `ugc_bot` 43, `status_privacy` 44, `favorites` 56, `waffle_account_link_state` 58, `ctwaPerCustomerDataSharing` 62, `maiba_ai_features_control` 68, `status_post_opt_in_notification_preferences_action` 71, `private_processing_setting` 74, **`nct_salt_sync` 80**, `biz_ai_settings_nudge` 87, `wasa_root_secret` 89, `shared_device_allowlist` 94, `ai_thread_delete` -, `shared_device_secret` 100, `hatch_cvm_secret` 101, `tee_cluster_assignment` 103 (novo em 2.27.2.2) |
+| `regular` (35; 36 em 2.27.2.2) | `quick_reply` 8, `label_message` -, `label_edit` 14, `label_jid` 15, `primary_feature` 24, `deviceAgent` 27, `subscription` 28, `agentChatAssignment` 35, `agentChatAssignmentOpenedStatus` 36, `pnForLidChat` 37, `marketingMessage` 38, `marketingMessageBroadcast` 39, `external_web_beta` 40, `setting_relayAllCalls` 41, `call_log` 42, `delete_individual_call_log` 46, `label_reordering` 47, `setting_disableLinkPreviews` 53, `usernameChatStartMode` 59, `notificationActivitySetting` 60, `setting_channels_personalised_recommendation_optout` 64 (por correspondência de nome no proto, inferred; antes `-`), `broadcast_jid` -, `detected_outcomes_status_action` 66, `business_broadcast_list` 69, `music_user_id` 70, `avatar_updated_action` 72, `galaxy_flow_action` -, `newsletter_saved_interests` 75, `business_broadcast_campaign` 81, `business_broadcast_insights_sync` 82, `subscriptions_sync_v2` 84, `label_sublist` 91, `ctwa_message_received` 93, `shareOwnPn` -, `broadcast` -, `label_schedule` 105 (novo em 2.27.2.2) |
+| `regular_low` (36; 38 em 2.27.2.2) | `pin_v1` 5, `recent_emoji_weights_action` 11, `archive` 17, `sentinel` 19, `markChatAsRead` 20, `setting_unarchiveChats` 23, `android_unsupported_actions` 26, `time_format` 30, `nux` 31, `primary_version` 32, `favoriteSticker` 33, `removeRecentSticker` 34, `bot_welcome_request` 45, `payment_info` 48, `custom_payment_methods` 49, `lock` 50, `setting_chatLock` 51, `device_capabilities` 54, `note_edit` 55, `merchant_payment_partner` 57, `payment_tos` 63, `ai_thread_rename` 76, `interactive_message_action` 77, `settings_sync` 78, `out_contact` 79, `customer_data` 83, `thread_pin` 85, `setting_autoOrganizeBusinessChat` 86, `coexV2Version` 88, `lock_message` 90, `device_capabilities_v2` 92, `contact_manager_metadata` 95, `business_folder_activation` 96, `group_history_toggle` 97, `bb_pro_pending_customer_base_action` 98, `community_nesting_state` 99, `business_folder_chat_preference` 102, `channels_folder_chat_preference` 104 (novo em 2.27.2.2) |
 
-`BD4` não tem constante para os números de campo 6, 9, 10, 12, 13, 25, 65, 67, 73. Grupos por finalidade (inferred a partir dos nomes): estado do chat (`mute`, `pin_v1`, `thread_pin`, `archive`, `markChatAsRead`, `clearChat`, `deleteChat`, `deleteMessageForMe`, `star`, `lock*`); labels (`label_*`); contatos (`contact`, `lid_contact`, `out_contact`, `pnForLidChat`, `shareOwnPn`); configurações da conta (`setting_*`, `time_format`, `status_privacy`); chaves e tokens (`sentinel`, `nct_salt_sync`, `wasa_root_secret`, `generated_wui`, `shared_device_allowlist`); business, IA, chamadas, pagamentos (o restante).
+`BD4` não tem constante para os números de campo 6, 9, 10, 12, 13, 25, 65, 67, 73 (o `PXV` de 2.27.2.2 também não declara 65, 67, 73; 6, 9, 10, 12, 13, 25 também não são declarados nele). As seis adições de 2.27.2.2 (100-105) são found no proto `PXV`; o pareamento de cada nome no wire com seu campo por nome é inferred, e os três de 2.27.2.2 também coincidem com os ordinais de registro 0x60-0x62. Grupos por finalidade (inferred a partir dos nomes): estado do chat (`mute`, `pin_v1`, `thread_pin`, `archive`, `markChatAsRead`, `clearChat`, `deleteChat`, `deleteMessageForMe`, `star`, `lock*`); labels (`label_*`); contatos (`contact`, `lid_contact`, `out_contact`, `pnForLidChat`, `shareOwnPn`); configurações da conta (`setting_*`, `time_format`, `status_privacy`); chaves e tokens (`sentinel`, `nct_salt_sync`, `wasa_root_secret`, `generated_wui`, `shared_device_allowlist`); business, IA, chamadas, pagamentos (o restante).
 
 ### 10.2 Valores selecionados (found)
 
@@ -308,6 +327,9 @@ Número = campo de `SyncActionValue` do valor; `-` = sem constante correspondent
 | `contact` (`ContactAction`) | fullName 1, firstName 2, lidJid 3, saveOnPrimaryAddressbook 4, pnJid 5, username 6, birthday 7; criado apenas pelo primário, de modo que um companion em bootstrap recebe sua agenda antes de qualquer coleção `regular*` |
 | `mute` (`MuteAction`) | muted 1, muteEndTimestamp 2, autoMuted 3, muteEveryoneMentionEndTimestamp 4 |
 | `sentinel` | `KeyExpiration{expiredKeyEpoch}` (7.1) |
+| `tee_cluster_assignment` (103, `regular_high`, novo em 2.27.2.2) | `TeeClusterAssignmentAction` `PWE`: clusterId **1** bytes (8 no recebimento), membershipPublicKey **2** bytes (32 no recebimento), tier **3** string (campo novo, vazio é rejeitado; enum local `ClusterTier` = `DEBUG`, `RC`). Aplicado por `X/R2H` em `com.whatsapp.infra.tee.cluster.AssignmentBinding`. Campos e comprimentos found; finalidade (o primário informa aos companions seu cluster TEE) inferred; uso da chave unknown |
+| `channels_folder_chat_preference` (104, `regular_low`, novo em 2.27.2.2) | `PV2`: preference **1** enum `UNKNOWN` 0 / `FOLDER_ONLY` 1 / `ALL_CHATS` 2; índice `[wire name, chat JID]`; irmão de `business_folder_chat_preference` (102). Found; significado inferred |
+| `label_schedule` (105, `regular`, novo em 2.27.2.2) | `D9D`: notificationScheduleEnabled 1, windows 2 (repeated `{days 1, startMinutes 2, endMinutes 3}`), muteOutside 3, hideOutside 4, unmutedUntilMs 5, unhiddenUntilMs 6. Registrado, existem tabelas locais de label-schedule, mas nenhum builder ou handler de aplicação foi encontrado (negativo estático). Found; finalidade inferred |
 | `android_unsupported_actions` (26), flag **14490** (padrão false) | um caminho de "Android unsupported mutation"; semântica unknown |
 
 ---
@@ -404,7 +426,7 @@ O cron diário (`C46413KPv`) reporta os contadores `mutation_counter`, `invalid_
 | Campo 7 da peer data request | campo 8 da peer data response |
 | ids de tipo KMP (`Lx6`) | ints legados de `errorCode` |
 | `sentinel` (marcador de expiração de chave nas cinco coleções) | `primary_version`, `android_unsupported_actions` |
-| Tabelas de ações / coleções do WhatsApp Web | a tabela do Android aqui (96 ações, atribuição diferente) |
+| Tabelas de ações / coleções do WhatsApp Web | a tabela do Android aqui (96 ações em 2.26.41.6, 102 em 2.27.2.2; 66 compartilhadas com o WA-Web, mesma coleção em todas as 66; o Android acrescenta membros de `critical_block`) |
 
 ---
 

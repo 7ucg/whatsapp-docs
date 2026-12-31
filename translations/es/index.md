@@ -1,4 +1,4 @@
-<!-- src-sha1: fc8a72cc6a0b2175778aea2e6a4ee1fbf38be47c -->
+<!-- src-sha1: d4fa0213e5fe9e344fa5319eb75f8e8d1db3b6df -->
 ---
 hide:
   - navigation
@@ -75,6 +75,14 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
     `APK 2.26.41.6`
 
+-   :material-account-plus-outline: **[Registro](WA_REGISTRATION.md)**
+
+    ---
+
+    Registro de número de teléfono en Android sobre la API HTTPS /v2/*: tabla de endpoints de 2.27.2.2, métodos y selección de OTP, campos de request/response por endpoint, 46 motivos de error, campos de espera, comprobaciones de dispositivo, key bundle, entrega por push y doc_ids de mex.
+
+    `APK 2.27.2.2`
+
 -   :material-sync: **[Sincronización de Estado de la App](WA_APPSTATE_SYNC.md)**
 
     ---
@@ -90,6 +98,22 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
     chatd sobre TCP, handshake Noise XX, ClientPayload, codificación binaria de nodos, backoff de reconexión, Tigon.
 
     `APK 2.26.41.6`
+
+-   :material-lan-connect: **[Transporte Tigon](WA_TIGON_TRANSPORT.md)**
+
+    ---
+
+    Stack HTTP/MNS Tigon de Meta y gateway DistribGW en WhatsApp: familias de clases, TigonHttpClientConfig, el nuevo DGWTigonService y libdgw-tigon-service.so, canal Tigon Noise, relays OHTTP, libtigon-ue-reporter, enrutamiento vs chatd.
+
+    `APK 2.27.2.2`
+
+-   :material-bell-ring-outline: **[Notificaciones Push y Amazon Device Messaging](WA_PUSH_ADM.md)**
+
+    ---
+
+    Registro push de FCM y Meta FBNS, manejo de tokens y claves de payload, los IQ de configuración urn:xmpp:whatsapp:push, tipos de push entrantes, OTP de registro entregado por push y la eliminación de Amazon ADM en 2.27.2.2.
+
+    `APK 2.27.2.2`
 
 -   :material-phone-in-talk: **[Señalización de Llamadas](WA_CALL_SIGNALING.md)**
 
@@ -107,7 +131,7 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
     `APK 2.26.41.6`
 
--   :material-sync-multiple: **[USync](WA_USYNC.md)**
+-   :material-sync: **[USync](WA_USYNC.md)**
 
     ---
 
@@ -155,6 +179,38 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
     `APK 2.26.41.6`
 
+-   :material-folder-open-outline: **[Raíz de Datos de la App de WhatsApp](WA_APP_DATA_ROOT.md)**
+
+    ---
+
+    Mapa archivo por archivo del directorio de datos privado de la app: estructura multicuenta, familias de shared_prefs, las 19 bases de datos, files/, cache/ y directorios pequeños con escritor, ciclo de vida y sensibilidad, solo estructura.
+
+    `APK 2.26.49.6`
+
+-   :material-tune-variant: **[Almacenamiento Local: Shared Preferences](WA_LOCAL_STORAGE_PREFS.md)**
+
+    ---
+
+    Catálogo completo de shared_prefs: mecanismo de factory, archivos por área con propietario/origen, familias de claves y tipos, prefs de credenciales (solo nombres), flags de ToS de IA y deriva de 2.26.34.4 a 2.27.2.2.
+
+    `APK 2.27.2.2`
+
+-   :material-database-clock-outline: **[Almacenamiento Local: Cachés y Telemetría](WA_LOCAL_STORAGE_CACHE_TELEMETRY.md)**
+
+    ---
+
+    Cachés en el dispositivo (trazas QPL, métricas VoIP, Tigon/watls/Bloks/Flows, medios, WebView) y almacenes de telemetría Falco/Lacrima: ubicaciones, formatos, retención y clases de datos locales, solo estático.
+
+    `APK 2.27.2.2`
+
+-   :material-import: **[Importación de Sesión de Android](WA_ANDROID_SESSION_IMPORT.md)**
+
+    ---
+
+    Almacenamiento de la clave Noise en keystore.xml y descifrado PBKDF2+AES-OFB, mapeo de campos de axolotl.db a un estado de autenticación de dispositivo primario y reverificación de class-ids en 2.27.2.2.
+
+    `APK 2.27.2.2`
+
 -   :material-key-chain-variant: **[Secretos de Mensaje](WA_MESSAGE_SECRETS.md)**
 
     ---
@@ -162,6 +218,14 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
     messageSecret, claves HKDF por caso de uso, reacciones cifradas, encuestas y eventos, extensiones de stanza.
 
     `APK 2.26.41.6`
+
+-   :material-lock-outline: **[Catálogo de Construcciones Criptográficas](WA_CRYPTO_SCHEMES.md)**
+
+    ---
+
+    Catálogo de las construcciones criptográficas documentadas de WhatsApp (#PWD_WA:11, HKDF de message-secret, claves de medios, Noise, ADV, Shortcake, OPAQUE/VOPRF, WAFFLE, syncd, claves de llamada, crypt15) con parámetros de KDF/cifrado, cobertura de wa-decrypt y niveles de evidencia.
+
+    `APK 2.27.2.2`
 
 -   :material-swap-horizontal: **[Interop](WA_INTEROP.md)**
 
@@ -195,6 +259,22 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
     `APK 2.26.41.6`
 
+-   :material-link-box-variant-outline: **[Deep Links e Intents](WA_DEEP_LINKS.md)**
+
+    ---
+
+    Alias DeepLinkActivity, parser y dispatcher, esquemas y hosts de consumidor y Business, compuertas de motivos de rechazo, enlaces bugbash y override-abprops, y las acciones de intent de los componentes exportados.
+
+    `APK 2.27.2.2`
+
+-   :material-web: **[Scripts del Navegador Integrado](WA_IN_APP_BROWSER.md)**
+
+    ---
+
+    Los 16 scripts iabjs_* inyectados en el WebView integrado de WhatsApp: el puente JS unificado protegido por nonce, hooks de autocompletado de login/pago/OTP, telemetría, clases inyectoras nativas, propiedades de seguridad y preguntas abiertas.
+
+    `APK 2.27.2.2`
+
 -   :material-credit-card-outline: **[Pagos](WA_PAYMENTS.md)**
 
     ---
@@ -202,6 +282,14 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
     Tipos de mensaje de pago, capa de credenciales India UPI/NPCI CL, doc_ids de GraphQL, manejo de rechazo/error.
 
     `APK 2.26.41.6`
+
+-   :material-bank-outline: **[Pagos: UPI, Reglas de OTP de NPCI y Common Library](WA_PAYMENTS_UPI_NPCI.md)**
+
+    ---
+
+    Conjunto de assets de NPCI Common Library (plantillas de versión, validación, códigos de error de CL, valores de credType), formatos de bloques de credencial/challenge y el ruleset de 7 reglas de lectura automática de OTP con ambas generaciones de CL, 2.26.34.4 a 2.27.2.2.
+
+    `APK 2.27.2.2`
 
 -   :material-account-child-outline: **[Cuenta Administrada](WA_MANAGED_ACCOUNT.md)**
 
@@ -226,6 +314,30 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
     Superficie de detección de mods/tamper, la sonda genérica de mods ACRA, superficie de ataque de WaEnhancer.
 
     `APK 2.26.41.6`
+
+-   :material-certificate-outline: **[Transparencia de Código](WA_CODE_TRANSPARENCY.md)**
+
+    ---
+
+    JWT de transparencia de código del APK (RS256, certificado de Meta, manifiestos de digest por versión) más el verificador de artefactos Ed25519 independiente libtransparency.so: esquemas, perfiles, claves por id, códigos de resultado.
+
+    `APK 2.27.2.2`
+
+-   :material-signature-freehand: **[Firma del APK y Canal de Lanzamiento](WA_APK_SIGNING.md)**
+
+    ---
+
+    Esquemas de firma de APK v1-v3.1, linaje de un solo firmante WhatsApp LLC/Brian Acton con huellas públicas, source stamp de Google Play, paridad consumidor/Business, constantes del canal de lanzamiento beta y la mecánica de expiración de build compilada de 47 días.
+
+    `APK 2.27.2.2`
+
+-   :material-puzzle-outline: **[Clientes de Terceros y Mods](WA_THIRD_PARTY_CLIENTS_AND_MODS.md)**
+
+    ---
+
+    Compara zapo-js (cliente de protocolo), WAEnhancer (módulo de hooks Xposed) y FaWhatsApp (repack de la familia GB): qué cambia cada uno, qué observa la detección de 2.27.2.2 stock y qué sigue siendo desconocido.
+
+    `APK 2.27.2.2`
 
 -   :material-bullhorn-variant-outline: **[Canales y Newsletters](WA_CHANNELS_NEWSLETTERS.md)**
 
@@ -307,7 +419,7 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
     `APK 2.26.45.10`
 
--   :material-binary: **[Codificación Binaria de Nodos](WA_BINARY_NODE_ENCODING.md)**
+-   :material-numeric: **[Codificación Binaria de Nodos](WA_BINARY_NODE_ENCODING.md)**
 
     ---
 
@@ -323,6 +435,14 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
     `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
 
+-   :material-tag-multiple-outline: **[Namespaces XMPP (Android)](WA_XMPP_NAMESPACES.md)**
+
+    ---
+
+    Catálogo completo de namespaces xmlns/IQ de Android agrupados por función, con dirección, verbos, atributos, tokens de notificación, deltas de versión hasta 2.27.2.2 (29 de consumidor, 30 con prefijo de Business) y niveles de evidencia.
+
+    `APK 2.27.2.2`
+
 -   :material-message-text-outline: **[Extensiones de Stanza de Mensaje](WA_MESSAGE_STANZA_EXTENSIONS.md)**
 
     ---
@@ -331,21 +451,53 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
     `APK 2.26.35.8 (re-verified through 2.26.47.6)`
 
+-   :material-bug-outline: **[Funciones Beta, de Depuración y Desarrollo](WA_DEV_BETA_FEATURES.md)**
+
+    ---
+
+    Todas las funciones beta, de depuración, de desarrollador, internas y aún no habilitadas en las builds de consumidor y Business: qué hacen, qué las controla (AB props, prefs, intents, build flags), su valor predeterminado enviado y la mecánica del canal beta/expiración.
+
+    `APK 2.27.2.2`
+
+-   :material-code-braces: **[Recuperación del Esquema Protobuf](WA_PROTO_SCHEMA.md)**
+
+    ---
+
+    Cómo se reconstruye el esquema protobuf a partir de RawMessageInfo de protobuf-lite (2.27.2.2: 1102 mensajes de consumidor / 971 de Business), diff independiente de nombres vs 2.26.49.6, deltas por tema, uso de name_map, archivos .proto descargables.
+
+    `APK 2.27.2.2`
+
+-   :material-format-list-bulleted: **[Catálogo de Mensajes de Wire](WA_MESSAGE_CATALOG.md)**
+
+    ---
+
+    Índice generado de los 114 mensajes de wire catalogados: números de campo y tipos proto de Message releídos del proto de 2.27.2.2, campos clave, grupo, nivel de evidencia, conteos de uso, enlaces de documentación, 8 campos sin catalogar.
+
+    `APK 2.27.2.2`
+
+-   :material-source-branch: **[Cambios entre Versiones](WA_VERSION_CHANGES.md)**
+
+    ---
+
+    Registro de cambios por build de la app de 2.26.41.6 vía 2.26.45.10 a 2.27.2.2: paquetes, funciones, deltas de proto, cambios de doc_id, librerías nativas, firma y hechos del canal beta, afirmaciones corregidas.
+
+    `APK 2.27.2.2`
+
 -   :material-graphql: **[Referencia de IDs de Query GraphQL/Mex](WA_GRAPHQL_MEX_IDS.md)**
 
     ---
 
     Todos los `doc_id` conocidos en los 6 sistemas de ID de query propios (`mex`, `www`, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`), más la divergencia de IDs entre Android y Web.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 -   :material-cube-outline: **[Referencia de Librerías Nativas](WA_NATIVE_LIBS.md)**
 
     ---
 
-    Las 79 librerías nativas `.so`: tamaño, exports, procedencia, cobertura de decompilación, propósito inferred/found — cada una con un `.zip` de código fuente reconstruido descargable.
+    Las 89 librerías nativas `.so`: tamaño, exports, procedencia, cobertura de decompilación, propósito inferred/found — cada una con un `.zip` de código fuente reconstruido descargable.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 -   :material-wrench-cog-outline: **[Metodología y Herramientas de RE](WA_RE_METHODOLOGY.md)**
 
@@ -353,7 +505,7 @@ Documentación de ingeniería inversa de los componentes internos de **WhatsApp 
 
     El pipeline de análisis estático detrás de cada reporte: extracción de librerías nativas Superpack sin dispositivo, recuperación de nombres obfuscados, reconstrucción de esquema protobuf, decompilación nativa masiva.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 </div>
 

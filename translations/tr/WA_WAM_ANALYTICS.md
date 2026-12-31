@@ -1,4 +1,4 @@
-<!-- src-sha1: 7d95484d908a0bcd011ee3c4dcb3359515112207 -->
+<!-- src-sha1: a7ee1f8f6bfd4694f57a15a87eba4eb39ea11454 -->
 # WhatsApp WAM Analitik — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** Android WAM ("WhatsApp Metrics") telemetrisi — olay modeli (event id'leri, alanlar, kanallar REGULAR / REALTIME / PRIVATE / channel 3), Java loglama pipeline'ı, örnekleme ve event başına ağırlıklar, native runtime (`libwhatsapp.so`), ortak öznitelikler, disk üstü buffer'lar, WAM wire formatı, normal yükleme (`w:stats` IQ), private yükleme (credential IQ + ayrı transport), `wam_daily` ve günlük cron, private-stats id'leri ve rotasyonu, gizlilik işleyişi, özellik bayrakları, dikkat çekici event aileleri, Baileys karşılaştırması, bilinmeyenler
@@ -23,6 +23,25 @@ WAM, istemci tarafı bir metrik pipeline'ıdır: tipli event'ler Java'da oluştu
 | Call event | `com.whatsapp.fieldstats.events.WamCall` (id 462) | native call stats'tan oluşturulur, `C24895Anr` tarafından post edilir |
 | Native runtime | `libwhatsapp.so` (`WAMRuntime`, `WAMBufferStore`, `WAMTransportRegular`, `WAMTransportPrivate`, `WAMPSIDProfile`) | buffer'lar, id'ler, yüklemeler |
 
+### 1.1 2.27.2.2 yenilemesi (2026-12-31, kısmi yeniden doğrulama)
+
+Başlık 2.26.41.6'da kalır: yalnızca burada adı geçen iddialar 2.27.2.2 apktool ağacına (consumer, versionCode 270200200) ve research archive'e (`Protocols/wam-analytics`, `Protocols/wam-daily`, "2.27.2.2 re-verification") karşı yeniden kontrol edildi; geri kalan her şey hâlâ 2.26.41.6 okumasıdır ve hiçbir 2.27.2.2 iddiası taşımaz. Yalnızca statik, canlı hiçbir şey test edilmedi. Obfuscate edilmiş id'ler yine rotasyona girdi; 2.27.2.2 handle'ları, her biri string veya davranışla yeniden çözüldü (found):
+
+| Rol | 2.26.41.6 | 2.27.2.2 | Şununla çözüldü |
+|------|-----------|----------|-------------|
+| Event temel sınıfı | `C0Fc` | `X/0Ef` | abstract `getEventNameForFalco` / `getFieldsMap` / `getFieldsMapForFalco` / `getFieldsMapForLogging`, `DEFAULT_SAMPLING_RATE` |
+| Örnekleme tuple'ı | `C036300x` | `X/00Y` | ctor `(a,b,c,flag)` çağrıyı `(a,b,b,c,flag)`'e devreder, alanlar `A02,A01,A00,A03`; `A00 = b` hâlâ sampler ağırlığıdır; `DEFAULT_SAMPLING_RATE` hâlâ `(1,20,20)` |
+| Örnekleme çözücü | `C0Fg` + `C06580Fh` | `X/0Ek` (`A00(00Y,int,bool)`), prefs string'i `X/0El` içinde | `X/0RI.A02` içinde "(sampled with weight " / "(dropped)" |
+| Logger / post yolu | `C06650Fo`; runnable `X.1Fc` | `X/0RI`; runnable `X/1P6` | "Unsupported channel type: ", `wam-event/`, channel-3 allowlist testi, `0RI.A0I` latch'i |
+| Channel-3 allowlist | `AbstractC38512Gog` | `X/GL3` (`A00` 3 id, `A01` 5 id) | 8 channel-3 event'iyle aynı 8 id |
+| Runtime init config | `RunnableC29323CoA` case 33 | `X/Of3` | anahtarlar `platform_code` ... `enable_ps_upload_v2`, "WAJContextInitWAMRuntime" |
+| Ortak öznitelikler | `C06590Fi` / `RunnableC29340CoR` | `X/OhJ` (`A01(…, attrId)`) | öznitelik 17 = `"2.27.2.2"`, 21 = `true`, 0x315d gate'i |
+| Günlük event / cron / alarm | `C0Fp` / `C28643Ccj` / `BEL` | `X/MpA` / `X/OWS` / `X/Mkp` | id 1158, `WamDailyEventDailyCron`, `com.whatsapp.action.DAILY_CRON` |
+
+2.27.2.2'de değişmeyenler (found): `JniBridge` (gövdeli 30 non-native `jnidispatch*` dispatcher'ı, 49 `native jvidispatch*`), `fieldstats.events` içinde kalan tek sınıflar olarak `WamCall` ve `WamJoinableCall`, boş bir sink arayüzüne (`X/3nl`) karşı `NullPointerException("serialize")` fırlatan `serialize` stub'ları, `libwamsys.so` yok. `libwhatsapp.so`'nun native string'leri hâlâ mevcut (yalnızca varlık, byte diff mümkün değil): `WAMBeacon`, `no-enough-storage`, `wamt-o`, "buffer/rotated stream id", `wam-metadata`, `WAMMetadataPSIDProfile`, `WAMMetadataPrivateCredential`, `WAMPSIDProfileRotatePSID`, "invalid rotationInDays", `RTPS`, 2.3'ün private-stats anahtar string'leri (`default_ps_id`, `id_pre_metrics`, `id_ttl_daily/weekly/monthly/90_days`, `group_exit_experience_id`, `group_safety_check_id`), "beginning upload v2", `WAGAggregation`, privatestats credential string'leri ("renewing", "401, no more endpoints", "Invalid signature received from server").
+
+2.27.2.2'de değişenler (ayrıntılar satır içinde): event sınıfı sayısı 1008'den 1000'e (2.2), `wam_daily` populator'leri 28'den 32'ye (11.2), runtime-init anahtarları `enable_extra_logging` / `enable_aggregation` / `aggregation_config` artık Java'dan ayarlanmıyor (4), `wam_daily` şeması wire id 380'e ulaşıyor ve 96 farklı `sg_*` Falco anahtarı (11.4).
+
 WAM değil, karıştırılmamalı (bkz. 17): Java tarafındaki Falco shadow logger'ı (`C40099Hdc`, `FFLogger`), `wam-event/<name>` etiketli crash ve log yükleyici, diğer projeler için ACS token'ları ve native call stats'ın kullandığı `fieldstats` kelimesi (`prepare_wa_call_fieldstats`).
 
 WAM içinde taşınan istemci bütünlük sinyalleri (`is_rooted`, `is_genymotion`, `is_whatsapp_plus_user`, öznitelik 6251 ve 10255) [WA_CLIENT_INTEGRITY.md](WA_CLIENT_INTEGRITY.md)'de açıklanmıştır ve burada sadece referans verilmiştir.
@@ -44,6 +63,7 @@ Her event türetilmiş bir sınıftır; constructor `super(code, samplingTuple, 
 | `getFieldsMap()` / `getFieldsMapForFalco()` | sayısal field id'den değere (native'e aktarılır) / snake_case isimden değere | found |
 | `validate()` | ihlal listesi (`.nonnull` ve benzeri kurallar), bkz. 3.2 | found |
 | `serialize(C3T8)` | gövde `throw new NullPointerException("serialize")`; serileştirme native'dir | found |
+| `getFieldsMapForLogging()` / `writeFieldsForFalco(...)` / `getHasFalcoFieldWriter()` | 2.27.2.2 event sınıflarındaki (`X/0Ef`, `X/MpA`) ek üyeler; 2.26.41.6'da var olup olmadıkları bilinmiyor | found (2.27.2.2) |
 
 Alanlar Java boxed tiplerini kullanır (`Boolean`, `Integer`, `Long`, `Double`, `String`). Enum'lar ve timer'lar integer olarak taşınır (yalnızca null / String / Integer / Long / Double / Boolean kabul eden attribute setter'dan çıkarıldı). `wam_daily`'nin 218 sayısal slotu ve 205 isimlendirilmiş slotu vardır (13 sayısal slot sadece null olabilir), bu daha önceki 2.26.35.8 sayımıyla aynıdır.
 
@@ -56,11 +76,11 @@ Alanlar Java boxed tiplerini kullanır (`Boolean`, `Integer`, `Long`, `Double`, 
 | 2 | 168 | PRIVATE (bir private-stats id'si gerektirir, bkz. 2.3) | found |
 | 3 | 8 | anonim realtime private-stats, native log string'lerinde "RTPS" (etiket çıkarım) | found / inferred |
 
-Parse edilen toplam: farklı id'lere sahip 1.008 event sınıfı. Eşleştirme değiştirilmeden native'e geçirilir (`jvidispatchIIIIIOO` channel argümanı 0..3). Başka bir değer `IllegalArgumentException("Unsupported channel type")` fırlatır.
+Parse edilen toplam: farklı id'lere sahip 1.008 event sınıfı (2.26.41.6). (2.27.2.2'de değişti: `rg -l getEventNameForFalco smali*` 1.000 dosya döndürür, bunların 995'i metodu tanımlar; kanal başına dağılım yeniden türetilmedi, dolayısıyla yukarıdaki 824 / 8 / 168 / 8 sayıları 2.26.41.6 olarak kalır ve 1.008'den 1.000'e fark yalnızca bir sayı değişikliğidir, 2.27.2.2 tarafı için found.) Eşleştirme değiştirilmeden native'e geçirilir (`jvidispatchIIIIIOO` channel argümanı 0..3). Başka bir değer `IllegalArgumentException("Unsupported channel type")` fırlatır.
 
 REALTIME event'leri (id'ler): 2098 `wam_ui_action_real_time`, 5504 `wam_wefr_client_exposure`, 5278 `wam_android_test_realtime`, 6640 `wam_wefr_group_client_exposure`, 6088 `wam_restore_contacts_realtime_event`, 4290 `wam_wa_fs_chat_transfer`, 2872 `wam_xplatform_migration_export`, 6266 `wam_cac_client_event` (found).
 
-Channel 3 event'leri: 5164 `wam_wam_test_anonymous_realtime`, 7312 `wam_mm_signal_undisclosed`, 7352 `wam_mm_signal_realtime`, 6160 `wam_wamo_video_event`, 6158 `wam_wamo_ctwa_1pd_conversion`, 7956 `wam_wamo_promo_pog_impression`, 5712 `wam_wamo_promo_reporting_events`, 7350 `wam_wamo_alv2_link_click` (found). `C06650Fo.A01`, kodu iki sabit koda gömülü dizide (`AbstractC38512Gog.A00` 3 id, `A01` 5 id) olmayan bir channel-3 event'ini düşürür. Bu 8 id tam olarak 8 channel-3 event'ine karşılık gelir, dolayısıyla bu build'de kontrol hiçbir şeyi düşürmez (id kümelerinden çıkarım).
+Channel 3 event'leri: 5164 `wam_wam_test_anonymous_realtime`, 7312 `wam_mm_signal_undisclosed`, 7352 `wam_mm_signal_realtime`, 6160 `wam_wamo_video_event`, 6158 `wam_wamo_ctwa_1pd_conversion`, 7956 `wam_wamo_promo_pog_impression`, 5712 `wam_wamo_promo_reporting_events`, 7350 `wam_wamo_alv2_link_click` (found). `C06650Fo.A01`, kodu iki sabit koda gömülü dizide (`AbstractC38512Gog.A00` 3 id, `A01` 5 id) olmayan bir channel-3 event'ini düşürür. Bu 8 id tam olarak 8 channel-3 event'ine karşılık gelir, dolayısıyla bu build'de kontrol hiçbir şeyi düşürmez (id kümelerinden çıkarım). (2.27.2.2: hâlâ geçerli, `X/GL3.A00` = 5164, 7312, 7352 ve `A01` = 5712, 7956, 6160, 7350, 6158, event sınıflarından çözüldü; bu sekiz event hâlâ channel 3 taşır; found.)
 
 ### 2.3 Private-stats id'leri (`psId`)
 
@@ -76,7 +96,7 @@ Channel 3 event'leri: 5164 `wam_wam_test_anonymous_realtime`, 7312 `wam_mm_signa
 | `152546501` | `group_exit_experience_id` | 30 | 4 | found |
 | `216763284` | `group_safety_check_id` | 30 | 6 | found |
 
-Key string'leri ve rotasyon günleri sekiz `WAMMetadataPSIDProfile-*` dosyasından (bkz. 6.3) okundu, event sayıları event sınıflarından alındı.
+Key string'leri ve rotasyon günleri sekiz `WAMMetadataPSIDProfile-*` dosyasından (bkz. 6.3) okundu, event sayıları event sınıflarından alındı. (2.27.2.2: sekiz key string'in hepsi `libwhatsapp.so` içinde hâlâ mevcut; psId 56300709 `wam_ps_app_launch` ve 37887164 `wam_clock_skew_difference_t` event constructor'larında yeniden okundu; psId başına sayılar yeniden türetilmedi. `wam_ps_app_launch` artık `(1,200,1000)` örnekler, yani ağırlık 200; found.)
 
 ### 2.4 Katalog genelinde ağırlıklar
 
@@ -91,7 +111,7 @@ Event başına etkin şema ağırlığı `A00` (event 1/ağırlık olasılıkla 
 | 1000 | 17 | `wam_message_stanza_receive`, `wam_call_stanza_receive`, `wam_status_stanza_receive`, `wam_iq_send`, `wam_push_latency`, `wam_db_perf` |
 | 10000 | 4 | `wam_receipt_stanza_receive`, `wam_android_profilo_usage`, `wam_android_message_target_perf`, `wam_notification_highlight_result` |
 
-Ağırlık bir özellik anahtarı değildir: sunucu bunu event başına override edebilir (8.2). Build-sabit ağırlığa sahip bir event sınıflandırılmadı.
+Ağırlık bir özellik anahtarı değildir: sunucu bunu event başına override edebilir (8.2). Build-sabit ağırlığa sahip bir event sınıflandırılmadı. (Kademeler 2.26.41.6 kataloğudur; 2.27.2.2 spot kontrolleri uyuşuyor: `wam_message_send` 5, `wam_ui_action_real_time` 10, `wam_call_stanza_receive` 1000, `wam_login` `DEFAULT_SAMPLING_RATE` üzerinde, `wam_sign_credential` ağırlık 1; found. Kademe boyutları yeniden sayılmadı.)
 
 ---
 
@@ -113,7 +133,7 @@ Ağırlık bir özellik anahtarı değildir: sunucu bunu event başına override
 
 ### 3.2 Validasyon kuralları
 
-`C0Fp`'de (`wam_daily`) `ai_widget_installed` alanı her zaman bir ihlal olarak raporlanır çünkü onu destekleyen bir Java üyesi yoktur (kural `daily .nonnull`), üyesi null olduğunda `default_after_read_enabled` de aynı şekilde. Sonuç (çıkarım): kanal 0'daki her günlük event aynı zamanda validasyon event'leri (id 5560) üretir.
+`C0Fp`'de (`wam_daily`) `ai_widget_installed` alanı her zaman bir ihlal olarak raporlanır çünkü onu destekleyen bir Java üyesi yoktur (kural `daily .nonnull`), üyesi null olduğunda `default_after_read_enabled` de aynı şekilde. Sonuç (çıkarım): kanal 0'daki her günlük event aynı zamanda validasyon event'leri (id 5560) üretir. (2.27.2.2: `X/MpA.validate()` hâlâ `ai_widget_installed` `.nonnull` ihlalini koşulsuz, `default_after_read_enabled`'ı null olduğunda oluşturur; found.)
 
 ### 3.3 Flush ve yaşam döngüsü tetikleyicileri
 
@@ -126,7 +146,7 @@ Ağırlık bir özellik anahtarı değildir: sunucu bunu event başına override
 | Call sonu | `C24895Anr.A02` `WamCall`'ı post eder, sonra call işaretliyse veya AB prop **16047** ise `Bba()` | flush | found |
 | Yeniden kayıt / hesap kaldırma | `C25100xS` ("RegistrationManager/reregister/rm-me") -> `CUj()` | `jvidispatchIO(12, ctx)` ("wamruntime/resetruntime") | found |
 
-State argümanı 0/1, XMPP bağlantı durumunun native transport'lara yansımasıdır (log string "wameta/transport/status - %d"). 0 = bağlı anlamı callback eşlemesinden okunur, native koddan değil (çıkarım). `C0A2.A04` durumları: 1 bağlanıyor, 2 bağlandı, 3 bağlantı kesildi, 4 durduruldu; `A07`, bağlantıdan offline işleme tamamlanana kadar true'dur, dolayısıyla `A0N()` "bağlı ve offline mesajlar henüz boşaltılıyor" anlamına gelir.
+State argümanı 0/1, XMPP bağlantı durumunun native transport'lara yansımasıdır (log string "wameta/transport/status - %d"). (2.27.2.2: offline-işleme-tamamlandığında flush hâlâ AB prop 9654 ile kapılı, `X/0RI.C5L`; `CXZ` bekleme 2500 ms hâlâ `X/0RI` içinde `0x9c4`; found.) 0 = bağlı anlamı callback eşlemesinden okunur, native koddan değil (çıkarım). `C0A2.A04` durumları: 1 bağlanıyor, 2 bağlandı, 3 bağlantı kesildi, 4 durduruldu; `A07`, bağlantıdan offline işleme tamamlanana kadar true'dur, dolayısıyla `A0N()` "bağlı ve offline mesajlar henüz boşaltılıyor" anlamına gelir.
 
 ### 3.4 JNI yüzeyi
 
@@ -140,11 +160,13 @@ State argümanı 0/1, XMPP bağlantı durumunun native transport'lara yansımas�
 | Native'den Java'ya | `jnidispatchIO(6, byte[])` | bir regular buffer'ı `w:stats` IQ olarak gönderir, `result` üzerine 1 döner | found |
 | Native'den Java'ya | `jnidispatchIO(7, byte[32])` | `privatestats` credential isteğini gönderir | found |
 
+2.27.2.2: `JniBridge` hâlâ `privatestats` / `sign_credential` string'lerini ve `WamJniBridge/upload postponed` / `FieldStatsXmppImpl/error sending fieldstats IQ` taşır; yukarıdaki slot numaraları orada yeniden okunmadı (2.26.41.6 okuması geçerli).
+
 ---
 
 ## 4. Runtime başlatma
 
-`RunnableC29323CoA` case 33, bir config map oluşturur ve native init'i bir kez çağırır. Yol `<filesDir>/wam`'dir.
+`RunnableC29323CoA` case 33 (2.27.2.2: `X/Of3`), bir config map oluşturur ve native init'i bir kez çağırır. Yol `<filesDir>/wam`'dir.
 
 | Config anahtarı | AB prop | Tip | Olası anlam | Katman |
 |------------|---------|------|----------------|------|
@@ -153,9 +175,11 @@ State argümanı 0/1, XMPP bağlantı durumunun native transport'lara yansımas�
 | `storage_size` | **9822** (x 1024) | long | buffer depolama üst sınırı (KiB'den byte'a); native "no-enough-storage" loglar ve event'leri düşürür | found; birim çıkarım |
 | `buffer_timeout` | **12399** | int | buffer rotasyon zamanlayıcısı | found; anlamı çıkarım |
 | `throttling_percentage` / `throttling_exempt` | **9457** / **9456** | int / string | yükleme throttling'i ve muaf liste | found; anlamı çıkarım, format bilinmiyor |
-| `enable_extra_logging` | **14310** | bool | ayrıntılı native loglama | found |
+| `enable_extra_logging` | **14310** | bool | ayrıntılı native loglama | found (2.26.41.6); **2.27.2.2'de değişti: anahtar artık ayarlanmıyor** (string her smali sınıfında ve `libwhatsapp.so` içinde yok; found, yalnızca yokluk) |
 | `enable_ps_upload_v2` | **15205** | bool (sadece açıkken) | private transport'ta native "beginning upload v2 logic" | found |
-| `enable_aggregation` / `aggregation_config` | **11981** / **11982** | bool (sadece açıkken) / string | `WAGAggregation`'ı kuralları ile etkinleştirir | found; format bilinmiyor |
+| `enable_aggregation` / `aggregation_config` | **11981** / **11982** | bool (sadece açıkken) / string | `WAGAggregation`'ı kuralları ile etkinleştirir | found; format bilinmiyor (2.26.41.6); **2.27.2.2'de değişti: iki anahtar da artık Java'dan ayarlanmıyor** (smali'de string isabeti yok, ama `libwhatsapp.so` hâlâ her iki anahtar string'ini ve `WAGAggregation`'ı içeriyor; yani native hâlâ anahtarları arıyor ve artık Java'dan değer almıyor; ortaya çıkan native varsayılan bilinmiyor) |
+
+2.27.2.2 (`X/Of3`, found): map artık `platform_code`, `beacon_probability` (6977), `storage_size` (9822 x 1024), `buffer_timeout` (12399), `throttling_percentage` (9457), `throttling_exempt` (9456) ve yalnızca 15205 açıkken `enable_ps_upload_v2` içerir; anahtarlar, prop'lar ve `<filesDir>/wam` yolu başka açıdan değişmedi. 12637 hâlâ `X/OhJ` içinde öznitelik 15'i kapılar.
 
 Aynı çağrı `C25810yb` tarafından oluşturulan bir `networkSession` nesnesi alır; native HTTP wrapper'larının bunu kullanımı çıkarımdır. AB prop'ların varsayılanları sunucu tarafından sağlanır ve çözülmedi.
 
@@ -169,7 +193,7 @@ Global öznitelikler `RunnableC29340CoR` case 0 tarafından `C06590Fi.CYl(value,
 |---------|--------------|----------|------|
 | 3 / 5 | `TelephonyManager.getNetworkOperator()`'dan parse edilen MNC / MCC (5 veya 6 hane, sadece GSM) | 0 1 2 3 | found |
 | 11 / 1659 / 1657 | platform kodu `2` / platform kodu `2` / sabit `3` | 0 1 2 3 | found |
-| 13 / 15 / 17 / 21 | `Build.MODEL-Build.MANUFACTURER` / `Build.VERSION.RELEASE` (AB prop **12637** ile atlanır) / uygulama sürümü `2.26.41.6` / `true` (beta bayrağı çıkarım; bu beta APK'da sabit kodlanmış) | 0 1 2 3 | found |
+| 13 / 15 / 17 / 21 | `Build.MODEL-Build.MANUFACTURER` / `Build.VERSION.RELEASE` (AB prop **12637** ile atlanır) / uygulama sürümü `2.26.41.6` (o build'de `2.27.2.2`, `X/OhJ`) / `true` (beta bayrağı çıkarım; bu beta APK'da sabit kodlanmış; 2.27.2.2'de hâlâ `true`) | 0 1 2 3 | found |
 | 287 / 289 / 495 | `Build.MANUFACTURER` / `Build.MODEL` / bir cihaz string'i (çözülmedi) | 0 1 | found |
 | 655 / 689 / 2617 | cihaz bellek ve sınıf metrikleri (`C38271gj`, `IJJ.A02/1048576`, `C38261gi`) | 0 1 2 3 | found; isimler çıkarım |
 | 4473 | AB config anahtarı (son `<props>` yanıtından `ab_key`, her AB güncellemesinde yeniden ayarlanır) | 0 1 | found |
@@ -180,7 +204,7 @@ Global öznitelikler `RunnableC29340CoR` case 0 tarafından `C06590Fi.CYl(value,
 | 6005 | private-stats id değeri (UUID string veya `none`), native olarak eklenir | private buffer'lar | found (buffer dosyası) |
 | 2795, 105 / 6833 | native eklenir, sadece regular buffer'lar / `C21730rv`'den değer, sadece kanal 2 ve 3 | 0 / 2 3 | found; anlamları bilinmiyor |
 
-Java tarafından yazılan ortak öznitelikler arasında telefon numarası, JID veya hesap id'si yoktur. Regular transport, üzerinden gönderildiği kimlik doğrulamalı bağlantı ile hesaba bağlıdır (çıkarım, bkz. 9).
+(2.27.2.2: öznitelikler 3, 5, 11, 13, 15, 17, 21, 12027, 707 `X/OhJ` içinde yeniden okundu; tablonun geri kalanı yeniden okunmadı.) Java tarafından yazılan ortak öznitelikler arasında telefon numarası, JID veya hesap id'si yoktur. Regular transport, üzerinden gönderildiği kimlik doğrulamalı bağlantı ile hesaba bağlıdır (çıkarım, bkz. 9).
 
 ---
 
@@ -254,7 +278,7 @@ IQ payload'u 4 ile 126.976 byte arasındadır (9). Bunun offset 24'ten (`WAM` he
 
 ## 8. Örnekleme ve event başına ağırlıklar
 
-### 8.1 Çözümleme (`C0Fg.A00`, basitleştirilmiş)
+### 8.1 Çözümleme (`C0Fg.A00`, basitleştirilmiş; 2.27.2.2: `X/0Ek.A00`, aynı şekil)
 
 ```
 override = prefs(code == 1094 ? "app_launch_event_sampling_weight" : "field-stats-events-sampling"[code], 0)
@@ -278,6 +302,8 @@ keep     = random.nextInt(sampler.A00) == 0              // 1-in-N; null return 
   <prop event_code="854" sampling_weight="5"/>        -> field-stats-events-sampling
 </props>
 ```
+
+(2.27.2.2: `field-stats-events-sampling` ve `app_launch_event_sampling_weight` pref string'leri ile `event_code` / `sampling_weight` öznitelik string'lerinin hepsi hâlâ mevcut, ikincisi `X/1o7`, `X/OYK` ve diğerlerinde; `<props>` handler'ı tek bir sınıfa yeniden çözülmedi; string olarak found.)
 
 `hash` boş değilse örnekleme prefs'leri temizlenir ve tüm `event_code`/`sampling_weight` çiftlerinden yeniden yazılır; girdi 1094 ayrıca `app_launch_event_sampling_weight`'i yazar (ve yokken kaldırır). Yani sunucu event başına ağırlıkları kontrol eder, ve ağırlıklar her event ile birlikte geri gönderilir, böylece sunucu sayıları ölçeklendirebilir (alanın event ile birlikte gitmesinden çıkarım; sunucu kullanımı bilinmiyor).
 
@@ -305,7 +331,7 @@ Native, `JniBridge.jnidispatchIO(6, bytes)`'i çağırır. Java şunu oluşturur
 | Offline işleme sırasında ertelendi | `C0A2.A0N()` (bağlı ve offline mesajlar henüz boşaltılmamış) ise ve AB prop **9654** açıksa 0 döner; 9654 kapalıyken IQ gönderilir | found |
 | Hesap bağlantısı / sıkıştırma | payload'da hesap id'si yok, sunucu kimlik doğrulamalı session'ı görür; Java yolunda sıkıştırma yok | çıkarım / found |
 
-Aynı prop 9654, `offlineProcessComplete`'teki flush'ı da etkinleştirir (3.3). Birlikte: 9654 açıkken, yüklemeler offline mesaj kuyruğu boşalana kadar bekler ve o anda bir flush çalışır (iki çağrı noktasından çıkarım; ertelenen bir denemeden sonraki yeniden deneme zamanlaması native'dir ve bilinmiyor).
+(2.27.2.2: `JniBridge` erteleme yolunda hâlâ AB prop'ları 9654, 15507 ve 468'i test eder; found.) Aynı prop 9654, `offlineProcessComplete`'teki flush'ı da etkinleştirir (3.3). Birlikte: 9654 açıkken, yüklemeler offline mesaj kuyruğu boşalana kadar bekler ve o anda bir flush çalışır (iki çağrı noktasından çıkarım; ertelenen bir denemeden sonraki yeniden deneme zamanlaması native'dir ve bilinmiyor).
 
 ---
 
@@ -350,7 +376,7 @@ Mod 9'daki Falco logger `C40099Hdc`, kendi yolundan channel 2 veya 3 ya da bir p
 
 Event id 1158, Falco adı `wam_daily`, kanal 0, ağırlık 1, 218 sayısal / 205 isimlendirilmiş alan. Root, emulator, özel-ROM ve mod-client alanları için bkz. [WA_CLIENT_INTEGRITY.md](WA_CLIENT_INTEGRITY.md); burada sadece altyapı kaydedilmiştir.
 
-### 11.1 Zamanlama (found)
+### 11.1 Zamanlama (found; 2.27.2.2 yeniden okuma: alarm sınıfı `X/Mkp`, jitter prop 5529, `DAILY_CRON` / `DAILY_CATCHUP_CRON` aksiyonları ve `last_daily_cron` pref'i değişmedi)
 
 | Parça | Detay |
 |-------|--------|
@@ -361,7 +387,7 @@ Event id 1158, Falco adı `wam_daily`, kanal 0, ağırlık 1, 218 sayısal / 205
 
 ### 11.2 Doldurma
 
-`C28643Ccj.Bo5`, `new C0Fp()` oluşturur, bir DI kümesindeki her populator üzerinde `C4k(C0Fp)` çağırır (28 dosya bir `C4k(C0Fp)` populator'ü tanımlar), sonra varsayılan şema ağırlığıyla `CNW(c0Fp)` çağırır. Cihaz-bayrağı populator'ü bu build'de sadece smali olarak mevcuttur (`smali_classes7/X/Cdt.smali`; decompiler bunda başarısız olur) ve pref `last_daily_event`'i (duvar saati ms) okur ve yazar, `time_delta_since_last_event`'i atar. Decompile edilmiş dal, delta'yı sadece 0'dan 1'e değiştirir, dolayısıyla bu alan için bir birim veya periyot iddiası yapılmamaktadır. `last_daily_event` zamanlayıcı değildir (11.1'deki alarmdır).
+`C28643Ccj.Bo5`, `new C0Fp()` oluşturur, bir DI kümesindeki her populator üzerinde `C4k(C0Fp)` çağırır (2.26.41.6'da 28 dosya bir `C4k(C0Fp)` populator'ü tanımlar; **2.27.2.2'de değişti: 32 sınıf `X/P46` (`CGD(MpA)`) populator arayüzünü uygular, found**; `X/OWS` her birinde `CGD` çağırır, sonra event'i post eder ve ayrıca daha önce olduğu gibi AB prop'ları 25576 / 34207 ile `wam_daily_permission` üretir), sonra varsayılan şema ağırlığıyla `CNW(c0Fp)` çağırır. Cihaz-bayrağı populator'ü bu build'de sadece smali olarak mevcuttur (`smali_classes7/X/Cdt.smali`; decompiler bunda başarısız olur) ve pref `last_daily_event`'i okur ve yazar (2.27.2.2: pref, event üzerinde ayrıca root / custom-ROM / Plus ayarlayan `X/OXo` populator'ünde okunur) (duvar saati ms), `time_delta_since_last_event`'i atar. Decompile edilmiş dal, delta'yı sadece 0'dan 1'e değiştirir, dolayısıyla bu alan için bir birim veya periyot iddiası yapılmamaktadır. `last_daily_event` zamanlayıcı değildir (11.1'deki alarmdır).
 
 Aynı cron, sadece Falco'ya giden bir `wam_daily_permission` event'ini (örneklenmiş) de üretir: kişiler izin durumu, galeri izni, kamera / ses-kaydı / kaba ve ince konum izinleri, OS bildirim ayarı, adres defteri boyutları, opsiyonel thread sayıları (AB prop **25576**) ve `profile_photo_is_set` (AB prop **34207**), `os_version` (found).
 
@@ -369,7 +395,7 @@ Aynı cron, sadece Falco'ya giden bir `wam_daily_permission` event'ini (örnekle
 
 Diğer uygulama-başlatma ve periyodik event'ler: 1094 `wam_app_launch` (ağırlık `app_launch_event_sampling_weight` ile override edilebilir), 3300 `wam_ps_app_launch` (private, `id_pre_metrics`), 3178 `wam_clock_skew_difference_t` (private, `id_ttl_90_days`), `*_daily` ailesi (5798 `wam_reaction_daily`, 3680 `wam_polls_daily_stats`; tetikleyiciler çıkarım).
 
-### 11.4 Alan sayısı güncellemesi ve `sg_*` keystore-göç bloğu (2.26.45.10'da yeni / 2.26.47.6'da yeniden doğrulandı, found/unknown)
+### 11.4 Alan sayısı güncellemesi ve `sg_*` keystore-göç bloğu (2.26.45.10'da yeni / 2.26.47.6'da yeniden doğrulandı, 2.27.2.2'ye güncellendi, found/unknown)
 
 §11'deki 218/205 alan sayısı, `C0BR` sınıfının 2.26.35.8'deki haliydi. Aynı event sınıfının (id 1158, Falco `wam_daily`, örnekleme `(1,1,1,false)`, kanal 0, psId -1 — tümü değişmedi) iki sonraki yeniden çıkarımı, şemayı önemli ölçüde büyüttü:
 
@@ -378,8 +404,10 @@ Diğer uygulama-başlatma ve periyodik event'ler: 1094 `wam_app_launch` (ağırl
 | 2.26.35.8 | `C0BR` | 218 | 205 | – | – |
 | 2.26.45.10 | `LX/0S6;` | 318 | 295 | 100 (264-265, 267-364) | 0 |
 | 2.26.47.6 | `LX/0Tk;` (`C06770Tk.java`, üst sınıf `C0EN`) | 319 | 296 | 1 (365) | 0 |
+| 2.26.48.10 / 2.26.49.6 | `X/YIT` (üst sınıf `C0EX`) | yeniden türetilmedi (jadx çoğu wire put'u yardımcılara sarar) | 48.10'da 308; 49.6'da 307 literal put (farklı metot, karşılaştırılamaz) | 48.10: 9 (370-378); 49.6: 379 (null wire, çıkarım) | 0 |
+| 2.27.2.2 | `X/MpA` (`smali_classes12`, üst sınıf `X/0Ef`) | toplanmadı; wire literalleri 264, 265, 267-365, 370-380 (264-380 içinde 112 id) | `getFieldsMapForFalco()` içinde 308 string anahtar | 1 (380, null wire, Falco ismi yok) | 0 |
 
-(found — her bir `research/<version>/field-catalog.json` çifti arasındaki doğrudan id kümesi diff'leri, ve 2.26.47.6'da tam jadx ağacı üzerinde bir `linkedHashMap.put(` grep'i: 319 wire put, 296 Falco put)
+(2.27.2.2 için found: `X/MpA` smali taraması, `getFieldsMapForFalco()` içinde 308 `const-string` anahtar, 380'e kadar wire id literalleri; 48.10 / 49.6 satırı research archive'in `wam-daily` notlarından alındı, yeniden ölçülmedi. Önceki satırlar: found — her bir `research/<version>/field-catalog.json` çifti arasındaki doğrudan id kümesi diff'leri, ve 2.26.47.6'da tam jadx ağacı üzerinde bir `linkedHashMap.put(` grep'i: 319 wire put, 296 Falco put)
 
 **Temiz çözülmüş yeni id'ler:**
 
@@ -388,15 +416,19 @@ Diğer uygulama-başlatma ve periyodik event'ler: 1094 `wam_app_launch` (ağırl
 | **264** | `in_network_unique_lid_contacts_size` | – | Long | 2.26.45.10 |
 | **265** | `magic_cue_whatsapp_enabled` | – | Boolean | 2.26.45.10 |
 | **365** | `is_cover_photo_set` | `A0Q` | Boolean | 2.26.47.6 |
-| **173** | `show_meta_ai_button_setting` | `A0h` | – | 2.26.45.10'dan beri etkisiz (aşağıya bkz.) |
+| **173** | `show_meta_ai_button_setting` | `A0h` | – | 2.26.45.10'dan beri etkisiz (aşağıya bkz.; 2.27.2.2'de hâlâ yetim: id 173 null wire put, Falco ismi null put) |
+| **378** | `proximity_score_backfill_state` | `A11` | Integer | 2.26.48.10 (koşullu Falco put, yalnızca null değil / 0 değil / -1 değil iken; bağlama 2.27.2.2'de `0x17a` -> `A11` olarak yeniden kontrol edildi) |
+| **380** | – | – | – | 2.27.2.2: bir yardımcı üzerinden null wire put, Falco karşılığı yok (found); anlamı bilinmiyor. 370-377 null wire put'tur (48.10) ve 379 da öyledir (49.6'da çıkarım, 2.27.2.2'de yeniden okundu) |
 
-**id 267/268 — `sg_*` bloğunun parçası olmayan ayrı, ölü wire çifti (found).** 100 yeni 2.26.45.10 id'sinden ikisi, "temiz çözülmüş" çift (264-265) ile `sg_*` bloğu (269-364) arasına düşer ve hiçbirine ait değildir: `wam_id` 267 ve 268 sadece wire'da bulunur (`falco_name: null`, Java alanı yok) ve brain'in kendi katalog aracı tarafından, daha önce belgelenmemiş mevcut id'ler **207** ve **208** ile birlikte ayrı bir 4-id/2-isim belirsiz grupta toplanır — aday Falco isimleri `webc_contacts_table_size` ve `webc_filtered_contacts_size` (4 id için 2 isim, `sg_*` bloğunun 97'ye-92 farkıyla aynı giderilemez-belirsizlik şekli, ama keystore-göç alt sistemiyle paylaşılan bir anahtarı olmayan ayrı bir grup). Tablonun "100 yeni id" rakamını uzlaştırmak: 264-265 (2, çözülmüş) + 267-268 (2, bu ölü-wire çifti) + 269-364 (96, aşağıdaki `sg_*` bloğu) = 100.
+**id 267/268 — `sg_*` bloğunun parçası olmayan ayrı, ölü wire çifti (found).** 100 yeni 2.26.45.10 id'sinden ikisi, "temiz çözülmüş" çift (264-265) ile `sg_*` bloğu (269-364) arasına düşer ve hiçbirine ait değildir: `wam_id` 267 ve 268 sadece wire'da bulunur (`falco_name: null`, Java alanı yok) ve research archive'in kendi katalog aracı tarafından, daha önce belgelenmemiş mevcut id'ler **207** ve **208** ile birlikte ayrı bir 4-id/2-isim belirsiz grupta toplanır — aday Falco isimleri `webc_contacts_table_size` ve `webc_filtered_contacts_size` (4 id için 2 isim, `sg_*` bloğunun 97'ye-92 farkıyla aynı giderilemez-belirsizlik şekli, ama keystore-göç alt sistemiyle paylaşılan bir anahtarı olmayan ayrı bir grup). Tablonun "100 yeni id" rakamını uzlaştırmak: 264-265 (2, çözülmüş) + 267-268 (2, bu ölü-wire çifti) + 269-364 (96, aşağıdaki `sg_*` bloğu) = 100.
 
-**`sg_*` keystore-göç bloğu (id 269-364, found):** 2.26.45.10'daki kalan 96 yeni wire id'si, güvenli-credential/Android-Keystore göç alt sistemi için `sg_*` önekli bir telemetri bloğudur: `auth_token`/`package_key`/`request_token`/`sciek` credential'ları için mevcudiyet/göç-durumu sayaçları (`sg_<credential>_present_count`, `_migrated_secure_only_count`, `_migrated_with_backup_count`, `_migration_unknown_count`, `_unknown_presence_count`, `_durability_uncertain_count`, `_prepared_unverified_count`, `_legacy_count`), aralık başına keystore işlem-hata sayaçları, ertelenmiş-göç dispatch sayaçları ve `sg_credential_*` envanter/snapshot sağlık göstergeleri (örn. `sg_credential_days_since_progress`, `sg_credential_interval_duration_ms`). 96 id'nin ve 91 `sg_*` Falco isminin hepsi kaynakta tek tek mevcuttur (found); blok, 2.26.45.10 ve 2.26.47.6 arasında byte-byte aynıdır, yani bu aralıkta değişmemiştir (found).
+**`sg_*` keystore-göç bloğu (id 269-364, found):** 2.26.45.10'daki kalan 96 yeni wire id'si, güvenli-credential/Android-Keystore göç alt sistemi için `sg_*` önekli bir telemetri bloğudur: `auth_token`/`package_key`/`request_token`/`sciek` credential'ları için mevcudiyet/göç-durumu sayaçları (`sg_<credential>_present_count`, `_migrated_secure_only_count`, `_migrated_with_backup_count`, `_migration_unknown_count`, `_unknown_presence_count`, `_durability_uncertain_count`, `_prepared_unverified_count`, `_legacy_count`), aralık başına keystore işlem-hata sayaçları, ertelenmiş-göç dispatch sayaçları ve `sg_credential_*` envanter/snapshot sağlık göstergeleri (örn. `sg_credential_days_since_progress`, `sg_credential_interval_duration_ms`). 96 id'nin ve 91 `sg_*` Falco isminin hepsi kaynakta tek tek mevcuttur (found; "91" 2.26.45.10 / 47.6 sayısıdır — 2.27.2.2'de `X/MpA` içindeki `getFieldsMapForFalco()` düz taraması 96 farklı `sg_*` anahtarı verir, 48.10 sayısıyla aynı 96, dolayısıyla aşağıdaki 5 isimlik fark bu yöntemle yeniden üretilmez; found); blok, 2.26.45.10 ve 2.26.47.6 arasında byte-byte aynıdır, yani bu aralıkta değişmemiştir (found). 2.27.2.2'de 269-364 wire id'lerinin hepsi hâlâ mevcuttur (found).
 
 **id 173 / `show_meta_ai_button_setting` ayrı durumu (found, sürümler arası kimlikle):** 2.26.35.8'de bu temiz bir çiftti (`wam_id 173` <-> Java alanı `A0h`). 2.26.45.10'dan itibaren `A0h`, wam_id 172'ye (`secret_code_active`) yeniden atanmıştır, id 173 ve `show_meta_ai_button_setting` ismi yeni `sg_*` bloğuyla aynı kaynak bölgesinde doldurulmamış (etkisiz, kaldırılmamış) halde kalır — sınıf içi bir referansla değil, sürümler arası kimlikle doğrulanmış bir çift olarak geri kazanıldı.
 
-**Çözülmemiş: `sg_*` bloğu içinde 97'ye-92 id/isim eşleştirmesi.** id-173 ayrı durumu çıkarıldıktan sonra, çapa aralık **96 ardışık yeni wire id'si (269-364, bildirim/tahsis sırası) karşısında 91 yeni `sg_*` Falco ismi (katı alfabetik sıra)** — 5'lik bir fark, 2.26.47.6'da temiz bir tam proje jadx decompile'inden bağımsız olarak yeniden türetildi (2.26.45.10 tek-sınıf yeniden birleştirme yöntemini nedeni olmaktan çıkararak). İki sıralama, `LX/0Tk;` veya üst sınıfı `C0EN` içinde ortak bir anahtar paylaşmaz (2.26.47.6'da tamamen okundu: sadece `code`/`samplingRate`/`bufferChannel`/`psId` ve dört abstract map/serialize metodu, bir field-id arama tablosu yok) — pozisyonel eşleştirme burada metodolojik olarak sağlam değildir. Bu, bu sınıfta zaten var olan bir ölü-wire-id örüntüsüyle (id 49, 64 ve 14-id'lik bir aralık, her biri sıfır Falco karşılığıyla sadece wire'da) uyuşur, dolayısıyla en makul okuma, `sg_*` aralığındaki 96 id'den 5'inin sadece wire'da olmasıdır — **ama hangi 5 tanesi bilinmiyor**, bu sınıftan veya üst sınıfından tek başına kurtarılamaz. Bunu çözmek, uygulamada başka bir yerde field-id metadata'sını tutan herhangi bir sınıfın (varsa) daha kapsamlı bir decompile'ini ya da canlı yakalanmış bir `WamDaily` wire payload'unun kendi Falco payload'u ile aynı event örneği için korelasyonunu gerektirir — ikisi de bu statik, tek-event geçişinin kapsamı dışındadır.
+**Çözülmemiş: `sg_*` bloğu içinde 97'ye-92 id/isim eşleştirmesi.** id-173 ayrı durumu çıkarıldıktan sonra, çapa aralık **96 ardışık yeni wire id'si (269-364, bildirim/tahsis sırası) karşısında 91 yeni `sg_*` Falco ismi (katı alfabetik sıra)** — 5'lik bir fark, 2.26.47.6'da temiz bir tam proje jadx decompile'inden bağımsız olarak yeniden türetildi (2.26.45.10 tek-sınıf yeniden birleştirme yöntemini nedeni olmaktan çıkararak). İki sıralama, `LX/0Tk;` veya üst sınıfı `C0EN` içinde ortak bir anahtar paylaşmaz (2.26.47.6'da tamamen okundu: sadece `code`/`samplingRate`/`bufferChannel`/`psId` ve dört abstract map/serialize metodu, bir field-id arama tablosu yok) — pozisyonel eşleştirme burada metodolojik olarak sağlam değildir. Bu, bu sınıfta zaten var olan bir ölü-wire-id örüntüsüyle (id 49, 64 ve 14-id'lik bir aralık, her biri sıfır Falco karşılığıyla sadece wire'da) uyuşur, dolayısıyla en makul okuma, `sg_*` aralığındaki 96 id'den 5'inin sadece wire'da olmasıdır — **ama hangi 5 tanesi bilinmiyor**, bu sınıftan veya üst sınıfından tek başına kurtarılamaz. Bunu çözmek, uygulamada başka bir yerde field-id metadata'sını tutan herhangi bir sınıfın (varsa) daha kapsamlı bir decompile'ini ya da canlı yakalanmış bir `WamDaily` wire payload'unun kendi Falco payload'u ile aynı event örneği için korelasyonunu gerektirir — ikisi de bu statik, tek-event geçişinin kapsamı dışındadır. (2.27.2.2: hâlâ çözülmedi; `X/MpA`'da id/isim tablosu yok ve üst sınıf `X/0Ef` yalnızca dört metadata alanı ve abstract map metodları taşır. Hangi wire id'nin hangi `sg_*` ismini taşıdığı bilinmiyor kalır ve 96 `sg_*` anahtarı ile 96 wire id'si varken yukarıdaki sadece-wire tahmini sayım tarafından da desteklenmiyor (çıkarım); unknown.)
+
+2.27.2.2 bağlamaları yeniden okundu (found): 60 / 61 / 38 -> `A0V` / `A0W` / `A0X` (`is_rooted`, `is_using_custom_rom`, `is_whatsapp_plus_user`), 264 -> `A1b`, 265 -> `A0a`, 365 -> `A0Q`, 172 -> `A0i`, 378 -> `A11`; root dedektörü `X/00P.A0H`, custom-ROM dedektörü `X/00P.A0D`, populator `X/OXo`. Örnekleme `(1,1,1,false)`, kanal 0, psId -1 değişmedi. Dedektör kural sıralaması yeniden diff'lenmedi.
 
 Kanıt: `/home/baron/Dokumente/GitHub/Whatsapp/Protocols/wam-daily/info.md`, `research/2.26.35.8/{analysis.md,field-catalog.json}`, `research/2.26.45.10/{notes.md,field-catalog.json}`, `research/2.26.47.6/{notes.md,field-catalog.json}`.
 
@@ -422,20 +454,20 @@ Kanıt: `/home/baron/Dokumente/GitHub/Whatsapp/Protocols/wam-daily/info.md`, `re
 |------|------|------|
 | **9654** | bool | offline-işleme tamamlandığında flush (3.3); offline mesajlar boşaltılırken yükleme ertelenir (9) |
 | **15507** / **468** / **16047** | bool | çağrı sırasında yükleme ertelenmez / grup çağrısı sırasında / call event'lerinden sonra flush |
-| **6977**, **9822**, **12399**, **9457**, **9456**, **14310**, **15205**, **11981**, **11982** | karışık | runtime init config anahtarları (bölüm 4) |
+| **6977**, **9822**, **12399**, **9457**, **9456**, **14310**, **15205**, **11981**, **11982** | karışık | runtime init config anahtarları (bölüm 4); 2.27.2.2'de init kodu (`X/Of3`) yalnızca 6977, 9822, 12399, 9457, 9456 ve 15205'i hâlâ okur; 14310, 11981 ve 11982 artık bir config anahtarı beslemez (found) |
 | **31314** | string | event kodu başına log-yükleme tetikleme oranı `"code:N;..."` |
 | **5529** | int | günlük cron jitter'ı |
 | **12637** | bool | OS sürümü, üretici ve companion öznitelikleri (15, 287, 21, 12027, 707) atlanır |
 | **31830** / **25576** / **34207** | bool | öznitelik 5029'da birleştirilmiş private AB listesi / opsiyonel `wam_daily_permission` alanları |
 | **34494..34507, 35169, 35170** | – | `AbstractC38513Goh.A01`'de dizi (16 id, Falco migration batch'leri 1..16 ile aynı sayıda); kullanımı çıkarım |
 
-Tüm değerler sunucu tarafından atanır; varsayılanlar çözülmedi.
+2.27.2.2 yeniden kontrolü (adı geçen sınıflarda sabit olarak found): 9654 (`X/0RI`, `JniBridge`), 15507 ve 468 (`JniBridge`), 5529 (`X/Mkp`), 12637 (`X/OhJ`), 31830 (`X/MKh`), 25576 ve 34207 (`X/OWS`), 16047 ve 31314 kayıtlı AB prop'larıdır (`X/09c` 31314'ü tutar); okuma noktaları (call-sonu flush, log-yükleme tetikleyicisi) yeniden bulunmadı ve 16 id'lik `34494..35170` dizisi yeniden kontrol edilmedi. Tüm değerler sunucu tarafından atanır; varsayılanlar çözülmedi.
 
 ---
 
 ## 14. Dikkat çekici event aileleri
 
-İsimler Falco isimleridir; id'ler ve kanallar event sınıflarından alınmıştır. Alan listeleri `getFieldsMapForFalco()`'nun isimlendirilmiş alanlarıdır.
+İsimler Falco isimleridir; id'ler ve kanallar event sınıflarından alınmıştır. Alan listeleri `getFieldsMapForFalco()`'nun isimlendirilmiş alanlarıdır. (2.27.2.2: 854, 460, 2242, 5504, 2098, 2582 için id'ler, kanal ve ağırlık constructor'larda yeniden okundu (hepsi değişmedi); aşağıdaki alan listeleri 2.26.41.6 okumasıdır ve yeniden çıkarılmadı.)
 
 ### 14.1 Mesajlar
 
@@ -561,5 +593,5 @@ jnidispatchIO(6, bytes)                       jnidispatchIO(7, 32 bytes blinded 
 | `*_jid` alanlarının hashlenmesi; kullanıcıya görünen bir opt-out'un varlığı | event başına izlenmedi / bulunmadı (yokluk kanıt değildir) |
 | Native yeniden deneme zamanlaması, PSID rotasyon tetikleyicisi (istemci zamanı mı sunucu talimatı mı), AB prop varsayılanları | native mantık izlenmedi; varsayılanlar sunucu config'inden gelir |
 | `wam_daily` dışındaki günlük cron'ların tetikleyicisi | sadece cron registry'si ve `wam_daily` cron'u okundu |
-| `wam_daily`'de 96 yeni keystore-göç id'sinden (269-364) 5'i için hangi wam_id'nin hangi `sg_*` Falco ismine eşlendiği, 2.26.47.6 itibariyle (§11.4) | 96 wire id'ye karşı 91 `sg_*` ismi, `LX/0Tk;` veya üst sınıfı `C0EN`'de ortak bir anahtar olmayan iki bağımsız sıralama; daha kapsamlı bir decompile veya canlı wire-vs-Falco payload korelasyonu gerekir |
+| `wam_daily`'de 96 yeni keystore-göç id'sinden (269-364) 5'i için hangi wam_id'nin hangi `sg_*` Falco ismine eşlendiği, 2.26.47.6 itibariyle (§11.4; 2.27.2.2'de eşleştirme hâlâ bilinmiyor ve id ile isim sayıları ikisi de 96) | 96 wire id'ye karşı 91 `sg_*` ismi, `LX/0Tk;` veya üst sınıfı `C0EN`'de ortak bir anahtar olmayan iki bağımsız sıralama; daha kapsamlı bir decompile veya canlı wire-vs-Falco payload korelasyonu gerekir |
 | `wam_daily`'de `wam_id` 207, 208, 267, 268'den hangisinin `webc_contacts_table_size` ile `webc_filtered_contacts_size`'a eşlendiği (§11.4) | 4 sadece-wire id, sadece 2 aday Falco ismi, ortak anahtar yok; `sg_*` bloğuyla aynı giderilemez-belirsizlik şekli ama ayrı bir grup |

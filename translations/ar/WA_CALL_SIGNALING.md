@@ -1,4 +1,4 @@
-<!-- src-sha1: 7c179c130d5822c6103aa9a9ae2e6751ec1b0bd8 -->
+<!-- src-sha1: 95e390360eeaf0769f25c68b36a4b3ff09403b82 -->
 # WhatsApp إشارات المكالمات — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-24
 **النطاق:** إشارات مكالمات الصوت/الفيديو في Android: غلاف `<call>` والإقرارات (acks)، وstanzas الإجراءات (offer، accept، preaccept، reject، terminate، transport، relaylatency، enc_rekey، mute_v2، group_info، group_update، lobby، link_*، waiting_room_*، bcall)، وحمولة offer (audio / video / capability / encopt / net)، ومفتاح المكالمة وتشفيره عبر Signal، وإعادة التشفير (rekey، الإصداران v2 / v3)، واشتقاق مفتاح الوسائط، واختيار relay والنقل، وICE / STUN / DTLS / SRTP مقابل مسار الوسائط الخاص بـ WhatsApp، والمكالمات الجماعية، وروابط المكالمات والمكالمات المجدولة، وسجل المكالمات ورسائل bcall، وأكواد nack لـ offer، وسلوك reject وterminate، وأعلام الميزات، ومقارنة مع Baileys
@@ -11,14 +11,16 @@
 
 | الطبقة | الاسم في 2.26.41.6 | الدور |
 |-------|----------------|------|
-| واجهة JNI | `Voip` / `VoipNativeImpl` (`com.whatsapp.calling.voipcalling`) | 148 دالة native (`startCall`، `acceptCall`، `rejectCall`، `nativeHandleIncomingSignalingXmpp`، ...) |
+| واجهة JNI | `Voip` / `VoipNativeImpl` (`com.whatsapp.calling.voipcalling`) | 148 دالة native (`startCall`، `acceptCall`، `rejectCall`، `nativeHandleIncomingSignalingXmpp`، ...) (تغيّر في 2.27.2.2: 171 دالة `native` معلنة في `Voip.smali`، مثل `registerMuseStanzaSigningCallback` و`registerMuseAckCallback` و`transferCallStart`؛ و`VoipNativeImpl` صار يحمل دوال static مساعدة فقط، 0 native؛ found) |
 | خطاف الصادر | `OutgoingSignalingHandler` ينفّذ `SignalingXmppCallback.sendCallStanza(Jid, callId, VoipStanzaChildNode)` | من المحرك إلى Java؛ معالجة لكل وسم، وتشفير مفتاح المكالمة |
 | كاتب الغلاف | `CIX` (الطابور)، `C27410BtV` (stanza المكالمة)، الحالة 206 في خيط الكتابة داخل `HandlerThreadC21920sG` | يبني `<call to id>` |
 | معالج الوارد | `C40641lA` (`CallStanzaHandler`)، `BQU` (stanza مكالمة محلَّل)، `C83` (فك التشفير)، `C28120CKj` / `RunnableC29343CoU` (التوزيع إلى المحرك) | تحليل الغلاف، فك تشفير `<enc>`، تغذية المحرك |
-| أحداث المحرك | `VoipEventCallback`، `VoiceServiceEventCallback` (116 دالة رد نداء) | من المحرك إلى الواجهة / الحالة |
+| أحداث المحرك | `VoipEventCallback`، `VoiceServiceEventCallback` (116 دالة رد نداء) | من المحرك إلى الواجهة / الحالة (2.27.2.2: واجهة `VoipEventCallback` فيها 120 دالة مجردة؛ و`VoiceServiceEventCallback` صنف ينفّذها؛ found) |
 | رد نداء التشفير | `DefaultCryptoCallback`، `SignalIdentityCryptoCallback` (`CryptoCallback`) | HKDF / HMAC / عشوائي / توقيعات Ed للمحرك |
 | إشارات HTTP | `VoiceTeeHttpSignalingHandler` (`SignalingHttpCallback`) | ناقل إشارات بديل، طلب TEE |
-| المحرك native | `libwhatsapp.so` (يُفك من أرشيف superpack باسم `libs.so`؛ يصدّر `Java_com_whatsapp_calling_voipcalling_Voip_*`) | مُسلسِلات / مفكّكات stanzas، آلة حالة المكالمة، النقل، الوسائط |
+| المحرك native | `libwhatsapp.so` (يُفك من أرشيف superpack باسم `libs.so`؛ يصدّر `Java_com_whatsapp_calling_voipcalling_Voip_*`) | مُسلسِلات / مفكّكات stanzas، آلة حالة المكالمة، النقل، الوسائط (2.27.2.2: ELF مُستخرج، 8,601,656 بايت، 292 تصديرًا؛ found) |
+
+معرّفات الأصناف المشوَّشة في الجدول وفي الأقسام من 2 إلى 15 هي معرّفات 2.26.41.6 وتتبدّل مع كل بناء؛ أما معرّفات 2.27.2.2 المحلولة بالسلاسل ففي القسم 20.2.
 
 نقاط تحسم بقية التقرير:
 
@@ -55,7 +57,7 @@
 
 يجب أن يجتاز `to` الدالة `C0DZ.A0R` (مستخدم وجهاز وبضعة أنواع JID أخرى؛ وإلا يرمي `C27410BtV` الخطأ `CallStanza:Wrong jid type`). يأتي id الخاص بالـ stanza من مولّد المعرفات المشترك. سطر السجل `WriterThread/write/call-stanza-<tag>`.
 
-### 3.2 `<call>` الوارد (found، `C40641lA`)
+### 3.2 `<call>` الوارد (found، `C40641lA`؛ 2.27.2.2: `X/1nc`، مجموعة السمات أُعيد رصدها: `offline`، `platform`، `notify`، `participant`، `sender_lid`، `caller_pn`، `username`، `caller_country_code`، `call-creator`، `call-id`، البادئة `bcall_`؛ وسطر السجل `CallStanzaHandler/call-mixed-domain/to-lid/` للنطاقات المختلطة أُعيد رصده)
 
 | السمة | المعالجة |
 |-----------|----------|
@@ -83,17 +85,19 @@
 | إقرار offer بالخطأ 435 | إجراء إضافي يُجدوَل بعد الإقرار (الغرض غير محلول) |
 | تسليم offer / accept | تنتظر Java إقرار التسليم من chatd مع مهلة (الأعلام 9257، 9431)؛ عند انتهاء المهلة يُسقط الـ stanza ويُسجَّل `Call stanza delivery timed out` |
 
-### 3.4 رموز القاموس (found، `AbstractC40911lb`)
+### 3.4 رموز القاموس (found، `AbstractC40911lb`؛ 2.27.2.2: `X/1o7`)
 
-بايت واحد (`A00`): `call` 97، `call-id` 101، `call-creator` 68، `terminate` 208، `relaylatency` 70، `video` 86، `audio` 158، `capability` 177، `device-identity` 227، `privacy` 223، `te` 212، `te2` 198، `token` 194، `key` 155، `participant` 5، `user` 14، `remove` 172، `notify` 24، `registration` 170، `attribute_padding` 229، `relay_id` 130، `token_id` 143. القاموس الثانوي 0 (`A01[0]`): `offer` 28، `accept` 97، `preaccept` 18، `transport` 44، `mute_v2` 253، `group_info` 170، `group_update` 99، `net` 103، `medium` 36، `encopt` 21، `keygen` 26، `voip_settings` 10، `relay` 116، `joinable` 75، `heartbeat` 6، `transaction-id` 62، `uuid` 132، `self_pid` 71، `peer_pid` 76، `metadata` 118، `uncompressed` 20، `rate` 29، `dec` 73، `screen_width` 5، `reason` 46. الثانوي 1: `reject` 0، `enc_rekey` 205، `e` 235.
+بايت واحد (`A00`): `call` 97، `call-id` 101، `call-creator` 68، `terminate` 208، `relaylatency` 70، `video` 86، `audio` 158، `capability` 177، `device-identity` 227، `privacy` 223، `te` 212، `te2` 198، `token` 194، `key` 155، `participant` 5، `user` 14، `remove` 172، `notify` 24، `registration` 170، `attribute_padding` 229، `relay_id` 130، `token_id` 143. القاموس الثانوي 0 (`A01[0]`): `offer` 28، `accept` 97، `preaccept` 18، `transport` 44، `mute_v2` 253، `group_info` 170، `group_update` 99، `net` 103، `medium` 36، `encopt` 21، `keygen` 26، `voip_settings` 10، `relay` 116، `joinable` 75، `heartbeat` 6، `transaction-id` 62، `uuid` 132، `self_pid` 71، `peer_pid` 76، `metadata` 118، `uncompressed` 20، `rate` 29، `dec` 73، `screen_width` 5، `reason` 46. الثانوي 1: `reject` 0، `enc_rekey` 205، `e` 235. (القيم أعلاه: 2.26.41.6)
 
-غير موجودة في أي قاموس في هذا البناء (سلاسل عادية على السلك): `lobby`، `flowcontrol`، `screen_share`، `link_*`، `peer_state`، `interruption`، `reminder`، `raise_hand`، `waiting_room_*`، `hbh_key`، `auth_token`، `lightweight`، `silence`، `scheduled-id`، `group-jid`، `link-token`، `caller_pn`، و`enc`.
+(تغيّر في 2.27.2.2، found، تسلسل `const-string` / سجل الفهرس في `<clinit>` الخاص بالقاموس في `X/1o7`؛ يسجّل الـ research archive أن `call` = 100 أيضًا في 2.26.48.10 / 2.26.49.6، أي أن الإزاحة حدثت بين 2.26.41.6 و2.26.48.10؛ بايت الرمز = فهرس الجدول بحسب المرمّز، دون التقاط على السلك.) بايت واحد: `call` **100**، `call-id` 104، `call-creator` 71، `terminate` 211، `relaylatency` 73، `video` 89، `audio` 161، `capability` 180، `device-identity` 230، `privacy` 226، `te` 215، `te2` 201، `token` 197، `key` 158، `remove` 175، `registration` 173، `attribute_padding` 232، `relay_id` 133، `token_id` 146؛ و`participant` 5، `user` 14، `notify` 24 دون تغيير. الثانوي 0: `accept` 98، `group_info` 171، `group_update` 100، `net` 104، `relay` 117، `uuid` 133، `metadata` 119، `mute_v2` 255؛ و`offer` 28، `preaccept` 18، `transport` 44، `medium` 36، `encopt` 21، `keygen` 26، `voip_settings` 10، `joinable` 75، `heartbeat` 6، `transaction-id` 62، `self_pid` 71، `peer_pid` 76، `uncompressed` 20، `rate` 29، `dec` 73، `screen_width` 5، `reason` 46 دون تغيير. الثانوي 1 دون تغيير (`reject` 0، `enc_rekey` 205، `e` 235). شكل الجدول: 236 مدخلًا بايتًا واحدًا (الفهرس 0 فارغ) إضافة إلى أربعة جداول ثانوية من 256 مدخلًا. أيضًا بايت واحد (found، لم تُدرج أعلاه سابقًا): `enc` 29، `to` 17، `jid` 12، `count` 65، `v` 81، `mediatype` 38، `tctoken` 144، `t` 26، `offline` 18، `platform` 74، `version` 84.
+
+غير موجودة في أي قاموس في هذا البناء (سلاسل عادية على السلك): `lobby`، `flowcontrol`، `screen_share`، `link_*`، `peer_state`، `interruption`، `reminder`، `raise_hand`، `waiting_room_*`، `hbh_key`، `auth_token`، `lightweight`، `silence`، `scheduled-id`، `group-jid`، `link-token`، `caller_pn`، و`enc`. (تغيّر في 2.27.2.2: `enc` رمز بايت واحد 29، فادّعاء "سلسلة عادية" السابق كان خاطئًا؛ وأُعيد التحقق من غياب كل الأسماء الأخرى من `X/1o7`؛ found)
 
 ---
 
 ## 4. تصنيف الإجراءات
 
-الوسوم الواردة التي يوزّعها مفكّك native (found، قائمة سلاسل في `call_control`): `offer`، `accept`، `preaccept`، `reject`، `terminate`، `transport`، `relaylatency`، `enc_rekey`، `notify`، `flowcontrol`، `interruption`، `group_update`، `mute_v2`، `screen_share`، `raise_hand`، `reconfigure_bot`، `user_action`، `ready`، `relay_info_update`، `tos`، `screen`، `switchable`، `add_extension`، `waiting_room_update`، إضافة إلى `receipt`. الإقرارات المحلَّلة: offer، accept، حالة الفيديو، relaylatency، link_create / edit / query / join، lobby، heartbeat، remove، remove_user، screen_share، add_extension، remove_extension، waiting_room toggle / admit / deny / leave.
+الوسوم الواردة التي يوزّعها مفكّك native (found، قائمة سلاسل في `call_control`): `offer`، `accept`، `preaccept`، `reject`، `terminate`، `transport`، `relaylatency`، `enc_rekey`، `notify`، `flowcontrol`، `interruption`، `group_update`، `mute_v2`، `screen_share`، `raise_hand`، `reconfigure_bot`، `user_action`، `ready`، `relay_info_update`، `tos`، `screen`، `switchable`، `add_extension`، `waiting_room_update`، إضافة إلى `receipt` (قائمة سلاسل `libwhatsapp.so` في 2.27.2.2 تسمّي أيضًا `video` و`dual_camera` و`abprop_bucket`؛ ولـ `transfer` وحدة مفكّك خاصة `stanzas::transfer`، القسم 20.3). الإقرارات المحلَّلة: offer، accept، حالة الفيديو، relaylatency، link_create / edit / query / join، lobby، heartbeat، remove، remove_user، screen_share، add_extension، remove_extension، waiting_room toggle / admit / deny / leave.
 
 | الوسم | الاتجاه (found) | الغرض |
 |-----|-------------------|---------|
@@ -116,9 +120,10 @@
 | `link_create`، `link_edit`، `link_query`، `link_join` | صادر | روابط المكالمات (القسم 10) |
 | `waiting_room_toggle`، `_admit`، `_deny`، `_leave`، `_update` | صادر / وارد | غرفة انتظار مكالمة الرابط (القسم 10.3) |
 | `reminder`، `bcall_*` | وارد | تذكيرات الخادم؛ عائلة مكالمات الأعمال (القسم 11) |
+| `transfer` (+ `transfer_deliver`، `TransferAck`)، `dual_camera` | صادر / وارد | نقل المكالمة بين الأجهزة (القسم 20.3)؛ حالة الكاميرا المزدوجة (`dual_camera_state`، `DualCameraAck`) (2.27.2.2، سلاسل found؛ الأغراض inferred) |
 | `dtmf`، `duration`، `connect_stat`، `group_call_duration`، `group_call_tos_accepted` | صادر | مُسلسِلات موجودة في المحرك |
 
-الوسوم الظاهرة في Java ضمن `sendCallStanza` (found): `offer`، `accept`، `reject`، `terminate`، `video`، `enc_rekey`، `lobby`، `link_join`، `link_query`، `link_create`؛ وكل وسم آخر يسلك مسار الإرسال الافتراضي.
+الوسوم الظاهرة في Java ضمن `sendCallStanza` (found): `offer`، `accept`، `reject`، `terminate`، `video`، `enc_rekey`، `lobby`، `link_join`، `link_query`، `link_create`؛ وكل وسم آخر يسلك مسار الإرسال الافتراضي. (تغيّر في 2.27.2.2: يوزّع `OutgoingSignalingHandler` أيضًا `transfer` إلى `sendTransferStanza`، أي 11 وسمًا؛ found. وقائمة وسوم إجراءات voip في Java `X/FCM` تحمل إضافة `bcall_update/end/join/leave/notify` و`waiting_room_update` و`raise_hand` و`screen` و`user_action` و`reconfigure_bot` و`relay_info_update` و`offer_notice` و`call_relay` و`mute_v2`؛ أما `dtmf` و`cancel_offer` و`hbh_key` و`group-jid` فليست في أي ملف smali بل في سلاسل native فقط.)
 
 جدول معرّفات الرسائل الرقمية (85 نوعًا)، وتقسيم الآلية (ابن / إقرار / إيصال / داخلي)، وأطوال الترويسة الثابتة: غير موجودة في هذا البناء. يعرض المحرك الوسوم والمُسلسِلات لكل وسم، وليس تعدادًا للمعرّفات مرئيًا في السلاسل. اعتبر أي جدول معرّفات unknown في Android.
 
@@ -188,8 +193,9 @@
 | `messageContextInfo` | **10** | MessageContextInfo | إثراء لكل نظير بواسطة `AbstractC30999De0` (المحتوى لم يُتتبع) |
 | `callEntryPoint` | **11** | uint32 | العلم **24935**، فقط في fanout الأولي (`i == 0`) |
 | `callReason` | **12** | string | موجود في proto، غير مضبوط في هذا المسار |
+| `reasonForCalling` | **13** | InThreadSurveyOption (`callId` 1 string، `revision` 2 uint32، `reason` 3 string) | (2.27.2.2، found في proto المستخرج؛ ظهر أولًا في proto الخاص بـ 2.26.49.6 في الـ research archive، وغائب في 2.26.47.6 / 2.26.48.10 وفي جدول هذا التقرير لـ 2.26.41.6؛ غير مضبوط في مسار مفتاح المكالمة المتتبَّع؛ المعنى inferred من الاسم: إجابة استبيان داخل المكالمة) |
 
-`Message.call` هو الحقل **10** في `Message` (`C30628DTw`)، والصنف `Message.Call` = `C25827BCl`. بالنسبة لـ offer الأولي يضيف العلم **520** سياق إسناد الإعلان من محلّل CTWA (`C35832FfR`؛ inferred). يعمل fanout مع `i == 0` لـ offers و`i == 1` لعمليات rekey. التشفير حاجب مع مسار إلغاء؛ والحجب فوق 5000 ms يسجّل `voip_e2e_encryption_blocked`.
+`Message.call` هو الحقل **10** في `Message` (`C30628DTw`)، والصنف `Message.Call` = `C25827BCl` (2.27.2.2: `Message.Call` = `DA6`، الحقول من 1 إلى 13 كما في هذا الجدول، وأرقام الحقول دون تغيير؛ found). بالنسبة لـ offer الأولي يضيف العلم **520** سياق إسناد الإعلان من محلّل CTWA (`C35832FfR`؛ inferred). يعمل fanout مع `i == 0` لـ offers و`i == 1` لعمليات rekey. التشفير حاجب مع مسار إلغاء؛ والحجب فوق 5000 ms يسجّل `voip_e2e_encryption_blocked`.
 
 الصيغة السلكية لجهاز واحد (found، `AbstractC33466EhY.A03/A09`): `<enc v="<version>" type="msg|pkmsg|skmsg|frskmsg|msmsg" [count="<retry>"] [mediatype] [session_type="pq"] [bucket]>CIPHERTEXT</enc>`. تدل `session_type="pq"` على جلسة Signal ما بعد الكمّية؛ ويُحذف `count` عندما يكون 0. مفاتيح المكالمة ليست أبدًا رسائل sender-key جماعية في هذا المسار (النوع `skmsg` مقبول في الدالة المساعدة لكن لا يُنتجه أي مسار مكالمة؛ inferred).
 
@@ -219,9 +225,9 @@
 |-------|----------|---------|
 | v2 أحادي الإرسال | `sendReKeyStanza` (Java) | يُصدر المحرك `<enc_rekey call-id call-creator transaction-id><enc count=N>RAW KEY</enc></enc_rekey>`؛ تستبدل Java الابن بـ `<enc>` المشفّر عبر Signal للجهاز الهدف (found) |
 | v2 fanout | `sendReKeyFanoutStanza` | الهدف مجموعة؛ الابن `<destination><to jid><enc/></to>...`؛ كل إدخال يُشفَّر بشكل منفصل (found) |
-| v3 | سلاسل native `handle_enc_rekey_v3`، `make_and_send_rekey_v3`، `ext_rekey: ...` | الحمولة protobuf بـ `wa.voip.RekeyKeyEntry` متكررة (نوع المفتاح + المفتاح)؛ للمفاتيح لكل نوع طول ثابت (`key type %d has unexpected length`)؛ يُختار عندما يكون keygen هو 3؛ يتطلب دعم extension (`kCallExtensionMV1`)؛ يُسجَّل الانتقال من v3 إلى v2 |
+| v3 | سلاسل native `handle_enc_rekey_v3`، `make_and_send_rekey_v3`، `ext_rekey: ...` (2.27.2.2: أُعيد رصد `handle_enc_rekey_v3` و`make_and_send_rekey_v3` و`RekeyKeyEntry` و`key type %d has unexpected length` و`v3 keygen selected but v3 keys not initialized; skipping rekey` و`Unsupported keygen ver %d` في `libwhatsapp.so`، found؛ هل "v3" هو السمة `ver` في `enc_rekey` أم قيمة `keygen`، وأين تُصدره Java: unknown) | الحمولة protobuf بـ `wa.voip.RekeyKeyEntry` متكررة (نوع المفتاح + المفتاح)؛ للمفاتيح لكل نوع طول ثابت (`key type %d has unexpected length`)؛ يُختار عندما يكون keygen هو 3؛ يتطلب دعم extension (`kCallExtensionMV1`)؛ يُسجَّل الانتقال من v3 إلى v2 |
 
-قواعد ظاهرة في السلاسل: تحمل عمليات rekey معرّف معاملة؛ تُتجاهل المعرّفات المبكرة أو القديمة أو المتساوية (`ignore old rekey msg with transaction id`)؛ في مكالمة واحد-لواحد يُتجاهل `enc_rekey` الوارد (`ignore rekey msg in one to one call`)؛ يطلب `request_keys` من المنشئ أو من extension إعادة إرسال المفاتيح (v3 فقط؛ `request_keys with unexpected keygen` يُتجاهل). أي جانب يبدأ rekey في مكالمة جماعية، والمُحفِّز الدقيق، غير محلولين.
+قواعد ظاهرة في السلاسل: تحمل عمليات rekey معرّف معاملة؛ تُتجاهل المعرّفات المبكرة أو القديمة أو المتساوية (`ignore old rekey msg with transaction id`)؛ في مكالمة واحد-لواحد يُتجاهل `enc_rekey` الوارد (`ignore rekey msg in one to one call`)؛ يطلب `request_keys` من المنشئ أو من extension إعادة إرسال المفاتيح (v3 فقط؛ `request_keys with unexpected keygen` يُتجاهل؛ 2.27.2.2: في Android هي السمة `action="request_keys"` وتعالجها Java في `X/F6r` ثم تشترط الأبناء `registration` و`keys` و`identity`/`skey`، فهي ليست بلا حمولة؛ ويُرفض `enc_rekey` من غير النوع `request_keys` القادم من JID من نوع extension (بادئة المستخدم `01`)؛ هل `request_keys` مقصور على أجهزة extension: unknown؛ سلسلة native جديدة `ext_rekey: no local cohost consent, not sending keys`: إعادة إرسال مفتاح المكالمة مشروطة بموافقة co-host، found). أي جانب يبدأ rekey في مكالمة جماعية، والمُحفِّز الدقيق، غير محلولين.
 
 ---
 
@@ -247,6 +253,8 @@
 | مفتاح SFrame | التسمية `e2e sframe key` | تشفير الإطارات في المكالمات الجماعية / SFU وقناة البيانات قفزة-بقفزة (`wa_sframe_encrypt`، `sframe_keyprovider_set_chainkey`) |
 | hop-by-hop SRTP / SRTCP | `hbh_key` المقدَّم من relay (القسم 8.2) مع تسميات `hbh ...` | ضلع العميل إلى relay فقط |
 | مفتاح WARP MI | التسمية `warp auth key` | وسم سلامة الرسالة لحزم WARP (`warp_mi_tag_len`) |
+
+(2.27.2.2: كل التسميات وأسماء الدوال وخانات المفاتيح أعلاه أُعيد رصدها في `libwhatsapp.so` عدا `derive_and_update_warp_mi_keys` (0 نتيجة، أُعيدت تسميته أو صياغته: unknown)، إضافة إلى `e2e sframe key hbh dc` و`warp auth salt` الجديدتين؛ وانتقلت معالجة المفتاح الرئيسي لـ SRTP قفزة-بقفزة إلى مُسجِّل (`hbh_srtp_registrar.cc`: `_get_hbh_info`، `_set_master_key`، `_set_warp_mi_tag_len`، إعادة هيكلة inferred)؛ التسميات دون تغيير؛ سلاسل found، الدور inferred.)
 
 تخطيطات المفاتيح (أي من البايتات الـ 46 هو مفتاح أو salt، لكل اتجاه)، ومحتوى سلسلة `info`، وسلاسل HKDF الدقيقة لـ SFrame / قفزة-بقفزة لم تُستخرج: المستدعون موجودون في كود native تعذّر فك تجميعه. استخدام JID مؤهَّل بالجهاز كـ `info` أمر معقول لكنه غير متحقق منه (**unknown**).
 
@@ -299,7 +307,7 @@
 | الغرض | مكالمات عادية من تطبيق إلى تطبيق | التشغيل البيني مع عميل الويب (`set_peer_is_web`، `handle_transport_web_p2p`)؛ inferred |
 | مكدس TLS | mbedTLS مربوط ساكنًا (`mbedtls_ssl_*`، `mbedtls_gcm_*`، `mbedtls_hkdf`) | نفسه |
 
-تستخدم المكالمات الجماعية SFU مع اشتراكات (`RxSubscriptions`، `SenderSubscriptions`، protobufs `wa.voip.*` داخل قناة البيانات) بدل مسارات لكل نظير؛ ويعمل تقدير عرض النطاق لكل مسار (`wa_warp_sfu_*`، "one side BWE").
+تستخدم المكالمات الجماعية SFU مع اشتراكات (`RxSubscriptions`، `SenderSubscriptions`، protobufs `wa.voip.*` داخل قناة البيانات) بدل مسارات لكل نظير؛ ويعمل تقدير عرض النطاق لكل مسار (`wa_warp_sfu_*`، "one side BWE"؛ صيغة الرمز في 2.27.2.2 هي `wa_one_side_bwe_*`).
 
 ---
 
@@ -320,7 +328,7 @@
 - يحمل `group_update` وterminate المكالمة الجماعية معرّفات معاملة؛ تُتجاهل المتقادمة أو غير المرتبة؛ `kInitialGroupTransactionId` = -1 (found).
 - لا يحمل offer الجماعي مفتاح مكالمة لكل جهاز؛ تُعاد مشاركة المفاتيح لكل جهاز بـ `enc_rekey` (inferred من `sendReKeyFanoutStanza`).
 - إجراءات الرنين والقائمة: `invite`، `inviteToGroupCall`، `cancelInviteToGroupCall`، إعادة الرنين (`rering_ts`، `make_and_send_cancel_offer_for_participants`)، `sendRaiseHand`، `sendMutePeerRequestInGroupCall`، `sendRemoveRequest`؛ و`lobby` هي خطوة الانضمام لمكالمة جماعية جارية (`joinOngoingCall`).
-- Extensions: يربط `add_extension` / `remove_extension` نقطة وسائط ثانية بالمكالمة (`wa_call_extension_jid_*`، مفاتيح المالك وextension في 7.2، `kCallExtensionMV1`؛ تعامل Java JIDs الخاصة بـ extension ذات بادئة المستخدم `01` معاملة خاصة، 6.1). فئة الجهاز غير محلولة (inferred: جهاز قابل للارتداء مقترن، إذ يشحن التطبيق `libsmartglasses-bundle.so` و`Voip.sendWearableAttribution`).
+- Extensions: يربط `add_extension` / `remove_extension` نقطة وسائط ثانية بالمكالمة (`wa_call_extension_jid_*`، مفاتيح المالك وextension في 7.2، `kCallExtensionMV1`؛ تعامل Java JIDs الخاصة بـ extension ذات بادئة المستخدم `01` معاملة خاصة، 6.1). فئة الجهاز غير محلولة (inferred: جهاز قابل للارتداء مقترن، إذ يشحن التطبيق `libsmartglasses-bundle.so` و`Voip.sendWearableAttribution`؛ 2.27.2.2: أُعيد رصد `sendWearableAttribution`، وprotobufs مكالمات مضيف الجهاز القابل للارتداء في القسم 20.3).
 
 ---
 
@@ -338,6 +346,8 @@
 | حالات الرابط | `kCallLinkState`: None 0، QuerySent 1، QueryAcked 2، JoinSent 3، JoinAcked 4 |
 | `CallLinkInfo` | creatorJid، token، videoEnabled، eventStartTsSec، isGuestEligible، linkState، waitingRoomState، self |
 | أحداث nack | `linkCreateNacked`، `linkQueryNacked`، `linkJoinNacked`، `linkEditNacked` مع كود خطأ الإقرار |
+
+(2.27.2.2 أُعيد رصده، found: `Voip.kCallLinkTokenLength` 22، و`kCallLinkState*` من 0 إلى 4، ومضيف manifest `call.whatsapp.com`.)
 
 تُوجَّه stanzas الروابط إلى JID بنطاق المكالمات (يسرد محلل JID في Rust القيمتين `callDomainJID` و`callJID`؛ ونوع JID المقبول في `C0DZ.A0R` المقابل لذلك لم يُحل).
 
@@ -369,11 +379,11 @@
 | `masterKey` | **3** | bytes | مطلوب: غياب المفتاح يرمي `bcall message doesn't have master key` |
 | `caption` | **4** | string | اختياري |
 
-`Message.bcallMessage` = الحقل **72** (الصنف `DSA`)؛ يربط المعالج `F2V` (`FMessageBCallProtobuf`) الرسالة بنوع الرسالة 91 مع معرّف الجلسة ونوع الوسائط (0 unknown، 1 audio، 2 video) والتعليق وبايتات master key. الـ `master key` مفتاح يُسلَّم داخل رسالة دردشة مشفّرة من طرف إلى طرف؛ وما الذي يفتحه (inferred: وسائط مكالمة الأعمال) لم يُتتبع. أحداث المحرك `bCallCreated(callId, key, ...)`، `bCallJoined`، `bCallEnded`، `bCallAudienceUpdated`، `bCallCreateFailed`؛ `CallState.BCALL_STARTING`؛ أبناء `<call>` الواردة المسمّاة `bcall_*` تحصل على call id فارغ (3.2). توجد سلاسل native `bcall_start` و`bcall_notify`.
+`Message.bcallMessage` = الحقل **72** (الصنف `DSA`)؛ يربط المعالج `F2V` (`FMessageBCallProtobuf`) الرسالة بنوع الرسالة 91 مع معرّف الجلسة ونوع الوسائط (0 unknown، 1 audio، 2 video) والتعليق وبايتات master key. الـ `master key` مفتاح يُسلَّم داخل رسالة دردشة مشفّرة من طرف إلى طرف؛ وما الذي يفتحه (inferred: وسائط مكالمة الأعمال) لم يُتتبع. أحداث المحرك `bCallCreated(callId, key, ...)`، `bCallJoined`، `bCallEnded`، `bCallAudienceUpdated`، `bCallCreateFailed`؛ `CallState.BCALL_STARTING`؛ أبناء `<call>` الواردة المسمّاة `bcall_*` تحصل على call id فارغ (3.2). توجد سلاسل native `bcall_start` و`bcall_notify`. (تغيّر في 2.27.2.2: هذه السلاسل بالأحرف الصغيرة ليست في `libwhatsapp.so`؛ الموجود هو `BCallStart` و`BCallNotify` و`BCallJoin` و`BCallStartAck` و`BCallJoinAck` و`BCallLeaveAck` و`BCallEndAck` و`BCallStarting` و`EVENT: BCall start notify` بصيغة CamelCase؛ وحروف Java `bcall_update/end/join/leave/notify` في `X/FCM`؛ found.)
 
 ### 11.2 مكالمات البوت وإشارات HTTP / TEE
 
-مكالمات البوت: `CallInfo.isBotCall`، عقد `<bot>` في `group_info`، `verifyIncomingBotIdentityKey`، `reconfigure_bot` (`req_id`)، تدفق TOS للبوت (nack 488)؛ يُدمج offer مع باني حمولة مخزَّن مؤقتًا. السياق: [WA_META_AI.md](WA_META_AI.md). وبشكل منفصل، تتيح `SignalingHttpCallback.sendMsg` للمحرك تبادل بايتات إشارات معتمة عبر `TeeRequestHandler` بدل chatd (`handle_http_tee_start_session_response`، `handle_http_create_extension_response`)؛ أنواع الطلب جلسة الصوت وavatar للـ codec. الأهلية وصيغة الحمولة **unknown** (inferred: جلسات البوت وavatar).
+مكالمات البوت: `CallInfo.isBotCall`، عقد `<bot>` في `group_info`، `verifyIncomingBotIdentityKey`، `reconfigure_bot` (`req_id`)، تدفق TOS للبوت (nack 488)؛ يُدمج offer مع باني حمولة مخزَّن مؤقتًا. السياق: [WA_META_AI.md](WA_META_AI.md). وبشكل منفصل، تتيح `SignalingHttpCallback.sendMsg` للمحرك تبادل بايتات إشارات معتمة عبر `TeeRequestHandler` بدل chatd (`handle_http_tee_start_session_response`، `handle_http_create_extension_response`)؛ أنواع الطلب جلسة الصوت وavatar للـ codec. الأهلية وصيغة الحمولة **unknown** (inferred: جلسات البوت وavatar). يضيف 2.27.2.2 ناقلًا ثالثًا موقَّعًا لمكالمات وكيل ذكاء اصطناعي ("Muse"، القسم 20.3).
 
 ---
 
@@ -388,6 +398,8 @@
 | `durationSecs` | **3** | int64 | |
 | `callType` | **4** | enum | REGULAR 0، SCHEDULED_CALL 1، VOICE_CHAT 2 |
 | `participants` | **5** | `CallParticipant` متكرر | `jid` 1 (string)، `callOutcome` 2 (نفس enum) |
+
+(2.27.2.2: حقول `Message` 61 / 65 / 69 / 72 وأرقام حقول وأنواع `CallLogMessage` (من 1 إلى 5) و`CallParticipant` (1، 2) و`ScheduledCallCreationMessage` (من 1 إلى 3) و`ScheduledCallEditMessage` (1، 2) و`BCallMessage` (من 1 إلى 4) أُعيد رصدها دون تغيير في proto المستخرج، found؛ قوائم قيم enum ليست في ذلك الاستخراج ولم يُعد التحقق منها.)
 
 الباني `C53129Nna` (found): نتيجة سجل المكالمة من المحرك (`Voip.kCallLog*`) تُربط كما يلي.
 
@@ -424,6 +436,8 @@
 | `kScreenShareVersion*` | Legacy 0، من 1 إلى 4 |
 | `kNetworkHealth*` | Measuring 0، NoNetwork 1، Poor 2، Average 3، Good 4 |
 
+(2.27.2.2: كل ثابت `Voip` في هذا الجدول أُعيدت قراءته في `Voip.smali` ودون تغيير، found، بما فيها قيم `kStatus*` وقيم `CallState` الخمس عشرة؛ الإضافات: `kScreenShareVersionInvalid` -1، `kServerReminderMax` 7.)
+
 أعداد `kCallEndReason` هي ما تراه الواجهة؛ أما السلاسل الموضوعة على السلك لـ terminate فليست ضمن سلاسل المكتبة (14.3).
 
 ---
@@ -457,6 +471,8 @@
 | 538 | | المعرّف 35 |
 | غير ذلك | المعرّف الافتراضي (فيديو 8 / 0) | التأكيد `Unknown error code` |
 
+(2.27.2.2، found: ما زال `callOfferNacked` يعامل 304 / 400 / 432 معاملة خاصة؛ ويعالج `handleFatalOfferNack` الأكواد 401 و403 إلى 406 و411 و412 و426 إلى 429 و431 و432 و460 و463 و488؛ ويعالج `handleNonFatalOfferNack` الأكواد 404 و427 و428 و431 و435 و467 إلى 469 و488 و500 و502 و538 ويسجّل `Unknown error code` فيما عداها؛ مجموعة الأكواد دون تغيير؛ ولم تُعد معرّفات الأسباب إلى الربط.)
+
 الفرع القاتل في الكود المفكَّك فقد بعض عبارات return، لذا المعرّفات إرشادية فقط؛ أما قائمة الأكواد والتقسيم قاتل / غير قاتل فثابتان. معاني الأكواد وراء رد فعل العميل تخص الخادم (**unknown**). بعد nack لـ offer كامل لا يرسل المحرك أي stanza مكالمة سوى `terminate` (سلسلة found).
 
 ### 14.2 أسباب Reject (found، `Voip.REJECT_REASON_*`)
@@ -471,14 +487,14 @@
 | `enc` | فشل فك تشفير مفتاح المكالمة |
 | `server_conf_corrupted` | إعداد الخادم غير قابل للاستخدام |
 
-`rejectCall(callId, reason, int)` و`rejectPendingCall` هما نقطتا الدخول؛ وتستهلك `callRejectReceived` الأسباب الواردة. تُربط أسباب reject بنتائج المكالمة المحلية (`reject_reason_to_call_result`، `set_call_term_reason_from_received_call_reject_reason`).
+(2.27.2.2: أُعيدت قراءة سلاسل `Voip.REJECT_REASON_*` السبع كلها دون تغيير، found.) `rejectCall(callId, reason, int)` و`rejectPendingCall` هما نقطتا الدخول؛ وتستهلك `callRejectReceived` الأسباب الواردة. تُربط أسباب reject بنتائج المكالمة المحلية (`reject_reason_to_call_result`، `set_call_term_reason_from_received_call_reject_reason`؛ 2.27.2.2: أُعيد رصد `reject_reason_to_call_result` و`get_handled_elsewhere_outcome_from_terminate_reason`، ولم يُطابَق الاسم الطويل `set_call_term_reason_...` بل توجد سلسلة `call_term_reason`).
 
 ### 14.3 Terminate (سلاسل found)
 
 - يحمل `terminate` معرّف معاملة وعقدة `call_summary` (حالات المستخدمين، المدة)؛ ويحمل offer لمكالمة منتهية `terminate_hint` مع `terminate_reason` و`call_summary` ومعرّف معاملة. هل لـ `terminate` نفسه سمة `terminate_reason` غير محلول.
 - يتجاهل المحرك terminate القادم من جهاز مرافق؛ ويوزّع الجهاز الأساسي terminate على نظراء multi-device (`fanout_terminate_if_peer_is_md`).
 - يُتجاهل terminate تبديل الجهاز في الحالة الخاطئة؛ وتُشتق نتائج "handled elsewhere" من السبب (`get_handled_elsewhere_outcome_from_terminate_reason`) وتُتجاهل النتائج المتعارضة لنفس call id.
-- كما يُنهي RTCP BYE على مسار الوسائط المكالمة (`rtcp_bye_terminate_delay`)، وكذلك إزالة extension من جهة الخادم (`extension terminated by server`).
+- كما يُنهي RTCP BYE على مسار الوسائط المكالمة (`rtcp_bye_terminate_delay`)، وكذلك إزالة extension من جهة الخادم (`extension terminated by server`؛ صيغة 2.27.2.2: `%s: extension %.*s terminated by server, destroying locally`).
 - ترسل Java `terminate` مع إعادة محاولة (في الطابور عبر عمليات إعادة الاتصال) عندما يكون العلم **8003** مفعّلًا والمكالمة ليست مكالمة بوت أو في حالة lonely؛ وإلا دون إعادة محاولة (الفرع غير واضح جزئيًا في المخرجات المفكَّكة).
 - قيم سلسلة `reason` الخاصة بـ terminate (وأي ربط من `kCallEndReason`) ليست في سلاسل المكتبة ولم تُوجد في مكان آخر في APK (**unknown**).
 
@@ -505,6 +521,8 @@
 | **3094** | int mask | البت 8 = أحداث المكالمة غير المتزامنة (`kFlagEnableCallEventAsync`)؛ مقترن بـ **9210** (bool) |
 | **7481** | bool | حالة إشعار الكتم للمكالمات الجماعية المرتبطة |
 | **13630** / **13804** | int / bool | أخذ عينات لمقياس فك التشفير (inferred) |
+
+إعادة تحقق 2.27.2.2 (دليل ضعيف: المعرّف الرقمي موجود كثابت في صنف مكالمة، ومواضع الاستدعاء لم تُتتبع): 9257 و9432 (`X/EMY`)، 9431، 8003، 15125، 30890، 30891 (أُعيدت قراءة القيمة الافتراضية 3000 ms)، 24935 (`OutgoingSignalingHandler`)، 20605 / 20606 (`X/EU7`، `X/Eu3`)، 24063، 13630، 13804 (صنف فك التشفير `X/ERV`)، 4217 (`X/F6r`)، 3094، 9210 (`VoiceServiceEventCallback`)، 7481 (`X/ESe`، `X/F5Z`). لم يُعاد حلّها: **32651** (تُقرأ محاولات ping الآن عبر كائن إعداد، بلا معرّف حرفي في موضع الاستدعاء)، **31086** (لا نتيجة في أصناف المكالمات)، **520** (الحرفي يظهر فقط في `WamCall` و`CallsHistoryFragment`، لا في مسار مفتاح المكالمة). تبقى الأسماء غير محلولة.
 
 تأتي معاملات المحرك (`p->enable_sframe_tx`، `tp->web_p2p_bitmap`، `tp->enable_e2e_bind_probe_bitmap`، `options.wa_log_time_series`، ...) من `voip_settings` الخاصة بالخادم وتُقرأ عبر `Voip.getVoipParam`؛ أسماؤها سلاسل في المكتبة، أما قيمها فمن جهة الخادم.
 
@@ -600,7 +618,57 @@
 
 ---
 
-## 20. غير المعروف
+## 20. تغييرات 2.27.2.2
+
+الدليل: شجرة apktool الاستهلاكية لـ 2.27.2.2 (smali، مستوى Java، السلاسل والثوابت)، و`libwhatsapp.so` المستخرجة (وجود السلاسل فقط، دون فك تجميع من هذا التقرير)، واستخراج proto `2.27.2.2/whatsapp-deobfuscated.proto`، وأقسام 2.27.2.2 من `Protocols/call-signaling` في الـ research archive. ساكن فقط؛ لم يُختبر شيء. Business 2.27.2.2: أصناف Hera / الأجهزة القابلة للارتداء وحقول القسم 20.3 الخاصة بها غائبة (`rg` في الـ research archive)؛ ولم يُتحقق من Muse وtransfer هناك.
+
+### 20.1 ملخص إعادة التحقق
+
+| المنطقة | النتيجة في 2.27.2.2 | المستوى |
+|------|----------------------|------|
+| سمات غلاف `<call>`، الإقرارات، سلاسل معالجة `enc` (من 3.1 إلى 3.3، و6.2) | دون تغيير؛ معرّفات الأصناف تبدّلت (20.2) | found |
+| رموز القاموس (3.4) | معرّفات الأساسي والثانوي 0 فوق ~60 / ~76 أُزيحت؛ `enc` رمز؛ صُحِّح في 3.4 | found |
+| الوسوم الظاهرة في Java (4) | + `transfer` (11 وسمًا) | found |
+| `Message.Call` (6.1) | + `reasonForCalling` 13؛ الأرقام من 1 إلى 12 دون تغيير | found |
+| ثوابت `Voip` و`CallState` ومجموعات أكواد nack وأسباب reject (13، 14) | دون تغيير | found |
+| سطح JNI في `Voip` (1) | 171 دالة `native` (كانت 148) | found |
+| `callLogMesssage` و`bcallMessage` ورسائل المكالمات المجدولة (10.2، 11.1، 12.1) | أرقام الحقول دون تغيير | found |
+| معرّفات أعلام الميزات (15) | 17 من 20 معرّفًا موجودة كثوابت في أصناف المكالمات؛ 3 لم يُعد حلّها | found (ضعيف) |
+| ادعاءات سلاسل native (7.2، 8، 14) | موجودة، عدا `derive_and_update_warp_mi_keys` و`bcall_start` و`bcall_notify` (صُحّحت في مواضعها) | found |
+| ربط باني سجل المكالمات (12.1)، أعمدة قاعدة البيانات (12.2)، تفاصيل CTWA و`AbstractC30999De0` (6.1)، دواخل مسار الإقرار (3.3) | لم يُعد التحقق منها | - |
+| جدول مفاتيح native، بايتات capability، أكواد `net medium`، أنواع transport الفرعية | لم يُعد التحقق منها؛ ما زالت unknown | unknown |
+
+### 20.2 معرّفات الأصناف المحلولة بالسلاسل في 2.27.2.2
+
+| الدور | معرّف 2.26.41.6 | معرّف 2.27.2.2 (dex) | حُلّ بواسطة |
+|------|--------------|-------------------|-------------|
+| `CallStanzaHandler` | `C40641lA` | `X/1nc` (`smali_classes2`) | `CallStanzaHandler/handleStanza tag=`، `CallStanza from invalid jid` |
+| `CallStanza` (كاتب / مدقّق الغلاف) | `C27410BtV` | `X/DwR` (`smali_classes8`) | `CallStanza:Wrong jid type: ` |
+| فك تشفير مفتاح المكالمة (`C83`) | `C83` | `X/ERV` | `decrypt-stanza, duplicate <enc>`، `invalid retry count`، `unrecognized ciphertext type` |
+| صنف مهلة التسليم | `CIX` | `X/Eht` | `Call stanza delivery timed out after ` |
+| معالج `bcall` | `F2V` | `X/En2` | `bcall message doesn't have master key` |
+| قاموس الرموز | `AbstractC40911lb` | `X/1o7` (`smali_classes2`) | المرور على سجل الفهرس في `<clinit>` |
+| معالج `enc_rekey` | - | `X/F6r` | `request_keys`، `unexpected non-request_keys enc_rekey from extension jid` |
+| قائمة وسوم إجراءات voip في Java | - | `X/FCM` | `bcall_update`، `waiting_room_update`، `relay_info_update` |
+| `OutgoingSignalingHandler` | الاسم نفسه | الاسم نفسه، الآن في `smali_classes8` | اسم الحزمة |
+| proto `Message.Call` | `C25827BCl` | `DA6` | استخراج proto |
+| موقِّع offer لـ Muse | - | `X/EcA` | `MuseOfferSigner/signCallStanza ...` |
+
+المعرّفات الأخرى في الأقسام من 2 إلى 15 (`C0DZ.A0R`، `CIX`، `HandlerThreadC21920sG`، `BQU`، `C28120CKj`، `RunnableC29343CoU`، `AbstractC24816AmW`، `C36591ch`، `AbstractC47181wT`، `C30628DTw`، `C49434Loq`، `C53129Nna`، `DSA`، `F2V`) لم يُعد حلّها وتبقى معرّفات 2.26.41.6.
+
+### 20.3 حقائق جديدة أو موثَّقة حديثًا
+
+| البند | الحقائق (found ما لم يُذكر غير ذلك) | المستوى |
+|------|-----------------------------|------|
+| Muse (offer موقَّع لمكالمة مع وكيل ذكاء اصطناعي) | Java: `Voip.registerMuseStanzaSigningCallback(MuseStanzaSigningCallback)` / `unregister...`، و`registerMuseAckCallback` / `unregisterMuseAckCallback`؛ رد النداء `signCallStanza(VoipStanzaChildNode)` يعيد `MuseSignedStanza{payloadB64, signatureB64}`. التنفيذ `MuseOfferSigner` (`X/EcA`): يحتاج مادة مفاتيح مُعدّة، ويرفض stanza تحمل `t` بالفعل، ويرفض stanza بلا `<offer>`، ويرمّز العقدة بمرمّز binary-XMPP، وBase64 (بلا التفاف) للحمولة، ويتحقق من توقيع بطول 64 بايت. Native: `muse_call.cc`، `call_websocket_signaler.cc`، `send_muse_call_offer_msg`، `sign_muse_stanza_msg` (يرفض stanza تحوي مفتاح مكالمة)، `handle_muse_call_offer_response`؛ أسطر السجل `offer sent to Jarvis`، `Jarvis relayed the offer's reply`؛ ويطبع سجل بدء المكالمة `is_muse_call` و`muse_caller_only`. في Java يحمل `MuseCallControllerImpl` (`X/EcF`، `X/F52`) الدالة `startEmbodimentRender` و"the agent's video". التصديران الجديدان `register/unregisterMuseStanzaSigningCallback` هما إضافتا `Java_*` الوحيدتان في `libwhatsapp.so` في هذا البناء. | found؛ "offer إلى وكيل ذكاء اصطناعي عبر مُشير WebSocket" inferred من الأسماء؛ البايتات الموقَّعة والمفتاح والخوارزمية وفحوص الخادم unknown |
+| نقل المكالمة بين الأجهزة | Java `OutgoingSignalingHandler.sendTransferStanza`، `Voip.transferCallStart(String, DeviceJid, DeviceJid, String, boolean, boolean, boolean)`. Native: وحدة stanza `stanzas::transfer`، `deserialize_transfer` (تتطلب `<enc>` و`<voip_settings>` و`<switch_info key>` وبيانات النظير)، `deserialize_transfer_ack` (`<relay>` مع relays صالحة، `<participant>`، `<voip_settings>`)، `handle_transfer_ack`، `handle_transfer_deliver`، `handle_transfer_rejected`، `hand_over_to_transferred_segment`، واشتقاق المفتاح `call_transfer_derive_key` (HKDF-SHA256، التسمية `WhatsApp Call Transfer Key`)، والإعدادات `enable_1on1_call_transfer_entry_point` و`enable_1on1_call_transfer_switchable` و`enable_call_transfer_auto_switch`. التصدير `transferCallStart` موجود أصلًا في قائمة تصديرات 2.26.49.6 في الـ research archive. غير مذكور في الأقسام السابقة من هذا التقرير. | سلاسل found؛ السلوك (تسليم مكالمة 1:1 إلى جهاز آخر في الحساب، وقطعة جديدة تحل محل القديمة) inferred؛ تخطيط السلك unknown |
+| إعادة إرسال مفتاح المكالمة مشروطة بموافقة co-host | سلسلة native `ext_rekey: no local cohost consent, not sending keys` (جديدة في 2.27.2.2 مقارنة بفرق 2.26.49.6 في الـ research archive) | found؛ الدلالة inferred |
+| إضافات native أخرى | مُسجِّل SRTP قفزة-بقفزة (`hbh_srtp_registrar.cc`)، وربط مرمّز SVT-AV1 / WZ AV1، وOpus packet tap، و`getCallingRustMigrationScope1Bitmap`؛ و`libwhatsapp.so` فيها 292 تصديرًا (304 في 2.26.49.6)، وانتقلت 5 دوال native لـ `WebpUtils` إلى `librust.so` | سلاسل found؛ الأغراض inferred |
+| protobufs مضيف الجهاز القابل للارتداء (النظارات الذكية) | ليست على مستوى stanza الـ `<call>`: هي protobufs لمحرك المكالمات Hera داخل التطبيق (`com.whatsapp.hera.HeraWhatsAppHostCallEngine`) الذي يستضيف مكالمات تُجرى أو تُعكس على جهاز قابل للارتداء مقترن. فروق 2.27.2.2: في callcore `Call` الحقلان **19** `hfpGatewayMac` و**20** `hfpCompanionMac` (bytes)؛ وفي call delta (`X/DAM`) الحقلان **16** / **17** نفسهما؛ وفي طلب بدء المكالمة (`X/DAB`) الحقل **14** `calleeIdType` (enum مفتوح، int32؛ تتجاهله Java، ويوحي مفتاح JSON `phone_number` بمعرّفات أرقام هواتف)؛ وفي بدء المكالمة `D6I` الحقل **3** `predefinedCallId` (string؛ القيمة غير الفارغة تحل محل call id المولَّد محليًا وتُخزَّن في خريطة معرّفات)؛ وفي حمولة تشغيل avatar الـ codec (`X/D9N`) الحقل **7** `hostRestoresCamera` (bool). لا تكتب Java حقول MAC الأربعة أبدًا؛ ولا نتيجة في أي `.so` مستخرج. لا يتغير `Message.call` بهذا. للاستهلاك فقط. | الحقول found؛ الأغراض inferred من الأسماء؛ إمكانية الوصول على حسابات الإنتاج والتحكم بالأعلام unknown |
+
+---
+
+## 21. غير المعروف
 
 | البند | الحالة |
 |------|--------|
@@ -614,4 +682,5 @@
 | نوع JID لمكالمة الرابط، ربط المكالمة المجدولة بـ token | غير محلول |
 | حمولة إشارات TEE / HTTP وأهليتها | غير محلول |
 | سلوك الخادم (الإثراء، دلالات nack، اختيار relay) | من جهة الخادم |
+| توقيع Muse (المدخل / الخوارزمية)، تخطيط سلك transfer، تعبئة `hfp*Mac`، مجموعة قيم `calleeIdType`، استخدام `reasonForCalling` | غير محلول (2.27.2.2) |
 | الحركة (Traffic) | لم يُلتقط شيء |

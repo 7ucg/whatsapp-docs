@@ -1,4 +1,4 @@
-<!-- src-sha1: 73855f4f8148d9b0ef853f43cef4adbe0cb996a5 -->
+<!-- src-sha1: 741cbd9a8561ba67428951f62ff9250255c7bfbc -->
 # WhatsApp Username (имя пользователя) — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-17
 **Область:** проверка/установка/резервирование/удаление username, ключ username (PIN), отношение к LID, приватность и видимость, операции w:mex GraphQL (doc_id, переменные, ответы), уведомления, поиск через USync, правила валидации, флаги функций, примечания по Baileys
@@ -35,6 +35,26 @@ Username — это серверный хендл, привязанный к а�
 | MEX USync | `C229259vZ`, `O0F` | `UsyncQuery` с `include_username` |
 | Обработчики уведомлений | `C49822Lvi`, `C49821Lvh`, анонимный `X.2YG` в `AbstractC20380p4` | установка / удаление / обновление |
 
+**Повторное разрешение имён в 2.27.2.2 (found, по строкам / id флагов / членам enum; обфусцированные id меняются от сборки к сборке, так что каждый id `C…` в этом отчёте — id из 2.26.41.6, если не указано иное):**
+
+| Роль | Имя в 2.27.2.2 | Как разрешено |
+|------|-----------------|-------------|
+| Вызывающий `UsernameGet` / `UsernameSet` | `com.whatsapp.usernames.MexUsernameProtocolApi` (имя класса больше не обфусцировано) | строки операций, `username_set_via_account_linking`, `is_teen_account`, текст ограничения частоты |
+| Вызывающий `UsernameCheck` | `X/4iK` | строка операции + `username` / `include_suggestions` / `source` / `session_id` |
+| Вызывающий `UsernameCheckMulti` | `com.whatsapp.usernames.availability.BatchUsernameAvailabilityChecker` | строка операции, флаг 29327 |
+| API ключа | `MexUsernamePinProtocolApi` (имя не изменилось) | строка операции `UsernamePinSet`, теги `set` / `delete` |
+| Хранилище ограничения частоты | `X/4jC` | настройки `username_creation_rate_limit_*`, флаги 28678 / 28127 |
+| Построитель regex локального валидатора | `X/4kh` | литерал regex, флаги 20494 / 20459 |
+| Regex / границы ключа | `X/QHe` | литерал regex, флаги 34350 / 34347 / 34348 |
+| Enum причин отклонения | `X/4SQ` | шесть членов, перечисленных в 3.1 |
+| Enum допустимости | `X/4QZ` (`CREATION`, `RESERVATION`, `COMPANION_READ_ONLY`, `DISABLED`) | члены |
+| Помощник MEX USync | `X/P9B` | `client_known_username`, `include_username`, `include_lid` |
+| Классический конструктор USync | `X/0on` (`UniSyncProtocolHelper`), клиент `X/RI1` (`querySyncUsernameWithErrorInfo`) | флаг 12402 в `X/0on`, имя метода |
+| Обработчики уведомлений | `X/Pl4` (set), `X/Pl3` (delete), `X/2gu` (update) | имена уведомлений, `Failed to parse LidUserJid`, `usync triggered for hash` |
+| View model ввода ключа | `UsernamePinEntryViewModel` (не изменилось) | имя класса |
+
+Business 2.27.2.2 несёт те же doc_id username, что и consumer (found, ассет persist-id).
+
 Именование: видимое пользователю название PIN — **ключ username** (строки "Username key", "Add a username key to control who can contact you"). В протоколе и коде это `pin`.
 
 ---
@@ -45,22 +65,22 @@ Username — это серверный хендл, привязанный к а�
 
 doc_id не являются литералами в `java_src`. Клиент отправляет имя операции (`"UsernameSet"`, ...) с именем конфигурации `"whatsapp-android-mex"` (found, `C16880is`). Числовой id читается из `assets/whatsapp-android-mex_client_persist_ids.json`: `EnumC17010j7.WHATSAPP_ANDROID_MEX` сопоставляется с этим файлом, `C17040jA.CMg(op)` возвращает поле `doc_id`, `AGb(op)` — поле `client_doc_id` (found). Который из двух аксессоров заполняет атрибут `query_id`, до конца не трассировано (unknown); более ранние захваты на 2.26.26.4 показывают, что `query_id` равен `doc_id`.
 
-doc_id ниже — **found** в ассете 2.26.41.6:
+doc_id ниже — **found** в ассете 2.27.2.2 (consumer и Business идентичны). Значения 2.26.41.6 сохранены в последнем столбце; четыре id запросов изменились в 2.26.45.10, а `UsyncQuery` менялся дважды (2.26.45.10, 2.26.49.6), мутации не менялись никогда (2.27.2.2):
 
-| Операция | doc_id | Тип | Точка вызова | Класс ответа |
-|-----------|--------|------|-----------|----------------|
-| `UsernameCheck` | `26124072630599518` | query | `C67402tT.A00` | `C2IG` |
-| `UsernameCheckMulti` | `27134626522840286` | query | `C76333Kg.A00` | `C2IE` |
-| `UsernameGet` | `32618050064506055` | query | `C122815Lj.A02` | `C87173nz` |
-| `UsernameSet` | `27108705368767936` | mutation | `C122815Lj.A00` | `C87183o0` |
-| `UsernamePinSet` | `25529696019976770` | mutation | `MexUsernamePinProtocolApi.A00` | `C48557LJz` |
-| `UsernameGetRecommendationsQuery` | `26077456248616957` | query | не найдена | unknown |
-| `UsyncQuery` | `38635300486116501` | query | `C229259vZ.A01` | `C2IQ` |
+| Операция | doc_id (2.27.2.2) | Тип | Точка вызова (2.27.2.2) | Класс ответа (id 2.26.41.6) | doc_id в 2.26.41.6 |
+|-----------|-------------------|------|----------------------|-------------------------------|---------------------|
+| `UsernameCheck` | `28847520141576154` | query | `X/4iK` | `C2IG` | `26124072630599518` |
+| `UsernameCheckMulti` | `28753992470932227` | query | `BatchUsernameAvailabilityChecker` | `C2IE` | `27134626522840286` |
+| `UsernameGet` | `39273761942272284` | query | `MexUsernameProtocolApi` | `C87173nz` | `32618050064506055` |
+| `UsernameSet` | `27108705368767936` | mutation | `MexUsernameProtocolApi` | `C87183o0` | то же |
+| `UsernamePinSet` | `25529696019976770` | mutation | `MexUsernamePinProtocolApi` | `C48557LJz` | то же |
+| `UsernameGetRecommendationsQuery` | `25772260475802447` | query | не найдена | unknown | `26077456248616957` |
+| `UsyncQuery` | `29124469490552615` | query | `X/P9B` | `C2IQ` | `38635300486116501` |
 
 Примечания:
-- `UsernameGetRecommendationsQuery`: имя встречается только в JSON ассета. Ни один класс в `java_src` не ссылается на него по строке (found). Переменные и ответ unknown.
+- `UsernameGetRecommendationsQuery`: имя встречается только в JSON ассета. Ни один класс в `java_src` не ссылается на него по строке (found). Переменные unknown. 2.27.2.2: по-прежнему нет литерала в smali, кроме ассета; пул типов Argo перечисляет корень `xwa2_username_get_recommendations` с `recommendations` и `source` (`XWA2UsernameRecommendationSource`) (found; новое ли это с 2.26.41.6: unknown).
 - Три имени уведомлений (`UsernameSetNotification`, `UsernameUpdateNotification`, `UsernameDeleteNotification`) не имеют записи в ассете persist-id. Это типы уведомлений, не запросы (см. 7).
-- Ассет имеет `operation_name_hash`, `operation_text_hash` и `client_doc_id` на каждую операцию. Пример `UsernameSet`: `client_doc_id` `427995565715419341100134328918` (found).
+- Ассет имеет `operation_name_hash`, `operation_text_hash` и `client_doc_id` на каждую операцию. Пример `UsernameSet`: `client_doc_id` `427995565715419341100134328918` (found; идентичен в 2.27.2.2).
 
 ### 2.2 Конверт
 
@@ -81,6 +101,21 @@ doc_id ниже — **found** в ассете 2.26.41.6:
 | переменные со значением null | `C16770ig.A03(k, null)` и `A02(k, null)` пропускают ключ, так что отсутствующее значение означает, что ключ не отправляется |
 
 Протокольные стансы живых сессий здесь не воспроизводятся; эта сборка была проанализирована только статически.
+
+### 2.3 Корни ответов (2.27.2.2, found)
+
+Имена прочитаны из пула типов Argo `assets/whatsapp-android-mex_argo_wire_types.argo` (только строки, типы полей сверх названных не читались):
+
+| Операция | Корень | Поля / типы, названные в пуле |
+|-----------|------|----------------------------------|
+| `UsernameCheck` | `xwa2_username_check` | `result` (`XWA2UsernameCheckResult`), `suggestions`, `suggestions_eligible`, `rejection_reasons` (`XWA2UsernameCheckRejectionReason`) |
+| `UsernameCheckMulti` | `xwa2_username_check_multi` | `response` |
+| `UsernameGet` | `xwa2_username_get` | `UsernameState` с `pin` |
+| `UsernameSet` | `xwa2_username_set` | `XWA2UsernameSetResult` |
+| `UsernamePinSet` | `xwa2_username_pin_set` | `XWA2UsernamePinSetResult` |
+| `UsernameGetRecommendationsQuery` | `xwa2_username_get_recommendations` | `recommendations`, `source` (`XWA2UsernameRecommendationSource`) |
+
+Пул не даёт маппинга enum результата проверки на `SUCCESS` / `INVALID`; этот маппинг остаётся таким, как прочитан в 3.1 (код 2.26.41.6).
 
 ---
 
@@ -108,7 +143,7 @@ doc_id ниже — **found** в ассете 2.26.41.6:
 | `rejection_reasons` | список `C4G8` | читается только при `INVALID` |
 | `suggestions_eligible` | bool | по умолчанию `true`, когда поле null |
 
-Значения `C4G8` (found): `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALREADY_TAKEN`, `REQUIRE_FB_ACCOUNT_LINKING`, `REQUIRE_FB_CONSUMER_ACCOUNT_LINKING`, `REQUIRE_IG_ACCOUNT_LINKING`, `REQUIRE_IG_CONSUMER_ACCOUNT_LINKING`.
+Значения `C4G8` (found): `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALREADY_TAKEN`, `REQUIRE_FB_ACCOUNT_LINKING`, `REQUIRE_FB_CONSUMER_ACCOUNT_LINKING`, `REQUIRE_IG_ACCOUNT_LINKING`, `REQUIRE_IG_CONSUMER_ACCOUNT_LINKING`. Те же шесть членов в 2.27.2.2, класс `X/4SQ` (2.27.2.2).
 
 Маппинг: `SUCCESS` -> `C76283Kb` (доступно); `INVALID` -> `C76303Kd` (недоступно, несёт предложения + причины); `UNSET` -> ни одна ветка не присваивает результат (колбэк получает предыдущую/null переменную; поведение unknown). Активный локальный backoff -> `C76293Kc` (ошибка с кодом ограничения частоты из настроек, см. 5.3); колбэк сбоя самого запроса не был прочитан.
 
@@ -198,7 +233,7 @@ doc_id ниже — **found** в ассете 2.26.41.6:
 
 Ключ также может идти в `UsernameSet` (переменная `pin`). `C81793ej.A0x` использует `UsernameSet` с существующим username и новым `pin`, когда username уже сохранён локально (`A00 != null`), и `UsernamePinSet` в противном случае (found).
 
-Класс ответа `C48557LJz` не имеет обращений к полям в прочитанных файлах; форма ответа unknown.
+Класс ответа `C48557LJz` не имеет обращений к полям в прочитанных файлах; форма ответа unknown. 2.27.2.2: пул Argo называет корень `xwa2_username_pin_set` с типом `XWA2UsernamePinSetResult` (found); его поля не читались.
 
 ---
 
@@ -258,6 +293,8 @@ doc_id ниже — **found** в ассете 2.26.41.6:
 | `telemetry.context` | контекст USync в нижнем регистре |
 
 Ответ на пользователя: `jid`, `username_info`, `lid_info` (`O0F`). `username_info` полиморфен по хэшу типа: тип-значение, несущий `username`, или тип-статус со `status` из `EnumC216389Tz`: `EMPTY`, `NOT_ALLOWED`, `NO_CHANGE` (+ unset). `NOT_ALLOWED` логируется как "username not allowed to be queried" и очищает сохранённый username; `NO_CHANGE` оставляет его. `lid_info.lid_jid` несёт LID.
+
+2.27.2.2: тип ответа `UsyncQuery` также называет `username_settings` с `hide_phone_number` (пул Argo, found); новое ли это с 2.26.41.6 и как клиент это использует — unknown. `X/P9B` — построитель 2.27.2.2 (`client_known_username`, `include_username`, `include_lid`).
 
 Ограничение: `ContactSyncHelper` отказывается от пути MEX с логом "cantUseMex as username ab prop is off", если флаг **8421** не включён, когда запрошен username (found; по умолчанию `false`).
 
@@ -350,6 +387,8 @@ Inferred: пользователь, существующий только как
 | `UsernameDeleteNotification` | `C49821Lvh` | полезная нагрузка `xwa2_notify_username_delete`: читает LID и PN (хэш -983979708); при наличии PN выполняет обновление удаления (`C53594Nzh`) |
 | `UsernameUpdateNotification` | анонимный `X.2YG` | читает base64-хэш из полезной нагрузки, строит запрос USync с причиной `USERNAME_UPDATE_NOTIFICATION` и `EnumC21760rz.A0Q` (контекст `NOTIFICATION_SIDELIST`, режим `query`; см. WA_USYNC.md), лог `usync triggered for hash` |
 
+2.27.2.2: обработчики — `X/Pl4` (set), `X/Pl3` (delete) и `X/2gu` (update); три имени уведомлений и сгенерированные классы ответов `UsernameSetNotificationResponse` / `UsernameDeleteNotificationResponse` / `UsernameUpdateNotificationResponse` присутствуют (found).
+
 Текст, показываемый пользователю: "Your username has changed", "WhatsApp has assigned you a new username (%1$s)", т.е. сервер может переназначить username (отзыв, настройка `is_username_revoked`, `revocation_banner_dismissed_<username>`).
 
 ---
@@ -375,7 +414,9 @@ Id флагов — это id свойств AB, читаемые через `C0
 | **28127** | int | 30 | секунды backoff по умолчанию |
 | **29327** | int | 60 | задержка перед второй порцией `UsernameCheckMulti` |
 
-Допустимость companion (`C224069kP.A00`, прочитано на уровне байткода):
+2.27.2.2: все id флагов выше повторно найдены как id AB-prop в smali 2.27.2.2 (`X/4kh`: 20494 / 20459; `X/QHe`: 34350 / 34347 / 34348; `X/4jC`: 28678 / 28127; `BatchUsernameAvailabilityChecker`: 29327; `X/0on`: 12402; `X/4qz`, `X/Pef`: 4745 / 20189 / 21199; `X/Qa7`: 16033 / 21995). Значения по умолчанию перечитаны только для 20459 (35) и ключевых флагов 34350 (regex выше), 34347 (4), 34348 (6); остальные значения по умолчанию — из 2.26.41.6.
+
+Допустимость companion (`C224069kP.A00`, прочитано на уровне байткода, 2.26.41.6; enum 2.27.2.2 — `X/4QZ` с теми же четырьмя членами, логика ветвления не перечитывалась):
 
 ```
 companion (identity of the A02 check inferred from the "open WhatsApp on your primary device" strings):
@@ -410,7 +451,7 @@ primary:
 
 Правила видимости, применяемые сервером (кто может разрешить username, ограничения частоты ключа, переназначение), неизвестны из клиента.
 
-### 9a. Контроль аудитории раскрытия номера телефона (новое в 2.26.45.10, found)
+### 9a. Контроль аудитории раскрытия номера телефона (новое в 2.26.45.10, found; перепроверено в 2.27.2.2)
 
 Отдельный пакет `com.whatsapp.pnsharing` управляет тем, кто может видеть номер телефона аккаунта, независимо от собственных правил видимости username в разделе 9. Две новые операции `whatsapp-android-mex`, обе **found** из простых литералов `const-string` в smali (декомпил не требуется, `PnSharingAudienceUpdater.smali` / `PnSharingListFetcher.smali` / `PnSharingListUpdater.smali`):
 
@@ -419,7 +460,7 @@ primary:
 | `UsernamePhoneNumberPrivacyUpdateMutation` | `28835748819379698` | mutation |
 | `UsernamePhoneNumberPrivacyGetQuery` | `29264643203229836` | query |
 
-Настройка аудитории — одно из 4 значений общего, не специфичного для pnsharing enum `LX/BWW` (всего 13 членов, только эти 4 достижимы из этого пути вызова):
+Настройка аудитории — одно из 4 значений общего, не специфичного для pnsharing enum `LX/BWW` (всего 13 членов, только эти 4 достижимы из этого пути вызова). 2.27.2.2: enum — `LX/BXo`, по-прежнему 13 членов (`UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALL`, `ALLOWLIST`, `DENYLIST`, `KNOWN`, `MATCH_LAST_SEEN`, `MYCONTACTS`, `MYCONTACTSEXCEPT`, `NONE`, `OFF`, `ON_STANDARD`, `SCREEN`, `WITH_PIN`); члены `A02` / `A07` / `A08` / `A09` — те же четыре значения; столбец ordinal ниже — ранг среди 4 достижимых значений, ordinal объявления в `LX/BXo` — 1 / 6 / 7 / 8 (found):
 
 | ordinal | элемент `LX/BWW` | значение `setting` |
 |---|---|---|
@@ -456,13 +497,31 @@ primary:
 | `group_jid` | string, может быть null | устанавливается только когда `entry_type=GROUP` |
 | `pn_jid` | string, может быть null | устанавливается, когда запись — обычный номер телефона (`PhoneUserJid`) |
 | `user_jid` | string, может быть null | устанавливается, когда запись — разрешённый контакт `Jid` |
-| `username` | string, может быть null | поле существует в схеме, но ни одна наблюдаемая точка вызова его не заполняет; `inferred` назначение: сопоставление ещё не контакта-номера телефона с отображаемым именем, согласуется с исключениями в стиле `UsernameSet` — `unknown`, устанавливает ли его фактически хоть один вызывающий |
+| `username` | string, может быть null | примечание 2.26.45.10: точка вызова не наблюдалась. **Изменено в 2.27.2.2 (found):** `PnSharingListUpdater` устанавливает `username` для записи без `pn_jid`, когда локальный поиск jid-в-username (`Aeg(Set)`) вернул для неё имя; имя проходит через удаление ведущего `@`. Делала ли это уже 2.26.45.10: unknown |
 
-Ровно одно из `group_jid` / `pn_jid` / `user_jid` заполнено на каждую запись (found); два остальных остаются null.
+Ровно одно из `group_jid` / `pn_jid` / `user_jid` заполнено на каждую запись (found); два остальных остаются null. 2.27.2.2: ветка `username` выше — альтернатива `pn_jid` в построителе пользовательской записи, так что "ровно одно" для неё не перепроверялось.
 
-`UsernamePhoneNumberPrivacyGetQuery` — аналог на стороне чтения (found, `PnSharingListFetcher.smali`): один пакетный запрос, получающий все 3 списка аудитории за раз, каждый ключуется своим собственным `dhash` (локально кэшированный хэш, или буквальная строка `"none"`, если отсутствует) для валидации кэша.
+`UsernamePhoneNumberPrivacyGetQuery` — аналог на стороне чтения (found, `PnSharingListFetcher.smali`): один пакетный запрос, получающий все 3 списка аудитории за раз, каждый ключуется своим собственным `dhash` (локально кэшированный хэш, или буквальная строка `"none"`, если отсутствует) для валидации кэша. Корни Argo 2.27.2.2 (found): get `xwa2_privacy_phone_number_sharing_get` (`allow_list`, `deny_list`, `contact_exclude_list`, `entries`, типы записей `XWA2PrivacyPhoneNumberSharingUserEntry` / `...GroupEntry`); update `xwa2_privacy_phone_number_sharing_update` (тип успеха `XWA2PrivacyPhoneNumberSharingUpdateSuccess`, тип сбоя `...UpdateFailure` с `XWA2PrivacyPhoneNumberSharingUpdateErrorCode`, `list`). doc_id `28835748819379698` / `29264643203229836` не изменились в 2.27.2.2.
 
-**Неразрешённый doc_id:** каталог persisted-query также перечисляет `PnSharingPhoneNumberFetch` (doc_id `29229648029980096`, тип query). Поиск по всему декодированному дереву smali 2.26.45.10 (все шарды, не только `com/whatsapp/pnsharing/`) по этому литералу не находит точки вызова — на него ссылается только поставляемый ассет `whatsapp-android-mex_client_persist_ids.json`. Что его вызывает и что оно отправляет — **unknown**. Вероятный кандидат только по имени (**inferred**, не больше): получение видимости номера телефона на отдельный контакт/группу, т.е. однопредметный аналог пакетного запроса из 3 списков выше — не подтверждено.
+**`PnSharingPhoneNumberFetch` (doc_id `29229648029980096`, query), точка вызова найдена в 2.27.2.2.** В 2.26.45.10 на него ссылался только ассет (вызывающий unknown). В 2.27.2.2 литерал встречается в `X/CdV` (класс конечного автомата корутины), строящем вызов для `com.whatsapp.usernames.pnsharing.MexPnVisibilityApi` (found; конфигурация `whatsapp-android-mex`). Переменные, устанавливаемые в этой ветке (found):
+
+| Переменная | Тип | Условие |
+|----------|------|-----------|
+| `lid` | string | всегда, сырая строка целевого LID jid |
+| `tc_token` | string | только если хранилище токенов возвращает tctoken для jid; Base64 байтов токена (см. `WA_TCTOKEN_CSTOKEN.md`) |
+| `common_group_id` | string | только если результат поиска несёт jid общей группы; сырая строка jid |
+
+Корень ответа `xwa2_phone_number_fetch`, тип `XWA2PhoneNumberShareStatus` (пул Argo, found; члены не читались). Прочтение: запрос на отдельный контакт "раскрыт ли мне номер телефона этого контакта", т.е. однопредметный аналог пакетного запроса из 3 списков выше (**inferred** по имени, переменным и типу статуса; UI-потребитель `MexPnVisibilityApi` не трассирован, **unknown**).
+
+### 9b. Другие типы ответов MEX, несущие username (2.27.2.2, found)
+
+Только имена, из пула Argo; форма в протоколе и использование клиентом не читались:
+
+| Операция | Тип / поля |
+|-----------|---------------|
+| `ContactDiscoveryQuery` (`xwa2_contact_discovery`) | `XWA2UsernameDiscoveryOutput`: `raw_un`, `display_username`, `username_status` (`XWA2ContactDiscoveryStatus`), `error` (`XWA2UsernameDiscoveryError`) |
+| `ContactsDeltaSyncMutation` | `XWA2UsernameSyncOutput` |
+| `CreateGroup` | `creator.username_info` (`XWA2Username`: `username`, `pn`, `country_code`) |
 
 ---
 
@@ -482,7 +541,7 @@ await sock.query({
 
 | Риск | Причина |
 |------|--------|
-| Дрейф doc_id | id принадлежат ассету этой сборки; в других сборках могут отличаться (unknown) |
+| Дрейф doc_id | id в сниппете принадлежат 2.26.41.6; `UsernameCheck` в 2.27.2.2 — `28847520141576154` (found). В других сборках могут снова отличаться (unknown) |
 | `session_id` | код отправляет его, когда он присутствует; требует ли сервер одно и то же значение для проверки и установки — unknown |
 | атрибуты ключа | `lid` / `pin` на `contact` находятся под флагом 12402; сервер может игнорировать их для клиентов без флага (unknown) |
 | локальные правила | длина, набор символов и правила точек — на стороне клиента; серверные правила unknown |
@@ -502,7 +561,7 @@ await sock.query({
 | Int `source` | 1 `FB`, 2 `IG`, 3 `USER_INPUT`, 4 `SUGGESTION`; не те же числа, что id ошибок `C02U` |
 | doc_id vs `client_doc_id` | оба находятся в ассете; захваченные id равны `doc_id` |
 | Уведомления vs операции | три типа `Username*Notification` — это обработчики push, не запросы |
-| Метки из других репозиториев | `25975613018777537` отсутствует в ассете persist-id этой сборки; `25741205615468935` — это `GetTextStatusList` в этой сборке. Ни один из них здесь не является операцией username |
+| Метки из других репозиториев | `25975613018777537` отсутствует в ассете persist-id этой сборки; `25741205615468935` — это `GetTextStatusList` в этой сборке. Ни один из них здесь не является операцией username. 2.27.2.2: ни одного из этих id больше нет в ассете persist-id (`GetTextStatusList` изменился); `BizIntegrityQuery` — `40370505212564418` |
 
 ---
 
@@ -552,8 +611,8 @@ await sock.query({
 | Тема | Причина |
 |-------|--------|
 | Точный аксессор, питающий `query_id` | потребитель `doc_id` vs `client_doc_id` не трассирован до построителя IQ |
-| Форма ответа `UsernamePinSet`, `UsernameSet` | у классов ответа нет обращений к полям в прочитанном коде |
-| `UsernameGetRecommendationsQuery` | нет точки вызова, нет переменных |
+| Форма ответа `UsernamePinSet`, `UsernameSet` | у классов ответа нет обращений к полям в прочитанном коде; пул Argo 2.27.2.2 даёт только имена типов `XWA2UsernamePinSetResult`, `XWA2UsernameSetResult` |
+| `UsernameGetRecommendationsQuery` | нет точки вызова, нет переменных (2.27.2.2: по-прежнему нет; корни ответа названы в 2.3) |
 | Серверные правила username и ключа | клиент только валидирует локально |
 | Значение 40601-40603 на сервере | найдены только строки клиента |
 | Происхождение настроек `*_on_primary` | писатель не найден |
@@ -561,3 +620,4 @@ await sock.query({
 | Паттерн использования `UsernameGet` (heartbeat) | не подтверждается прочитанным кодом |
 | Шаг открытия чата после правильного ключа | не трассирован дальше проверки LID |
 | Фактический трафик | только статический анализ |
+| Потребитель `PnSharingPhoneNumberFetch` (2.27.2.2) | точка вызова — `MexPnVisibilityApi`, его UI-вызывающий и члены `XWA2PhoneNumberShareStatus` не читались |

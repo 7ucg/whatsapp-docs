@@ -1,4 +1,4 @@
-<!-- src-sha1: 027dcd78f30586adf6c60598bc4e7e224b2f7d33 -->
+<!-- src-sha1: afe67839f82665da3752da3ddae2db74d3612f82 -->
 # WhatsApp Medien-Upload — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-10-23
 **Umfang:** Android Medienübertragung: `media_conn` IQ (Hosts, Auth, ttl, Buckets, Fallback-Hosts), Konstruktion von Upload- und Download-URLs und HTTP-Parametern, Medientyp-Tabelle mit HKDF-info-Strings, Medienschlüssel-Erzeugung und -Ableitung, AES-CBC + HMAC Verschlüsselung, fileSha256 / fileEncSha256, mediaKeyTimestamp, direct path, Thumbnails, Streaming-Sidecars für Video / Audio / progressive Bilder, resumable Upload, Routenauswahl, Retry und Backoff, Upload- und Download-Fehlercodes, Media-Retry-Receipt und `mediaretry`-Benachrichtigung, View-Once- und Status-Medien, Newsletter-(Channel-)Medien, Express-Pfad, clientseitige native Hardening der Medienparser, Baileys-Vergleich
@@ -25,7 +25,9 @@ Medien laufen nie innerhalb des chatd-Streams (siehe [WA_NOISE_TRANSPORT.md](WA_
 | Resume-Probe | `HttpResumeCheck` (`C59524QnW`) | fragt den Server, wie viele Bytes er bereits hat |
 | Retry-Receipt | `SendMediaErrorReceiptJob`, Writer-Fälle 77 und 327 in `HandlerThreadC21920sG` | fordert vom Sender erneuten Upload an |
 | Retry-Benachrichtigung | `MediaRetryNotificationHandler` (`C1S0`, Notification-Code 97) | verarbeitet die Antwort |
-| Native | `libwhatsapp.so` (Rust-Media-Crates, RLBox-Sandboxes), `libstatic-webp.so`, `libwa_sandboxed_gifimage.so`, `libdav1d.so` | Parser und Decoder |
+| Native | `libwhatsapp.so` (Rust-Media-Crates, RLBox-Sandboxes), `libstatic-webp.so`, `libwa_sandboxed_gifimage.so`, `libdav1d.so` (geändert in 2.27.2.2: Rust-Crates und das wasm2c-Framework liegen in `librust.so`, `libwa_sandboxed_gifimage.so` ist entfallen, `libavif_utils_wa.so` ist neu; Abschnitt 15) | Parser und Decoder |
+
+Klassen-ids in dieser Tabelle stammen aus 2.26.41.6 und rotieren pro Build. In 2.27.2.2 per String-Handle neu aufgelöst (found; gleiche Rolle, nur die Klassen-id): `MmsType` `X/0m9`, `RouteSelector` / `media_conn`-IQ `X/0c9`, `media_conn`-Parser `X/26p`, Cipher-Helfer `X/H2g`, `MediaCryptoProvider` `X/Gs1`, Upload-URL `X/Fnn`, Download-URL `X/Fnm`, `HttpsFormPost` `X/H3t`, `PlainDownloadTransfer` `X/Hab`, `MediaHealthChecker` `X/HaJ`, Upload-Response-Parser `X/HKO`, Upload-Ergebnisnamen `X/Ya1`, Download-Statusnamen `X/H4v`, `mediaretry`-Handler `X/14x`. Ids an anderer Stelle in diesem Report bleiben 2.26.41.6, sofern nicht markiert.
 
 Punkte, die den Rest des Reports bestimmen:
 
@@ -64,7 +66,7 @@ Timeout 32000 ms. Nur eine Anfrage ist gleichzeitig unterwegs (`inFlightMediaRou
 | `@ip_token`, `@set_ip_token` | String, "0"/"1" | geparst und gecacht; `ip_token` wird nur verwendet, wenn Flag **12149** aktiv ist und `set_ip_token` true ist (Verwendungsstelle: unknown) |
 | `host` (wiederholt) | Node | ein Routeneintrag |
 
-`host`-Attribute (found): `hostname` (erforderlich), `ip4`, `ip6`, `class`, `fallback_hostname`, `fallback_ip4`, `fallback_ip6`, `fallback_class`, `type` (`primary` oder `fallback`; alles andere wird zu `primary`), `force_ip` (`"true"`). Kinder: `<upload>`, `<download>`, `<download_buckets>`; die Kind-Tag-Namen sind die Capability-Einträge. `upload` und `download` behalten nur Tags, die in einer festen Menge von 34 Medientyp-Strings vorkommen (`audio`, `image`, `chat-wallpaper-image`, `video`, `ptv`, `kyc-id`, `sticker`, `document`, `ptt`, `gif`, `md-app-state`, `md-msg-hist`, `ppic`, die `newsletter-*`-Familie und die `thumbnail-*`-Familie); `download_buckets` wird ungefiltert behalten.
+`host`-Attribute (found): `hostname` (erforderlich), `ip4`, `ip6`, `class`, `fallback_hostname`, `fallback_ip4`, `fallback_ip6`, `fallback_class`, `type` (`primary` oder `fallback`; alles andere wird zu `primary`), `force_ip` (`"true"`). Kinder: `<upload>`, `<download>`, `<download_buckets>`; die Kind-Tag-Namen sind die Capability-Einträge. `upload` und `download` behalten nur Tags, die in einer festen Menge von 34 Medientyp-Strings vorkommen (`audio`, `image`, `chat-wallpaper-image`, `video`, `ptv`, `kyc-id`, `sticker`, `document`, `ptt`, `gif`, `md-app-state`, `md-msg-hist`, `ppic`, die `newsletter-*`-Familie und die `thumbnail-*`-Familie); `download_buckets` wird ungefiltert behalten. (2.27.2.2: die Filtermenge umfasst weiterhin 34 Strings, found in `X/26w`; sie enthält `chat-wallpaper-image` und `ppic`. `media_conn`, `w:m`, `auth_ttl`, `max_buckets`, `hosts`, `last_id`, `set_ip_token`, `max_auto_download_retry`, `max_manual_retry`, `route_selector_prefs`, `fallback_hostname`, `download_buckets` in `X/0c9`, `X/26p` erneut gefunden; die Konstanten 32000 / 20000 / 120000 ms stehen weiterhin in `X/0c9`.)
 
 Ein Routen-Host ist nur nutzbar, wenn sein Hostname auf `.whatsapp.net` endet (`Mms4RouteSupplier.A06`, gilt auch für `fallback_hostname`).
 
@@ -118,6 +120,8 @@ Jeder `MmsType` hält einen Pfad-String (`A02`), ein kurzes Dateityp-Label (`A01
 
 Anmerkungen (found): `ptt` und `audio` teilen sich die Audio-info, sind aber unterschiedliche Pfad-Strings; `sticker` nutzt die Image-info; `gif` und `ptv` nutzen die Video-info; mehrere `image`-Zeilen existieren mit unterschiedlichen numerischen ids (1, 23, 25, 37, 42, 44, 57; `sticker` ist 20) für unterschiedliche Call-Sites (Bedeutung der id unbekannt); `group-history` ist der einzige Eintrag, dessen info nicht die Form `WhatsApp <X> Keys` hat. Profilbilder (`ppic`) erscheinen nur im Route-Capability-Set und in Download-Generator-Aufrufen, nicht als `MmsType`.
 
+2.27.2.2 (found, `X/0m9`): jeder oben genannte Pfad-String ist weiterhin vorhanden; 15 `WhatsApp ... Keys`-Kontexte plus `Group History`; `group-history` hat Ordinal 117 (`0x75`), `chat-wallpaper-image` Ordinal 152 (`0x98`, Kontext `WhatsApp Chat Wallpaper Keys`, Label `IMG`, Feld `A0A`). Soweit die älteren Zeilen betroffen sind, in der rotierten Tabelle nicht neu hinzugekommen; ob `chat-wallpaper-image` vor 2.26.45.10 existierte, ist unknown.
+
 ---
 
 ## 4. Medienschlüssel und Ableitung
@@ -141,7 +145,7 @@ cipherKey = okm[16..48)
 macKey    = okm[48..80)
 ```
 
-`N6U.A01` weist jede andere Länge zurück (`Invalid length of derived secret`). Ciphertext-Länge: `N6U.A00(n) = floor(n/16)*16 + 16 + 10` (PKCS#5-gepaddete Blöcke plus 10 MAC-Bytes).
+`N6U.A01` weist jede andere Länge zurück (`Invalid length of derived secret`). (2.27.2.2, found: `X/H2g.A01` prüft weiterhin `0x50` und schneidet 16 / 32 / 32 bei Offsets 0 / 16 / 48; der Cipher-Helfer nennt weiterhin `AES/CBC/PKCS5Padding` und `AES/CBC/NoPadding`. Die HKDF-Call-Site und ihr Längenargument wurden nicht erneut lokalisiert: unknown.) Ciphertext-Länge: `N6U.A00(n) = floor(n/16)*16 + 16 + 10` (PKCS#5-gepaddete Blöcke plus 10 MAC-Bytes).
 
 ### 4.3 Nicht-E2EE-Medienschlüssel (found, `MediaCryptoProvider` `C58155Q5r`)
 
@@ -149,7 +153,7 @@ macKey    = okm[48..80)
 nonE2eeKey = HKDF(e2eeKey, salt = 32 zero bytes, info = "non-e2ee-media-key", L = 32)
 ```
 
-`ContextInfo.mediaDomainInfo` (Feld **74**, Nachricht `DQT`) trägt `mediaKeyDomain` (**1**: 0 UNKNOWN, 1 E2EE, 2 NON_E2EE) und `e2eeMediaKey` (**2**). Mit Flag **24661** prüft der Empfänger, ob der Schlüssel in der Nachricht zur Domain passt (`resolveKeyForDomain: mismatched e2eeMediaKey domain=`); bei Mismatch fällt er auf den gegebenen Schlüssel zurück. Welche Produkte die NON_E2EE-Domain nutzen: unknown.
+`ContextInfo.mediaDomainInfo` (Feld **74**, Nachricht `DQT`) trägt `mediaKeyDomain` (**1**: 0 UNKNOWN, 1 E2EE, 2 NON_E2EE) und `e2eeMediaKey` (**2**). Mit Flag **24661** prüft der Empfänger, ob der Schlüssel in der Nachricht zur Domain passt (`resolveKeyForDomain: mismatched e2eeMediaKey domain=`); bei Mismatch fällt er auf den gegebenen Schlüssel zurück. Welche Produkte die NON_E2EE-Domain nutzen: unknown. (2.27.2.2: `non-e2ee-media-key` und `resolveKeyForDomain` stehen in `X/Gs1`; `mediaDomainInfo` ist Feld **74** von `ContextInfo` (`C0242DAe`), Nachricht `C0096D4n`, `mediaKeyDomain` **1**, `e2eeMediaKey` **2**, found im 2.27.2.2-Proto. Die Call-Site von Flag **24661** wurde nicht gefunden: die Konstante erscheint nur in den AB-Prop-id-Listen `X/0E0` / `X/07U`.)
 
 ---
 
@@ -199,6 +203,8 @@ Feldnummern aus den generierten Protobuf-Klassen gelesen. Klassennamen werden an
 
 `Message`-Container (`C30628DTw`) Nummern (found): imageMessage **3**, documentMessage **7**, audioMessage **8**, videoMessage **9**, stickerMessage **26**, viewOnceMessage **37**, viewOnceMessageV2 **55**, viewOnceMessageV2Extension **59**, ptvMessage **66**, stickerPackMessage **86**, musicMessage **129**; `mediaNotifyMessage` ist Feld **21** des Containers `BD3`.
 
+2.27.2.2 (found, `whatsapp-deobfuscated.proto` von 2.27.2.2; der Proto-Diff 2.26.49.6 zu 2.27.2.2 hat keinen Media-Message-Eintrag): alle oben genannten Feldnummern sind unverändert. Klassen-ids rotiert: `Message`-Container `C0260DAz`, `ImageMessage` `DAZ`, `VideoMessage` `C0239DAb` (auch der `ptvMessage`-**66**-Typ), `AudioMessage` `DAO`, `DocumentMessage` `DAW`, `ContextInfo` `C0242DAe`, Container von `mediaNotifyMessage` `C0259DAy`; `StickerMessage`, `HistorySyncNotification`, `ExternalBlobReference`, `MediaNotifyMessage` tragen ihre lesbaren Namen. Die obigen Listen sind Teilmengen (zum Beispiel existieren `annotations` **30** auf `ImageMessage`, **25** auf `VideoMessage` in 2.27.2.2; ob sie älter als dieser Report sind, wurde nicht geprüft).
+
 ### 6.1 Thumbnails
 
 | Art | Mechanismus (found, sofern nicht markiert) |
@@ -238,6 +244,8 @@ https://<route authority>/<surface>/<type>/<urlSafeFileEncSha256>
         [&streaming=riff][&server_transcode=1][&server_thumb_gen=1][&_nc_cbep=1][&_nc_rmr=1]&auth=<auth>
 ```
 
+2.27.2.2-Template (found, `X/Fnn`): `[&_nc_cbep=1]` entfällt; der Builder ergänzt `[&messageType=scheduled&dataTTL=<long>][&paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD]` (Zeilen unten).
+
 | Teil | Wert |
 |------|------|
 | `surface` | `mms` (normal), `newsletter` (Channels), `optimistic` (Pre-Send-Upload); `AbstractC58025Pzy` |
@@ -249,10 +257,12 @@ https://<route authority>/<surface>/<type>/<urlSafeFileEncSha256>
 | `server_thumb_gen=1` | nur für `newsletter-image` / `-status` (Flag **11191**) und `newsletter-video` / `-status` (Flag **11192**) |
 | `server_transcode=1` | `newsletter-video` mit Request-id 10 und Flag **9096** |
 | `_nc_rmr=1` | Nicht-Newsletter-Uploads (Request-Flag `A0N`) |
-| `_nc_cbep=1` | wenn die Anfrage es erlaubt und Flag **17404** aktiv ist (Bedeutung unbekannt) |
+| `_nc_cbep=1` | wenn die Anfrage es erlaubt und Flag **17404** aktiv ist (Bedeutung unbekannt). Geändert in 2.27.2.2: im gesamten 2.27.2.2-Smali existiert weder ein `_nc_cbep`-String noch eine `0x43fc`-Konstante (17404); der Parameter wurde entfernt oder aus den Klartext-Strings herausverlegt (Entfernung inferred) |
+| `messageType=scheduled`, `dataTTL` (neu in 2.27.2.2, found) | beide werden zusammen hinzugefügt, wenn ein Request-Feld vom Typ `Long` nicht null ist; `dataTTL` ist diese Zahl als Dezimal-String. Bedeutung der Zahl (Sekunden? TTL einer geplanten Nachricht?) und der Code, der sie setzt: unknown; "scheduled" ist nur das Literal |
+| `paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD` (neu in 2.27.2.2, found) | wird hinzugefügt, wenn die Anfrage einen Integer gleich 13 (`0xd`) trägt, im selben Builder-Schritt wie `_nc_rmr`. Die AB-Props `MEDIA_DUAL_UPLOAD_FORWARDING_KILLSWITCH` (14555), `STATUS_IMAGE_DUAL_UPLOAD_POSTER_KILLSWITCH` (17792) und `..._VIEWER_KILLSWITCH` (17793) existieren im 2.27.2.2-Sweep des Forschungsarchivs; sie mit diesem Parameter zu verknüpfen ist inferred |
 | `type`, `media_id`, `media_id_upload` | `media_id` = die höchstwertigen 63 Bits einer Upload-UUID; `media_id_upload` = die niedrigstwertigen 63 Bits, nur wenn die Anfrage zusätzliche Einträge hat; `type` ist ein Caller-String (Bedeutung: unknown) |
 
-Die Bedeutung der Query-Namen `_nc_cbep` und `_nc_rmr` ist unknown (nur Namen).
+Die Bedeutung der Query-Namen `_nc_cbep` (nur 2.26.41.6) und `_nc_rmr` ist unknown (nur Namen). 2.27.2.2: `upload_token_random_bytes`, `Upload token has not been set`, `server_thumb_gen`, `server_transcode`, `stream` / `streaming=riff`, `media_id`, `media_id_upload` und `_nc_rmr` in `X/Fnn` erneut gefunden.
 
 ### 8.2 Token (found, `C43489Iy4.A00`)
 
@@ -315,6 +325,8 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 
 Der Konstruktor erfordert einen Medienhash, einen direct path oder eine Cross-Referenz (`media hash, direct path, or cross reference is required`). `mode` ist `auto` oder `manual`. `_nc_map=whatsapp-nofna` wird für Typen in der Server-Liste `LOW_CACHE_HIT_RATE_MEDIA_TYPES` hinzugefügt (AB-Prop, Flag **4836**). Die `auth`-Query wird auf einem geflaggten Pfad hinzugefügt (`PTU.A03`) und ersetzt einen vorhandenen `auth`-Parameter. Profilbilder nutzen Typ `ppic`; statische Assets nutzen `/wa/static` mit `_nc_cat`.
 
+2.27.2.2 (found, `X/Fnm`): der Generator akzeptiert neben `directPath` und Hash eine "Cross-Referenz"; beide schließen sich gegenseitig aus (`direct path and cross reference are mutually exclusive`) und eine Cross-Referenz muss im "scheduled UUIDv4 format" vorliegen (`cross reference must use the scheduled UUIDv4 format`). Die Query-Namen `direct_ip`, `auth`, `hash`, `mode`, `_nc_cat`, `_nc_map`, `LOW_CACHE_HIT_RATE_MEDIA_TYPES` und Flag **4836** sind weiterhin vorhanden. Die Verbindung zum upload-seitigen `messageType=scheduled` (Abschnitt 8.1) ist nur aus dem gemeinsamen Literal inferred.
+
 ### 9.2 Bucket- und Host-Auswahl (dekompilierter Kontrollfluss, teils verwirrt)
 
 - Hosts werden nach `download`-Capability und nach `download_buckets`, die den Bucket-String enthalten, gefiltert.
@@ -332,6 +344,7 @@ Der Konstruktor erfordert einen Medienhash, einen direct path oder eine Cross-Re
 | Teilweise | Previews nutzen ein Präfix von 262144 Bytes (`Range: bytes=0-262143`) |
 | 416 | als vollständig behandelt, wenn `Content-Range` `*/<size>` ist und der lokalen Größe entspricht; sonst Neustart (Flag **29305**) oder Fehler |
 | Allow-List | mit Flag-Symbol `PTU.A04` muss der Host in `whatsapp.net`, `whatsapp.com`, `facebook.net`, `facebook.com`, `instagram.net`, `instagram.com`, `fbcdn.net`, `fbcdn.com`, `cdninstagram.net`, `cdninstagram.com` liegen (Suffix-Match), außer die URL hat `category=PSA`; sonst `invalid_url` (8) / Log `host not in media CDN allow-list` |
+| Policy-Prüfungen (neu in 2.27.2.2, found als Strings in `X/Hab`) | Log-Tags `PlainDownloadTransfer/policy-rejected/{prefix,content-length,content-range,output-offset,body}` und `PlainDownloadTransfer/deferred/object size not admitted`; sie erzeugen höchstwahrscheinlich Download-Status 36 `policy_rejected` (Abschnitt 10.2; inferred: die Konstante `0x24` wird direkt vor dem `prefix`-Tag geladen). Die Schwellwerte und was die Policy vergleicht, wurden nicht gelesen: unknown |
 
 ### 9.4 Verifikation (found)
 
@@ -373,8 +386,10 @@ Der Decrypt-Stream prüft den MAC; Hash-Stufen mappen auf die Status 7 `hash_mis
 | 14 | prefetch_end | 31 | failed_hash_verification |
 | 15 | watls_error | 32 | enc_hash_mismatch |
 | 16 | server_error | 34 | deduped |
+| | | 36 | policy_rejected (neu in 2.27.2.2) |
+| | | 37 | failed_sidecar_scan_length_mismatch (neu in 2.27.2.2) |
 
-Codes 10, 22, 33 und alles andere drucken `invalid`. `QKK.A04` gruppiert 1, 2, 3, 11, 15, 16, 18, 19, 20 und 25 (netzwerkartige Fehlschläge; das Label ist inferred).
+Codes 10, 22, 33 und alles andere drucken `invalid` (2.27.2.2: auch 35; Namen aus dem Packed-Switch `X/H4v.A08` neu gelesen, Indizes 0-37, found; die Semantik der beiden neuen Codes wurde nicht gelesen, `failed_sidecar_scan_length_mismatch` ist wahrscheinlich die Scan-Längenprüfung für progressive Bilder aus Abschnitt 7, inferred aus dem Namen). `QKK.A04` gruppiert 1, 2, 3, 11, 15, 16, 18, 19, 20 und 25 (netzwerkartige Fehlschläge; das Label ist inferred).
 
 ### 10.3 Upload-Ergebnis (found, Metriknamen `media_upload_<NAME>`)
 
@@ -399,6 +414,9 @@ Codes 10, 22, 33 und alles andere drucken `invalid`. `QKK.A04` gruppiert 1, 2, 3
 | 17 | FAILED_NETWORK | 38 | FAILED_STREAMING_METADATA_TOO_LARGE |
 | 18 | FAILED_WATLS | 39 | FAILED_MUSIC_REPORTING |
 | 19 | FAILED_URL | 20 / 21 | FAILED_TRANSCODING_UNKNOWN / FAILED_FILE_FORMAT_UNSUPPORTED |
+| | | 40 | FAILED_RESEND_INTEGRITY_CHECK (neu in 2.27.2.2) |
+
+2.27.2.2 (found): Namen und Codes 1-39 aus dem Packed-Switch `X/Ya1` neu gelesen und unverändert; Code 40 ist neu, sein Auslöser wurde nicht gelesen (unknown, der Name deutet auf eine Prüfung bei erneut gesendeten Medien hin, inferred).
 
 Exception-Mapping in `QBE.A00` (found): `FileNotFoundException` 7, `NoSuchAlgorithmException` 16, `SocketTimeoutException` 10, `UnknownHostException` 22, andere `IOException` 18 (Netzwerk down) oder 3, `CancellationException` 1, `C7CL` 21, alles andere 31. Nach einem nicht erfolgreichen Ergebnis mit 5, 21, 24, 34, 35 oder 36 werden der gecachte Key und Hash (`A0B`, `A0C`) gelöscht.
 
@@ -415,7 +433,7 @@ Wenn ein Download fehlschlägt, weil das Objekt verschwunden ist (typischerweise
 | Multi-Device (eigener Primary) | Fall 327 | `<receipt to=<own primary jid> id=<stanza id> type="server-error"><encrypt><enc_p>..</enc_p><enc_iv>..</enc_iv></encrypt><rmr jid=<chat> from_me="true\|false" [participant=..]/></receipt>` |
 | Legacy | Fall 77 | `<receipt to=<chat jid> id type="server-error" [participant] category="peer">[<encrypt>..</encrypt>]</receipt>` (ohne `rmr`) |
 
-`enc_iv` sind 12 Zufallsbytes; `enc_p` wird native erzeugt (`JniBridge.jvidispatchOOOOO(0, stanzaId, model, mediaKey, iv)`) aus einer Nachricht, die die Stanza-id trägt. Die native Bibliothek hält die HKDF-info `WhatsApp Media Retry Notification`; AES-GCM mit der Stanza-id als AAD und einem 32-Byte-HKDF-Key ist inferred aus der 12-Byte-IV und aus der Baileys-Implementierung. Server-Props `mms4_media_retry_notification_encryption_enabled` und `mms4_server_error_receipt_encryption_enabled` sind Dictionary-Tokens (Wirkung inferred: steuern, ob `<encrypt>` gesendet wird).
+`enc_iv` sind 12 Zufallsbytes; `enc_p` wird native erzeugt (`JniBridge.jvidispatchOOOOO(0, stanzaId, model, mediaKey, iv)`) aus einer Nachricht, die die Stanza-id trägt. Die native Bibliothek hält die HKDF-info `WhatsApp Media Retry Notification`; AES-GCM mit der Stanza-id als AAD und einem 32-Byte-HKDF-Key ist inferred aus der 12-Byte-IV und aus der Baileys-Implementierung. Server-Props `mms4_media_retry_notification_encryption_enabled` und `mms4_server_error_receipt_encryption_enabled` sind Dictionary-Tokens (Wirkung inferred: steuern, ob `<encrypt>` gesendet wird). (2.27.2.2, found: `WhatsApp Media Retry Notification` ist weiterhin ein String in `libwhatsapp.so`; `mediaretry`, `cross-account-rmr` (`X/14x`), `mms4_media_retry_notification_encryption_enabled` erneut gefunden; die Call-Sites von Writer / Handler und die `JniBridge`-Argumente wurden nicht erneut gelesen.)
 
 ### 11.2 Antwort: Notification `mediaretry` (found, `MediaRetryNotificationHandler`)
 
@@ -488,7 +506,7 @@ Ein Pro-Chat-Theme-"an Chat senden"-Flow fährt diese generische Pipeline unver�
 | Setter-Oberfläche | der Deskriptor wird durch `LX/1iA` (erweitert `LX/19i`) geschickt, die **gleiche generische Medien-Anhang-Setter-Schnittstelle**, die normale Image-Message-Builder nutzen; ihre Felder liegen positionell mit `imageMessage`'s `directPath` (**11**), `mediaKey` (**8**) und den `fileSha256`/`fileEncSha256`-Byte-Feldern (**9**/**12**, Abschnitt 6) deckungsgleich |
 | Mimetype | `image/jpeg` wird explizit beim gleichen Aufruf gesetzt |
 
-Dies wird an einen echten Chat-Partner (`targetJid`) gesendet, nicht als rein lokale Anzeige-Präferenz-Synchronisierung: bei bildbasierten Themes wird das Wallpaper-Bitmap selbst neu enkodiert und über den Standard-E2EE-Medienpfad hochgeladen, sodass der empfangende Client ein echtes Bild herunterlädt und entschlüsselt statt ein bekanntes Theme-Preset anzuwenden. Kein eigenständiger Upload-Medientyp oder HTTP-Pfad-Override (anders als bei Group-History's `/mms/group-history`, Abschnitt 14) wurde für diesen Flow gefunden — er scheint einen existierenden `MmsType` wiederzuverwenden (vermutlich `image`, nicht separat bestätigt).
+Dies wird an einen echten Chat-Partner (`targetJid`) gesendet, nicht als rein lokale Anzeige-Präferenz-Synchronisierung: bei bildbasierten Themes wird das Wallpaper-Bitmap selbst neu enkodiert und über den Standard-E2EE-Medienpfad hochgeladen, sodass der empfangende Client ein echtes Bild herunterlädt und entschlüsselt statt ein bekanntes Theme-Preset anzuwenden. Kein eigenständiger Upload-Medientyp oder HTTP-Pfad-Override (anders als bei Group-History's `/mms/group-history`, Abschnitt 14) wurde für diesen Flow gefunden — er scheint einen existierenden `MmsType` wiederzuverwenden (vermutlich `image`, nicht separat bestätigt). Geändert in 2.27.2.2 (found): `ChatWallpaperUploader` lädt einen dedizierten Media-Type-Eintrag `chat-wallpaper-image` (`X/0m9.A0A`, Ordinal 152, HKDF-Kontext `WhatsApp Chat Wallpaper Keys`, Abschnitt 3), die Vermutung "vermutlich `image`" gilt für diesen Build also nicht; der Uploader läuft weiterhin über `MediaUploadCoordinatorImpl` (Methoden jetzt `A0H` / `A0J`, Klasse in `smali_classes9`, Sender weiterhin in `smali_classes11`). Das oben genannte `"E2EE"`-Modus-Literal ist in 2.27.2.2 nicht in `ChatWallpaperUploader` vorhanden und das Modus-Label wurde nicht erneut verfolgt (unknown); die `LX/...`-ids in der Tabelle oben sind 2.26.45.10 und wurden nicht neu aufgelöst.
 
 **Unknown**: das exakte `Message`-oneof-Feld, in dem dieser Anhang letztlich landet — `LX/19i`/`LX/1iA` sind große gemeinsam genutzte Basisklassen, die von vielen ausgehenden Nachrichtentypen verwendet werden, und die konkrete Allokationsstelle hinter ihren Settern wurde in diesem Pass nicht erreicht. Ebenfalls unknown: ob eine Solid-Color-/Kein-Wallpaper-Theme-Auswahl (`DEFAULT`/`NONE`) überhaupt gesendet wird, oder lokal bleibt. Kein neuer Protobuf-Nachrichtentyp oder GraphQL/MEX-op wurde für dieses Feature gefunden (geprüft gegen die 2.26.41.6→2.26.45.10-Proto- und Query-Diffs); die vertretbarste Lesart ist, dass dies ein existierendes Medien-Nachrichtenfeld nutzt, höchstwahrscheinlich `imageMessage` selbst — **inferred**, nicht bestätigt.
 
@@ -496,23 +514,24 @@ Dies wird an einen echten Chat-Partner (`targetJid`) gesendet, nicht als rein lo
 
 ## 15. Native Hardening der Medienparser (found, Strings und Exports der entpackten Bibliotheken)
 
-81 Shared Objects werden aus dem Superpack-Archiv entpackt. Speicherunsichere Parser für angreifer-kontrollierte Bytes sind entweder sandboxed oder durch Rust ersetzt.
+81 Shared Objects werden aus dem Superpack-Archiv entpackt (2.26.41.6; der 2.27.2.2-Satz `Libs/` enthält 89 `.so`-Dateien). Speicherunsichere Parser für angreifer-kontrollierte Bytes sind entweder sandboxed oder durch Rust ersetzt. Änderungen in 2.27.2.2 (found per Strings / `nm -D` auf den 2.27.2.2-Bibliotheken) sind pro Zeile markiert.
 
 | Eingabe | Komponente | Hardening |
 |-------|-----------|-----------|
-| WebP | `libstatic-webp.so` (43 KB) | libwebp zu WebAssembly kompiliert und von wasm2c zu C heruntergebrochen (`w2c_$webp.wasm_webp_decode_premul_helper`, `wasm2c_$webp.wasm_instantiate`), Wrapper `whatsapp::security::LibwebpSandbox` in einer Thread-lokalen Sandbox; Java-Flag `sWebPSandboxEnabled`; Fehler-Log `sandboxed WebP decode failed: status=%d`; Guards `Malloc returned pointer outside the sandbox memory` |
-| GIF | `libwa_sandboxed_gifimage.so` | giflib in einer wasm2c-/WASI-minrt-Sandbox (`GiflibSandbox`, `wasi::minrt`); JNI-Klassen `SandboxedGifImage`, `SandboxedGifFrame`; Guard `Called memcpy for memory larger than the sandbox` |
-| Ogg / Opus-Dateien | `libwhatsapp.so` | RLBox-wasm2c-Sandboxes für `libogg.wasm` und `opusfile.wasm` (`rlbox_wasm2c_sandbox`), `SandboxedOpusMultistreamDecoder`, `wa_ogg_opus::SandboxedOggFile`; JNI `opusSetSandboxingEnabled`; Trap-Log `wasm2c sandbox trap: %s (code=%d)` |
-| Container- und Stream-Parsing | `libwhatsapp.so` Rust-Crates | `libmp4operations-rs` (tkhd, mvhd, mdhd, stsc, stts, stz2, ctts, hvcc, clap, sidx, emsg, mfhd, hdlr, DASH-Segmenter, Edit-Listen), `libwamediastreams-rs` (amr, av1 OBU, flac, h264, h265, mp3 / ID3, ogg, opus, qcelp, speex, theora, vorbis, vp8, xmp, avc SPS), `libwaimageoperations-rs` (exif, gif, jpeg, png, webp), `libwamediacommon-rs` (`jpegrepair.rs`, `errorcodes.rs`), `libwamediaprovenance-rs` (IPTC digital-source-type-Werte wie `trainedAlgorithmicMedia`, C2PA) |
-| AV1-Decode | `libdav1d.so` | dav1d **1.5.1** (Versions-String); exportiert die `dav1d_*`-API |
+| WebP | `libstatic-webp.so` (43 KB) | libwebp zu WebAssembly kompiliert und von wasm2c zu C heruntergebrochen (`w2c_$webp.wasm_webp_decode_premul_helper`, `wasm2c_$webp.wasm_instantiate`), Wrapper `whatsapp::security::LibwebpSandbox` in einer Thread-lokalen Sandbox; Java-Flag `sWebPSandboxEnabled`; Fehler-Log `sandboxed WebP decode failed: status=%d`; Guards `Malloc returned pointer outside the sandbox memory`. Geändert in 2.26.49.6 / 2.27.2.2 (found): `libstatic-webp.so` ist jetzt ein 29.072-B-Shim (nur `JNI_OnLoad` exportiert, 10 undefinierte `WebP*`-Imports, keiner der obigen Strings); das wasm2c-Framework und `SandboxedWebPImage` / `WebpSandboxError` liegen in `librust.so` (`wa_sandbox_jni`, `WasmSandboxMemoryPool`, 12 verschiedene `wasm2c sandbox trap:`-Arten) |
+| GIF | `libwa_sandboxed_gifimage.so` | giflib in einer wasm2c-/WASI-minrt-Sandbox (`GiflibSandbox`, `wasi::minrt`); JNI-Klassen `SandboxedGifImage`, `SandboxedGifFrame`; Guard `Called memcpy for memory larger than the sandbox`. Geändert in 2.27.2.2 (found): `libwa_sandboxed_gifimage.so` und die Klasse `SandboxedGifImage` fehlen in den 2.27.2.2-Libs und im Smali; das nicht sandboxed Fresco-`libgifimage.so` (38.144 B, giflib-Strings) wird weiterhin ausgeliefert und geladen, und `librust.so` hat einen Rust-GIF-Decoder (`libwaimageoperations-rs/src/gif/decoder.rs`, bereits zuvor vorhanden). Welcher Decoder empfangene GIFs verarbeitet und die Hardening-Klasse von GIF in 2.27.2.2: unknown |
+| Ogg / Opus-Dateien | `libwhatsapp.so` | RLBox-wasm2c-Sandboxes für `libogg.wasm` und `opusfile.wasm` (`rlbox_wasm2c_sandbox`), `SandboxedOpusMultistreamDecoder`, `wa_ogg_opus::SandboxedOggFile`; JNI `opusSetSandboxingEnabled`; Trap-Log `wasm2c sandbox trap: %s (code=%d)`. 2.27.2.2: `libwhatsapp.so` enthält weiterhin `SandboxedOpusMultistreamDecoder`, `SandboxedOggFile`, `enableOpusfileSandboxing`, `opusSetSandboxingEnabled` und `error reading sandboxed ogg file`; die Strings `rlbox_wasm2c_sandbox`, `libogg.wasm` und `opusfile.wasm` wurden darin nicht gefunden (kein Beweis der Abwesenheit), und `wa_opusfile_*`-Symbole erscheinen auch in `librust.so` |
+| Container- und Stream-Parsing | `libwhatsapp.so` Rust-Crates (geändert in 2.27.2.2: die Crate-Pfade liegen in `librust.so`, 0 Treffer in `libwhatsapp.so` / `libwhatsappmerged.so`; `libwamediastreams-rs/src/av1/integrity` ist das einzige neue Modul, `jpegrepair.rs` wurde nicht als String gefunden, `libwamediacommon-rs` zeigt `errorcodes.rs`, `filehandling.rs`, `lzw.rs`) | `libmp4operations-rs` (tkhd, mvhd, mdhd, stsc, stts, stz2, ctts, hvcc, clap, sidx, emsg, mfhd, hdlr, DASH-Segmenter, Edit-Listen), `libwamediastreams-rs` (amr, av1 OBU, flac, h264, h265, mp3 / ID3, ogg, opus, qcelp, speex, theora, vorbis, vp8, xmp, avc SPS), `libwaimageoperations-rs` (exif, gif, jpeg, png, webp), `libwamediacommon-rs` (`jpegrepair.rs`, `errorcodes.rs`), `libwamediaprovenance-rs` (IPTC digital-source-type-Werte wie `trainedAlgorithmicMedia`, C2PA) |
+| AV1-Decode | `libdav1d.so` | dav1d **1.5.1** (Versions-String); exportiert die `dav1d_*`-API. 2.27.2.2 (found): Versions-String und `dav1d_version_api` unverändert, aber die Binärdatei weicht ab (632.736 B, +3,7 KB) und exportiert 16 Symbole: das neue `dav1d_meta_set_image_fast_paths(ctx, v)` speichert `v` (< 4, sonst -22) bei `ctx+0xf5b8`; Zweck und Leser sind unknown (der Name deutet auf einen Meta-Patch: inferred) |
+| AVIF-Decode / -Encode (neu in 2.27.2.2) | `libavif_utils_wa.so` (166.040 B) | bettet libavif statisch ein, dekodiert über `libdav1d.so` (importiert `dav1d_*` inkl. `dav1d_meta_set_image_fast_paths`), kodiert über `libSvtAv1Enc.so`, per `dlopen` geladen; Java-Peers `AvifDecoder` / `AvifEncoder`; Box-Validierungs-Strings (`Box[ftyp]`, `Box[meta]`, `Box[iinf]`, `Box[grid]`, `Box[tmap]`), keine Sandbox, keine speichersichere Sprache: found. Der AVIF-Box-Parser selbst wurde nicht geprüft; ob empfangenes AVIF ihn vor einer Nutzerinteraktion erreicht: nur inferred |
 | AV1-Encode | `libwzav1.so` | Version 2.3.1; exportiert nur `wz_encoder_*` und `wz_codec_version*`; keine Decoder-Symbole, parst also keine Remote-Bitstreams |
 | H.264 / H.265-Frames | Plattform-`MediaCodec` | außerhalb der App |
 
-Parser in Rust scheitern mit Panics (`assertion failed: ...`, `While parsing field '...' in ...`) statt Speicherkorruption: found als Strings, Wirkung inferred. Die `rlbox`-Sandbox deckt libogg und opusfile in `libwhatsapp.so` ab; andere Bibliotheken nutzen wasm2c ohne den RLBox-Wrapper (inferred aus den Symbolen). Ob jeder eingehende Medienpfad diese Parser vor der Nutzerinteraktion erreicht: unknown. Dynamisches Verhalten (Fuzzing, Laufzeit-Abstürze): nicht getestet.
+Parser in Rust scheitern mit Panics (`assertion failed: ...`, `While parsing field '...' in ...`) statt Speicherkorruption: found als Strings, Wirkung inferred. Die `rlbox`-Sandbox deckt libogg und opusfile in `libwhatsapp.so` ab; andere Bibliotheken nutzen wasm2c ohne den RLBox-Wrapper (inferred aus den Symbolen). Ob jeder eingehende Medienpfad diese Parser vor der Nutzerinteraktion erreicht: unknown. Dynamisches Verhalten (Fuzzing, Laufzeit-Abstürze): nicht getestet. (2.27.2.2: die obige `rlbox`-Aussage beruht auf 2.26.41.6-Strings; siehe die Opus-Zeile.)
 
 ### 15.1 dav1d-1.5.1-Fuzz-Lauf (2.26.34.4, getestet, negativ)
 
-Upstream-dav1d 1.5.1 — dieselbe Version wie in der `libdav1d.so`-Zeile oben — wurde standalone mit `clang + libFuzzer + ASan/UBSan` gebaut und über einen 10-Seed-AV1-Korpus laufen gelassen (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, reproduzierbar). Kurze Kampagne, kein Absturz des Ziels; Coverage ~30,6k Basic Blocks / ~141k Features. Ein `AddressSanitizer: SEGV` trat auf, wurde aber auf den Fork-Mode-Koordinator von libFuzzer zurückgeführt, nicht auf dav1d — der vollständige Korpus läuft Single-Process mit Exit 0 erneut durch. Negatives Ergebnis nur aus einem kurzen Lauf, kein Abwesenheitsbeweis; dav1d 1.5.1 ist bereits OSS-Fuzz-abgedeckt, daher fügt dies wenig hinzu über die Bestätigung hinaus, dass die Binary der OSS-Fuzz-getesteten Version entspricht. Evidenz-Umfang: `WhatsApp_2.26.34.4` (arm64-v8a) — nicht erneut gegen `libdav1d.so` von 2.26.41.6 ausgeführt; Versions-String wird nicht als abweichend erwartet, aber unverifiziert. Quelle: Brain `Protocols/native-media-hardening/info.md` §1.4.
+Upstream-dav1d 1.5.1 — dieselbe Version wie in der `libdav1d.so`-Zeile oben — wurde standalone mit `clang + libFuzzer + ASan/UBSan` gebaut und über einen 10-Seed-AV1-Korpus laufen gelassen (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, reproduzierbar). Kurze Kampagne, kein Absturz des Ziels; Coverage ~30,6k Basic Blocks / ~141k Features. Ein `AddressSanitizer: SEGV` trat auf, wurde aber auf den Fork-Mode-Koordinator von libFuzzer zurückgeführt, nicht auf dav1d — der vollständige Korpus läuft Single-Process mit Exit 0 erneut durch. Negatives Ergebnis nur aus einem kurzen Lauf, kein Abwesenheitsbeweis; dav1d 1.5.1 ist bereits OSS-Fuzz-abgedeckt, daher fügt dies wenig hinzu über die Bestätigung hinaus, dass die Binary der OSS-Fuzz-getesteten Version entspricht. Evidenz-Umfang: `WhatsApp_2.26.34.4` (arm64-v8a) — nicht erneut gegen `libdav1d.so` von 2.26.41.6 ausgeführt; Versions-String wird nicht als abweichend erwartet, aber unverifiziert. 2.27.2.2: der Versions-String lautet weiterhin `1.5.1` (found), aber die ausgelieferte Binärdatei hat einen zusätzlichen Meta-artigen Export und neu kompilierten Code, daher deckt das Upstream-1.5.1-Fuzz-Ergebnis weder `dav1d_meta_set_image_fast_paths` noch irgendeine WhatsApp-seitige Änderung ab; der Lauf wurde nicht wiederholt. Quelle: Research archive `Protocols/native-media-hardening/info.md` §1.4.
 
 ---
 
@@ -538,6 +557,8 @@ Upstream-dav1d 1.5.1 — dieselbe Version wie in der `libdav1d.so`-Zeile oben �
 | **24661** | `MediaCryptoProvider` | Nicht-E2EE-Key-Domain-Validierung |
 | **29305** | `PlainDownloadTransfer` | 416-Behandlung |
 | **37982**, **38437** | `C43481Ixw` | Tigon-Property, Request-Timeout |
+
+2.27.2.2-Flag-Recheck (found: die numerische Konstante steht in der rotierten Klasse, die dieselbe Logik enthält; die Semantik wurde nicht erneut gelesen, die id-zu-Bedeutung-Zuordnung bleibt wie oben aufgeführt): **12149** und **21807** in `X/0c9`; **2134**, **2136**, **4073** in `X/HL8`; **4836** in `X/Fnm`; **9096** in `X/H0x`; **13748** in `X/H3R`; **29305** in `X/Hab`; **5718** in `X/14x`; **11191** / **11192** in `X/0lR`. Geändert: **17404** (`_nc_cbep`) hat keine Konstante im gesamten 2.27.2.2-Smali; **24661** hat keine Call-Site in `X/Gs1` (nur AB-Prop-id-Listen). Nicht neu aufgelöst: **149**, **257**, **258**, **12446**, **12545**, **27920**, **37982**, **38437**.
 
 ---
 
@@ -643,12 +664,31 @@ Praktische Konsequenzen (nur Quelle gelesen): ein Baileys-Upload eines `md-msg-h
 | Punkt | Status |
 |------|--------|
 | Serververhalten (Token-Validierung, Deduplizierung, Objekt-Lebensdauer, View-Once-Löschung) | serverseitig |
-| Query-Namen `_nc_cbep`, `_nc_rmr`, `type`; Flag **21807** und die `PTU.*`-ids | Namen oder Bedeutung unaufgelöst |
+| Query-Namen `_nc_rmr`, `type` (und `_nc_cbep` in 2.26.41.6); Flag **21807** und die `PTU.*`-ids | Namen oder Bedeutung unaufgelöst |
+| 2.27.2.2-Ergänzungen: `messageType=scheduled` / `dataTTL`, `paired_media_type`, Cross-Referenz in der Download-URL, `policy_rejected` (36), `failed_sidecar_scan_length_mismatch` (37), Upload-Ergebnis 40 `FAILED_RESEND_INTEGRITY_CHECK`, `dav1d_meta_set_image_fast_paths` | Namen found; Auslöser, Werte und Bedeutung unaufgelöst |
+| GIF-Decoder-Auswahl nach Entfernung von `libwa_sandboxed_gifimage.so`; Erreichbarkeit des AVIF-Box-Parsers | nicht verfolgt |
 | Numerische ids in `MmsType` (1, 20, 23, 25, 37, 42, 44, 57, ...) | Bedeutung unaufgelöst |
-| Native Media-Retry-Chiffre (AES-GCM, AAD, Schlüssellänge) | info-String found; Algorithmus inferred |
+| Native Media-Retry-Chiffre (AES-GCM, AAD, Schlüssellänge) | info-String found (in 2.27.2.2 weiterhin in `libwhatsapp.so`); Algorithmus inferred |
 | `ip_token`-Verwendung, `X-FB-nc-oc`-Wert, `Companion_User_Secret`-Quelle | unaufgelöst |
 | Verwendung der NON_E2EE-Medienschlüssel-Domain | unaufgelöst |
 | Express-Pfad- und optimistische Upload-Protokolle | unaufgelöst |
 | Exakte Host-Reihenfolge über Versuche und die modusabhängigen Versuchszähler | dekompilierter Kontrollfluss verwirrt |
 | Welche eingehenden Medien welchen sandboxed Parser vor der Nutzerinteraktion erreichen | nicht abgebildet |
 | Traffic | nichts mitgeschnitten; kein dynamischer Test |
+
+---
+
+## 22. 2.27.2.2 Re-Verifikation (2026-12-31)
+
+Statischer Recheck der Zahlen, Namen und Strings dieses Reports gegen Consumer 2.27.2.2 (apktool-Smali, `Libs/*.so`, `whatsapp-deobfuscated.proto`, Research archive-Deltas). Nichts mitgeschnitten, nichts `tested`. Der Header bleibt bei 2.26.41.6: Flag-Bedeutungen, HTTP-Header-Werte, Call-Site-Details der Abschnitte 11-13 und die Baileys-Spalte wurden nicht vollständig erneut gelesen (an den berührten Stellen inline markiert).
+
+| Bereich | Ergebnis | Tier |
+|------|--------|------|
+| `media_conn`-IQ, Response-Attribute, 34-Typen-Capability-Set, Timer | unverändert (Klassen-ids rotiert: `X/0c9`, `X/26p`, `X/26w`) | found |
+| `MmsType`-Tabelle, HKDF-info-Strings, 80-Byte-Slicing, `PKCS5`- / `NoPadding`-Cipher-Strings | unverändert (`X/0m9`, `X/H2g`); Ordinale von `group-history` 117, `chat-wallpaper-image` 152 festgehalten | found |
+| Message- / Media-Proto-Feldnummern (Abschnitt 6) | unverändert; Klassen-ids rotiert | found |
+| Upload-URL | `_nc_cbep` / Flag 17404 entfallen; `messageType=scheduled&dataTTL`, `paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD` hinzugefügt | found |
+| Download-URL, Transfer | Cross-Referenz (scheduled UUIDv4, exklusiv zu `directPath`) und `policy-rejected`-Prüfungen hinzugefügt | found |
+| Download-Status- / Upload-Ergebnis-Tabellen | Status 36, 37 und Upload-Ergebnis 40 hinzugefügt; alle älteren Codes unverändert | found |
+| Wallpaper-Versand | dedizierter Media-Type `chat-wallpaper-image`; `E2EE`-Literal nicht gefunden | found / unknown |
+| Native Hardening | WebP-Sandbox und Rust-Media-Crates in `librust.so`; `libwa_sandboxed_gifimage.so` entfernt; `libavif_utils_wa.so` neu; dav1d weiterhin 1.5.1 mit einem zusätzlichen Export | found |

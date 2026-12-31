@@ -1,4 +1,4 @@
-<!-- src-sha1: fc8a72cc6a0b2175778aea2e6a4ee1fbf38be47c -->
+<!-- src-sha1: d4fa0213e5fe9e344fa5319eb75f8e8d1db3b6df -->
 ---
 hide:
   - navigation
@@ -75,6 +75,14 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-account-plus-outline: **[Registration](WA_REGISTRATION.md)**
+
+    ---
+
+    Регистрация номера телефона на Android через HTTPS API /v2/*: таблица endpoint 2.27.2.2, методы OTP и их выбор, поля запроса и ответа по каждому endpoint, 46 причин ошибок, поля ожидания, проверки устройства, key bundle, push-доставка и mex doc_ids.
+
+    `APK 2.27.2.2`
+
 -   :material-sync: **[App-State Sync](WA_APPSTATE_SYNC.md)**
 
     ---
@@ -90,6 +98,22 @@ hide:
     chatd по TCP, Noise XX handshake, ClientPayload, бинарное кодирование node, backoff переподключения, Tigon.
 
     `APK 2.26.41.6`
+
+-   :material-lan-connect: **[Tigon Transport](WA_TIGON_TRANSPORT.md)**
+
+    ---
+
+    Стек Meta Tigon HTTP/MNS и шлюз DistribGW в WhatsApp: семейства классов, TigonHttpClientConfig, новые DGWTigonService и libdgw-tigon-service.so, канал Tigon Noise, реле OHTTP, libtigon-ue-reporter, маршрутизация против chatd.
+
+    `APK 2.27.2.2`
+
+-   :material-bell-ring-outline: **[Push Notifications and Amazon Device Messaging](WA_PUSH_ADM.md)**
+
+    ---
+
+    Регистрация push через FCM и Meta FBNS, обработка токена и ключей payload, config IQ urn:xmpp:whatsapp:push, типы входящих push, OTP регистрации, доставляемый через push, и удаление Amazon ADM в 2.27.2.2.
+
+    `APK 2.27.2.2`
 
 -   :material-phone-in-talk: **[Call Signaling](WA_CALL_SIGNALING.md)**
 
@@ -107,7 +131,7 @@ hide:
 
     `APK 2.26.41.6`
 
--   :material-sync-multiple: **[USync](WA_USYNC.md)**
+-   :material-sync: **[USync](WA_USYNC.md)**
 
     ---
 
@@ -155,6 +179,38 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-folder-open-outline: **[WhatsApp App Data Root](WA_APP_DATA_ROOT.md)**
+
+    ---
+
+    Пофайловая карта приватного каталога данных приложения: структура нескольких аккаунтов, семейства shared_prefs, все 19 баз данных, files/, cache/ и малые каталоги с указанием записывающего компонента, жизненного цикла и чувствительности, только структура.
+
+    `APK 2.26.49.6`
+
+-   :material-tune-variant: **[Local Storage: Shared Preferences](WA_LOCAL_STORAGE_PREFS.md)**
+
+    ---
+
+    Полный каталог shared_prefs: механизм фабрики, файлы по областям с владельцем/происхождением, семейства ключей и типы, prefs с учётными данными (только имена), флаги AI ToS и дрейф 2.26.34.4 → 2.27.2.2.
+
+    `APK 2.27.2.2`
+
+-   :material-database-clock-outline: **[Local Storage: Caches and Telemetry](WA_LOCAL_STORAGE_CACHE_TELEMETRY.md)**
+
+    ---
+
+    Кеши на устройстве (трассы QPL, метрики VoIP, Tigon/watls/Bloks/Flows, медиа, WebView) и хранилища телеметрии Falco/Lacrima: расположение, форматы, срок хранения и локальные классы данных, только статический анализ.
+
+    `APK 2.27.2.2`
+
+-   :material-import: **[Android Session Import](WA_ANDROID_SESSION_IMPORT.md)**
+
+    ---
+
+    Хранение ключа Noise в keystore.xml и расшифровка PBKDF2+AES-OFB, сопоставление полей axolotl.db с auth state основного устройства и повторная проверка class-id в 2.27.2.2.
+
+    `APK 2.27.2.2`
+
 -   :material-key-chain-variant: **[Message Secrets](WA_MESSAGE_SECRETS.md)**
 
     ---
@@ -162,6 +218,14 @@ hide:
     messageSecret, ключи use-case HKDF, зашифрованные реакции, опросы и события, расширения stanza.
 
     `APK 2.26.41.6`
+
+-   :material-lock-outline: **[Crypto Constructions Catalog](WA_CRYPTO_SCHEMES.md)**
+
+    ---
+
+    Каталог документированных криптоконструкций WhatsApp (#PWD_WA:11, HKDF message-secret, медиаключи, Noise, ADV, Shortcake, OPAQUE/VOPRF, WAFFLE, syncd, ключи звонков, crypt15) с параметрами KDF/шифра, покрытием wa-decrypt и уровнями evidence.
+
+    `APK 2.27.2.2`
 
 -   :material-swap-horizontal: **[Interop](WA_INTEROP.md)**
 
@@ -195,6 +259,22 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-link-box-variant-outline: **[Deep Links and Intents](WA_DEEP_LINKS.md)**
+
+    ---
+
+    Алиас DeepLinkActivity, парсер и диспетчер, схемы и хосты для consumer и Business, шлюзы reject-reason, ссылки bugbash и override-abprops, а также intent-действия экспортируемых компонентов.
+
+    `APK 2.27.2.2`
+
+-   :material-web: **[In-App Browser Scripts](WA_IN_APP_BROWSER.md)**
+
+    ---
+
+    16 скриптов iabjs_*, внедряемых во встроенный WebView WhatsApp: унифицированный JS-мост с защитой nonce, хуки автозаполнения логина/платежей/OTP, телеметрия, нативные классы-инжекторы, свойства безопасности и открытые вопросы.
+
+    `APK 2.27.2.2`
+
 -   :material-credit-card-outline: **[Payments](WA_PAYMENTS.md)**
 
     ---
@@ -202,6 +282,14 @@ hide:
     Типы платёжных сообщений, уровень учётных данных India UPI/NPCI CL, doc_id GraphQL, обработка отказов/ошибок.
 
     `APK 2.26.41.6`
+
+-   :material-bank-outline: **[Payments: UPI, NPCI OTP Rules and Common Library](WA_PAYMENTS_UPI_NPCI.md)**
+
+    ---
+
+    Набор ассетов NPCI Common Library (шаблоны версий, валидация, коды ошибок CL, значения credType), форматы блоков credential/challenge и набор из 7 правил автоматического чтения OTP для обоих поколений CL, 2.26.34.4 → 2.27.2.2.
+
+    `APK 2.27.2.2`
 
 -   :material-account-child-outline: **[Managed Account](WA_MANAGED_ACCOUNT.md)**
 
@@ -226,6 +314,30 @@ hide:
     Поверхность обнаружения модов/вмешательства, общий зонд ACRA для модов, поверхность атаки WaEnhancer.
 
     `APK 2.26.41.6`
+
+-   :material-certificate-outline: **[Code Transparency](WA_CODE_TRANSPARENCY.md)**
+
+    ---
+
+    JWT прозрачности кода APK (RS256, сертификат Meta, манифесты дайджестов по версиям) и отдельный верификатор артефактов Ed25519 в libtransparency.so: схемы, профили, ключи по id, коды результата.
+
+    `APK 2.27.2.2`
+
+-   :material-signature-freehand: **[APK Signing and Release Channel](WA_APK_SIGNING.md)**
+
+    ---
+
+    Схемы подписи APK v1-v3.1, линия подписанта WhatsApp LLC/Brian Acton с публичными отпечатками, source stamp Google Play, паритет consumer/Business, константы бета-канала релизов и механика 47-дневного встроенного срока действия сборки.
+
+    `APK 2.27.2.2`
+
+-   :material-puzzle-outline: **[Third-Party Clients and Mods](WA_THIRD_PARTY_CLIENTS_AND_MODS.md)**
+
+    ---
+
+    Сравнивает zapo-js (протокольный клиент), WAEnhancer (Xposed-модуль хуков) и FaWhatsApp (репак семейства GB): что каждый меняет, что наблюдает штатное обнаружение 2.27.2.2 и что остаётся неизвестным.
+
+    `APK 2.27.2.2`
 
 -   :material-bullhorn-variant-outline: **[Channels & Newsletters](WA_CHANNELS_NEWSLETTERS.md)**
 
@@ -307,7 +419,7 @@ hide:
 
     `APK 2.26.45.10`
 
--   :material-binary: **[Binary Node Encoding](WA_BINARY_NODE_ENCODING.md)**
+-   :material-numeric: **[Binary Node Encoding](WA_BINARY_NODE_ENCODING.md)**
 
     ---
 
@@ -323,6 +435,14 @@ hide:
 
     `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
 
+-   :material-tag-multiple-outline: **[XMPP Namespaces (Android)](WA_XMPP_NAMESPACES.md)**
+
+    ---
+
+    Полный каталог Android-пространств имён xmlns/IQ по функциям: направление, глаголы, атрибуты, токены уведомлений, дельты версий до 2.27.2.2 (29 consumer, 30 Business с префиксом) и уровни evidence.
+
+    `APK 2.27.2.2`
+
 -   :material-message-text-outline: **[Message Stanza Extensions](WA_MESSAGE_STANZA_EXTENSIONS.md)**
 
     ---
@@ -331,21 +451,53 @@ hide:
 
     `APK 2.26.35.8 (повторно проверено вплоть до 2.26.47.6)`
 
+-   :material-bug-outline: **[Beta, Debug & Dev Features](WA_DEV_BETA_FEATURES.md)**
+
+    ---
+
+    Каждая бета-, отладочная, разработческая, внутренняя и ещё не включённая функция в потребительской и Business-сборках: что она делает, чем управляется (AB props, prefs, intents, флаги сборки), её значение по умолчанию в поставке, а также механика бета-канала и срока действия.
+
+    `APK 2.27.2.2`
+
+-   :material-code-braces: **[Protobuf Schema Recovery](WA_PROTO_SCHEMA.md)**
+
+    ---
+
+    Как схема protobuf восстанавливается из RawMessageInfo protobuf-lite (2.27.2.2: 1102 сообщения consumer / 971 Business), независимый от имён diff с 2.26.49.6, дельты по темам, использование name_map, скачиваемые файлы .proto.
+
+    `APK 2.27.2.2`
+
+-   :material-format-list-bulleted: **[Wire Message Catalog](WA_MESSAGE_CATALOG.md)**
+
+    ---
+
+    Сгенерированный индекс 114 каталогизированных wire-сообщений: номера полей Message и типы proto, перечитанные из proto 2.27.2.2, ключевые поля, группа, уровень evidence, счётчики использования, ссылки на документы, 8 некаталогизированных полей.
+
+    `APK 2.27.2.2`
+
+-   :material-source-branch: **[Version-to-Version Changes](WA_VERSION_CHANGES.md)**
+
+    ---
+
+    Журнал изменений приложения по сборкам от 2.26.41.6 через 2.26.45.10 до 2.27.2.2: пакеты, функции, дельты proto, изменения doc_id, нативные библиотеки, подпись и факты бета-канала, исправленные утверждения.
+
+    `APK 2.27.2.2`
+
 -   :material-graphql: **[GraphQL/Mex Query ID Reference](WA_GRAPHQL_MEX_IDS.md)**
 
     ---
 
     Каждый известный `doc_id` из 6 собственных систем query-ID (`mex`, `www`, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`), плюс расхождение ID между Android и Web.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 -   :material-cube-outline: **[Native Libraries Reference](WA_NATIVE_LIBS.md)**
 
     ---
 
-    Все 79 нативных библиотек `.so`: размер, экспорты, происхождение, покрытие декомпиляции, назначение inferred/found — каждая со скачиваемым `.zip` реконструированного исходного кода.
+    Все 89 нативных библиотек `.so`: размер, экспорты, происхождение, покрытие декомпиляции, назначение inferred/found — каждая со скачиваемым `.zip` реконструированного исходного кода.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 -   :material-wrench-cog-outline: **[RE Methodology & Tools](WA_RE_METHODOLOGY.md)**
 
@@ -353,7 +505,7 @@ hide:
 
     Конвейер статического анализа за каждым отчётом: безаппаратное извлечение нативных библиотек Superpack, восстановление обфусцированных имён, реконструкция схемы protobuf, массовая нативная декомпиляция.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 </div>
 

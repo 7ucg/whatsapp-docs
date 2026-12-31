@@ -1,4 +1,4 @@
-<!-- src-sha1: b9a264b89fe2f15a6ff3587c9bc5a6b3a47e10c0 -->
+<!-- src-sha1: b725620af286d70eb049edd5df31d3e15fe4803c -->
 # WhatsApp Visualização Única — Full RE Report
 **Versão:** 2.26.41.6 | **Data:** 2026-11-01
 **Escopo:** wrapper `viewOnceMessage` / `viewOnceMessageV2` / `viewOnceMessageV2Extension` vs. o campo inline `viewOnce` em `ImageMessage` / `VideoMessage` / `AudioMessage` / `ExtendedTextMessage`, o mecanismo genérico de desembrulho de wrapper de mensagem compartilhado com as mensagens temporárias, tipos de mensagem e a interface de marcador comum, enforcement no lado do cliente (bloqueio de screenshot/gravação de tela, restrição de reenvio/compartilhamento/salvamento, bloqueio de autovisualização pelo remetente, remoção de mídia citada), armazenamento local e máquina de estados (`message_view_once_media`, job de deleção), ciclo de vida da chave de mídia (ligada, não repetida), o caso de wire `unavailable[type="view_once"]` e os tokens de leitura/escrita entre dispositivos, feature flags, comparação com o Baileys
@@ -29,6 +29,28 @@ Visualização única é um atributo por mensagem, não um tipo de mensagem sepa
 | Bottom sheets educativos | `ViewOnceNuxBottomSheet`, `ViewOnceSecondaryNuxBottomSheet` | explicação única exibida para remetente/destinatário |
 | Stripper de mídia citada | `F43` ("QuotedMediaCleanupSerializationPostProcessor") | remove os bytes de mídia de uma citação de uma mensagem de visualização única, flag **25572** |
 
+### 1.1 Mapa de nomes 2.27.2.2 (found; re-resolvido a partir de strings, re-verificação parcial)
+
+Os ids de classe rotacionam a cada build; os ids da 2.26.41.6 acima são mantidos como escritos e **não** são válidos para a 2.27.2.2. Resolvido por log tag / string / nome de campo na árvore smali consumer da 2.27.2.2 (estático, nada testado):
+
+| Entidade | 2.26.41.6 | 2.27.2.2 | Handle usado |
+|--------|-----------|----------|-------------|
+| `Message` / wrapper (`message` **1**) | `C30628DTw` / `BD2` | `DAz` / `DAf` | campos `viewOnceMessage_`, `viewOnceMessageV2_`, `viewOnceMessageV2Extension_` em `DAz`; `DAf.MESSAGE_FIELD_NUMBER = 1` |
+| Handler de imagem / vídeo / texto / áudio | `C34670F2r` / `C34671F2s` / `F33` / `C34669F2q` | `Enf` / `Eng` / `Ens` / `Ene` | log tags `FMessageViewOnce{Image,Video,Text,Audio}Protobuf` |
+| Classe FMessage construída pelo handler | `DdP` / `C30972DdZ` / `C31208Dhd` / `C30963DdH` | `DMY` / `DMh` / `DMs` / `DMQ` (imagem / vídeo / texto / áudio) | `new-instance` em cada handler; o texto `DMs` carrega o tipo **78** |
+| Interface de marcador | `InterfaceC24513Ahd` | `FOp` (`BKZ()` lê o estado, `Cy3(I)` define o estado) | implementada pelas quatro classes FMessage, `instanceof` em `MediaViewMenu` |
+| Acessor de estado | `C199158dT` | `ERT` | `message_view_once_media`, `UPDATE_VIEW_ONCE_SQL` / `INSERT_VIEW_ONCE_SQL` |
+| Executor do job de deleção | `C199218dZ` (`EphemeralUpdateRunnable`) | `F6Q` | `EphemeralUpdateRunnable/performJobAction`, `ViewOnceMessageStore/getViewOnceMessagesToDelete` |
+| Consulta do store de mensagens não abertas | não registrado | `O0l` | `ViewOnceMessageStore/getUnopenedViewOnceMessages` |
+| Asserção de remetente-não-pode-ver | `DYM` | `KmS` | `ConversationRowViewOnceMedia/senders can not view their own media` |
+| Stripper de mídia citada | `F43` | `Ep9` | `QuotedMediaCleanupSerializationPostProcessor`, flag **25572** (`0x63e4`) |
+| Construtor de `<meta>` com o literal `view_once` | `F6K` | `Eu6` | log tag `AppDataManager/contributeMetaAppData type=` |
+| Tabela de nomes de tipo de mensagem | `AbstractC32316E9h` | `DmB` | `"viewOnceImage"` / `"viewOnceVideo"` / `"viewOnceAudio"` |
+| Dicionário de tokens binários | `AbstractC40911lb` | `1o7` (`smali_classes2/X`) | `view_once_read`, `view_once_write` |
+| Visualizador dedicado, fragments, sheets NUX | mesmos nomes | mesmos nomes | pacote `com.whatsapp.viewonce.ui.messaging` (`ViewOnceViewerActivity`, `ViewOnceTextFragment`, `ViewOnceAudioFragment`), `ViewOnceNuxBottomSheet`, `ViewOnceSecondaryNuxBottomSheet` (`com.whatsapp.ephemeral`) |
+
+Não re-resolvidos na 2.27.2.2: `C66572s0` (helper de FLAG_SECURE), `C1ZB.A0O`, `AbstractC33204EdH.A00` (tabela de desembrulho de 35 entradas), `C34748F5r`, ids de string `str4e..` (ver 4.1, 2.4, 4.5). O Business 2.27.2.2 não foi comparado (diff) para este relatório.
+
 ---
 
 ## 2. Marcação no proto
@@ -42,7 +64,7 @@ AudioMessage.viewOnce         = 21  (bool)
 ExtendedTextMessage.viewOnce  = 30  (bool, VIEW_ONCE_FIELD_NUMBER)
 ```
 
-Cada um é um booleano simples na mensagem de mídia/texto normal; nenhum container separado é necessário para transportá-lo. Confirmado pela leitura das tabelas de campos geradas de `C30612DTg` (Image), `C30614DTi` (Video), `DTX` (Audio), `C30613DTh` (ExtendedText).
+Cada um é um booleano simples na mensagem de mídia/texto normal; nenhum container separado é necessário para transportá-lo. Confirmado pela leitura das tabelas de campos geradas de `C30612DTg` (Image), `C30614DTi` (Video), `DTX` (Audio), `C30613DTh` (ExtendedText). (2.27.2.2, found: os números de campo 20/21/25/30 e os números de wrapper 37/55/59 são idênticos no proto desofuscado da 2.27.2.2 vs 2.26.49.6; o diff não lista nenhum deles. Os ids de classe de proto por mensagem da 2.27.2.2 não foram resolvidos.)
 
 ### 2.2 Mensagem wrapper (found)
 
@@ -70,6 +92,8 @@ dp5A0f.A0R(c30612DTg);                  // same media message, but inside the BD
 BD2 bd2A0Q = ...;
 c30628DTwA0j.viewOnceMessageV2_ = bd2A0Q;
 ```
+
+(2.27.2.2: a flag **8784** ainda é lida em cada um dos quatro handlers `Enf`/`Eng`/`Ens`/`Ene` (`0x2250`), e o caminho com a flag desligada ainda constrói um wrapper `DAf`. Campo do wrapper por tipo no caminho com a flag desligada, found na 2.27.2.2: imagem `Enf` e vídeo `Eng` definem `viewOnceMessageV2` **55**; texto `Ens` e áudio `Ene` definem `viewOnceMessageV2Extension` **59**. Se texto/áudio faziam o mesmo na 2.26.41.6 não foi verificado. O valor padrão de 8784 não é conhecido a partir do cliente.)
 
 Com a flag ligada, a 2.26.41.6 nunca emite um wrapper para uma mensagem de visualização única composta localmente; os handlers de recebimento `CM7` (receive) nas mesmas classes olham apenas o flag inline (`c30612DTg.bitField0_ & ... && c30612DTg.viewOnce_`), não os campos do wrapper — desembrulhar um wrapper até a forma inline é uma etapa genérica separada (2.4).
 
@@ -103,6 +127,8 @@ Todas as quatro classes implementam `InterfaceC24513Ahd`, o único marcador que 
 
 O conjunto de tipos `{42,43,78,82}` recorre literalmente em diversos pontos de chamada independentes encontrados nesta build: o produtor de `<meta view_once="true">` (seção 6.1), a tabela de consulta de nome de tipo (`AbstractC32316E9h`: `"viewOnceImage"`=42, `"viewOnceVideo"`=43, `"viewOnceAudio"`=82), e os métodos helper `C1ZB` para controle de salvamento/exibição.
 
+2.27.2.2 (found): o conjunto de tipos é inalterado. O produtor de `view_once` `Eu6` testa exatamente `0x2a`, `0x2b`, `0x52`, `0x4e` (42/43/82/78); a tabela de nomes agora é `DmB` (`viewOnceImage`, `viewOnceVideo`, `viewOnceAudio`; vídeo `0x2b`, áudio `0x52`); os handlers carregam 42 (`Enf`), 43 (`Eng`), 82 (`Ene`), e `DMs` carrega 78. A interface de marcador agora é `FOp`.
+
 ---
 
 ## 4. Enforcement no lado do cliente
@@ -128,6 +154,8 @@ Dois pontos de chamada:
 | `MediaViewFragment` (visualizador de mídia genérico) | `C1ZB.A0O(i)` ou seja `i==42 \|\| i==43` | aplicado apenas quando a mensagem exibida é imagem/vídeo de visualização única; caso contrário o visualizador de mídia normal não é protegido |
 | `ViewOnceViewerActivity.onCreate` | incondicional | esta Activity só é lançada para texto (78) ou áudio (82) de visualização única, então toda instância dela é protegida |
 
+(2.27.2.2, não re-verificado: o helper `C66572s0` e seus pontos de chamada não foram re-resolvidos. Um grep smali em `com/whatsapp/viewonce` e `com/whatsapp/mediaview` não encontra nenhum literal `addFlags`/`setFlags`/`FLAG_SECURE`, e nenhum dos sites `Window.addFlags(0x2000)` da árvore (2FA, pagamentos, sheets de credencial segura) está em uma classe de visualização única, então onde o FLAG_SECURE é aplicado para visualização única na 2.27.2.2 é **unknown**; pode estar em uma classe base compartilhada. O achado da 2.26.41.6 permanece como escrito.)
+
 Efeito líquido: abrir qualquer um dos quatro tipos de visualização única define `FLAG_SECURE` na janela hospedeira enquanto ela estiver aberta; fechar o visualizador (o fragment/activity sendo destruído) remove a janela, o que descarta a flag com ela. Nenhuma evidência de um mecanismo de *detecção* de screenshot (p.ex. um `FileObserver` em `Pictures/Screenshots` ou um content-observer do `MediaStore`) foi encontrada; a proteção é prevenção no nível do SO, não detecção posterior ao fato.
 
 ### 4.2 Sem reenvio / compartilhamento / salvamento (found)
@@ -147,6 +175,8 @@ if (!z16) {
 
 Como toda flag tem valor padrão `false` e só recebe um valor utilizável no ramo não-visualização-única, os itens de menu correspondentes permanecem escondidos para mensagens `InterfaceC24513Ahd`. A restrição é aplicada na camada de UI (construção do menu), não removendo a mídia subjacente do disco local antes de o visualizador abri-la.
 
+2.27.2.2 (found): `ViewOnceViewerActivity.onCreateOptionsMenu` ainda contém quatro chamadas `Menu.add` e `MediaViewMenu` referencia a interface de marcador (agora `FOp`); a lógica exata flag a flag não foi relida.
+
 ### 4.3 Remetente não pode reabrir a própria mídia (found)
 
 `DYM` (componente da linha de conversa para mídia de visualização única) afirma:
@@ -155,11 +185,11 @@ Como toda flag tem valor padrão `false` e só recebe um valor utilizável no ra
 C00K.A0C(false, "ConversationRowViewOnceMedia/senders can not view their own media");
 ```
 
-no caminho que a linha de visualização única enviada por um remetente usaria para reabrir o conteúdo — ou seja, o invariante "um remetente nunca recebe um handler de abertura funcional para sua própria mensagem de visualização única" é aplicado como uma asserção rígida, não como uma ocultação condicional de UI.
+no caminho que a linha de visualização única enviada por um remetente usaria para reabrir o conteúdo — ou seja, o invariante "um remetente nunca recebe um handler de abertura funcional para sua própria mensagem de visualização única" é aplicado como uma asserção rígida, não como uma ocultação condicional de UI. (2.27.2.2: mesma string, agora em `KmS`.)
 
 ### 4.4 Citar remove a mídia (found)
 
-`F43` ("QuotedMediaCleanupSerializationPostProcessor", controlado pela flag **25572**) reescreve o `imageMessage` / `videoMessage` / `documentMessage` / `audioMessage` de uma mensagem citada antes de ele ser anexado como `contextInfo.quotedMessage` a uma *nova* mensagem saindo: copia os campos não relacionados ao conteúdo (mimetype, legenda, dimensões, miniatura, o próprio bit `viewOnce`), mas descarta `mediaKey`, `fileSha256`/`fileEncSha256` e `directPath`. Citar uma mensagem de visualização única, portanto, não pode contrabandear a chave de mídia original em uma resposta; a citação mostra apenas metadados.
+`F43` ("QuotedMediaCleanupSerializationPostProcessor", controlado pela flag **25572**) reescreve o `imageMessage` / `videoMessage` / `documentMessage` / `audioMessage` de uma mensagem citada antes de ele ser anexado como `contextInfo.quotedMessage` a uma *nova* mensagem saindo: copia os campos não relacionados ao conteúdo (mimetype, legenda, dimensões, miniatura, o próprio bit `viewOnce`), mas descarta `mediaKey`, `fileSha256`/`fileEncSha256` e `directPath`. Citar uma mensagem de visualização única, portanto, não pode contrabandear a chave de mídia original em uma resposta; a citação mostra apenas metadados. (2.27.2.2: o post-processor agora é `Ep9`, ainda controlado pela flag **25572** (`0x63e4`); a remoção campo a campo não foi relida na 2.27.2.2.)
 
 ### 4.5 Bottom sheets educativos (found)
 
@@ -200,6 +230,14 @@ Uma linha por mensagem de visualização única, independente das tabelas genér
 
 Então **1** = "aberta" confirmada (ponto de chamada nomeado); **2** é o fallback de sem-registro/expirada; existe um valor inicial/"não aberta", mas não foi fixado a um literal nesta build.
 
+**2.27.2.2 (found, alterado em relação ao parágrafo acima):** os valores agora são fixados por literais SQL em `O0l`/`F6Q`/`ERT`:
+
+| Estado | Significado | Evidência |
+|-------|---------|----------|
+| **0** | não aberta | `GET_UNOPENED_VIEW_ONCE_MESSAGES_SQL` (`O0l`, log `ViewOnceMessageStore/getUnopenedViewOnceMessages`) seleciona `view_once.state = 0 AND message.from_me = 0`; o insert (`ERT.A03`) grava `FOp.BKZ()` da FMessage (um campo int simples, padrão 0) |
+| **1** | aberta | `ERT.A04`: status `0x8`/`0x9`/`0xa` em uma mensagem `FOp` chama `Cy3(1)` e persiste via `UPDATE_VIEW_ONCE_SQL` (`ERT.A01`) |
+| **2** | expirada | escrita explícita, não só o fallback de sem-linha: o log `ViewOnceMessageStore/expireMessages/` de `F6Q` percorre as linhas não abertas (`state = 0`) retornadas por `getExpiredViewOnceMessages` (`timestamp <= ?`, opcionalmente por `sort_id`) e chama `Cy3(2)` + `ERT.A01`; linhas não-`FOp` também recebem estado 2, com o log `updating state of non view-once message`. O valor do limite de `timestamp` não foi resolvido. `ERT.A02` ainda recorre a 2 quando não existe linha |
+
 ### 5.3 Deleção (found)
 
 A mesma classe `EphemeralUpdateRunnable` que expira mensagens temporárias (job type 0, tabela `message_ephemeral`) e os add-ons de segredo de mensagem (job type 4, tabela `message_add_on`) também executa o job type **3**, registrado em log como `ViewOnceMessageStore/getViewOnceMessagesToDelete`:
@@ -217,6 +255,13 @@ LIMIT ?
 <sub>(lista de colunas simplificada; `GET_EXPIRED_VIEW_ONCE_MESSAGES_SQL`)</sub>
 
 Lido literalmente: o job só busca mídia de visualização única *recebida* (`from_me = 0`) que ainda tem um arquivo no disco (`file_size` presente e diferente de zero) e cujo estado é `1` (aberta) ou `2` (o mesmo valor de fallback usado para "sem linha"/expirada). O job libera o arquivo de mídia local para linhas que casam com essa consulta; não apaga a própria linha da mensagem (a linha sobrevive, carregando o rótulo de UI "aberta"/"expirada" da seção 4.5). Mídia de visualização única **enviada** (`from_me = 1`) não é cobrida por essa consulta — consistente com o remetente nunca poder reabri-la (4.3), mas nenhuma limpeza correspondente para a própria cópia do remetente foi encontrada; sua retenção/deleção é **unknown**.
+
+**Adições da 2.27.2.2 (found):** a classe do job agora é `F6Q` e o caminho de deleção tem mais do que a consulta única de mídia acima:
+
+- `getViewOnceMessagesToDelete` executa duas variantes de mídia (uma com um predicado de join extra `view_once.message_row_id = message._id`) mais uma terceira consulta, `GET_VIEW_ONCE_TEXT_TO_CLEAR_SQL`: `state IN (1, 2)`, `from_me = 0`, `message_type = 78`, e qualquer um entre `text_data`, `translated_text`, uma linha `mms_thumbnail_metadata` ou uma linha `message_text` ainda presente. Assim a variante de texto (tipo 78) é limpa, não só os arquivos de mídia. A limpeza exata de colunas não foi lida.
+- Uma variante paginada (`ViewOnceMessageStore/getViewOnceMessagesToDeleteInPages`) percorre `message_view_once_media` por `GET_VIEW_ONCE_SCAN_PAGE_LAST_ROW_ID_SQL` (`ERT.A00`); as strings de log `Expiry selection must advance by row ID` / `Expiry continuation requires an account identity` estão na mesma classe.
+- O log de job `EphemeralUpdateRunnable/deleteViewOnceThumbnails` apaga de `message_thumbnail` por `message_row_id IN (...)` (`DELETE_VIEW_ONCE_THUMBNAILS_SQL`).
+- O switch de `performJobAction`/`processMessages` trata explicitamente os job types **2**, **3** e **4** nos ramos lidos; tipo 3 = visualização única, 4 = add-ons de segredo de mensagem como antes. O tipo 2 e o mapeamento do tipo 0 não foram relidos na 2.27.2.2.
 
 ### 5.4 Ciclo de vida da chave de mídia/cripto (ligada, não repetida)
 
@@ -236,11 +281,15 @@ if (c08j2.A15(11282) && (i == 42 || i == 43 || i == 82 || i == 78)) {
 }
 ```
 
+**Alterado na 2.27.2.2 (found):** o produtor é `Eu6` (log tag `AppDataManager/contributeMetaAppData type=` no mesmo método). O store `view_once`/`true` é alcançado para exatamente os quatro ints de tipo de mensagem `0x2a`, `0x2b`, `0x52`, `0x4e` (42/43/82/78) e **não tem verificação de feature flag** na frente; a flag **11282** aparece apenas nas classes de tabela de flags (`smali/X/07U`, `smali/X/0E0`) e não tem ponto de chamada em `smali_classes8`. O research archive registra o mesmo gating de quatro ints já para a 2.26.49.6. Um ramo vizinho para o tipo `0x49` armazena `share_pn`=`true` em vez disso (não é um tipo de visualização única). O gate incondicional é como lido no smali; se outro caminho reverifica 11282 não foi pesquisado exaustivamente além de um grep em todo o smali pela sua constante.
+
+Lado de recebimento no Android (found, 2.27.2.2, a partir do research archive): `X/EuW` lê o filho `unavailable`, atributo `type`, e o compara com `sender_drop` (retorna a flag `0x10000000000000`); não contém literal `view_once`, e registra em log `Received <enc> and <unavailable> in same message stanza` em dois sites. Assim o cliente Android age sobre `unavailable[type=sender_drop]`, não sobre `unavailable[type=view_once]`; este último continua sendo uma stanza do lado Web/servidor, como descrito abaixo. A checagem pontual no Business traz as mesmas strings (`X/E8M`).
+
 Isso emite `<meta view_once="true">` como filho/atributo do nó `<meta>` da stanza `<message>` de saída (não o filho `<unavailable type="view_once">` que a nota de pesquisa e o Baileys/whatsmeow descrevem). Os dois podem ser verdadeiros ao mesmo tempo: `<meta view_once="true">` é o marcador da própria stanza do remetente de que esta mensagem é de visualização única; `<unavailable type="view_once">` é um nó *diferente*, observado apenas no lado de recebimento/Web quando nenhum texto cifrado foi distribuído para esse dispositivo. A análise estática do APK Android (que não tem papel de Web/dispositivo vinculado aqui) não pode mostrar qual lado monta esse segundo nó; este relatório não altera a conclusão anterior de confiança média-alta de que ele é produzido pelo servidor ou normalizado pelo servidor a partir do estado de distribuição do remetente. O Baileys corrobora o lado de recebimento com um literal *mais específico* do que o genérico: `src/Socket/messages-recv.js` verifica `unavailableType === 'view_once_unavailable_fanout'` (junto com `bot_unavailable_fanout`, `hosted_unavailable_fanout`) para decidir se pula uma requisição de reenvio de placeholder sob demanda, enquanto `src/Utils/decode-wa-message.js` casa separadamente o literal simples `attrs.type === 'view_once'` em um filho `<unavailable>` para definir `isViewOnce`/`StubType.VIEWED_ONCE`. Esses são dois caminhos de código diferentes para o que a nota de pesquisa anterior tratava como uma única string.
 
 ### 6.2 Tokens `view_once="read"`/`"write"` (token found, consumidor não resolvido)
 
-Os literais `view_once_read` e `view_once_write` estão presentes na tabela de dicionário de stanza binária do cliente Android (`AbstractC40911lb`, a lista fixa de vocabulário de wire usada para codificação compacta por token) — o mesmo tipo de tabela que carrega `unavailable`, `enc`, `polltype`, etc. O `decode-wa-message.js` do Baileys lê um valor `attrs.view_once` igual a `'read'` ou `'write'` em atributos no nível `<enc>` e o armazena como `fullMessage.viewOnceType`. Em conjunto, isso é consistente com um sinal de sincronização "já aberto" por dispositivo próprio que viaja junto com o envelope da mensagem — plausivelmente como os outros dispositivos vinculados de um usuário descobrem que o conteúdo de visualização única já foi aberto em um dispositivo — mas nenhum ponto de chamada Android que *define* ou *consome* esse atributo foi localizado na 2.26.41.6; está registrado aqui como um token de wire found com consumidor Android não resolvido (**unknown**).
+Os literais `view_once_read` e `view_once_write` estão presentes na tabela de dicionário de stanza binária do cliente Android (`AbstractC40911lb`, a lista fixa de vocabulário de wire usada para codificação compacta por token) — o mesmo tipo de tabela que carrega `unavailable`, `enc`, `polltype`, etc. O `decode-wa-message.js` do Baileys lê um valor `attrs.view_once` igual a `'read'` ou `'write'` em atributos no nível `<enc>` e o armazena como `fullMessage.viewOnceType`. Em conjunto, isso é consistente com um sinal de sincronização "já aberto" por dispositivo próprio que viaja junto com o envelope da mensagem — plausivelmente como os outros dispositivos vinculados de um usuário descobrem que o conteúdo de visualização única já foi aberto em um dispositivo — mas nenhum ponto de chamada Android que *define* ou *consome* esse atributo foi localizado na 2.26.41.6; está registrado aqui como um token de wire found com consumidor Android não resolvido (**unknown**). (2.27.2.2: ambos os literais continuam no dicionário de tokens, agora `smali_classes2/X/1o7`; `unavailable` continua sendo o token de byte único `0x30` em uma tabela de 236 entradas. Nenhum consumidor foi pesquisado de novo.)
 
 ---
 
@@ -260,8 +309,10 @@ Visualização única e mensagens temporárias (TTL de mensagem por conversa) s�
 | ID | Tipo | Controla |
 |----|------|----------|
 | **8784** | bool | enviar mídia de visualização única apenas com o campo inline (ligado) vs. campo inline + wrapper legado (desligado) |
-| **11282** | bool | emitir `<meta view_once="true">` para os tipos de mensagem 42/43/78/82 |
-| **25572** | bool | remover campos de mídia de uma mensagem de visualização única citada (`F43`) |
+| **11282** | bool | emitir `<meta view_once="true">` para os tipos de mensagem 42/43/78/82 (2.26.41.6). **Alterado na 2.27.2.2:** não é mais referenciada pelo produtor `Eu6`; o id sobrevive apenas nas tabelas de flags, o literal é emitido incondicionalmente para os quatro tipos (6.1) |
+| **25572** | bool | remover campos de mídia de uma mensagem de visualização única citada (`F43`; 2.27.2.2: `Ep9`, constante `0x63e4` confirmada) |
+
+2.27.2.2: **8784** (`0x2250`) confirmada nos quatro handlers; também é referenciada por `DjU`, `Emp`, `Emm` (não lidos, uso não relacionado não excluído).
 
 (As flags que controlam o pipeline de mídia compartilhado — HKDF, upload/download, retry — estão listadas em [WA_MEDIA_UPLOAD.md](./WA_MEDIA_UPLOAD.md) seção 16 e não são repetidas aqui.)
 
@@ -315,7 +366,7 @@ Visualização única e mensagens temporárias (TTL de mensagem por conversa) s�
    │ pick photo, mark "view once" in composer
    │ ImageMessage.viewOnce = true          (flag 8784 on: inline only)
    │ upload via normal media pipeline (WA_MEDIA_UPLOAD.md)
-   │ flag 11282 on, type==42 → <meta view_once="true">
+   │ type==42 → <meta view_once="true">     (2.26.41.6: also gated by flag 11282; no flag check in 2.27.2.2)
    ▼
 [Server]  relays the E2E-encrypted stanza; cannot read viewOnce (it's inside the ciphertext)
    │
@@ -345,7 +396,8 @@ local media file deleted; row kept, UI shows "View once photo, opened"
 
 | Item | Estado |
 |------|-------|
-| Constantes nomeadas para `state` 0 (inicial) e o significado exato compartilhado entre 2 (fallback de sem-linha) e "expirada" | apenas 1 ("aberta") tem um ponto de chamada nomeado; o resto é inferido do valor de fallback e das strings de UI |
+| Constantes nomeadas para `state` 0 (inicial) e o significado exato compartilhado entre 2 (fallback de sem-linha) e "expirada" | 2.26.41.6: apenas 1 ("aberta") tinha um ponto de chamada nomeado. 2.27.2.2: 0 = não aberta e 2 = expirada são fixados por literais SQL e pelo job `expireMessages` (5.2); os nomes simbólicos das constantes e o limite de expiração ainda não foram resolvidos |
+| Onde o `FLAG_SECURE` é aplicado para visualização única na 2.27.2.2 | helper `C66572s0` não re-resolvido; nenhum literal `addFlags`/`FLAG_SECURE` nos pacotes de visualização única ou do visualizador de mídia (4.1) |
 | Códigos de status 8/9/10 consumidos por `C199158dT.A03` para disparar "aberta" | não resolvidos a constantes nomeadas |
 | Retenção/limpeza da **própria** cópia do remetente da mídia de visualização única enviada | o job de deleção só busca `from_me = 0`; nenhuma limpeza correspondente do lado do remetente foi encontrada |
 | Deleção/marcação do lado do servidor do objeto enviado após o primeiro download | não pode ser observada a partir de análise estática do cliente |

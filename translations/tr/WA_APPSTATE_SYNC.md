@@ -1,7 +1,7 @@
-<!-- src-sha1: f9c1d644c604d99d2f1b54082218c3f75d2cf8a7 -->
+<!-- src-sha1: 200e8467d2968cb1a493eaf2d17c6da9f7756364 -->
 # WhatsApp Uygulama Durumu Senkronizasyonu — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
-**Kapsam:** Android'de uygulama durumu senkronizasyonu (syncd): beş koleksiyon, `w:sync:app:state` IQ, patch / snapshot / harici blob'lar, SET/REMOVE mutasyonları, mutasyon anahtarı türetme ve kayıt şifreleme, index / value MAC'ler, LT-Hash, snapshot ve patch MAC'ler, sync anahtarları (üretim, paylaşım, istek, süre dolumu), giden ve gelen doğrulama, sync action kataloğu (96 action: chat, label, contact, nctSalt …), fatal hata ve yeniden deneme işleme, snapshot kurtarma, feature flag'ler, Baileys karşılaştırması
+**Kapsam:** Android'de uygulama durumu senkronizasyonu (syncd): beş koleksiyon, `w:sync:app:state` IQ, patch / snapshot / harici blob'lar, SET/REMOVE mutasyonları, mutasyon anahtarı türetme ve kayıt şifreleme, index / value MAC'ler, LT-Hash, snapshot ve patch MAC'ler, sync anahtarları (üretim, paylaşım, istek, süre dolumu), giden ve gelen doğrulama, sync action kataloğu (2.26.41.6'da 96, 2.27.2.2'de 102 action: chat, label, contact, nctSalt …), fatal hata ve yeniden deneme işleme, snapshot kurtarma, feature flag'ler, Baileys karşılaştırması
 
 ---
 
@@ -15,8 +15,8 @@ Uygulama durumu senkronizasyonu, hesaba ait küçük durum verilerini (sessize a
 | İstek işleyici / IQ oluşturucu / ayrıştırıcı | `C53148Nnt` / `C46361ux` / `N90` | IQ gönderme, `<sync>` oluşturma, sonucu ayrıştırma |
 | Eski yanıt işleyici | `SyncResponseHandler` (`consumer/companiondevice/p049iq`) | eski uygulama yolu, `A08` fatal hata işleme |
 | KMP motoru | `com.whatsapp.kmp.syncd.syncdengine.*` | `OutgoingProcessor`, `IncomingProcessor`, `SyncdResponseHandler`, `SyncdResponseProcessor`, `CollectionHandler`, `crypto/*` |
-| Koleksiyon enum'u / action enum'u | `EnumC24862AnK` / `EnumC24865AnN` | 5 koleksiyon / 96 action wire adı |
-| Action'dan koleksiyona | `AbstractC24863AnL.A00` | ordinal switch |
+| Koleksiyon enum'u / action enum'u | `EnumC24862AnK` / `EnumC24865AnN` | 5 koleksiyon / 96 action wire adı (2.27.2.2: `X/P92` / `X/P9L`, **102** wire adı) |
+| Action'dan koleksiyona | `AbstractC24863AnL.A00` | ordinal switch (2.27.2.2: `X/P93.A00`, 102 giriş) |
 | Mutasyon tabanı / handler tabanı | `AbstractC24864AnM` / `AbstractC25077Aqp` | bekleyen mutasyon / action handler |
 | Anahtar yöneticisi / deposu | `C12800bm` (`SyncdKeyManager`) / `C13620d6` (tablo `crypto_info`) | anahtar üretme, paylaşma, isteme, süresini doldurma, kalıcı kaydetme |
 | Anahtar id'si / anahtar / anahtar verisi | `CGH` / `C51259MoT` / `C51361MqC` | 6 baytlık id / id + veri / veri, `C8H` parmak izi, ts |
@@ -32,21 +32,40 @@ Aynı protokolün iki uygulaması bir arada bulunur. KMP motoru, derleme varsay�
 
 Birincil cihaz ve companion aynı kodu çalıştırır. Bulunan farklar: yalnızca birincil cihaz `contact` / `lid_contact` mutasyonları oluşturur (`Companion cannot create contact mutations`); yalnızca companion `return_snapshot="true"` gönderir; fatal hata işleme farklıdır (11.3).
 
+### 1.1 2.27.2.2 yeniden doğrulaması (kısmi, etiketler satır içi)
+
+Başlık 2.26.41.6 olarak kalır: yalnızca aşağıdaki kısımlar 2.27.2.2'ye karşı yeniden kontrol edildi (consumer smali, research archive `Protocols/appstate-sync` "2.27.2.2 re-verification" ve "proto deltas"; yalnızca statik, hiçbir şey tested değil). Geri kalan her şey 2.26.41.6 temelini korur; yukarıdaki obfuscated id'ler burada yeniden listelenmedikçe 2.27.2.2 için geçerli değildir.
+
+| İddia | 2.27.2.2 sonucu | Tier |
+|-------|-----------------|------|
+| Beş koleksiyon adı; kritik küme `{critical_block, critical_unblock_low}`; `critical_block` = `setting_securityNotification`, `setting_pushName`, `setting_locale`, `generated_wui`; `contact` / `lid_contact` `critical_unblock_low` içinde | değişmedi; koleksiyon enum'u `X/P92` (ordinal'ler regular 0, regular_low 1, regular_high 2, critical_block 3, critical_unblock_low 4), registry `X/P9L`, eşleme `X/P93.A00` | found |
+| Action sayısı | **102** wire adı (96 + 6), hepsi birbirinden farklı, hiçbiri kaldırılmadı veya başka bir koleksiyona taşınmadı; dağılım regular 36 / regular_low 38 / regular_high 22 / critical_block 4 / critical_unblock_low 2 (10.1) | found |
+| `SyncActionValue` alanları 1-99 | numaralar değişmedi (proto 2.26.41.6 ile 2.27.2.2 karşılaştırıldı); yeni **100-105** (10.1); sınıf `PXV` | found |
+| Mutasyon anahtarı HKDF, "WhatsApp Mutation Keys", 160 bayt, beş adet 32 baytlık dilim | değişmedi; `X/QRv` (anahtarlar), `X/1l8` (HKDF, sıfır salt, HmacSHA256) | found |
+| LT-Hash: "WhatsApp Patch Integrity", 128 bayt, 64 LE u16 lane, mod 2^16 ekleme / çıkarma | değişmedi; `X/QCW.A00` (ekleme veya çıkarma bir boolean argümanla seçilir; hangi değerin SET anlamına geldiği inferred) | found (lane eşlemesi inferred) |
+| Value MAC HMAC-SHA512, 32 bayta kesilmiş, AES/CBC/PKCS5, blob 16 ve len-32 noktasında bölünür | değişmedi; `X/RC9` | found |
+| Syncd zarf proto'ları (`SyncdPatch`, `SyncdSnapshot`, `SyncdRecord`, `SyncActionData`, `KeyId`) | alan numaraları değişmedi | found |
+| Kararlı string tutamaçları | 2.27.2.2'de mevcut: `w:sync:app:state`, `data_namespace`, `return_snapshot`, `has_more_patches`, `delete_all_data`, `md-app-state`, `WhatsApp App State Keys` (`X/0m9`), `syncd-critical-bootstrap-timeout` (`X/RR0`), `app-state-sync-handle-fatal-exception`, `Companion cannot create contact mutations` (`X/0kd`), `one of a peer device is no longer registered` (`X/0kv`), `Only companion devices that are undergoing bootstrap ...`, `applySnapshot keyMap contains null value, retry` | found |
+| Sınıf taşımaları | `SyncResponseHandler` artık `com/whatsapp/consumer/companiondevice/iq/` altında (önceden `p049iq`); KMP motoru paketi `com.whatsapp.kmp.syncd.syncdengine.*` değişmedi (23 sınıfı arasına `KmpSyncdMmsHelper`, `KmpSyncdKeyResolveHelper`, `KmpSyncdEncryptionPreprocessor` eklenmiş; bunların yeni olup olmadığı kontrol edilmedi) | found |
+| Fatal-tür tutucusu | `X/PpM` (koleksiyon `X/P92`'yi, bir tamsayı türü ve bir mesajı taşır) artık mevcut; ad tablosunda 68 case (3-70) var ve 11.1'deki 70 türle eşleştirilmedi | found (yapı); eşleme unknown |
+
+2.27.2.2'de yeniden doğrulanmadı: snapshot / patch MAC birleştirme sırası (research archive: doğrulayıcı string'leri mevcut, sıra yeniden decompile edilmedi), IQ düzeni ve hata kodları (3), fatal türler ve eski kodlar (11), flag id'leri ve varsayılanlar (12), anahtar yaşam döngüsü (7), snapshot kurtarma, Business ağacı ve Baileys karşılaştırması (15).
+
 ---
 
 ## 2. Koleksiyonlar
 
 | Wire adı | Enum ordinal | Kritik | Log biti (`C17530jy.A00`) | Action'lar |
 |-----------|--------------|--------|--------------------------|---------|
-| `regular` | 0 | hayır | 3 | 35 |
-| `regular_low` | 1 | hayır | 5 | 36 |
-| `regular_high` | 2 | hayır | 4 | 19 |
-| `critical_block` | 3 | evet | 1 | 4 |
-| `critical_unblock_low` | 4 | evet | 2 | 2 |
+| `regular` | 0 | hayır | 3 | 35 (2.27.2.2'de 36) |
+| `regular_low` | 1 | hayır | 5 | 36 (2.27.2.2'de 38) |
+| `regular_high` | 2 | hayır | 4 | 19 (2.27.2.2'de 22) |
+| `critical_block` | 3 | evet | 1 | 4 (2.27.2.2'de değişmedi) |
+| `critical_unblock_low` | 4 | evet | 2 | 2 (2.27.2.2'de değişmedi) |
 
 Kritik küme = `{critical_block, critical_unblock_low}` (`EnumC24862AnK.A01`). `A00()` ordinal'i 1..5'e eşler; tüketicisi izlenmedi.
 
-Android'de `critical_block` hesap ayarı action'larını (`setting_pushName`, `setting_locale`, `setting_securityNotification`, `generated_wui`) içerir, bir engelleme listesi **değildir**; `contact` ve `lid_contact` `critical_unblock_low` içinde yer alır. 96 girişli enum'da engellemeye göre adlandırılmış hiçbir action yoktur (found).
+Android'de `critical_block` hesap ayarı action'larını (`setting_pushName`, `setting_locale`, `setting_securityNotification`, `generated_wui`) içerir, bir engelleme listesi **değildir**; `contact` ve `lid_contact` `critical_unblock_low` içinde yer alır. 96 girişli enum'da engellemeye göre adlandırılmış hiçbir action yoktur (found; 2.27.2.2'deki 102 action arasında da hâlâ yok).
 
 **Bootstrap (companion, kısmen inferred).** `syncd_bootstrap_state` (`C24986ApL`) 0 → 4 arasında çalışır. Found: kritik küme senkronize olur → durum 2 ve bir "critical blocking complete" sinyali; kritik olmayan tüm koleksiyonlar senkronize olur → durum 4; durum 3 history-sync adımıdır (inferred). Hata nedenleri: `critical_sync_timeout`, `history_sync_failure`, `syncd_failure`; watchdog logu `syncd-critical-bootstrap-timeout`. Birincil cihazda bir companion eşleştirmek `prepareCriticalDataUpload` çalıştırır: history sync, ardından `shareAllKeys`; anahtar yoksa ve flag **27528** açıksa önce bir anahtar üretilir.
 
@@ -130,7 +149,7 @@ Numaralar 2.26.41.6 sınıflarından çıkarıldı, bildirim sırasına ve mevcu
 | `SyncDSnapshotFatalRecoveryResponse` | collectionSnapshot **1**, isCompressed **2** |
 | `SyncdSnapshotRecovery` (`C49432Loo`) * / `SyncdPlainTextRecord` (`C49416LoY`) * | version **1**, collectionName **2**, mutationRecords **3**, collectionLthash **4** / value **1** `SyncActionData`, keyId **2**, mac **3** |
 | `KeyExpiration` (`B8Y`) | expiredKeyEpoch **1** |
-| `SyncActionValue` (`BD4`) * | timestamp **1** (int64; bunsuz bir SET başarısız olur), action başına bir alan (10.1) |
+| `SyncActionValue` (`BD4`) * | timestamp **1** (int64; bunsuz bir SET başarısız olur), action başına bir alan (10.1; 2.27.2.2 sınıfı `PXV`, yeni alanlar 100-105) |
 
 Taşıyıcılar (found, `*`): `ProtocolMessage` (`BD3`) `appStateSyncKeyShare` alan **7** / tip **6**, `appStateSyncKeyRequest` alan **8** / tip **7**, `appStateFatalExceptionNotification` alan **10** / tip **10** (`EnumC26463Bdz`). `PeerDataOperationRequestMessage.syncdCollectionFatalRecoveryRequest` alan **7**, istek tipi `COMPANION_SYNCD_SNAPSHOT_FATAL_RECOVERY` = **8** (`EnumC26460Bdv`); yanıt `syncdSnapshotFatalRecoveryResponse` alan **8** (`C25828BCm`). Companion client-props (`C43107IrI`): `isSyncdPureLidSession` **2**, `isSyncdSnapshotRecoveryEnabled` **3**. Dahili FMessage numaraları: anahtar paylaşımı **38**, anahtar isteği **39**, fatal bildirimi **50**. Paylaşım ve istek tek bir `DeviceJid`'e peer mesajı olarak gider (`SendPeerMessageJob`), paylaşım önceliği `high`.
 
@@ -286,19 +305,19 @@ Snapshot'lar: yalnızca bootstrap yapan bir companion snapshot alır (`Only comp
 
 ## 10. Sync action tipleri
 
-### 10.1 Katalog (found, `EnumC24865AnN` + `AbstractC24863AnL.A00`)
+### 10.1 Katalog (found, `EnumC24865AnN` + `AbstractC24863AnL.A00`; 2.27.2.2: `X/P9L` + `X/P93.A00`)
 
 Numara = value'nun `SyncActionValue` alanı; `-` = `BD4` içinde eşleşen sabit yok (value alanı bilinmiyor). Index element 0 wire adıdır; diğer elementler action'a özgüdür ve sıralanmamıştır.
 
 | Koleksiyon | Wire adı = alan |
 |------------|-------------------|
-| `critical_block` (4) | `setting_securityNotification` -, `setting_pushName` 7, `setting_locale` 16, `generated_wui` 52 |
-| `critical_unblock_low` (2) | `contact` 3, `lid_contact` 61 |
-| `regular_high` (19) | `star` 2, `mute` 4, `deleteMessageForMe` 18, `clearChat` 21, `deleteChat` 22, `userStatusMute` 29, `ugc_bot` 43, `status_privacy` 44, `favorites` 56, `waffle_account_link_state` 58, `ctwaPerCustomerDataSharing` 62, `maiba_ai_features_control` 68, `status_post_opt_in_notification_preferences_action` 71, `private_processing_setting` 74, **`nct_salt_sync` 80**, `biz_ai_settings_nudge` 87, `wasa_root_secret` 89, `shared_device_allowlist` 94, `ai_thread_delete` - |
-| `regular` (35) | `quick_reply` 8, `label_message` -, `label_edit` 14, `label_jid` 15, `primary_feature` 24, `deviceAgent` 27, `subscription` 28, `agentChatAssignment` 35, `agentChatAssignmentOpenedStatus` 36, `pnForLidChat` 37, `marketingMessage` 38, `marketingMessageBroadcast` 39, `external_web_beta` 40, `setting_relayAllCalls` 41, `call_log` 42, `delete_individual_call_log` 46, `label_reordering` 47, `setting_disableLinkPreviews` 53, `usernameChatStartMode` 59, `notificationActivitySetting` 60, `setting_channels_personalised_recommendation_optout` -, `broadcast_jid` -, `detected_outcomes_status_action` 66, `business_broadcast_list` 69, `music_user_id` 70, `avatar_updated_action` 72, `galaxy_flow_action` -, `newsletter_saved_interests` 75, `business_broadcast_campaign` 81, `business_broadcast_insights_sync` 82, `subscriptions_sync_v2` 84, `label_sublist` 91, `ctwa_message_received` 93, `shareOwnPn` -, `broadcast` - |
-| `regular_low` (36) | `pin_v1` 5, `recent_emoji_weights_action` 11, `archive` 17, `sentinel` 19, `markChatAsRead` 20, `setting_unarchiveChats` 23, `android_unsupported_actions` 26, `time_format` 30, `nux` 31, `primary_version` 32, `favoriteSticker` 33, `removeRecentSticker` 34, `bot_welcome_request` 45, `payment_info` 48, `custom_payment_methods` 49, `lock` 50, `setting_chatLock` 51, `device_capabilities` 54, `note_edit` 55, `merchant_payment_partner` 57, `payment_tos` 63, `ai_thread_rename` 76, `interactive_message_action` 77, `settings_sync` 78, `out_contact` 79, `customer_data` 83, `thread_pin` 85, `setting_autoOrganizeBusinessChat` 86, `coexV2Version` 88, `lock_message` 90, `device_capabilities_v2` 92, `contact_manager_metadata` 95, `business_folder_activation` 96, `group_history_toggle` 97, `bb_pro_pending_customer_base_action` 98, `community_nesting_state` 99 |
+| `critical_block` (4, 2.27.2.2'de aynı) | `setting_securityNotification` -, `setting_pushName` 7, `setting_locale` 16, `generated_wui` 52 |
+| `critical_unblock_low` (2, 2.27.2.2'de aynı) | `contact` 3, `lid_contact` 61 |
+| `regular_high` (19; 2.27.2.2'de 22) | `star` 2, `mute` 4, `deleteMessageForMe` 18, `clearChat` 21, `deleteChat` 22, `userStatusMute` 29, `ugc_bot` 43, `status_privacy` 44, `favorites` 56, `waffle_account_link_state` 58, `ctwaPerCustomerDataSharing` 62, `maiba_ai_features_control` 68, `status_post_opt_in_notification_preferences_action` 71, `private_processing_setting` 74, **`nct_salt_sync` 80**, `biz_ai_settings_nudge` 87, `wasa_root_secret` 89, `shared_device_allowlist` 94, `ai_thread_delete` -, `shared_device_secret` 100, `hatch_cvm_secret` 101, `tee_cluster_assignment` 103 (2.27.2.2'de yeni) |
+| `regular` (35; 2.27.2.2'de 36) | `quick_reply` 8, `label_message` -, `label_edit` 14, `label_jid` 15, `primary_feature` 24, `deviceAgent` 27, `subscription` 28, `agentChatAssignment` 35, `agentChatAssignmentOpenedStatus` 36, `pnForLidChat` 37, `marketingMessage` 38, `marketingMessageBroadcast` 39, `external_web_beta` 40, `setting_relayAllCalls` 41, `call_log` 42, `delete_individual_call_log` 46, `label_reordering` 47, `setting_disableLinkPreviews` 53, `usernameChatStartMode` 59, `notificationActivitySetting` 60, `setting_channels_personalised_recommendation_optout` 64 (proto'da ad eşleşmesiyle, inferred; önceden `-`), `broadcast_jid` -, `detected_outcomes_status_action` 66, `business_broadcast_list` 69, `music_user_id` 70, `avatar_updated_action` 72, `galaxy_flow_action` -, `newsletter_saved_interests` 75, `business_broadcast_campaign` 81, `business_broadcast_insights_sync` 82, `subscriptions_sync_v2` 84, `label_sublist` 91, `ctwa_message_received` 93, `shareOwnPn` -, `broadcast` -, `label_schedule` 105 (2.27.2.2'de yeni) |
+| `regular_low` (36; 2.27.2.2'de 38) | `pin_v1` 5, `recent_emoji_weights_action` 11, `archive` 17, `sentinel` 19, `markChatAsRead` 20, `setting_unarchiveChats` 23, `android_unsupported_actions` 26, `time_format` 30, `nux` 31, `primary_version` 32, `favoriteSticker` 33, `removeRecentSticker` 34, `bot_welcome_request` 45, `payment_info` 48, `custom_payment_methods` 49, `lock` 50, `setting_chatLock` 51, `device_capabilities` 54, `note_edit` 55, `merchant_payment_partner` 57, `payment_tos` 63, `ai_thread_rename` 76, `interactive_message_action` 77, `settings_sync` 78, `out_contact` 79, `customer_data` 83, `thread_pin` 85, `setting_autoOrganizeBusinessChat` 86, `coexV2Version` 88, `lock_message` 90, `device_capabilities_v2` 92, `contact_manager_metadata` 95, `business_folder_activation` 96, `group_history_toggle` 97, `bb_pro_pending_customer_base_action` 98, `community_nesting_state` 99, `business_folder_chat_preference` 102, `channels_folder_chat_preference` 104 (2.27.2.2'de yeni) |
 
-`BD4` içinde 6, 9, 10, 12, 13, 25, 65, 67, 73 alan numaraları için sabit yoktur. Amaç grupları (adlardan inferred): chat durumu (`mute`, `pin_v1`, `thread_pin`, `archive`, `markChatAsRead`, `clearChat`, `deleteChat`, `deleteMessageForMe`, `star`, `lock*`); etiketler (`label_*`); kişiler (`contact`, `lid_contact`, `out_contact`, `pnForLidChat`, `shareOwnPn`); hesap ayarları (`setting_*`, `time_format`, `status_privacy`); anahtarlar ve token'lar (`sentinel`, `nct_salt_sync`, `wasa_root_secret`, `generated_wui`, `shared_device_allowlist`); business, AI, aramalar, ödemeler (geri kalanı).
+`BD4` içinde 6, 9, 10, 12, 13, 25, 65, 67, 73 alan numaraları için sabit yoktur (2.27.2.2 `PXV` de 65, 67, 73'ün hiçbirini bildirmez; 6, 9, 10, 12, 13, 25 de orada bildirilmemiştir). 2.27.2.2'nin altı eklemesi (100-105) `PXV` proto'sunda found; her wire adının alanıyla ad üzerinden eşleştirilmesi inferred, 2.27.2.2'nin üç adı ayrıca 0x60-0x62 registry ordinal'leriyle de örtüşür. Amaç grupları (adlardan inferred): chat durumu (`mute`, `pin_v1`, `thread_pin`, `archive`, `markChatAsRead`, `clearChat`, `deleteChat`, `deleteMessageForMe`, `star`, `lock*`); etiketler (`label_*`); kişiler (`contact`, `lid_contact`, `out_contact`, `pnForLidChat`, `shareOwnPn`); hesap ayarları (`setting_*`, `time_format`, `status_privacy`); anahtarlar ve token'lar (`sentinel`, `nct_salt_sync`, `wasa_root_secret`, `generated_wui`, `shared_device_allowlist`); business, AI, aramalar, ödemeler (geri kalanı).
 
 ### 10.2 Seçilmiş değerler (found)
 
@@ -308,6 +327,9 @@ Numara = value'nun `SyncActionValue` alanı; `-` = `BD4` içinde eşleşen sabit
 | `contact` (`ContactAction`) | fullName 1, firstName 2, lidJid 3, saveOnPrimaryAddressbook 4, pnJid 5, username 6, birthday 7; yalnızca birincil cihaz oluşturur, bu yüzden bootstrap yapan bir companion adres defterini herhangi bir `regular*` koleksiyondan önce alır |
 | `mute` (`MuteAction`) | muted 1, muteEndTimestamp 2, autoMuted 3, muteEveryoneMentionEndTimestamp 4 |
 | `sentinel` | `KeyExpiration{expiredKeyEpoch}` (7.1) |
+| `tee_cluster_assignment` (103, `regular_high`, 2.27.2.2'de yeni) | `TeeClusterAssignmentAction` `PWE`: clusterId **1** bytes (alırken 8), membershipPublicKey **2** bytes (alırken 32), tier **3** string (yeni alan, boş reddedilir; yerel enum `ClusterTier` = `DEBUG`, `RC`). `X/R2H` tarafından `com.whatsapp.infra.tee.cluster.AssignmentBinding` içine uygulanır. Alanlar ve uzunluklar found; amaç (birincil cihaz companion'lara TEE kümesini bildirir) inferred; anahtar kullanımı unknown |
+| `channels_folder_chat_preference` (104, `regular_low`, 2.27.2.2'de yeni) | `PV2`: preference **1** enum `UNKNOWN` 0 / `FOLDER_ONLY` 1 / `ALL_CHATS` 2; index `[wire name, chat JID]`; `business_folder_chat_preference` (102) kardeşi. Found; anlam inferred |
+| `label_schedule` (105, `regular`, 2.27.2.2'de yeni) | `D9D`: notificationScheduleEnabled 1, windows 2 (tekrarlı `{days 1, startMinutes 2, endMinutes 3}`), muteOutside 3, hideOutside 4, unmutedUntilMs 5, unhiddenUntilMs 6. Kayıtlı, yerel label-schedule tabloları var, ancak builder veya apply handler bulunamadı (statik negatif). Found; amaç inferred |
 | `android_unsupported_actions` (26), flag **14490** (varsayılan false) | bir "Android unsupported mutation" yolu; semantiği bilinmiyor |
 
 ---
@@ -404,7 +426,7 @@ Günlük cron (`C46413KPv`) şu sayaçları raporlar: `mutation_counter`, `inval
 | Peer data istek alanı 7 | peer data yanıt alanı 8 |
 | KMP tür id'leri (`Lx6`) | eski `errorCode` int'leri |
 | `sentinel` (beş koleksiyonun tümünde anahtar-süre-dolumu işaretçisi) | `primary_version`, `android_unsupported_actions` |
-| WhatsApp Web action / koleksiyon tabloları | buradaki Android tablosu (96 action, farklı atama) |
+| WhatsApp Web action / koleksiyon tabloları | buradaki Android tablosu (2.26.41.6'da 96, 2.27.2.2'de 102 action; WA-Web ile 66 ortak, 66'sı için de aynı koleksiyon; Android `critical_block` üyeleri ekler) |
 
 ---
 

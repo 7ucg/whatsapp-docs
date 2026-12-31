@@ -1,13 +1,13 @@
-<!-- src-sha1: aacd3c372c813b12cfe335ddb7b3323c8eed3863 -->
+<!-- src-sha1: f3a416c7b3a6d41453b66bc90112e7976b315d56 -->
 # WhatsApp Hatch/Muse AI-агент — Full RE Report
-**Версия:** 2.26.41.6 | **Дата:** 2026-11-15
+**Версия:** 2.27.2.2 | **Дата:** 2026-12-31
 **Область:** внутренности AI-агента Hatch/Muse — аттестованный транспорт VM через Noise-шлюз, нативная аттестация carrier + SEV-SNP, control plane и онбординг WAFFLE, поток noVNC agent-browser, рабочее пространство (spaces, feed, goals, ideas, artifacts, approvals, запланированные задачи, коннекторы), безопасное хранилище учётных данных, восстановление идентичности/PIN CVM (`hatch/cvm`, Vesta OPAQUE), платный уровень подписки, вердикт достижимости, почему Baileys/velowa не может это реализовать
 
 ---
 
 ## 1. Что такое Hatch/Muse
 
-**Hatch** — внутреннее кодовое имя подсистемы AI-агента WhatsApp; **Muse** — пользовательское имя самого агента (`str29b7` "Muse manages emails, books tables, and more."). Агент — не просто персона чата (это Meta AI, описан в `WA_META_AI.md`): он управляет **удалённой конфиденциальной VM ("CVM")**, которая может просматривать веб, выполнять запланированные задачи, иметь собственную файловую систему и вызывать сторонние сервисы от имени пользователя. Всё в этом отчёте — статический анализ уровня `found`/`inferred` для 2.26.41.6 (`WA-APK-BETA/WhatsApp_2.26.41.6/`), с одной исправленной подобластью (§6, система идентичности `hatch/cvm`), повторно проверенной по smali 2.26.45.10. **Ничто в этом отчёте не является `tested`** — ни один прогон на устройстве/через Frida не подтверждает ничего из этого; пробелы динамической проверки отмечены по месту.
+**Hatch** — внутреннее кодовое имя подсистемы AI-агента WhatsApp; **Muse** — пользовательское имя самого агента (`str29b7` "Muse manages emails, books tables, and more."; 2.27.2.2: строка по-прежнему присутствует, ресурс `0x7f123352`, плюс вариант `0x7f12334f` "Muse manages emails, books tables and more. Meta AI becomes read-only on %1$s."). Агент — не просто персона чата (это Meta AI, описан в `WA_META_AI.md`): он управляет **удалённой конфиденциальной VM ("CVM")**, которая может просматривать веб, выполнять запланированные задачи, иметь собственную файловую систему и вызывать сторонние сервисы от имени пользователя. Всё в этом отчёте — статический анализ уровня `found`/`inferred` для 2.26.41.6 (`WA-APK-BETA/WhatsApp_2.26.41.6/`), с одной исправленной подобластью (§6, система идентичности `hatch/cvm`), повторно проверенной по smali 2.26.45.10. **Повторно проверено по 2.27.2.2 (2026-12-31)** на потребительском дереве apktool (`WA-APK-BETA/2.27.2.2/apktool-base`) плюс дельты research archive: каждый литерал пути/флага/операции/строки ниже проверен через grep; утверждения, которые изменились, несут встроенный тег `(2.27.2.2: ...)`, новые факты находятся в §13. Обфусцированные идентификаторы (`C57830PwR`, `CQ4`, `HF1`, `JA9`, `str…`) — это идентификаторы 2.26.41.6 и меняются от сборки к сборке; где идентификатор 2.27.2.2 был разрешён заново, он указан в теге, иначе старый идентификатор сохранён как дескриптор 2.26.41.6. **Ничто в этом отчёте не является `tested`** — ни один прогон на устройстве/через Frida не подтверждает ничего из этого; пробелы динамической проверки отмечены по месту.
 
 ### 1.1 Основные сущности
 
@@ -16,7 +16,7 @@
 | Hatch | Внутреннее кодовое имя всей подсистемы агента (VM, рабочее пространство, хранилище учётных данных, слой идентичности/PIN) |
 | Muse | Пользовательское имя/персона агента |
 | CVM | "Cloud VM" / "confidential VM" — удалённая вычислительная среда агента (AMD SEV-SNP) |
-| `HatchVmEndpoint` (`C57830PwR`) | Разрешённая структура подключения к VM: хост, `auth_token`, срок действия, провалидированный токен, карта параметров `notary_token` |
+| `HatchVmEndpoint` (`C57830PwR`) | Разрешённая структура подключения к VM: хост, `auth_token`, срок действия, провалидированный токен, карта параметров `notary_token` (2.27.2.2: `X/YwS`, `toString` `HatchVmEndpoint(bearerExpiresAtMs=…, confidential=…)`; новое поле `confidential` = `X/YuE`, две строки, `toString` `HatchCvmTarget`, `found`) |
 | Noise-шлюз | Отдельная аттестованная Noise-сессия к Meta "noise gateway", передаваемая через Tigon, отличная от основной сессии WA Noise_XX/chatd |
 | Agent spaces | Мини веб-приложения, которые агент строит и хостит внутри CVM, реверс-проксируемые в WebView телефона |
 | Коннектор | Зарегистрированная привязка между агентом и сторонним сервисом (Gmail, календарь, Messenger, платёжная система, произвольный эндпоинт) |
@@ -25,7 +25,7 @@
 
 ### 1.2 Связь с чатом Meta AI
 
-Muse доступен из той же поверхности чата, что и Meta AI, и использует часть общей инфраструктуры (анонс возможностей через bot-JID — см. §7) и канал JSON-метаданных Hatch, описанный в `WA_META_AI.md` §5 (`HF1`/`HatchMetadataRequestManager`, `ProtocolMessage.aiMetadataOperation`). Но система agent-browser/VM/workspace, которую покрывает этот отчёт — это **отдельная, значительно большая подсистема**: она вообще не идёт через сессию chatd/Noise_XX, имеет собственный нативный транспорт и сохраняет собственное состояние (goals, feed, artifacts, approvals) на стороне сервера в CVM. Private Processing / кластер TEE (Meta AI, отвечающий на вопросы о собственных чатах пользователя, Private Search) — это **третья, отдельная** система — полное разграничение см. в §11.
+Muse доступен из той же поверхности чата, что и Meta AI, и использует часть общей инфраструктуры (анонс возможностей через bot-JID — см. §7) и канал JSON-метаданных Hatch, описанный в `WA_META_AI.md` §5 (`HF1`/`HatchMetadataRequestManager`, `ProtocolMessage.aiMetadataOperation`; 2.27.2.2: класс с настоящим именем `com/whatsapp/bot/infra/message/aimetadata/HatchMetadataRequestManager`, `found`). Но система agent-browser/VM/workspace, которую покрывает этот отчёт — это **отдельная, значительно большая подсистема**: она вообще не идёт через сессию chatd/Noise_XX, имеет собственный нативный транспорт и сохраняет собственное состояние (goals, feed, artifacts, approvals) на стороне сервера в CVM. Private Processing / кластер TEE (Meta AI, отвечающий на вопросы о собственных чатах пользователя, Private Search) — это **третья, отдельная** система — полное разграничение см. в §11.
 
 ---
 
@@ -39,7 +39,7 @@ Muse доступен из той же поверхности чата, что �
 |---------|------|
 | `com.whatsapp.hatch.vm` (`p085vm`) | Control plane / жизненный цикл VM: `HatchVmLifecycleCoordinator`, `HatchVmApiClient`, `HatchVmWaker`, `HatchVmLeaseGate`, `GraphQlHatchAbraTokenProvider`, `HatchAbraTokenRevoker` |
 | `com.whatsapp.hatch.onboarding` | `HatchWaffleOnboarding`, `HatchPairingAuthBrowsingActivity`, `HatchMuseConnectionActivator` |
-| `com.whatsapp.hatch.computer` / `.conversation.browser` / `.conversation.approval` | `HatchComputerActivity` (полный десктоп VM), `HatchBrowserStreamActivity` (живой браузер в чате), `HatchBrowserPreviewActivity` (approval gate) |
+| `com.whatsapp.hatch.computer` / `.conversation.browser` / `.conversation.approval` | `HatchComputerActivity` (полный десктоп VM), `HatchBrowserStreamActivity` (живой браузер в чате), `HatchBrowserPreviewActivity` (approval gate) (изменено в 2.27.2.2: `HatchComputerActivity` и `HatchBrowserPreviewActivity` отсутствуют в манифесте и во всех smali-файлах; `HatchBrowserStreamActivity` по-прежнему активность манифеста; approval gate теперь — представления/шиты `hatch.conversation.approval` (`HatchApprovalBrowserPreviewView`, `HatchApprovalCardView`, `HatchBrowserApprovalBottomSheet`, `HatchApprovalReviewBottomSheet`, `BrowserCheckoutApprovalCardView`, …); research archive трактует `hatch/computer` как реструктуризацию в `hatch/browsertasks`, `inferred`) |
 | `com.whatsapp.hatch.feed/goals/ideas/activity/approvalhistory` | UI рабочего пространства: feed, goals + подцели, ideas, история одобрений |
 | `com.whatsapp.hatch.artifacts/media` | Артефакты и файлы, созданные агентом |
 | `com.whatsapp.hatch.connectors(.ui)` | Каталог сторонних коннекторов, потоки подключения, действие с виртуальной картой, режим разрешений по коннектору |
@@ -47,6 +47,7 @@ Muse доступен из той же поверхности чата, что �
 | `com.whatsapp.hatch.scheduledtasks.impl` | UI повторяющихся задач VM агента |
 | `com.whatsapp.hatch.cvm` / `.cvm.pin` | **Не хранилище** — PIN-защищённое восстановление идентичности устройства/VM (Vesta OPAQUE), §6 |
 | `com.whatsapp.hatch.subscription(s).iap` | Поток покупки платного уровня, §7 |
+| `com.whatsapp.hatch.m2mconsent` | (2.27.2.2) `MuseM2mConsentStatusRest`, `MuseChannelConsentNux`: принятие/статус условий использования канала на `hatch-api.meta.ai`, §6.3 |
 | `com.whatsapp.bot.agentspaces.*` | Хост "Spaces": `HatchSpaceActivity` + реверс-прокси `HatchSpaceTunnel`, адаптер `NoiseHatchVmTransport` |
 | `com.whatsapp.bot.agentbrowser.*` | Движок браузера + транспорт VM: `BrowserSessionController` (noVNC WebView), `NoiseVmConnection`/`WaNoiseChannel`, `agentbrowser.noise.carrier.*` (нативный JNI) |
 | `com.whatsapp.bot.securecredentials.*` | `SecureCredentialVault` — хранилище учётных данных, на стороне сервера в CVM |
@@ -92,7 +93,9 @@ POST https://hatch-api.meta.ai/hatch/vm/wake
 {"vm_id": "...", "retry_count": N}
 ```
 
-Это обычный HTTPS, не Noise-канал. Ответ питает логику кэшированного эндпоинта `HatchVmLifecycleCoordinator` ("connect cached-endpoint", "invalidateToken failed") и разрешается в `HatchVmEndpoint` (`C57830PwR`): host/базовый URL, `auth_token`, `bearerExpiresAtMs`, флаг провалидированного токена и карта параметров, несущая `notary_token` для `/v1/noise`. `HatchAbraTokenRevoker` обрабатывает инвалидацию.
+(2.27.2.2: URL `https://hatch-api.meta.ai/hatch/vm/wake` по-прежнему литерал в `X/Znz` и `X/YyX`; поле `vm_id` существует в сериализаторах `hatch/vm` (`ColdLeaseJson`, `ReplaceJson`), но литерал `retry_count` не найден повторно ни в одном smali hatch, поэтому точное тело wake не проверено заново, `unknown`.)
+
+Это обычный HTTPS, не Noise-канал. Ответ питает логику кэшированного эндпоинта `HatchVmLifecycleCoordinator` ("connect cached-endpoint", "invalidateToken failed") и разрешается в `HatchVmEndpoint` (`C57830PwR`; 2.27.2.2 `X/YwS`): host/базовый URL, `auth_token`, `bearerExpiresAtMs`, флаг провалидированного токена и карта параметров, несущая `notary_token` для `/v1/noise`. `HatchAbraTokenRevoker` обрабатывает инвалидацию.
 
 **Достижимость:** вызов пробуждения и выпуск токена — обычный HTTPS/GraphQL, в принципе наблюдаемый через MITM на устройстве с root и обходом pinning — но бесполезный без аккаунта, прошедшего провижининг WAFFLE, поскольку сервер не выдаст рабочий эндпоинт VM нераспознанному клиенту (`inferred`; не подтверждено независимо на стороне сервера).
 
@@ -111,27 +114,28 @@ POST https://hatch-api.meta.ai/hatch/vm/wake
 | `auth_token` | `HatchVmEndpoint.auth_token` (bearer VM) |
 | `notary_token` | значение для ключа `/v1/noise` в карте параметров эндпоинта, только если не пусто |
 | `app_id` | константа app-id WA (`inferred`, не разрешена буквально) |
-| `app_version` | захардкоженный литерал `"2.26.41.6"` |
+| `app_version` | захардкоженный литерал `"2.26.41.6"` (2.27.2.2: литерал — `"2.27.2.2"`, `found` в `WaNoiseChannel`; это версия сборки, поэтому она меняется с каждым релизом) |
 
-Путь handshake: **`/v1/noise`**. Таймаут handshake **20000 мс**; общий бюджет открытия канала **60000 мс** (`NoiseVmConnection`). Следы в логах: `noise/open-start`, `noise/reused`, `noise/closed reason=...`, `noise/use-once`.
+Путь handshake: **`/v1/noise`**. Таймаут handshake **20000 мс**; общий бюджет открытия канала **60000 мс** (`NoiseVmConnection`). Следы в логах: `noise/open-start`, `noise/reused`, `noise/closed reason=...`, `noise/use-once`. (2.27.2.2: `0x4e20` = 20000 в `WaNoiseChannel`, `0xea60` = 60000 в `NoiseVmConnection`, и все четыре breadcrumb найдены повторно, `found`. Изменено: построитель query-строки `X/YyM` (`auth_token`, путь `/v1/noise`, `notary_token`) используется только для неконфиденциальных эндпоинтов; когда `HatchVmEndpoint` несёт `confidential`-цель (`HatchCvmTarget`) и переопределение не передано, `WaNoiseChannel` возвращает маркер `carrier.confidential_endpoint` вместо URL (`found`); набор вызовов для таких целей через `NoiseCvmDial`/`GuestVmChannel` — `inferred` по именам классов и лог-строкам там (режимы `enrollment`/`attach`, шаг "cvm private auth peer verified" и тег сбоя `noise.handshake.chip_pin_rejected` — `found`); что confidential-цель содержит помимо двух строк, `unknown`. Второй адрес набора существует для групповых зрителей Muse: `wss://hatch.metaaivm.com/v1/noise?vm_id=` (`GroupMuseMemberSession`), §13.)
 
 ### 4.2 Нативный carrier и аттестация (`found`)
 
-`NoiseGatewayCarrier` — JNI-объект `com.facebook.jni.HybridData`, загружаемый `NoiseGatewayCarrierSoLoader` как **`libwa-noise-gateway-carrier-jni.so`** — не отдельный файл в `lib/arm64-v8a/`, он упакован внутри суперпак-блоба `libs.so` (побайтовая статическая экстракция недоступна).
+`NoiseGatewayCarrier` — JNI-объект `com.facebook.jni.HybridData`, загружаемый `NoiseGatewayCarrierSoLoader` как **`libwa-noise-gateway-carrier-jni.so`** — не отдельный файл в `lib/arm64-v8a/`, он упакован внутри суперпак-блоба `libs.so` (побайтовая статическая экстракция недоступна). (2.27.2.2: имя `loadLibrary` `wa-noise-gateway-carrier-jni` не изменилось, `found`. Дамп Ghidra объединённой `libwhatsappmerged.so` в research archive показывает функцию `register_natives_noise_gateway_carrier`, регистрирующую именно эти Java-нативы (`NoiseGatewayCarrier` ×5, `AttestationVerifierHolder` ×4, `HatchChipAllowlistVerifier.verifyNative`), так что код carrier статически читаем там; имя функции — аннотация research archive, `inferred` по строкам JNI-классов/методов. Блокер "нет статической экстракции" для 2.27.2.2 больше не выполняется, `inferred`.)
 
 Нативные точки входа: `createNative(TigonServiceHolder, NoiseChannelManagerHolder)`, `start(endpoint, ..., byte[32]?, AttestationVerifierHolder, Stream0Listener)`, `sendWebsocketFrameNative`, `stopNative`, `cancelHandshakeNative`. Колбэки `Stream0Listener` (`onWebSocketUpgraded`, `onTransportReady`, `onReady(NoiseHandshakeOutcome)`, `onMessage`, `onClose/onFailure`) показывают, что канал — это **Noise, обёрнутый внутри WebSocket**.
 
-`AttestationVerifierHolder` имеет три нативных конструктора:
+`AttestationVerifierHolder` имеет три нативных конструктора (2.27.2.2: четыре, `found`; `createSnpWithChipBindingNative(String[], byte[])` — четвёртый, его использование `unknown`, а существовал ли он в 2.26.41.6 — `unknown`):
 
 | Вариант | Значение |
 |---------|---------|
 | `createNoOpNative()` | Без аттестации — вариант, инстанцируемый в декомпилированном пути, наблюдаемом в этом проходе |
 | `createSnpNative(bool)` | Аттестация конфиденциальных вычислений AMD SEV-SNP |
 | `createSnpPinnedToChipsNative(chips[], bool)` | SNP, закреплённая за конкретными разрешёнными идентификаторами чипов |
+| `createSnpWithChipBindingNative(chips[], byte[])` | (2.27.2.2) SNP со значением привязки чипа; `inferred` по имени |
 
-**Какой вариант выполняется в runtime — `unknown`** из этого статического прохода. Проход `hatch/cvm` 2.26.45.10 (§6) независимо обнаружил конкретные эндпоинты control plane, которые разрешают в allowlist/фиксируют идентификаторы чипов SEV-SNP (`/hatch/cvm-chip-allowlist`, `/hatch/cvm-chip-selection`), подтверждая, что режим аттестации с закреплённым чипом — это реальная инфраструктура, а не просто спящий путь кода.
+**Какой вариант выполняется в runtime — `unknown`** из этого статического прохода. Проход `hatch/cvm` 2.26.45.10 (§6) независимо обнаружил конкретные эндпоинты control plane, которые разрешают в allowlist/фиксируют идентификаторы чипов SEV-SNP (`/hatch/cvm-chip-allowlist`, `/hatch/cvm-chip-selection`), подтверждая, что режим аттестации с закреплённым чипом — это реальная инфраструктура, а не просто спящий путь кода. (2.27.2.2: `HatchChipAllowlistVerifier.verify` принимает пять строк и вызывает `verifyNative(String, byte[]x4, int)`, возвращающий `HatchChipAllowlistVerdict`; `withChipFloor` отклоняет списки менее чем из `0x1f40` (8000) чипов как `chip_allowlist_too_small`; точка вызова — `HatchCvmChipExchange`; нативные константы имён `prod.muse.chip_allowlist`, `staging.hatch.chip_allowlist*`, `found` как строки в `libwhatsappmerged.so`; прежняя сигнатура research archive из 2.26.49.6 имела два лишних параметра `long`, которых больше нет, назначение `unknown`.)
 
-`NoisePrivateAuthMode.REQUIRED` плюс 32-байтовый ключ — опциональный режим "private auth" с предварительно разделённым ключом (`inferred`: привязка канала); не заполнен в наблюдаемом пути, `unknown`, используется ли он вообще.
+`NoisePrivateAuthMode.REQUIRED` плюс 32-байтовый ключ — опциональный режим "private auth" с предварительно разделённым ключом (`inferred`: привязка канала); не заполнен в наблюдаемом пути, `unknown`, используется ли он вообще. (2.27.2.2: `NoiseGatewayCarrier.start(...)` по-прежнему передаёт `NoisePrivateAuthMode.REQUIRED`, `found`; `NoiseCvmDial` логирует "cvm private auth peer verified", а в `libwhatsappmerged.so` есть теги `noise.handshake.private_auth.{invalid_response,decode_failure}`, так что private auth используется при наборе confidential-CVM, `inferred`.)
 
 ### 4.3 Транспорт HTTP-через-Noise (`found`)
 
@@ -144,11 +148,13 @@ POST https://hatch-api.meta.ai/hatch/vm/wake
 | `CXY(method,url,headers,body,streaming)` | `hatch_vm_request` | потоковый запрос (120 с, или без ограничения при `streaming`) |
 | `Cly(url,body,…)` | `hatch_vm_subscribe` | долгоживущая SSE/дуплексная подписка |
 
-`NoiseChannelHolds` ведёт счёт открытых "удержаний" (holds); канал закрывается после освобождения последнего hold (настраиваемый интервал). Поверхность HTTP-путей VM (`found`, строковые литералы): `/v1/noise`, `/api/`, `/api/computer/subscribe`, `/api/artifacts/pin`, `/spaces/`, `/spaces/v2`, `/spaces/cvm/<slug>`, `/spaces/share/`, `/workspace/`, `/home/hatch/`, `/media/raw/`, `/fs/raw/`, плюс пути учётных данных в §5.9.
+(2.27.2.2, разрешено заново в `NoiseHatchVmTransport`: `Cg1(String,String,…)` = `hatch_vm_read`, `AI3(объект запроса,…)` = `hatch_vm_call`, `Cpa(объект запроса,…)` = `hatch_vm_request` с константой `0x1d4c0` = 120000 мс, `D6G(String,String,…,Function0,Function1)` = `hatch_vm_subscribe`; все четыре тега найдены повторно. Одноразовый и потоковый глаголы теперь принимают объект запроса вместо отдельных аргументов method/url/headers/body.)
+
+`NoiseChannelHolds` ведёт счёт открытых "удержаний" (holds); канал закрывается после освобождения последнего hold (настраиваемый интервал). Поверхность HTTP-путей VM (`found`, строковые литералы; все найдены повторно в smali 2.27.2.2, кроме отмеченного в §5): `/v1/noise`, `/api/`, `/api/computer/subscribe`, `/api/artifacts/pin`, `/spaces/`, `/spaces/v2`, `/spaces/cvm/<slug>`, `/spaces/share/`, `/workspace/`, `/home/hatch/`, `/media/raw/`, `/fs/raw/`, плюс пути учётных данных в §5.9.
 
 ### 4.4 Поток экрана noVNC (`found`)
 
-`assets/vmvnc/` поставляет настоящий веб-клиент **noVNC** (`novnc-rfb.js`, `vnc.html`, MPL-2.0 `LICENSE.txt`) — подтверждено независимо присутствующим как в сборке 2.26.41.6, так и в 2.26.45.10 (`assets-sweep.md`). `BrowserSessionController` загружает `https://appassets.androidplatform.net/assets/vmvnc/vnc.html` в WebView. HTML определяет **`BridgedWebSocket`**, переопределяющий `window.WebSocket`: noVNC считает, что он открыл `wss://bridge.invalid/` (субпротокол `binary`), но каждый RFB-фрейм ретранслируется через Android JS-мост `window.AndroidVncBridge` (`socketSend`/`socketClose`/`socketOpen`, колбэки `window.__vncBridge.*`). Собственный комментарий в поставляемом HTML объясняет почему: **реальный эндпоинт websockify требует `Authorization: Bearer <jwt>`**, который WebSocket в WebView не может установить, поэтому реальный сокет принадлежит нативному коду (открыт через Tigon с bearer-токеном VM), а JS-прокладка только ретранслирует фреймы.
+`assets/vmvnc/` поставляет настоящий веб-клиент **noVNC** (`novnc-rfb.js`, `vnc.html`, MPL-2.0 `LICENSE.txt`) — подтверждено независимо присутствующим как в сборке 2.26.41.6, так и в 2.26.45.10 (`assets-sweep.md`) и в 2.27.2.2 (`assets/vmvnc/{vnc.html,novnc-rfb.js,LICENSE.txt}`; `BridgedWebSocket`/`bridge.invalid`/`Bearer` найдены повторно в `vnc.html`, `AndroidVncBridge` и `__vncBridge` — в smali, `found`). `BrowserSessionController` загружает `https://appassets.androidplatform.net/assets/vmvnc/vnc.html` в WebView. HTML определяет **`BridgedWebSocket`**, переопределяющий `window.WebSocket`: noVNC считает, что он открыл `wss://bridge.invalid/` (субпротокол `binary`), но каждый RFB-фрейм ретранслируется через Android JS-мост `window.AndroidVncBridge` (`socketSend`/`socketClose`/`socketOpen`, колбэки `window.__vncBridge.*`). Собственный комментарий в поставляемом HTML объясняет почему: **реальный эндпоинт websockify требует `Authorization: Bearer <jwt>`**, который WebSocket в WebView не может установить, поэтому реальный сокет принадлежит нативному коду (открыт через Tigon с bearer-токеном VM), а JS-прокладка только ретранслирует фреймы.
 
 Итого: десктоп/браузер VM стримится на телефон как настоящий **RFB (VNC) через WebSocket с аутентификацией JWT-bearer**, сам по себе туннелируемый через аттестованный Noise-шлюз; noVNC отображает его в WebView. Управление вводом (`isViewOnly`, `isInputEnabled`, `isPanModeEnabled`, методы зума/видового окна) и размер (`BrowserViewerJson{width,height,devicePixelRatio}`) управляются нативно. `inferred`: более лёгкие статичные кадры "present"/предпросмотра (`BrowserTaskScreenshotJson`, `BrowserTaskPresentationJson`) обслуживают `HatchBrowserStreamActivity` в чате, тогда как полная интерактивная VNC зарезервирована для `HatchComputerActivity`.
 
@@ -183,11 +189,11 @@ POST https://hatch-api.meta.ai/hatch/vm/wake
 
 ### 5.2 Feed и активность
 
-`HatchFeedApi` декодирует датированный дайджест **выпусков (editions)**, каждый из которых содержит **юниты** (`unit_id, title, kicker, emoji, body_md, days`) — периодический брифинг агента. Поддерживается лентой активности: `GET /api/activity?limit=200` в записи (`timestamp, type, status, title, subtitle, messageId, taskLabel, details.goal{…}`), связывающие каждую запись с сообщением чата и опционально с целью. Самостоятельная точка входа Feed защищена debug-флагом в 41.6 (`str5508` "[Debug Only] Feed"); лента активности, питающая её, не защищена.
+`HatchFeedApi` декодирует датированный дайджест **выпусков (editions)**, каждый из которых содержит **юниты** (`unit_id, title, kicker, emoji, body_md, days`) — периодический брифинг агента. Поддерживается лентой активности: `GET /api/activity?limit=200` в записи (`timestamp, type, status, title, subtitle, messageId, taskLabel, details.goal{…}`), связывающие каждую запись с сообщением чата и опционально с целью. Самостоятельная точка входа Feed защищена debug-флагом в 41.6 (`str5508` "[Debug Only] Feed"); лента активности, питающая её, не защищена. (2.27.2.2: строка `0x7f12277f`; дескриптор вкладки информации о чате `X/58K` (ключ `feed`, intent `HatchFeedActivity`) имеет `isEnabled()`, жёстко заданный как `false`, так что вкладка в этой сборке никогда не показывается, `found` по g02 из research archive; `HatchFeedActivity` по-прежнему активность манифеста, `exported=false`.)
 
 ### 5.3 Goals (цели)
 
-`HatchGoalsApi`: список `GET /api/goals?<query>`, детали `GET /api/goals/<goal_id>`. Цель — устойчивая задача: `{goal_id, title, emoji, summary, momentum_status, sub_goals:[…], updates:[{text, effective_at}]}` — постоянная задача со статусом здоровья и журналом обновлений с временными метками, в который агент добавляет записи. Точка входа защищена debug-флагом (`str5511` "[Debug Only] Goals").
+`HatchGoalsApi`: список `GET /api/goals?<query>`, детали `GET /api/goals/<goal_id>`. Цель — устойчивая задача: `{goal_id, title, emoji, summary, momentum_status, sub_goals:[…], updates:[{text, effective_at}]}` — постоянная задача со статусом здоровья и журналом обновлений с временными метками, в который агент добавляет записи. Точка входа защищена debug-флагом (`str5511` "[Debug Only] Goals"). (2.27.2.2: строка `0x7f1227b7`; дескриптор вкладки `X/58L` (ключ `goals`) имеет константный `isEnabled()` = `false`, как и Feed, `found` по g02; строки статусов и литералы `sub_goals`/`momentum_status`/`effective_at` по-прежнему присутствуют.)
 
 ### 5.4 Ideas (идеи)
 
@@ -212,7 +218,7 @@ POST https://hatch-api.meta.ai/hatch/vm/wake
 
 ### 5.7 Approvals и история одобрений
 
-**Живой gate:** перед рискованным/необратимым действием агент поднимает запрос одобрения (`HatchBrowserPreviewActivity`, `str54e1` "Approval required"). **История/аудит:** `GET /approvals/history?record_schema=snapshot_v1&limit=50`, постранично через `next_cursor`, в структурированную запись на каждое одобрение: `{approval_id, status, decision, outcome_label, summary_title, purpose_summary, scope_summary, requested_at_ms, permission_question, payload_preview, request_preview_document, display_name, icon_key, blocks, rows, fields, items, links, attachments, version, truncated}`. Точка входа защищена debug-флагом (`str54e8` "[Debug Only] Approval history"), сам лог не защищён.
+**Живой gate:** перед рискованным/необратимым действием агент поднимает запрос одобрения (`HatchBrowserPreviewActivity`, `str54e1` "Approval required"). **История/аудит:** `GET /approvals/history?record_schema=snapshot_v1&limit=50`, постранично через `next_cursor`, в структурированную запись на каждое одобрение: `{approval_id, status, decision, outcome_label, summary_title, purpose_summary, scope_summary, requested_at_ms, permission_question, payload_preview, request_preview_document, display_name, icon_key, blocks, rows, fields, items, links, attachments, version, truncated}`. Точка входа защищена debug-флагом (`str54e8` "[Debug Only] Approval history"), сам лог не защищён. (Изменено в 2.27.2.2: строки "[Debug Only] Approval history" в `strings.xml` нет; g02 из research archive перечисляет историю одобрений как производственную вкладку информации о чате (`X/58I`, ключ `approvals_history`), закрытую флагом с именем `ai_hatch_approval_history_enabled`, `found`; `HatchApprovalHistoryActivity` — активность манифеста, а класс пейджера — `HatchApprovalHistoryPager`. `"Approval required"` по-прежнему присутствует как `0x7f122549`; `record_schema=snapshot_v1`, `next_cursor` и литералы `purpose_summary`/`outcome_label`/`request_preview_document` найдены повторно.)
 
 ### 5.8 Запланированные задачи — три разные реализации
 
@@ -222,7 +228,7 @@ POST https://hatch-api.meta.ai/hatch/vm/wake
 | b | Запланированные задачи группы (`com.whatsapp.bot.group.groupinstructions.impl`, новое в 41.6) | обычный MEX через `whatsapp-android-www` | **`GetMetaAiGroupReminders`** (параметр `groupId`), **`DeleteMetaAiGroupReminder`** (`groupId`, `reminderId`) | **Условно да** — то же обоснование |
 | c | Запланированные задачи VM Hatch (`com.whatsapp.hatch.scheduledtasks.impl`) | Noise VM | повторяющиеся запуски VM агента, отменяемые через транспорт VM | Нет — только нативное |
 
-9a/9b — это **единственные** операции рабочего пространства, которые сторонний клиент может правдоподобно достичь, потому что они не касаются ни нативного carrier noise-шлюза, ни онбординга WAFFLE. Создание напоминания, судя по всему, происходит на стороне агента (через вызов инструмента в чате Meta AI), а не через видимую клиенту мутацию — присутствуют только операции Get + Delete. Числовые `doc_id` для обеих пар — `unknown` (разрешение именованного persisted-query; не захвачено независимо). Поверхность group-instructions также позволяет администратору настраивать Meta AI группы (правила, справочные документы, тон) через `CustomizeGroupMetaAiActivity` — соседний UI, сам по себе не операция запланированных задач.
+9a/9b — это **единственные** операции рабочего пространства, которые сторонний клиент может правдоподобно достичь, потому что они не касаются ни нативного carrier noise-шлюза, ни онбординга WAFFLE. Создание напоминания, судя по всему, происходит на стороне агента (через вызов инструмента в чате Meta AI), а не через видимую клиенту мутацию — присутствуют только операции Get + Delete. Числовые `doc_id` для обеих пар — `unknown` (разрешение именованного persisted-query; не захвачено независимо). (Изменено в 2.27.2.2: каталог `Querys` research archive перечисляет идентификаторы, найденные в поставляемом ассете `assets/whatsapp-android-www_client_persist_ids.json`, повторно проверенные там: `GetMetaAiReminders` `29408839642106428` (изменён с `28346439451700907` в 2.26.49.6; переменные `statuses`, `first`), `DeleteMetaAiReminder` `27452652767721924`, `GetMetaAiGroupReminders` `28080709051599571`, `DeleteMetaAiGroupReminder` `27900206086345049`; `found` в ассете, никогда не `tested` на сервере; идентификаторы меняются между сборками. Пакеты `com/whatsapp/metaai/tasks` (`AiTaskFetchService`) и `groupinstructions/impl` (`CustomizeGroupMetaAiActivity`) по-прежнему существуют.) Поверхность group-instructions также позволяет администратору настраивать Meta AI группы (правила, справочные документы, тон) через `CustomizeGroupMetaAiActivity` — соседний UI, сам по себе не операция запланированных задач.
 
 ### 5.9 Коннекторы и безопасное хранилище учётных данных
 
@@ -240,7 +246,7 @@ POST https://hatch-api.meta.ai/hatch/vm/wake
 
 Каталог коннекторов + потоки подключения (`found`, через тот же канал): `GET /api/connectors?surface=settings&icon_cdn=whatsapp` → `{connectors:[{id,name,description,icon,state,is_custom,management_kind,supports_multiple_accounts,consent}]}`; информация подключения по коннектору (`/connectors/<id>/connect/info`) и специфичные для типа пути авторизации для OAuth, API-ключа, имени пользователя/пароля (с `two_factor_required`/`attempts_remaining`/`login_timeout_remaining_secs`), **FoA** (аккаунты Family-of-Apps), **спутник Messenger** (привязка чата, защищённая PIN) и **привязка Stripe** (платежи). Разрешения — по коннектору (`GET/SET /permissions/connectors/<id>`, строка UI "Agent permissions"). Пользовательские коннекторы несут явное предупреждение о непроверенном коде ("Meta не проверяет пользовательские коннекторы… следите за использованием вашим агентом").
 
-По дизайну агент **не видит исходные секреты**: "Securely store passwords for your agent to use", "Shared with your agent without saving". Действие **виртуальной карты** (`HatchConnectorCardActionActivity`) выпускает одноразовую карту, которую агент использует для платежей, так что настоящий номер карты никогда не раскрывается ("The agent will never see your credit card"). `assets/api_key.txt` существует в APK и рассматривается как учётный материал согласно контракту доказательств brain — здесь не открывается/не цитируется; `inferred`, что это API-ключ уровня клиента/приложения для control plane hatch-api/GraphQL, а не секрет на уровне пользователя.
+По дизайну агент **не видит исходные секреты**: "Securely store passwords for your agent to use", "Shared with your agent without saving". (2.27.2.2: "Shared with your agent without saving" найдена повторно; литерал "Securely store passwords…" и serial name `two_factor_required` не найдены, `unknown`, переформулированы или удалены; `login_timeout_remaining_secs`, `attempts_remaining`, `replace_existing`, `oauth_bootstrap`, `/v1/credentials/*`, `/v1/custom-connectors/*`, `/api/connectors`, `/permissions/connectors/` найдены повторно. Идентификатор enum `JA9` меняется и не был разрешён заново.) Действие **виртуальной карты** (`HatchConnectorCardActionActivity`) выпускает одноразовую карту, которую агент использует для платежей, так что настоящий номер карты никогда не раскрывается ("The agent will never see your credit card"; 2.27.2.2: найдено повторно как `0x7f1228aa` "Link will create a virtual card that your agent can use for this purchase. The agent will never see your credit card."). `assets/api_key.txt` существует в APK и рассматривается как учётный материал согласно контракту доказательств research archive — здесь не открывается/не цитируется; `inferred`, что это API-ключ уровня клиента/приложения для control plane hatch-api/GraphQL, а не секрет на уровне пользователя. (Изменено в 2.27.2.2: в списке потребительского `apktool-base/assets` нет `assets/api_key.txt` и в smali нет ссылки на это имя; удалён или перемещён, `unknown` что именно.)
 
 **Достижимость для всего §5:** только нативное. Каждый литерал пути выше восстановим из APK; ничто из этого не управляемо, не наблюдаемо (зашифровано внутри туннеля Noise) и не воспроизводимо со стороннего клиента, потому что каждый из этих вызовов требует аттестованного транспорта из §4 плюс VM, провизионированную через WAFFLE.
 
@@ -261,7 +267,7 @@ PIN **не является разблокировкой только на ло�
 
 ### 6.2 Нативная поверхность
 
-`com.facebook.vesta.VestaClient` загружает **`libvesta_client_jni.so`** (новое в 2.26.45.10). Все 19 заявленных на нём нативных методов реализуют **OPAQUE PAKE с PIN в роли пароля, дополнительно обёрнутую постквантовым слоем KEM/подписи**, плюс шаг проверки привязанного к устройству "HSM-ключа":
+`com.facebook.vesta.VestaClient` загружает **`libvesta_client_jni.so`** (новое в 2.26.45.10). Все 19 заявленных на нём нативных методов реализуют **OPAQUE PAKE с PIN в роли пароля, дополнительно обёрнутую постквантовым слоем KEM/подписи**, плюс шаг проверки привязанного к устройству "HSM-ключа" (изменено в 2.27.2.2: `VestaClient` объявляет 26 нативных сигнатур = 19 различных имён, новое имя `pqWrapKeyIdNative()I`, плюс `finishLoginWithServerKeyNative` и `finishRegisterProtoWithServerKeyNative`; **в `libvesta_client_jni.so` зарегистрировано только 10** (`beginLogin`, `beginRegister`, `finishLogin`, `finishLoginWithServerKey`, `finishRegisterProto`, `finishRegisterProtoWithServerKey`, `getApiVersion`, `getProtocolVersion`, `unpackLoginPayloadProto`, `validateHsmKey`, все `...Native`), а у объявлений `pq*`, `finishRegisterNative`, `unpackLoginPayloadNative`, `validateHsmKeysWithOtaBundleNative` и `verifyRestoreHistoryNative` нет места вызова `VestaClient;->` нигде в smali 2.27.2.2, `found`. Поэтому роль "постквантовой обёртки" для строк `pq*` ниже — `inferred` только по именам; зарегистрированная прокладка перенаправляет на экспорты `vesta_client_*` в `librust.so`, где находится логика и который для 2.27.2.2 не перечитывался):
 
 | нативный метод | роль |
 |---|---|
@@ -274,7 +280,7 @@ PIN **не является разблокировкой только на ло�
 | `pqWrapFinishLoginNative` / `pqWrapFinishRegisterNative` / `pqUnwrapFinishLoginResponseNative` | постквантовая обёртка/развёртка полезных нагрузок входа/регистрации |
 | `pqWrapSchemeNative` | какая PQ-схема используется (возвращаемое значение `unknown` — требуется Frida) |
 
-`libvesta_client_jni.so`, как и carrier Noise-шлюза, упакован внутри непрозрачного блоба SUPERPACK — побайтовая статическая экстракция в этом проходе была невозможна. `libvoprf-ed25519.so` (присутствует в той же сборке) согласуется с примитивом OPRF/VOPRF (базовый строительный блок OPAQUE), но **не был** независимо перекрёстно связан с `VestaClient` — зафиксирован как правдоподобная соседняя библиотека, не доказана как та же реализация (`unknown`).
+`libvesta_client_jni.so`, как и carrier Noise-шлюза, упакован внутри непрозрачного блоба SUPERPACK — побайтовая статическая экстракция в этом проходе была невозможна. (2.27.2.2: research archive хранит извлечённую копию, 18 320 Б, побайтово идентичную 2.26.49.6 за исключением 20-байтового GNU build-id, так что прокладка не изменилась; она не содержит криптографии, только JNI-маршалинг. `librust.so`, где находится логика Vesta, изменился (6 485 704 -> 6 350 592 Б), поэтому api version 6 / protocol version 1 и детали opaque-ke не проверены заново, `unknown`. Утверждения "не может быть статически извлечён" в §6.5, §8 и §9 для этой сборки относятся к поведению логики на Rust, а не к прокладке.) `libvoprf-ed25519.so` (присутствует в той же сборке) согласуется с примитивом OPRF/VOPRF (базовый строительный блок OPAQUE), но **не был** независимо перекрёстно связан с `VestaClient` — зафиксирован как правдоподобная соседняя библиотека, не доказана как та же реализация (`unknown`).
 
 ### 6.3 Эндпоинты протокола — обычный HTTPS к `hatch-api.meta.ai`
 
@@ -292,16 +298,19 @@ PIN **не является разблокировкой только на ло�
 | `POST /hatch/cvm-chip-selection` | зафиксировать выбор/заявку чипа |
 | `GET /hatch/onboarding_statuses` | проверка статуса онбординга |
 | `POST /hatch/vm/wake` | пробудить/возобновить CVM (также §3.3) |
+| `POST /hatch/accept-channel-tos` | (2.27.2.2) литерал тела `{"tos_name":"whatsapp_channel_dma"}` (`MuseM2mConsentStatusRest`); роль `inferred` по имени: принять условия использования канала |
+| `GET /hatch/channel-tos-status?tos_name=whatsapp_channel_dma` | (2.27.2.2) статус принятия этих условий (`ChannelTosStatusJson`) |
+| `/hatch/destroy_and_release_vm`, `/hatch/destroy_env_and_replace_with_new_env` | (2.27.2.2) литералы URL в коде `hatch/vm`; форма запроса и использование `unknown`. Этих четырёх строк нет в таблице эндпоинтов 2.26.45.10 в research archive; появились ли они после 2.26.45.10, `unknown` |
 
-Ни один из них не касается `/v1/noise` или глаголов `hatch_vm_*` — что подтверждает исправление §6.1. `/hatch/cvm-chip-allowlist` и `/hatch/cvm-chip-selection` — первое **конкретное доказательство по протоколу** режима аттестации SEV-SNP "закреплена за конкретными идентификаторами чипов", который §4.2 нашёл только как сигнатуру нативного конструктора.
+Ни один из них не касается `/v1/noise` или глаголов `hatch_vm_*` — что подтверждает исправление §6.1. (2.27.2.2: все двенадцать исходных путей найдены повторно как литералы; `/hatch/cvm-chip-allowlist` встречается как с `?env_id=`, так и без.) `/hatch/cvm-chip-allowlist` и `/hatch/cvm-chip-selection` — первое **конкретное доказательство по протоколу** режима аттестации SEV-SNP "закреплена за конкретными идентификаторами чипов", который §4.2 нашёл только как сигнатуру нативного конструктора.
 
-DTO протокола (поля serial-name `kotlinx.serialization`, не обфусцированные имена полей Java) включают собственное именование **L1/L2/L3** трёхсообщенческого обмена OPAQUE (`base64url_encoded_opaque_l1/l2/l3`, плюс варианты `_sig`), привязанные к устройству **публичные ключи "island" RSA/Ed25519** (происхождение `unknown` — HSM/Keystore vs. внутренний формат Vesta), и локальный журнал (`HatchCvmJournal`: `candidate_chip_ids`, `accepted_chip_ids`, enum `bid_state` `PENDING/ACCEPTED/RETIRED`, `abra_user_id` — та же bearer-идентичность, что у `GraphQlHatchAbraTokenProvider`).
+DTO протокола (поля serial-name `kotlinx.serialization`, не обфусцированные имена полей Java) включают собственное именование **L1/L2/L3** трёхсообщенческого обмена OPAQUE (`base64url_encoded_opaque_l1/l2/l3`, плюс варианты `_sig`), привязанные к устройству **публичные ключи "island" RSA/Ed25519** (происхождение `unknown` — HSM/Keystore vs. внутренний формат Vesta), и локальный журнал (`HatchCvmJournal`: `candidate_chip_ids`, `accepted_chip_ids`, enum `bid_state` `PENDING/ACCEPTED/RETIRED`, `abra_user_id` — та же bearer-идентичность, что у `GraphQlHatchAbraTokenProvider`; 2.27.2.2: литералы `candidate_chip_ids`, `accepted_chip_ids`, `bid_state`, `abra_user_id`, `base64url_encoded_opaque_l1` и `island` найдены повторно, значения enum не перечитывались).
 
 ### 6.4 Что фактически защищает PIN
 
-`HatchCvmKeyService.A00` (путь восстановления): (1) выполняет вход OPAQUE (`begin-login`, затем `finish-login`, нативная математика); (2) только при успехе `HatchCvmKeyProviderImpl` получает/восстанавливает фактический локальный ключевой материал из эскроу-полезной нагрузки входа; (3) существует путь очистки при несовпадении ключа устройства или явном сбросе. **Для завершения настоящего обмена OPAQUE между клиентом и сервером требуется правильный PIN** — сервер выдаёт эскроу-полезную нагрузку только при корректном finish-login, с ограничением частоты и серверной проверкой (`attempts_remaining`, `login_timeout_remaining_secs` в каждом ответе). Атакующий с устройством, но без PIN, не может перебрать это локально. Защищаемый секрет — это **ключевой материал идентичности CVM/устройства, необходимый для возобновления конфиденциальной VM-сессии этого пользователя** — не платёжная учётная запись.
+`HatchCvmKeyService.A00` (путь восстановления; 2.27.2.2: класс `HatchCvmKeyService` существует, идентификатор метода `A00` не разрешён заново): (1) выполняет вход OPAQUE (`begin-login`, затем `finish-login`, нативная математика); (2) только при успехе `HatchCvmKeyProviderImpl` получает/восстанавливает фактический локальный ключевой материал из эскроу-полезной нагрузки входа; (3) существует путь очистки при несовпадении ключа устройства или явном сбросе. **Для завершения настоящего обмена OPAQUE между клиентом и сервером требуется правильный PIN** — сервер выдаёт эскроу-полезную нагрузку только при корректном finish-login, с ограничением частоты и серверной проверкой (`attempts_remaining`, `login_timeout_remaining_secs` в каждом ответе). Атакующий с устройством, но без PIN, не может перебрать это локально. Защищаемый секрет — это **ключевой материал идентичности CVM/устройства, необходимый для возобновления конфиденциальной VM-сессии этого пользователя** — не платёжная учётная запись.
 
-Отдельно, `HatchCvmPinReminder` использует **только локальный** ключ AES/GCM (псевдоним `hatch:pin-reminder:v1:...`) исключительно для шифрования состояния уведомления "напомнить установить PIN" — не связано с обменом Vesta и является единственным элементом криптографии в этой подсистеме, не наблюдаемым по протоколу.
+Отдельно, `HatchCvmPinReminder` использует **только локальный** ключ AES/GCM (псевдоним `hatch:pin-reminder:v1:...`; 2.27.2.2: литерал найден повторно) исключительно для шифрования состояния уведомления "напомнить установить PIN" — не связано с обменом Vesta и является единственным элементом криптографии в этой подсистеме, не наблюдаемым по протоколу.
 
 ### 6.5 Вердикт достижимости для §6
 
@@ -313,14 +322,14 @@ DTO протокола (поля serial-name `kotlinx.serialization`, не об�
 
 Кластер подписки эры 2.26.45.10 добавляет настоящий, оплачиваемый уровень для Muse. Поток покупки (цепочка `inferred`, каждый шаг `found` по отдельности):
 
-1. Клиент проверяет флаг функции **`ai_hatch_in_app_subscriptions_enabled`** (лог: "`ai_hatch_in_app_subscriptions_enabled` is off"). Числового идентификатора флага для него не найдено — на него ссылаются только по имени.
+1. Клиент проверяет флаг функции **`ai_hatch_in_app_subscriptions_enabled`** (лог: "`ai_hatch_in_app_subscriptions_enabled` is off"). Числового идентификатора флага для него не найдено — на него ссылаются только по имени. (Изменено в 2.27.2.2: имя сопоставлено с AB-свойством **39115** (`0x98cb`) через `X/Pef` (`A1J(0x98cb)`), скомпилированное значение по умолчанию `false` в карте по умолчанию `X/07U` (`found`); `X/0wi` также читает его по имени, а `X/RgV` логирует "`ai_hatch_in_app_subscriptions_enabled` is off".)
 2. Константа уровня **`NME_SUBSCRIPTION`**; детали продукта получаются по уровню (`HatchSubscriptionPurchase$launch$2`, лог "Fetching product details for tier"; имя уровня интерполируется, не захардкоженный SKU).
-3. Проверка соответствия: **`WamoSubGetComplianceInfo`** (`whatsapp-android-mex`, именованный, без установленных полей ввода в точке вызова — только в рамках сессии/идентичности).
-4. Выпуск токена платежей: **`HatchGenFrlPaymentsAccessTokenMutation`** (`GraphQlHatchFrlPaymentsTokenProvider`, пространство имён `whatsapp-android-www`; расшифровка "FRL" не найдена в какой-либо строке в этом проходе — `unknown`).
+3. Проверка соответствия: **`WamoSubGetComplianceInfo`** (`whatsapp-android-mex`, именованный, без установленных полей ввода в точке вызова — только в рамках сессии/идентичности; 2.27.2.2: doc_id `25390091053909083` в `assets/whatsapp-android-mex_client_persist_ids.json`, вызывающий класс `DcpSubComplianceRepository`, `found`).
+4. Выпуск токена платежей: **`HatchGenFrlPaymentsAccessTokenMutation`** (`GraphQlHatchFrlPaymentsTokenProvider` (2.27.2.2: `com/whatsapp/hatch/subscription/iap/`), пространство имён `whatsapp-android-www`, doc_id `28082251558121402` в поставляемом ассете, `found`; расшифровка "FRL" не найдена в какой-либо строке в этом проходе — `unknown`).
 5. Запуск Google Play Billing (`HatchManageSubscriptionViewModel$openBilling$1`) — стандартный Android `BillingClient` через общий commerce SDK Meta (`com.facebook.payments.dcp.xapp.*`), тег `app="WHATSAPP"`.
-6. При покупке — серверная сверка выполнения (`HatchSubscriptionPurchaseReconciler`), вероятно через **`DCPFulfillIAPTransactionsMutation`** (`pay_dcp_fulfill_iap_transactions`, прямой запрос Pando, поля `platform`/`app`/`purchase_tokens`/`subscription_purchase_tokens`/`upl_session_id`, все обязательны в этой точке вызова) — не подтверждено независимо как точный вызов, который использует этот сверщик (`unknown`).
+6. При покупке — серверная сверка выполнения (`HatchSubscriptionPurchaseReconciler`), вероятно через **`DCPFulfillIAPTransactionsMutation`** (`pay_dcp_fulfill_iap_transactions`, прямой запрос Pando, поля `platform`/`app`/`purchase_tokens`/`subscription_purchase_tokens`/`upl_session_id`, все обязательны в этой точке вызова) — не подтверждено независимо как точный вызов, который использует этот сверщик (`unknown`). (2.27.2.2: у имени операции есть вызывающий smali-класс, `GraphQLIapTransactionTransport`; доходит ли до него сверщик, по-прежнему `unknown`. Новое в каталоге по сравнению с диффом 2.26.49.6: `HatchSubscriptionCatalogGetMutation` (www, doc_id изменён `29523179280646986` -> `40764483286529243`, вызывающий `X/Rgw`), `found`.)
 
-Четыре дополнительных операции, заявленных только в каталоге persisted-query (`IACQueryProductInfo`, `IACQuoteDisplay`, `IACSandboxPlatformMode`, `DCPInternalSandboxCreateSessionMutation`), не имеют **ни одного вызывающего класса, найденного где-либо в smali** — `unknown`, является ли это мёртвым/будущим кодом, флагом/вентилем на стороне сервера, или точкой вызова через конкатенацию строк, которую простой grep упускает.
+Четыре дополнительных операции, заявленных только в каталоге persisted-query (`IACQueryProductInfo`, `IACQuoteDisplay`, `IACSandboxPlatformMode`, `DCPInternalSandboxCreateSessionMutation`), не имеют **ни одного вызывающего класса, найденного где-либо в smali** — `unknown`, является ли это мёртвым/будущим кодом, флагом/вентилем на стороне сервера, или точкой вызова через конкатенацию строк, которую простой grep упускает. (2.27.2.2: вызывающий класс по-прежнему не найден ни для одной из четырёх; doc_id `IACQuoteDisplay` изменён `28658992247114414` -> `29192923743740052`, `found` в каталоге.)
 
 **Достижимость:**
 
@@ -341,8 +350,8 @@ DTO протокола (поля serial-name `kotlinx.serialization`, не об�
 | Agent spaces, feed/activity, goals, ideas, artifacts, медиа/файлы рабочего пространства, документы идентичности, approvals+история, запланированные задачи VM Hatch, коннекторы (все потоки), безопасное хранилище учётных данных | Аттестованный канал Noise VM (§4) | нативный carrier noise-шлюза `.so` + онбординг WAFFLE | **Нет** |
 | Control plane (пробуждение VM, токен Abra, URL пэйринга) | обычный HTTPS к `hatch-api.meta.ai` | провижининг, закрытый WAFFLE (сервер не выдаст рабочую VM без этого) | **Нет** (схема наблюдаема через MITM; не управляема независимо) |
 | Восстановление идентичности/PIN CVM (`hatch/cvm`, Vesta OPAQUE) | обычный HTTPS к `hatch-api.meta.ai` | нативная математика OPAQUE + постквантовая в `libvesta_client_jni.so` | **Нет** — криптографический блокер, а не блокер аттестованного транспорта |
-| Напоминания 1:1 — `GetMetaAiReminders` / `DeleteMetaAiReminder` | обычный MEX, `whatsapp-android-www` | не найдено | **Условно да** (doc_id `unknown`) |
-| Напоминания группы — `GetMetaAiGroupReminders` / `DeleteMetaAiGroupReminder` | обычный MEX, `whatsapp-android-www` | не найдено | **Условно да** (doc_id `unknown`) |
+| Напоминания 1:1 — `GetMetaAiReminders` / `DeleteMetaAiReminder` | обычный MEX, `whatsapp-android-www` | не найдено | **Условно да** (doc_id `unknown`; 2.27.2.2: идентификаторы найдены в поставляемом ассете, §5.8, никогда не `tested`) |
+| Напоминания группы — `GetMetaAiGroupReminders` / `DeleteMetaAiGroupReminder` | обычный MEX, `whatsapp-android-www` | не найдено | **Условно да** (doc_id `unknown`; 2.27.2.2: идентификаторы найдены в поставляемом ассете, §5.8, никогда не `tested`) |
 | Информация о соответствии подписки — `WamoSubGetComplianceInfo` | обычный MEX, `whatsapp-android-mex` | не найдено | **Да, в принципе** |
 | Выпуск токена платежей — `HatchGenFrlPaymentsAccessTokenMutation` | обычный GraphQL, `whatsapp-android-www` | ничего на уровне транспорта; практическая ценность токена где-либо ещё неизвестна | **Достижимо на уровне транспорта** |
 | Выполнение IAP — `DCPFulfillIAPTransactionsMutation` | обычный Pando GraphQL, `whatsapp-schema` | требует подлинного подписанного токена Play Billing | **Нет** (нечего правдивого отправить) |
@@ -373,8 +382,8 @@ DTO протокола (поля serial-name `kotlinx.serialization`, не об�
 
 | Симптом | Причина | Примечание |
 |---|---|---|
-| "Computer is turned off on this VM" | VM не провизионирована/не пробуждена для поверхности полного десктопа | строка `HatchComputerActivity` |
-| "Approval required" никогда не разрешается в действие | пользователь не подтвердил approval gate | по дизайну — с участием человека |
+| "Computer is turned off on this VM" | VM не провизионирована/не пробуждена для поверхности полного десктопа | строка `HatchComputerActivity` (2.27.2.2: ни строки, ни класса активности не существует, §2.1) |
+| "Approval required" никогда не разрешается в действие | пользователь не подтвердил approval gate | по дизайну — с участием человека (2.27.2.2: строка найдена повторно) |
 | "This idea isn't available anymore." / "This idea is already running." | карточка идеи заменена или уже выполняется | `HatchIdeaDetailBottomSheet` |
 | "No goals yet" / "No ideas right now. Check back later." / "No approvals yet" | пустые секции рабочего пространства, не ошибка | |
 | "Couldn't load your agent's files" | вызов `/fs/library` или `/fs/raw/` не удался через туннель Noise | |
@@ -420,7 +429,7 @@ DTO протокола (поля serial-name `kotlinx.serialization`, не об�
     │  → HatchVmEndpoint{host, auth_token, notary_token, ...}
     ▼
 [Noise-gateway handshake]  native libwa-noise-gateway-carrier-jni.so over Tigon
-    │  GET …<vmhost>…?auth_token&notary_token&app_id&app_version=2.26.41.6
+    │  GET …<vmhost>…?auth_token&notary_token&app_id&app_version=2.26.41.6   (2.27.2.2: the literal is "2.27.2.2"; confidential targets take the NoiseCvmDial path, §4.1)
     │  path /v1/noise, 20s handshake timeout, attestation verifier (noOp/SNP/SNP-pinned)
     ▼
 [Attested Noise channel open]  (60s budget, ref-counted "holds")
@@ -463,3 +472,50 @@ DTO протокола (поля serial-name `kotlinx.serialization`, не об�
     ▼
 [WA server]  reminder removed
 ```
+
+---
+
+## 13. Повторная проверка 2.27.2.2 и дельты
+
+Цели: потребительский WhatsApp 2.27.2.2 (`WA-APK-BETA/2.27.2.2/apktool-base`, grep по smali/res/assets) и дельты research archive (`Protocols/meta-ai`, `native-libs/libvesta_client_jni.so`, `native-libs/libwhatsappmerged.so`, `Querys/graphql-diff-2.26.49.6-to-2.27.2.2.md`, `Etc/dev-beta-features-2.27.2.2/deep/{g02,g19,g37,g40}.md`). Только статика; ничто не `tested`. Сборка Business 2.27.2.2 для этого отчёта не перечитывалась (research archive отмечает, что она несёт те же 50 активностей hatch в манифесте, все `exported=false`).
+
+### 13.1 Повторно проверено без изменений (`found`)
+
+| Утверждение | Результат 2.27.2.2 |
+|---|---|
+| Все литералы путей VM/рабочего пространства в §4.3 и §5 (`/v1/noise`, `/api/computer/subscribe`, `/api/artifacts/pin`, `/spaces/v2`, `/spaces/share/`, `/spaces/cvm/`, `/fs/{library,raw,thumbnail,delete,read,write}`, `/approvals/history`, `/api/activity`, `/api/goals`, `/api/connectors`) | все присутствуют |
+| Handshake 20000 мс / бюджет открытия 60000 мс; breadcrumb `noise/*`; теги `hatch_vm_*`; `x-noise-connection-id`, `hatch:space:query-invalidated`, `http.res/end/err` | присутствуют (§4.1, §4.3) |
+| Эндпоинты `hatch-api.meta.ai` из §3.3 и §6.3 | присутствуют, плюс четыре новые строки в §6.3 |
+| Имена операций `WamoSubGetComplianceInfo`, `HatchGenFrlPaymentsAccessTokenMutation`, `DCPFulfillIAPTransactionsMutation`, `IAC*`, `DCPInternalSandboxCreateSessionMutation`, четыре операции напоминаний, имя флага `ai_hatch_in_app_subscriptions_enabled`, уровень `NME_SUBSCRIPTION` | присутствуют; doc_id в §5.8, §7 |
+| Bot JID `1807055946647697` (BotJid, сервер `bot`), флаг `ai_hatch_integration_enabled` = prop 26189 | подтверждено повторной проверкой Meta AI в research archive |
+| Классы кластера TEE из §11 (`ClusterFetchPrekeyBundleConnection`, `IplsdHandshakeExecutor`, `PsiSearchToolHandler`, `TeePrefixCacheAnchor`, `PrivateSearchSessionManager`) и extras `AiQuizViewerActivity` | присутствуют |
+| Вентиль флага: устройствам-компаньонам нужен `ai_hatch_integration_enabled` в наборе `primary_features`, затем AB 26189 (`X/0wi.A07`), скомпилированное значение по умолчанию `false`; 50 активностей манифеста, все `exported=false` | `found` (research archive g37) |
+
+### 13.2 Изменено или удалено с момента написания основной части отчёта
+
+| Элемент | 2.27.2.2 |
+|---|---|
+| `HatchComputerActivity`, `HatchBrowserPreviewActivity`, их строки | исчезли; UI одобрения теперь — представления и шиты `hatch.conversation.approval.*` (§2.1) |
+| `[Debug Only] Approval history` | исчезла; история одобрений — обычная вкладка (§5.7); debug-вкладки Feed и Goals жёстко отключены (§5.2, §5.3) |
+| литерал `app_version` | `"2.27.2.2"` (§4.1) |
+| `HatchVmEndpoint` | `X/YwS` с новым полем `confidential` типа `HatchCvmTarget` (§1.1, §4.1) |
+| `AttestationVerifierHolder` | 4 нативных конструктора (§4.2) |
+| `libvesta_client_jni.so` | только пересборка; зарегистрировано 10 из 26 объявленных нативов; нативы `pq*` не зарегистрированы и не вызываются (§6.2) |
+| `assets/api_key.txt` | отсутствует в потребительских ассетах (§5.9) |
+| `doc_id` напоминаний | найдены в ассете; `GetMetaAiReminders` изменён (§5.8) |
+
+### 13.3 Новое в 2.27.2.2 (по research archive; впервые замечено после базы отчёта 2.26.41.6)
+
+| Элемент | Доказательства |
+|---|---|
+| **Профиль Noise в `libwhatsappmerged.so`**: гибридный шаблон `Noise_NXhfs+skem1_448+MLKEM768_AESGCM_SHA512` (2.26.49.6) заменён на `Noise_NX1mlkem_MLKEM768+P521_AESGCM_SHA512` и `Noise_NX1mlkem_MLKEM1024+P521_AESGCM_SHA512`; метки `hatch.noise-auth.hybrid.{attestation,key,proof}.v1` -> `.v2`, новые `hatch.noise-auth.client-proof.v1`, `hatch:cvm-host-data:v1`; верификатор SEV-SNP перенесён из крейта Rust в C++ поверх встроенного mbedtls | `found` (строки), значение `inferred`; использует ли carrier шлюза эти профили, `unknown`, research archive связывает их только с транскриптом доказательства hatch |
+| **Групповой агент Muse**: участник группы может добавить свой Muse; зрители набирают `wss://hatch.metaaivm.com/v1/noise?vm_id=` и хост зрителя `https://<vm>.metaaivm.com`; операции `WassCreateGroupMuseMemberTicketMutation` (`29620145307624878`), `WassGetGroupMuseTrainingQuery` (`30687837567471875`), `WassSetGroupMuseTrainingMutation` (`29696597649956323`), все новые в диффе 2.26.49.6 -> 2.27.2.2; вентиль доступа участника `X/2ML.A08` требует AB `0x9386`, `0xa701`, `0xa864`, `0xb8a9` и (булево DI false или `0xaa98`), все поставляются как `false` | `found` (research archive g40, хосты найдены повторно в smali); по умолчанию выключено |
+| **Онбординг по инвайт-коду Muse**: `HatchMuseInviteCodeGetMutation` (`28800490139628192`, новая), URL настройки по умолчанию `https://muse.ai/?source=whatsapp_linking` (AB `0x9643`), отказы по критериям допуска, включая младше 18, бизнес-приложение, устройство-компаньон | `found` (research archive g40); по умолчанию выключено |
+| **AB-привязки Hatch**: `ai_hatch_ideas_enabled` 37223, `..._theme_...` 38652, `..._response_ux_parity_...` 38773, `..._browser_...` 37854, `..._vm_capability_sync_...` 39093, `..._approval_notification_...` 36472, `..._revoke_...` 36027, `..._avatar_working_video_...` 39137, `..._in_app_activation_...` 39167; все девять `false` в релизе (36472 и 36027 имеют debug-значение по умолчанию `true`, мёртвые данные в релизе); у 25 дополнительных имён функций нет AB-дескриптора, и они читаются из набора `primary_features` основного телефона (`inferred`) | `found` (research archive dark-features); родственные свойства `AI_HATCH_INTEGRATION_TAB_ENABLED` 0x6adc, `..._COMMANDS_...` 0x6c0c, `..._FORWARDING_HTML_...` 0x6ce4 по умолчанию `false` |
+| **Deep links** `whatsapp://hatch/link`, `hatch-link`, `hatch-start-onboarding`; `hatch-link`/`hatch/link` отклоняются с причиной `hatch_disabled`, когда вентиль `false`, маршруты только с хостом `hatch` и `hatch-start-onboarding` в `Hsh` не закрыты | `found` (research archive g37) |
+| Новые пакеты поверхности, присутствующие в smali: `hatch.m2mconsent` (ToS канала), `hatch.peers`, `hatch.shopping`, `hatch.failurestate`, представления `MuseCall*` в `hatch.conversation`, `HatchCvmUpgradeCoordinator`, `HatchCvmProvisioningClient`, `HatchCvmReadOnlyState`, `MuseUpiPayActivity` | `found` как имена классов/пакетов; какие из них новые относительно 2.26.45.10, `unknown` (нет дерева 45.10 для сравнения), функция `inferred` только по именам |
+| Окружения allowlist чипов (`prod.muse.chip_allowlist`, `prod.muse.revocation_list`, `staging.hatch.chip_allowlist{,.dev,.alpha,.beta}`) — это скомпилированные константы имён, а не выбираемые эндпоинты | строки `found`, назначение `inferred` (имена в стиле transparency-log) |
+
+### 13.4 Не проверено заново для 2.27.2.2
+
+Формы JSON запросов и ответов помимо названных выше литералов (юниты feed, goals, каталог коннекторов, полная запись снимка approval), чёрный список заголовков `HatchSpaceTunnel` за пределами `x-forwarded-*`/`x-real-ip`/`x-noise-connection-id`, подпути авторизации коннекторов (FoA, спутник Messenger, привязка Stripe), путь Noise-VM запланированных задач (строка c в 5.8), семантика полей `BrowserControl*`, список полей DTO OPAQUE и значения `HatchCvmBidState`, конверт запроса метаданных Hatch (research archive проверил его отдельно в области `WA_META_AI`), сборка Business и любое поведение во время выполнения. Обфусцированные идентификаторы, не разрешённые заново: `JA9`, `HF1`, `HatchCvmKeyService.A00`, идентификаторы ресурсов `str…` (идентификаторы ресурсов 2.27.2.2 имеют вид `0x7f12xxxx`).

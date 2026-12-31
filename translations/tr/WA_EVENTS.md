@@ -1,13 +1,13 @@
-<!-- src-sha1: c9f42e3645bee848584358bb7a4660a293218e2e -->
+<!-- src-sha1: a60e4666ae14effdb6eb07973fb59382aa0e57bc -->
 # WhatsApp Etkinlikler — Full RE Report
-**Sürüm:** 2.26.41.6 | **Tarih:** 2026-11-01
+**Sürüm:** 2.27.2.2 | **Tarih:** 2026-12-31
 **Kapsam:** takvim tarzı Etkinlikler (`eventMessage`, `eventInviteMessage`, `eventCoverImage`), şifreli RSVP (`encEventResponseMessage` / `EventResponseMessage`), "Events v2" uygulama alt sistemi (`com.whatsapp.eventsv2.*`: yerel DB, GraphQL senkronizasyonu, MEX push bildirimleri, kapak resmi pipeline'ı, davet-linki/QR), yaşam döngüsü (oluşturma/düzenleme/iptal/silme/ayrılma), RSVP durumları, davetli/konum görünürlük kuralları, grup vs 1:1 vs community bağlamı, companion-cihaz kısıtlaması, GraphQL op kataloğu, hatırlatıcılar
 
 ---
 
 ## 1. Nedir
 
-Bir "Etkinlik" (`Event`), bir 1:1 sohbete, bir gruba gönderilebilen veya bağımsız bir link/QR ile paylaşılabilen, davetlilerin RSVP (Katılıyorum / Belki / Katılmıyorum) verebildiği takvim tarzı bir nesnedir (ad, açıklama, zaman aralığı, konum, isteğe bağlı video/sesli arama linki). Özellik aynı anda iki wire yüzeyi üzerinden gönderilir: transkriptte davet kartını render eden sıradan bir E2E-şifreli sohbet mesajı (`Message.eventMessage` / `Message.eventInviteMessage`) ve sohbet geçmişinden bağımsız olarak yerel bir etkinlikler veritabanını senkronize tutan paralel bir GraphQL + MEX-push kontrol düzlemi (`com.whatsapp.eventsv2.*`, 2.26.41.6'da yeni paket). RSVP kriptografisi (HKDF use case "Event Response", AES-GCM) reaksiyonlar/anketler/yorumlarla paylaşılır ve `WA_MESSAGE_SECRETS.md` içinde belgelenmiştir; bu rapor yalnızca etkinlik-modeli ve yaşam döngüsü katmanını kapsar.
+Bir "Etkinlik" (`Event`), bir 1:1 sohbete, bir gruba gönderilebilen veya bağımsız bir link/QR ile paylaşılabilen, davetlilerin RSVP (Katılıyorum / Belki / Katılmıyorum) verebildiği takvim tarzı bir nesnedir (ad, açıklama, zaman aralığı, konum, isteğe bağlı video/sesli arama linki). Özellik aynı anda iki wire yüzeyi üzerinden gönderilir: transkriptte davet kartını render eden sıradan bir E2E-şifreli sohbet mesajı (`Message.eventMessage` / `Message.eventInviteMessage`) ve sohbet geçmişinden bağımsız olarak yerel bir etkinlikler veritabanını senkronize tutan paralel bir GraphQL + MEX-push kontrol düzlemi (`com.whatsapp.eventsv2.*`, 2.26.41.6'da yeni paket, 2.27.2.2'de hâlâ mevcut). RSVP kriptografisi (HKDF use case "Event Response", AES-GCM) reaksiyonlar/anketler/yorumlarla paylaşılır ve `WA_MESSAGE_SECRETS.md` içinde belgelenmiştir; bu rapor yalnızca etkinlik-modeli ve yaşam döngüsü katmanını kapsar.
 
 | Varlık | `Message` alanı | Tip (obf.) | Rol |
 |--------|-----------------|-------------|------|
@@ -19,6 +19,8 @@ Bir "Etkinlik" (`Event`), bir 1:1 sohbete, bir gruba gönderilebilen veya bağı
 | `eventAdditionalMetadata` | **64**, aynı host | `EventAdditionalMetadata` | tek bir `isStale` bool |
 
 Tüm proto alanları ve aşağıdaki RSVP plaintext alanları, 2.26.41.6 sınıflarından (`DRP`, `DRN`, `DU9`, `E2D`, `C9T8` — **found**) doğrudan yeniden okundu ve `Tools/proto-extractor/research/2.26.41.6/whatsapp-deobfuscated.proto` içindeki üst seviye `Message` konteyneriyle çapraz kontrol edildi. Tier'lar: **found** = kodda/string'lerde okundu, **inferred** = çıkarıldı, **unknown** = çözülemedi.
+
+**2.27.2.2'de yeniden doğrulandı (2026-12-31, yalnızca statik, canlı test yok; found).** Wire katmanı değişmedi: `Message` alanları 75/76/85/122 ve history-sync alanları 61/64 numaralarını koruyor, `EventMessage` hâlâ 12 alan, `EventInviteMessage` hâlâ 13 alan, `EncEventResponseMessage`/`EventResponseMessage` alan düzeni aynı (`Tools/proto-extractor/research/2.27.2.2/whatsapp-deobfuscated.proto`). 2.26.41.6 metnine göre 2.27.2.2'de değişenler: §6'da listelenen 16 GraphQL `doc_id`'nin 8'i değişti (ilk olarak 2.26.48.10'da görüldü, ikisi 2.26.49.6'da yeniden değişti), 3 Events op'u daha ve üçüncü bir MEX push şeması mevcut (§6, §6.1) ve `EventInviteMessage.status` enum'u artık kurtarıldı (§3). Aşağıdaki obfuscate sınıf id'leri (`DRN`, `DRP`, `DTQ`, `DU9`, `E2D`, `C9T6`/`C9T8`/`C9U0`, `C213509Ao`, ...) ve `strNNNN` resource id'leri 2.26.41.6 id'leridir; build başına değişirler ve 2.27.2.2 id'sinin açıkça belirtildiği yerler dışında 2.27.2.2'ye taşınmadılar.
 
 ---
 
@@ -45,9 +47,9 @@ Tüm proto alanları ve aşağıdaki RSVP plaintext alanları, 2.26.41.6 sınıf
 
 ---
 
-## 3. `EventInviteMessage` (alan 122, obf. `DTQ`) — "Events v2" daveti
+## 3. `EventInviteMessage` (alan 122, obf. 2.26.41.6'da `DTQ`, 2.27.2.2'de `DA7`) — "Events v2" daveti
 
-Sürümler arasında 9'dan 13 alana büyüdü; 2.26.41.6 13'ünü de taşıyor. **Başlangıç materyaline düzeltme**: commit edilmiş `Messages/eventInviteMessage/info.md` (2.26.35.2'de yakalanmış) alan 9'da (`callLink`) duruyor ve 10–13 alanlarından yoksun; bu alanların bu build'de mevcut olduğu `DTQ`'nun doğrudan okunmasıyla doğrulandı:
+Sürümler arasında 9'dan 13 alana büyüdü; 2.26.41.6 13'ünü de taşıyor ve 2.27.2.2 tam olarak aynı 13'ü taşımaya devam ediyor (adlar ve numaralar değişmedi, `DA7`'de found). **Başlangıç materyaline düzeltme**: commit edilmiş `Messages/eventInviteMessage/info.md` (2.26.35.2'de yakalanmış) alan 9'da (`callLink`) duruyor ve 10–13 alanlarından yoksun; bu alanların bu build'de mevcut olduğu `DTQ`'nun doğrudan okunmasıyla doğrulandı:
 
 | Alan | # | Tip | Eklendi | Notlar |
 |-------|---|------|-------|-------|
@@ -65,7 +67,9 @@ Sürümler arasında 9'dan 13 alana büyüdü; 2.26.41.6 13'ünü de taşıyor. 
 | `lastUpdatedTsUsec` | 12 | int64 | 2.26.38.10 | mikrosaniye; her `UpdateEvent`'te ilerler |
 | `status` | 13 | int32 (açık enum) | **2.26.41.6** | etkinlik seviyesi durum; enum sınıfı statik olarak kurtarılamıyor |
 
-`status` (13), bu sürümdeki tek yeni wire alanı. Enum üye adları proto seviyesinde **unknown** — jadx bu açık-enum int32'nin arkasındaki sınıfı kurtaramadı. Ancak ilgili `rsvp_status`/`UpdateEvent.status` değişkenleri için kullanılan GraphQL-yüzü durum kelime dağarcığı bağımsız olarak kurtarıldı (§6) ve aynı semantik için makul ama doğrulanmamış bir kandidat; ikisinin aynı wire gösterimini paylaştığı kanıtlanmış değil.
+`status` (13), 2.26.41.6 sürümündeki tek yeni wire alanı. 2.26.41.6'da enum üye adları proto seviyesinde **unknown**'dı (jadx bu açık-enum int32'nin arkasındaki sınıfı kurtaramadı).
+
+**2.27.2.2'de değişti (found):** arka plandaki enum artık kurtarılabiliyor. `DA7`, alan 13'ü `X/DeB.forNumber(int)` üzerinden ayrıştırır ve `DeB` şunları taşır: `UNKNOWN=0, ACTIVE=1, CANCELED=2, SUSPENDED=3, DELETED=4, LEFT_EVENT=5, REMOVED_FROM_INVITE_LIST=6` (smali sabitleri doğrudan okundu; çıkarılan `.proto` hâlâ yalnızca sentezlenmiş bir `DeB_UNSET` stub'ı gösteriyor). Bu bir etkinlik/davet yaşam döngüsü durumudur: §8'deki iptal/askıya alma/silme/ayrılma/davetli-kaldırma eylemleriyle örtüşür ve §5.3'teki RSVP enum'larından farklı bir kelime dağarcığıdır (GOING/MAYBE yok). Sunucunun bunu her davette mi yoksa yalnızca durum değişikliklerinde mi doldurduğu **unknown**; `DA7`/`DeB` id'leri 2.27.2.2'ye özgüdür. GraphQL `UpdateEvent.status` değişkeni (§6) aynı durum kümesinin makul ama doğrulanmamış bir analogudur; ortak bir wire gösterimi kanıtlanmış değil.
 
 ---
 
@@ -90,7 +94,7 @@ Events v2 ayrıca kullanıcı-yüklemeli bir fotoğrafa alternatif olarak **pres
 | | `timestampMs` | 2 | int64 |
 | | `extraGuestCount` | 3 | int32 |
 
-`E2D` değerleri (found, `E2D.java`): **0 UNKNOWN, 1 GOING, 2 NOT_GOING, 3 MAYBE**.
+`E2D` değerleri (found, `E2D.java`): **0 UNKNOWN, 1 GOING, 2 NOT_GOING, 3 MAYBE**. (2.27.2.2, found: aynı enum `DdK`'dir, proto tipi `EventResponseType`, üyeler ve değerler aynı; `EventResponseMessage` hâlâ `response`=1, `timestampMs`=2, `extraGuestCount`=3, `extraGuestCount` bir `int32`.)
 
 Bu, doğrudan `WA_MESSAGE_SECRETS.md` §"encEventResponseMessage **76**"'yı doğrular ve otomatik çıkarılmış proto dump'ındaki (`Etc/whats-new-2.26.41.6/deep/social-and-messaging.md`, kendi metninde belirtilen bir alan-adı-kurtarma hatası nedeniyle — "alan #3'te eksik ad yuvası" — `EventResponseMessage`'ı `timestampMs=1, extraGuestCount=2, field3=3` olarak listeleyen) bir çatışmayı çözer. Doğrudan sınıf okuması (`DRP`'nin `BUILD_MESSAGE_INFO` alan-sırası string'i ve `RESPONSE_FIELD_NUMBER=1`/`TIMESTAMP_MS_FIELD_NUMBER=2`/`EXTRA_GUEST_COUNT_FIELD_NUMBER=3` sabitleri) bunu çözüme kavuşturur: **`response` alan 1'dir, alan 3 değil.**
 
@@ -109,7 +113,9 @@ Wire enum'u `E2D` ve onun mirror'ı `C9T8`'in yanında, uygulama **farklı üye 
 | `C9T6` | 0 GOING, 1 NOT_GOING, 2 MAYBE, 3 NO_RESPONSE | yerel `dbValue` sıralaması (`EventRsvpBottomSheet`, yerel DB), **UNKNOWN yuvası yok**, onun yerine `NO_RESPONSE` var |
 | `C9U0` | `serverValue` string'leri: `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `GOING`, `MAYBE`, `NOT_GOING`, `NO_RESPONSE` | GraphQL `rsvp_status` değişkeni (`UpdateEventRsvp`, `JoinEventViaLink`) |
 
-Bu, `Etc/whats-new-2.26.41.6/deep/social-and-messaging.md`'de GraphQL yüzeyi için belirtilen "RSVP enum unknown" boşluğunun bir kısmını çözer: `rsvp_status` **GraphQL** değişkeni literal string'leri `GOING` / `MAYBE` / `NOT_GOING` / `NO_RESPONSE` alır (found, `C9U0.serverValue`, `"rsvp_status"` anahtarını okuyan tüketici `C207188s3.B2x()`). Wire-proto `EventInviteMessage.status` (alan 13, §3) enum sınıfı kurtarılamamış durumda ve bu kelime dağarcığını paylaştığı **kanıtlanmamış**.
+Bu, `Etc/whats-new-2.26.41.6/deep/social-and-messaging.md`'de GraphQL yüzeyi için belirtilen "RSVP enum unknown" boşluğunun bir kısmını çözer: `rsvp_status` **GraphQL** değişkeni literal string'leri `GOING` / `MAYBE` / `NOT_GOING` / `NO_RESPONSE` alır (found, `C9U0.serverValue`, `"rsvp_status"` anahtarını okuyan tüketici `C207188s3.B2x()`). Wire-proto `EventInviteMessage.status` (alan 13, §3) enum sınıfı 2.26.41.6'da kurtarılamamıştı ve bu kelime dağarcığını paylaştığı **kanıtlanmamış**; 2.27.2.2'de yaşam döngüsü enum'u `DeB` olarak kurtarıldı (§3) ve bu kelime dağarcığını paylaşmıyor.
+
+(2.27.2.2, found: `C9T6` yerel enum'u değişmedi, `GOING=0, NOT_GOING=1, MAYBE=2, NO_RESPONSE=3` ve bir `dbValue` alanı, artık `X/N4H`; `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`/`GOING`/`MAYBE`/`NOT_GOING`/`NO_RESPONSE` içeren GraphQL `rsvp_status` string enum'u iki kopya halinde mevcut, `X/N67` ve `X/N68`; üye değişikliği yok.)
 
 Beşinci, ayrı bir integer "durum etiketi" değerleri seti (found, `C2115191e.A00`, sohbet-yönlendirme/önizleme çipi için kullanılır) `1 GOING, 2 GOING_WITH_GUEST, 3 NOT_GOING, 4 MAYBE, 5 NOT_RESPONDED, 6 CANCELED, default CREATOR`'ı eşler — bir wire değeri değil, bir UI debug/görüntüleme etiketi seti.
 
@@ -117,9 +123,9 @@ Beşinci, ayrı bir integer "durum etiketi" değerleri seti (found, `C2115191e.A
 
 ## 6. Events v2 GraphQL yüzeyi (`www` şeması, found doc_id'ler)
 
-Yayınlanan `whatsapp-android-www_client_persist_ids.json`'da 16 persisted operasyon mevcut; değişkenler APK call site'larından kurtarıldı (bu raporun yeniden türetmek yerine çapraz kontrol ettiği `Querys/www/guides/events.md`'de belgelenmiştir).
+2.26.41.6 `whatsapp-android-www_client_persist_ids.json`/mex kataloğunda 16 persisted operasyon (15 `www` + 1 `mex`) mevcuttu; 2.27.2.2'de 19 var (18 `www` + 1 `mex`, aşağıdaki 2.27.2.2 tablosuna bakın); değişkenler APK call site'larından kurtarıldı (bu raporun yeniden türetmek yerine çapraz kontrol ettiği `Querys/www/guides/events.md`'de belgelenmiştir).
 
-| Op | doc_id | Op | doc_id |
+| Op | doc_id (2.26.41.6) | Op | doc_id (2.26.41.6) |
 |----|--------|----|--------|
 | `CreateEvent` | `27122934507384369` | `UpdateEvent` | `27442441785378771` |
 | `DeleteEvent` | `24671535952543811` | `UpdateEventRsvp` | `27592470423757790` |
@@ -130,11 +136,32 @@ Yayınlanan `whatsapp-android-www_client_persist_ids.json`'da 16 persisted opera
 | `JoinEventViaLink` | `27669318929396727` | `RotateEventInviteLink` | `27134834146102810` |
 | `ValidateCachedEventIDs` | `27508030125525954` | mex `LogEventInviteCreate` | `27409709725288255` |
 
-Kurtarılan önemli değişkenler (found): `CreateEvent`/`UpdateEvent`, `chat_jid`, `description`, `max_additional_guests`, `is_group_based_event`, `is_shareable`, `cover_image_handle`/`cover_image_blob`/`is_preset_image`, `location_address`/`location_web_url`, `call_link_media_type`, `call_link_waiting_room_enabled` alır; `UpdateEvent` ek olarak `clear_location`, `clear_location_coordinates`, `hide_invitee_list`, `link_id`, `status` alır. `UpdateEventRsvp`/`JoinEventViaLink`, `event_id`/`link_token`, `rsvp_status`, `extra_guest_count` alır. Taşıma `inferred`'dir (persisted-`doc_id` POST, diğer `www` op'larıyla aynı desen); hiçbir trafik yakalanmadı.
+**2.27.2.2'de değişti (found, yayınlanan `client_persist_ids` asset'lerinden okundu ve `Querys/www/research/<version>/` içinde yeniden kontrol edildi):** 8 op'un `doc_id`'si değişti; diğer 8'i değişmedi. Değişiklik ilk olarak 2.26.48.10'da görüldü (2.26.45.10/47.6'da yok); `GetEvent` ve `JoinEventViaLink` 2.26.49.6'da yeniden değişti; 2.27.2.2 tüm Events op'larında 2.26.49.6'ya eşit. Persisted `doc_id`'ler canlı bir sunucuya karşı hiçbir zaman `tested` değildir.
+
+| Op | doc_id (2.27.2.2) | 2.26.41.6'ya göre durum |
+|----|--------|-----|
+| `CreateEvent` | `29727161516972974` | değişti |
+| `GetEvent` | `30061625710097374` | değişti (iki kez) |
+| `GetEventLinkPreview` | `29125143903844645` | değişti (iki kez) |
+| `JoinEventViaLink` | `40372299142415213` | değişti (iki kez) |
+| `ListEvents` | `29170478519276516` | değişti |
+| `AddEventInvitations` | `29376320798686684` | değişti |
+| `RemoveEventInvitations` | `29504337342536946` | değişti |
+| `UpdateEventRsvp` | `29926921576891681` | değişti |
+| `UpdateEvent`, `DeleteEvent`, `GetEventCoverImage`, `GetOrCreateEventInviteLink`, `RemoveSelfEventInvitation`, `RotateEventInviteLink`, `ValidateCachedEventIDs`, mex `LogEventInviteCreate` | 2.26.41.6 tablosundaki gibi | değişmedi |
+| `CreateEventGroupChat` | `29983411581263470` | **yeni** (ilk olarak 2.26.45.10'da görüldü; `doc_id` 48.10 ve 49.6'da değişti) |
+| `NotifyEventHostPushName` | `40572844648981290` | **yeni** (ilk olarak 2.26.45.10'da görüldü) |
+| `SendEventInviteSms` | `28445289165145593` | **yeni** (ilk olarak 2.26.48.10'da görüldü) |
+
+Üç yeni op (2.27.2.2'de okunan call-site string literal'leri, found; tam değişken iç içeliği izlenmedi, dolayısıyla değişken listeleri doğrulanmış bir şema değil, tutamaçlardır): `CreateEventGroupChat` (response alanı `xwa_event_create_group_chat`; literal'ler `event_id`, `group_name`, `members`, `disappearing_messages_duration_sec` ve `admin_approval_required`, `history_sharing`, `members_can_add_members`, `members_can_edit_settings`, `members_can_invite_via_link`, `members_can_send_messages` içeren bir ayar bloğu; response `event_id`, `event_last_updated_ts_usec`, `invitation_last_updated_ts_usec` taşır; 2.27.2.2'de call-site sınıfı `X/Oqk`) bir etkinliğe bağlı bir sohbet grubu oluşturur; `NotifyEventHostPushName` (`xwa_event_notify_host_push_name`: `event_id`, `push_name`, `target_recipient_lid`, başarı bayrağı; `X/CbU`) bir davetliye host'un görünen adını bildirir; `SendEventInviteSms` (`xwa_event_send_invite_sms`: `event_id`, `invite_code`, `participants`, `pushname`, `entry_point`, response `server_sent_sms`; aynı `X/CbU` sınıfı) sunucudan WhatsApp kullanmayan bir katılımcıya SMS ile davet göndermesini ister. Her op'un ne yaptığı ad ve değişken literal'lerinden **inferred**; hiçbir istek veya yanıt yakalanmadı.
+
+Kurtarılan önemli değişkenler (found): `CreateEvent`/`UpdateEvent`, `chat_jid`, `description`, `max_additional_guests`, `is_group_based_event`, `is_shareable`, `cover_image_handle`/`cover_image_blob`/`is_preset_image`, `location_address`/`location_web_url`, `call_link_media_type`, `call_link_waiting_room_enabled` alır; `UpdateEvent` ek olarak `clear_location`, `clear_location_coordinates`, `hide_invitee_list`, `link_id`, `status` alır. `UpdateEventRsvp`/`JoinEventViaLink`, `event_id`/`link_token`, `rsvp_status`, `extra_guest_count` alır. Taşıma `inferred`'dir (persisted-`doc_id` POST, diğer `www` op'larıyla aynı desen); hiçbir trafik yakalanmadı. Bu paragraftaki değişken listeleri 2.26.41.6 call site'larındandır (2.27.2.2'de yeniden okunmadı; `CreateEvent` call-site sınıfı `C24618ArU` idi).
 
 ### 6.1 MEX push bildirimleri (found, yukarıdaki GraphQL pull'dan ayrı)
 
-`DefaultEventsNotificationRepository`, iki **MEX** push payload şemasını ayrıştırır — `xwa2_notify_event_on_invite` ve `xwa2_notify_event_on_update` (throw edilen exception'larda literal node adları, found) — `start_ts_sec`, `cover_image.handle`/`cover_image.uri`, konum ve call-link alanlarını taşır, ve bunları doğrudan yerel etkinlikler DB'sine upsert eder (`DefaultLocalEventsDataSource.upsertEvents`). Bu, bir etkinliğin bir cihazın yerel Etkinlikler listesinde, cihaz onun için sohbet-mesajı düzlemini (`eventMessage`/`eventInviteMessage`) **hiç almadan** görünebileceği anlamına gelir — sunucu, sohbet teslimatından bağımsız olarak davet/güncelleme bildirimlerini MEX üzerinden aktif olarak push eder. İlk davette, yerel RSVP durumu varsayılan olarak `NO_RESPONSE`'a döner (`C9T6.A05.dbValue`).
+`DefaultEventsNotificationRepository`, iki **MEX** push payload şemasını ayrıştırır — `xwa2_notify_event_on_invite` ve `xwa2_notify_event_on_update` (throw edilen exception'larda literal node adları, found; 2.27.2.2'de `on_invite` literal'i hâlâ `DefaultEventsNotificationRepository` içinde ve `on_update` `X/OkA` içinde) — `start_ts_sec`, `cover_image.handle`/`cover_image.uri`, konum ve call-link alanlarını taşır, ve bunları doğrudan yerel etkinlikler DB'sine upsert eder (`DefaultLocalEventsDataSource.upsertEvents`). Bu, bir etkinliğin bir cihazın yerel Etkinlikler listesinde, cihaz onun için sohbet-mesajı düzlemini (`eventMessage`/`eventInviteMessage`) **hiç almadan** görünebileceği anlamına gelir — sunucu, sohbet teslimatından bağımsız olarak davet/güncelleme bildirimlerini MEX üzerinden aktif olarak push eder. İlk davette, yerel RSVP durumu varsayılan olarak `NO_RESPONSE`'a döner (`C9T6.A05.dbValue`).
+
+**2.27.2.2'de yeni (found):** aynı repository tarafından üçüncü bir MEX push şeması, `xwa2_notify_event_on_host_push_name_publish`, ayrıştırılır (`upsertCreatorPushNameFromMex`; doğrulama hataları `published_ts_usec` ve `push_name` adlarını verir, örn. "push_name is blank") ve etkinlik oluşturucusunun push adını yerel DB'ye yazar. `NotifyEventHostPushName` op'uyla (§6) eşleşir. 2.26.41.6 metni iki şema biliyordu; üçüncüsünün 41.6'da var olup olmadığı kontrol edilmedi.
 
 ---
 
@@ -156,6 +183,8 @@ Kurtarılan önemli değişkenler (found): `CreateEvent`/`UpdateEvent`, `chat_ji
 | **Davetliyi kaldır** | host | davetliyi kaldırır; **davet linkini sıfırlar** (`RotateEventInviteLink`) | "Davetli kaldırıldı ve etkinlik linki sıfırlandı" — kaldırılan bir davetlinin link kopyasının çalışmayı durdurması için açık bir yeniden-katılma-önleme tedbiri; link üzerinden katılmış bir davetliyi kaldırmak, o linki daha önce kullanmış diğerlerini **geriye dönük olarak** geçersiz kılmaz |
 | **Etkinliği bildir** | davetli | WhatsApp'a rapor gönderir | "Etkinlikteki hiç kimse bu rapor hakkında bilgi sahibi olmayacak."; etkinlikten ayrılmayı da tetikleyebilir |
 | **Askıya alma** (moderasyon) | sunucu tarafı (politika uygulaması) | iptalden ayrı | "Etkinlik askıya alındı", "şu anda değiştirilemez"; host'un dışına çıkamayacağı kilitli bir durum |
+
+(2.27.2.2, found/inferred: `DeB` içindeki yaşam döngüsü durumları (§3: ACTIVE, CANCELED, SUSPENDED, DELETED, LEFT_EVENT, REMOVED_FROM_INVITE_LIST) bu eylemleri birebir yansıtır; eylemden wire'a yazılan tam durum değerine eşleme **inferred**. Bir host ayrıca etkinlik için bir sohbet grubu oluşturabilir (`CreateEventGroupChat`) ve WhatsApp kullanmayan davetliler için SMS daveti tetikleyebilir (`SendEventInviteSms`), bkz. §6; ikisi de 2.26.41.6 metnine göre yenidir.) Yukarıdaki 2.26.41.6 UI string'lerinin 2.27.2.2 `strings.xml` içinde hâlâ mevcut olduğu örnekleme ile kontrol edildi (güncelleme/iptal/silme/ayrılma/davetli-kaldırma/rapor/askıya alma metinleri).
 
 Davetlileri tek tek kaldırmak (`RemoveEventInvitations`), katılmış bir davetliyi kaldırmaktan (`RemoveEventGuestUseCase`) ayrıdır; `AddEventInvitations`/`RemoveSelfEventInvitation`, davet-listesi yönetimini tamamlar.
 
@@ -212,7 +241,9 @@ Yani: `encEventResponseMessage` E2E şifrelemesi (HKDF + AES-GCM, §5, `WA_MESSA
 
 ## 13. Feature flag'ler
 
-Bu pass'te Events v2 davranışını gate'leyen sayısal feature-flag ID'si kurtarılmadı — `WA_MESSAGE_SECRETS.md`'nin izole boolean/int gatekeeper call site'larının aksine, `eventsv2.*` paketinin dependency-injection accessor'ları (`C05T.A00(NNNNN)`, `C05Z.A00(NNNNN)`) flag okumaları değil, component/singleton lookup id'leridir, ve etkinlik oluşturmayı, RSVP'yi veya companion yönlendirmesini koruyan sayısal bir flag'e bağlı `AbstractC...Gatekeeper` tarzı bir boolean kontrolü bulunamadı. Paylaşılan RSVP kripto yolu için zaten belgelenmiş iki flag ilgili olanlar olarak kalıyor: **15791** (1:1 sohbetlerde event-response modifier LID→PN dönüşümü) ve `WA_MESSAGE_SECRETS.md` §15–16'daki companion-allowlist/mesaj-tipi-classifier makinesi. Events v2 UI'ının kendisini gate'leyen ayrı bir kill-switch olup olmadığı unknown.
+Bu pass'te Events v2 davranışını gate'leyen sayısal feature-flag ID'si kurtarılmadı — `WA_MESSAGE_SECRETS.md`'nin izole boolean/int gatekeeper call site'larının aksine, `eventsv2.*` paketinin dependency-injection accessor'ları (`C05T.A00(NNNNN)`, `C05Z.A00(NNNNN)`) flag okumaları değil, component/singleton lookup id'leridir, ve etkinlik oluşturmayı, RSVP'yi veya companion yönlendirmesini koruyan sayısal bir flag'e bağlı `AbstractC...Gatekeeper` tarzı bir boolean kontrolü bulunamadı. Paylaşılan RSVP kripto yolu için zaten belgelenmiş iki flag ilgili olanlar olarak kalıyor: **15791** (1:1 sohbetlerde event-response modifier LID→PN dönüşümü; 2.27.2.2, found: adı `LID_ONE_TO_ONE_MIGRATION_EVENT_RESPONSE_FORCE_PN_JID`, varsayılan `false`, use-case dispatcher'ı `EPi`'den referanslanır) ve `WA_MESSAGE_SECRETS.md` §15–16'daki companion-allowlist/mesaj-tipi-classifier makinesi. Events v2 UI'ının kendisini gate'leyen ayrı bir kill-switch olup olmadığı unknown.
+
+**2.27.2.2 eklemeleri (found, research archive'in dev-beta taramasından, `Etc/dev-beta-features-2.27.2.2/`):** deep-link router'ı `DeepLinkActivity`'nin bir `event_link_disabled` reject nedeni (neden int 35) var, yani etkinlik linkleri deep-link katmanında kapatılabilir (kontrol eden prop izlenmedi); ve AB prop **38517** (bool, shipped `false`, debug `true`) `EventInviteLinkActivity` (+1 başka sınıf) tarafından referanslanan olarak listelenir. 38517'yi `EventInviteLinkActivity`'nin kendi içinde yeniden çözmedim (sabit yardımcı sınıflarda görünüyor) ve prop'un neyi değiştirdiği **inferred** (davet-linki UI davranışı), okunmadı.
 
 ---
 
@@ -238,8 +269,9 @@ Bu pass'te Events v2 davranışını gate'leyen sayısal feature-flag ID'si kurt
 | Bir davetli için konum/davetli-listesi eksik | henüz RSVP vermemiş (konum gate'li), veya davetli görüntüleyicinin rehberinde/sohbet geçmişinde yok (davetli-listesi sınırlı) | §10 |
 | Kaldırılmış bir davetli eski link üzerinden hâlâ RSVP verebiliyor | davetli kaldırma, *o* davetlinin kaydı için linki sıfırlar ama zaten paylaşılmış linkin diğer sahipleri etkilenmez | §8, `str19ed` |
 | "Etkinlik değiştirilemiyor" / etkinlik kilitli | etkinlik politika nedenleriyle askıya alınmış, sadece iptal edilmemiş | §8 |
+| Etkinlik, rapor §8 tablosunda listelenmeyen bir yaşam döngüsü durumu gösteriyor (2.27.2.2) | `EventInviteMessage.status` (13) `DeB`'yi taşır (ACTIVE/CANCELED/SUSPENDED/DELETED/LEFT_EVENT/REMOVED_FROM_INVITE_LIST) | §3 |
 | Companion cihaz etkinliği açamıyor | stanza'nın kendisi companion-teslim edilebilir olsa da Events v2 etkileşimi sadece-birincil-cihazdır | §11 |
-| `EventInviteMessage.status` (13) kesin olarak parse/üretilemiyor | enum sınıfı statik olarak kurtarılamıyor; GraphQL `rsvp_status`/`status` kelime dağarcığıyla aynı olduğu **kanıtlanmamış** | §3, §5.3 |
+| `EventInviteMessage.status` (13) kesin olarak parse/üretilemiyor (2.26.41.6) | enum sınıfı 2.26.41.6'da kurtarılamadı; 2.27.2.2'de `DeB` olarak kurtarıldı (§3); GraphQL `rsvp_status` kelime dağarcığı değil | §3, §5.3 |
 
 ---
 
@@ -247,14 +279,14 @@ Bu pass'te Events v2 davranışını gate'leyen sayısal feature-flag ID'si kurt
 
 | Bu | Şu değil |
 |---|---|
-| `eventMessage` (alan 75, temel, 12 alan, 41.6-öncesinden değişmedi) | `eventInviteMessage` (alan 122, `DTQ`, 13 alan, aktif "Events v2" kartı) |
+| `eventMessage` (alan 75, temel, 12 alan, 41.6-öncesinden beri ve 2.27.2.2'de değişmedi) | `eventInviteMessage` (alan 122, `DTQ`, 13 alan, aktif "Events v2" kartı) |
 | `encEventResponseMessage` (sohbette E2E-şifreli RSVP yankısı) | `UpdateEventRsvp`/`JoinEventViaLink` (plaintext GraphQL RSVP, sunucuya görünür) |
 | İptal (`isCanceled`'ı ayarlar, RSVP'yi kapatır, etkinlik görünür kalır) | Silme (host'un listesinden kaldırır; sohbet davetleri kalır, silindi olarak işaretlenir) |
 | Silme (host-başlatımlı, host'un kopyasını etkiler + diğerleri için silindi olarak işaretler) | Ayrılma (davetli-başlatımlı, davetli daha fazla güncelleme görmeyi durdurur) |
 | Askıya alma (sunucu moderasyon kilidi) | İptal (host eylemi) |
 | Davetliyi kaldır + linki sıfırla (host, *o* davetlinin link kopyasını geçersiz kılar) | Daveti kaldır (host, davetli katılmadan önce) |
 | `E2D`/`C9T8` wire-mirror RSVP enum'u (GOING=1, NOT_GOING=2, MAYBE=3, UNKNOWN=0) | `C9T6` yerel-DB enum'u (GOING=0, NOT_GOING=1, MAYBE=2, NO_RESPONSE=3) — farklı sıralama, aynı kavram |
-| `C9U0` GraphQL `rsvp_status` string enum'u (`GOING`/`MAYBE`/`NOT_GOING`/`NO_RESPONSE`) | `EventInviteMessage.status` (alan 13) wire int32 açık enum'u — kurtarılamadı, eşleştiği kanıtlanmadı |
+| `C9U0` GraphQL `rsvp_status` string enum'u (`GOING`/`MAYBE`/`NOT_GOING`/`NO_RESPONSE`) | `EventInviteMessage.status` (alan 13) wire enum'u, 2.27.2.2'de `DeB` (etkinlik yaşam döngüsü: ACTIVE/CANCELED/SUSPENDED/DELETED/LEFT_EVENT/REMOVED_FROM_INVITE_LIST), 2.26.41.6'da kurtarılamadı |
 | Davetli-listesi görünürlüğü (görüntüleyicinin rehberiyle sınırlı) | Link/QR üzerinden etkinlik görünürlüğü (linke sahip olan herkese açık) |
 
 ---
@@ -290,10 +322,10 @@ Bu pass'te Events v2 davranışını gate'leyen sayısal feature-flag ID'si kurt
 
 | Öğe | Durum |
 |---|---|
-| `EventInviteMessage.status` (alan 13) enum üye adları | statik olarak kurtarılamıyor; GraphQL `rsvp_status`/`status` string'leri (§5.3) makul ama doğrulanmamış bir analog |
+| `EventInviteMessage.status` (alan 13) enum üye adları | 2.27.2.2'de çözüldü (`DeB`, found, §3); 2.26.41.6'da kurtarılamıyordu; GraphQL `UpdateEvent.status` string'leriyle ilişki hâlâ doğrulanmadı |
 | Picker seçeneği başına `reminderOffsetSec`'in kesin saniyesi | inferred (0/900/1800/3600/86400), constant pool çözülemedi |
-| Katılma-linki / QR URL formatı (`chat.whatsapp.com/event/...` veya benzeri) | bu pass'te string'lerde veya manifest intent filter'larında bulunamadı |
-| Events v2 oluşturma/RSVP/companion-yönlendirmesini gate'leyen sayısal feature-flag ID'leri | bulunamadı (bkz. §13) |
-| `EventInviteMessage.status` ile yerel `C9T6`/`C9T8` uygulama enum'ları arasındaki kesin ilişki | izlenmedi |
+| Katılma-linki / QR URL formatı (`chat.whatsapp.com/event/...` veya benzeri) | bu pass'te string'lerde veya manifest intent filter'larında bulunamadı (2.27.2.2'de yeniden kontrol edilmedi) |
+| Events v2 oluşturma/RSVP/companion-yönlendirmesini gate'leyen sayısal feature-flag ID'leri | 2.26.41.6'da bulunamadı; 2.27.2.2 yalnızca davet-linki prop'u 38517'yi (inferred rol) ve `event_link_disabled` deep-link reject'ini ekler (bkz. §13) |
+| `EventInviteMessage.status` ile yerel `C9T6`/`C9T8` uygulama enum'ları arasındaki kesin ilişki | izlenmedi; `DeB` (2.27.2.2) `C9T6`/`C9T8`'den farklı bir üye kümesine sahip, dolayısıyla aynı enum değiller |
 | "Katılmak için onay gerektir" (`str1a34`) davranışı | string found; kod yolu izlenmedi |
 | `eventResponses`(61)/`eventAdditionalMetadata`(64) history-sync alanlarının giden history sync'te, gelen'de, yoksa her ikisinde de doldurulup doldurulmadığı | izlenmedi |

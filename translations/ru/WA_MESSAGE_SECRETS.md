@@ -1,4 +1,4 @@
-<!-- src-sha1: b8f7c5d44373d4a7bc19be29e7bd26af81a86f85 -->
+<!-- src-sha1: c11ff9d5acd8a8c0134ea5ed3570ae7ed920728b -->
 # WhatsApp Секреты сообщений — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-23
 **Область:** посообщенческий `messageSecret` (генерация, `MessageContextInfo`, локальное хранилище, синхронизация истории), вывод ключа по случаю использования (HKDF), AES-GCM IV / AAD, зашифрованные дополнения (`encReactionMessage`, `pollUpdateMessage`, `encEventResponseMessage`, `encCommentMessage`, правки `secretEncryptedMessage`), привязка идентичности отправителя/цели и повтор LID/PN, сироты и резервные варианты при отсутствующем секрете, расширения стансы `<message>` (атрибуты, атрибуты `<enc>`, `<meta>`, `<biz>`, `<bot>`, `<hsm>`, `<reporting>`, `<cap>`, дополнение, проверка поддержки companion), флаги функций, сравнение с Baileys
@@ -8,6 +8,8 @@
 ## 1. Что это (технически)
 
 Каждое сообщение, которое впоследствии может получить зашифрованное дополнение, несёт случайный 32-байтный секрет в собственной сквозной зашифрованной полезной нагрузке (`MessageContextInfo.messageSecret`). Дополнение (реакция, голос в опросе, ответ на событие, комментарий, правка) шифруется ключом, выведенным из этого секрета, id исходного сообщения, исходного отправителя и модификатора. Сервер передаёт дополнение как обычное E2E-сообщение, но не может его прочитать или перенести на другую цель, пользователя или случай использования без нарушения аутентификации GCM. Все утверждения — статический анализ декомпилированного APK; ничего не было захвачено по протоколу. Уровни: **found** = прочитано в коде, **inferred** = выведено из кода, **unknown** = не разрешено. Обфусцированные имена были повторно разрешены в 2.26.41.6 из стабильных строк (`MessageSecretCryptoHelper/`, `MessageEncUtils/`, строки случаев использования, `FMessage*Protobuf/`, `SecretEncryptedMessagePreProcessor/`, `CompanionSupportVerifier/`).
+
+**Перепроверено в 2.27.2.2 (выборочная проверка, только статика):** схема не изменилась относительно 2.26.49.6 / 2.26.41.6 (литералы случаев использования, раскладка `secretEncryptedMessage`, карта `SecretEncType`, структура HKDF / AES-GCM / AAD, 12-байтный IV, 32-байтный секрет, id флагов kill-switch). Все обфусцированные id классов в этом отчёте — id **2.26.41.6**, в 2.27.2.2 они ротировались; пере-разрешённые id приведены в разделе 3.5. Версия в заголовке оставлена 2.26.41.6, так как разделы 10-15 (расширения стансы) проверялись только по строкам, без повторного чтения по каждому месту вызова (см. раздел 21).
 
 Тот же релиз также определяет расширения стансы `<message>` (раздел 10 и далее): атрибуты и дочерние узлы, которые классифицируют и маршрутизируют сообщение, но не несут его содержимое. Они сгруппированы здесь, потому что `<meta polltype>` / `<meta event_type>` должны согласовываться с зашифрованной секретом полезной нагрузкой (7.4).
 
@@ -53,6 +55,14 @@
 | `reportingTokenVersion` | **8** | uint32 | версия токена отчётности этого сообщения |
 | `messageAddOnExpiryType` | **9** | enum | срок истечения дополнения |
 | `messageAssociation` | **10** | message | связь |
+| `capiCreatedGroup` / `supportPayload` | **11** / **12** | bool / string | не относится к секрету (proto 2.27.2.2, без изменений vs 2.26.49.6) |
+| `limitSharing` / `limitSharingV2` | **13** / **14** | message | не относится к секрету (то же) |
+| `threadIds` / `weblinkRenderConfig` | **15** / **16** | repeated message / message | не относится к секрету (то же) |
+| `teeBotMetadata` / `accountEncryptionAttestation` | **17** / **18** | bytes / message | контекст бота / TEE (то же) |
+| `associatedPrimaryIdentityKey` / `teeContextAnchorMessageId` | **19** / **20** | bytes / string | не относится к секрету (то же) |
+| `acp2Setting` / `chatModeFutureProof` | **21** / **23** | message | не относится к секрету (то же); поле 22 отсутствует |
+
+2.27.2.2 (found, proto `C0258DAx`): поля 1-10 выше не изменились по имени, номеру и типу; поля 11-21 и 23 существуют (уже присутствовали в 2.26.49.6, ранее здесь не перечислялись). Единственное изменение 2.27.2.2 в этом дереве сообщений — `botMetadata.streamPhase` **48** (новое перечисление `DdE`: `UNSPECIFIED` 0, `FIRST` 1, `INNER` 2, `LAST` 3, `found` в инициализаторе перечисления; трактовка как фазы многочастного потокового ответа бота рядом с `responsePartMetadata.morePartsExpected` **46** — `inferred`). К `messageSecret` не относится.
 
 Носитель синхронизации истории `WebMessageInfo` (`C30626DTu`) имеет собственное поле `messageSecret` **49** (found), используемое при экспорте сообщений на новое companion-устройство (раздел 2.4).
 
@@ -143,6 +153,26 @@ AAD = UTF8(keyId) ‖ 0x00 ‖ UTF8(modifier.raw)                              /
 
 `C33364Efs.A06` и `C33421Ego` вызывают `JniBridge.WCMMessageSecretAPIUsecaseCreateDerived(secret, stanzaId, sender, receiver, 5)`: нативный объект выводит ключ для id случая использования **5**; сторона Java только передаёт сырые строки JID. Строка `Report Token` существует в нативной библиотеке; сопоставление id 5 с этой строкой предполагается. Токен и загрузка: [WA_REPORTING.md](./WA_REPORTING.md).
 
+### 3.5 Пере-разрешение 2.27.2.2 (found; id ротируются в каждой сборке)
+
+Разрешено по строкам в потребительском smali 2.27.2.2 (`smali_classes8/X`). Не переносите эти id на другую сборку.
+
+| Роль | id 2.26.41.6 | id 2.27.2.2 | Использованная зацепка |
+|------|--------------|-------------|-------------|
+| Помощник расшифровки (`MessageSecretCryptoHelper`) | `C33285Eeb.A04` | `EPi` | `message secret missing or invalid`, `target message not found`, выбор AAD `Poll Vote` / `Event Response` |
+| Путь шифрования | `C33285Eeb.A03` | `FB2` | `Encryption using iJniBridge failed`, `encryption values are invalid`, `WASA info jid must be a UserJid (hatch_jid)` |
+| Вывод ключа (включая WASA) | `AbstractC33322EfC.A02` | `EQf` | `Bot Message`, `WASA` |
+| Голос в опросе | `DUA` | `DCL` | `Poll Vote`, `poll_update_tc_drop`, `poll_update_past_end_time`, `unstamped` |
+| Реакция | `DU8` | `DCJ` (отправка), `Emw` (приём) | `Enc Reaction` |
+| Ответ на событие | `DU9` | `DCK` (отправка), `Emw` (приём) | `Event Response`, `event_type`, `response` |
+| Комментарий | `F3W` | `EoW` | `Enc Comment` |
+| Правки, зашифрованные секретом | `F3Y` | `EoZ` | `Message Edit`, `Poll Edit`, `Poll Add Option`, `Event Edit`, `Message Yourself edit unwrapped` |
+| Перечисление `SecretEncType` | `E2Q` | `Ddk` | forNumber 0, 1, 2, 4, 5 |
+| Верификатор поддержки companion | `C34757F6a` | `EuR` | `CompanionSupportVerifier/isSupportedMessageOnCompanion: unsupported child node=` / `unsupported message type=`, `received peer broadcast message on companion-mode` |
+| Proto `MessageContextInfo` | `C30624DTs` | `C0258DAx` | карта имён proto extractor |
+
+Id флагов, подтверждённые как константы в местах вызова в 2.27.2.2 (hex-константа в указанном классе, `found`): **17811** (`0x4593`, `EoZ`), **24886** (`0x6136`, `EoZ`), **25758** (`0x649e`, `EoZ`), **15791** (`0x3daf`, `EPi`), **31593** (`0x7b69`, `DCL`). Константы **6772**, **37948**, **35457**, **8860**, **24741**, **36091**, **11282**, **16656**, **13537**, **20605**, **20606**, **8311**, **9209**, **3142**-**3146**, **2200**, **11104**, **19303** по-прежнему встречаются в классах `X` 2.27.2.2; их места вызова повторно не трассировались, поэтому семантика там перенесена из 2.26.41.6. Значения по умолчанию неизвестны. `Report Token` по-прежнему существует только в нативной `libwhatsapp.so`, не в smali (`found`; его роль как info-строки токена отчётности остаётся `inferred`).
+
 ---
 
 ## 4. Раскладка AEAD
@@ -174,7 +204,7 @@ AAD = UTF8(keyId) ‖ 0x00 ‖ UTF8(modifier.raw)                              /
 | `reactionMessage` **46** | `DSH` | форма открытого текста | обычная реакция |
 | `conditionalRevealMessage` **120** | н/д | не схема message-secret (раздел 14.1) | запланированные сообщения |
 
-`SecretEncType` (`E2Q`): `UNKNOWN` 0, `EVENT_EDIT` **1**, `MESSAGE_EDIT` **2**, `POLL_EDIT` **4**, `POLL_ADD_OPTION` **5**. Значение 3 в этой сборке не существует (`forNumber(3)` возвращает null, обрабатывается как unknown и отклоняется).
+`SecretEncType` (`E2Q`): `UNKNOWN` 0, `EVENT_EDIT` **1**, `MESSAGE_EDIT` **2**, `POLL_EDIT` **4**, `POLL_ADD_OPTION` **5**. Значение 3 в этой сборке не существует (`forNumber(3)` возвращает null, обрабатывается как unknown и отклоняется). (2.27.2.2: без изменений; перечисление — `Ddk`, `forNumber` по-прежнему отображает только 0, 1, 2, 4, 5; носитель `secretEncryptedMessage` = поле **82**, поля 1-4 как выше, класс `D84`; `encReactionMessage` **56**, `encCommentMessage` **71**, `encEventResponseMessage` **76**, `pollUpdateMessage` **50**, `commentMessage` **77**, `conditionalRevealMessage` **120**, `WebMessageInfo.messageSecret` **49** подтверждены в proto 2.27.2.2, `found`.)
 
 `MessageKey` (`BD5`): `remoteJid` **1**, `fromMe` **2**, `id` **3**, `participant` **4**.
 
@@ -549,5 +579,8 @@ plaintext   = AES-GCM-decrypt(key, iv, payload, aad)                       // fa
 | Значение `acp="2"`, флага сериализации `A09`, второго поля стансы poll-add-option | не разрешено |
 | Потребитель `decrypt-fail="hide"` на разобранном конверте | флаг переносится в конверт, эффект не трассирован |
 | Видимый пользователю результат постоянно нерасшифровываемого дополнения | резервного текста не найдено |
-| `unavailable`, `bypassed` | не перепроверено в 2.26.41.6 |
+| `unavailable`, `bypassed` | не перепроверено в 2.26.41.6 или 2.27.2.2 |
+| Утверждения по местам вызова в разделах 2.2, 2.3, 6-9, 10-15, 17 на 2.27.2.2 | проверено только наличие строк / констант (напр. `polltype`, `add_option`, `event_type`, `decrypt-fail`, `client_capping_ready`, `tee_routing_token`, `scheduled_message`, `nested_secret_encrypted_message`, `poll_add_option_stanza_invalid`, `wam_message_secret_errors`, `Received enc message for newsletters`, строки mediatype вроде `genai_sticker`, `1p_sticker`, `user_created_sticker`); логика и количества значений `mediatype` / `<meta>` не пересчитывались |
+| Сборка Business 2.27.2.2, сравнение с Baileys (раздел 17), нативное поведение байтов GCM | не проверено |
+| Использование `streamPhase` в рантайме | unknown (writer / reader не трассированы) |
 | `deprecated_lid_session` | подтверждён как отсутствующий на 2.26.45.10 (исчерпывающий grep, деревья WhatsApp и WA Business); удаление vs. переименование — `inferred`, не доказано |

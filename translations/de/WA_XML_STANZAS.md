@@ -1,4 +1,4 @@
-<!-- src-sha1: 63d0fdfddd50a3be0e2677a48c4b914185cd8cc2 -->
+<!-- src-sha1: 7d4c0a0dd8bcb32b5d03a50e46a21d16f761bb50 -->
 # WhatsApp XML Stanzas — Full RE Report
 **Version:** WhatsApp Web `2.3000.1046183720` (wa-spec `xml-stanzas`-Extraktion) + WhatsApp Android `2.26.20.8`-Node-Bäume, Namespace-Literale erneut verifiziert bis `2.26.41.6` | **Datum:** 2026-12-03
 **Umfang:** Binär-XMPP-Wire-Schicht (Noise-getunneltes Stanza-Protokoll), WhatsApp-Web-Smax-RPC-IQ-Operationskorpus, WhatsApp-Web-Server-Push-Stanza-Dispatch-Tabelle, WhatsApp-Android-`xmlns`-Namespace-Katalog, Android-`<call>`-VoIP-Stanza-Protokoll, SyncD-App-State-Sync, Companion-Device-Pairing, Payments-/WAM-/Encrypt-/ToS-/Bug-Report-Namespaces, plattformübergreifende (Web vs. Android) Namespace-/Versions-Deltas
@@ -7,7 +7,7 @@
 
 ## 1. Überblick
 
-WhatsApps Wire-Protokoll unterhalb des Noise-Transports ist ein binär-XMPP-artiger „Stanza"-Baum (Tag + Attrs + Kinder, dieselbe Form über jede Client-Plattform hinweg). Dieser Report vereint zwei Brain-Themen, die diese Schicht aus zwei verschiedenen Client-Plattformen und zwei unabhängigen Extraktions-Pipelines dokumentieren:
+WhatsApps Wire-Protokoll unterhalb des Noise-Transports ist ein binär-XMPP-artiger „Stanza"-Baum (Tag + Attrs + Kinder, dieselbe Form über jede Client-Plattform hinweg). Dieser Report vereint zwei Research archive-Themen, die diese Schicht aus zwei verschiedenen Client-Plattformen und zwei unabhängigen Extraktions-Pipelines dokumentieren:
 
 | Fläche | Plattform | Extraktion | Evidenz-Klasse | Version |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ iq[id=<generated stanzaId>, to=<groupJid, arg t>, type="get", xmlns="w:g2"]
     add_request[admin=<userJid>, code=<string>, expiration=<int>]   (OPTIONAL_CHILD, min=0 max=1)
 ```
 
-Antworten (3 Varianten): `WASmaxInGroupsGetGroupInfoResponseClientError` / `...ServerError` / `...Success`. Der `Success`-Baum (vollständige Gruppen-Metadaten — Teilnehmer, Subject, Erstellung, Beschreibung, Ephemeral-Einstellungen) existiert in `index.json`, wird aber nicht in der Brain-Datei transkribiert (**unknown** Detail über diesen Verweis hinaus).
+Antworten (3 Varianten): `WASmaxInGroupsGetGroupInfoResponseClientError` / `...ServerError` / `...Success`. Der `Success`-Baum (vollständige Gruppen-Metadaten — Teilnehmer, Subject, Erstellung, Beschreibung, Ephemeral-Einstellungen) existiert in `index.json`, wird aber nicht in der Research archive-Datei transkribiert (**unknown** Detail über diesen Verweis hinaus).
 
 ---
 
@@ -199,7 +199,7 @@ Dies ist die Web-seitige Sicht auf dieselbe Wire-Fläche, die das Android-Thema 
     <privacy/>
 ← IQ type="result"
     <privacy>
-      <list type="contacts"/>          ← aktuelle Einstellung
+      <list type="contacts"/>          ← current setting
     </privacy>
 
 → IQ type="set" xmlns="status"
@@ -210,7 +210,7 @@ Dies ist die Web-seitige Sicht auf dieselbe Wire-Fläche, die das Android-Thema 
       <list type="customlist" id="list-id" listname="Close Friends" emoji="⭐" selected="true">
         <user jid="...@s.whatsapp.net"/>
       </list>
-      <list type="customlist" id="old-list-id" deleted="true"/>   ← eine eigene Liste löschen
+      <list type="customlist" id="old-list-id" deleted="true"/>   ← delete a custom list
     </privacy>
 ← IQ type="result"
 ```
@@ -226,7 +226,7 @@ Interner Enum `statusDistribution` (`found in`):
 
 Felder der eigenen Liste `<list type="customlist">` (`found in`): `id` (UUID), `listname`, `emoji`, `deleted="true"`, `selected="true"`, Kinder `<user jid="..."/>`.
 
-**Timeout:** 32 s; Retry gated durch Feature-Flag **3843** (`found in` — Flag-ID/Funktion; ausgelieferter Wert ist serverseitig gesteuert, `unknown`).
+**Timeout:** 32 s; Retry gated durch Feature-Flag **3843** (`found in` — Flag-ID/Funktion; ausgelieferter Wert ist serverseitig gesteuert, `unknown`). (2.27.2.2: der 32-s-Timeout ist erneut bestätigt, `found` — `SendStatusPrivacyListJob` übergibt die Konstante `0x7d00`; die Flag-3843-Gating-Stelle wurde in dieser Job-Klasse nicht gefunden, daher ist die Flag-Verknüpfung für 2.27.2.2 `inferred`. Die Felder `<list type="customlist">`, `listname`, `emoji`, `isDeleted` sind weiterhin vorhanden; exakte Wire-Attributnamen und die 0/1/2/4-Enum wurden nicht erneut gelesen.)
 
 ### 4.3 Payments UPI (`xmlns="w:pay"`)
 
@@ -242,7 +242,7 @@ Felder der eigenen Liste `<list type="customlist">` (`found in`): `id` (UUID), `
     <upi><banks>...</banks></upi>
 ```
 
-Werte von `provider-type` / `account-type`: `CREDIT`, `CREDIT_LINE`, `CURRENT`, `DEFAULT`. Andere Payment-Operationen (PIX Brasilien, Mandate-Management, Payment-Keys) laufen über HTTPS-GraphQL, nicht über diesen Namespace (laut Quelle hier außerhalb des Umfangs).
+Werte von `provider-type` / `account-type`: `CREDIT`, `CREDIT_LINE`, `CURRENT`, `DEFAULT`. Andere Payment-Operationen (PIX Brasilien, Mandate-Management, Payment-Keys) laufen über HTTPS-GraphQL, nicht über diesen Namespace (laut Quelle hier außerhalb des Umfangs; `inferred`). (2.27.2.2: `w:pay` trägt außerdem eine `type="set"`-`upi-batch`-IQ (action, version `"2"`, provider-type, include-banks, popular-banks, account-type; `IPS`, `found`; vollständiger Baum `unknown`), und `IndiaUpiGetBankListGraphqlManager` hat einen GraphQL-Bankenlisten-Pfad mit `upi-get-banks`. `upi-batch` existiert bereits in 2.25.20.83, ist also in 2.27.2.2 nicht neu. Der `get`-Request-Builder und der `upi-get-banks`-Response-Parser sind weiterhin vorhanden.)
 
 ### 4.4 WAM-Statistik (`xmlns="w:stats"`)
 
@@ -254,14 +254,14 @@ Werte von `provider-type` / `account-type`: `CREDIT`, `CREDIT_LINE`, `CURRENT`, 
 ← IQ type="result"
 ```
 
-Laut Beschreibung der Quelle nativ von `libwa.so` behandelt, ohne Beteiligung auf Applikationsebene. `<wam>`-Payload ist ein binärer Protobuf-Telemetrie-Blob (Feld-Layout: **unknown** hier). Angrenzende Web-seitige Abdeckung: `wam-analytics`-Thema.
+Laut Beschreibung der Quelle nativ von `libwhatsapp.so` behandelt (geändert in 2.27.2.2: es wird keine `libwa.so` ausgeliefert; `libwhatsapp.so` enthält den Klassennamen-String `com/whatsapp/wamsys/JniBridge`, natives Hosting `inferred`), ohne Beteiligung auf Applikationsebene. (2.27.2.2: `JniBridge` baut weiterhin die `w:stats`-`type="set"`-IQ, `found`.) `<wam>`-Payload ist ein binärer Protobuf-Telemetrie-Blob (Feld-Layout: **unknown** hier). Angrenzende Web-seitige Abdeckung: `wam-analytics`-Thema.
 
 ### 4.5 Verschlüsselungs-Schlüsselaustausch (`xmlns="encrypt"`)
 
 `found in`. Device-Registrierung / Key-Refresh — Hochladen und Abruf von Signal-Pre-Keys.
 
 ```
-→ IQ xmlns="encrypt" type="set"      (Upload)
+→ IQ xmlns="encrypt" type="set"      (upload)
     <registration>{registration_id}</registration>
     <type>{key_type}</type>
     <identity>{identity_key_bytes}</identity>
@@ -270,7 +270,7 @@ Laut Beschreibung der Quelle nativ von `libwa.so` behandelt, ohne Beteiligung au
           <signature>{signature_bytes}</signature></skey>
 ← IQ type="result"
 
-→ IQ xmlns="encrypt" type="get"      (Abruf für ein Device)
+→ IQ xmlns="encrypt" type="get"      (fetch for a device)
     <user jid="{target_jid}" reason="identity"><key/></user>
 ← IQ type="result"
     <user jid="{jid}">
@@ -290,16 +290,18 @@ Laut Beschreibung der Quelle nativ von `libwa.so` behandelt, ohne Beteiligung au
 ← IQ type="result"
 ```
 
+(2.27.2.2, `found`: `ConsumerCtwaDisclosureProtocolHelper` baut diese IQ mit `smax_id="130"`, `value="true"`, `version="1"` als Literal in diesem Build. `DisclosureResultSendJob` baut das `<trackable id result>`-Set an `s.whatsapp.net` und hat zusätzlich einen MEX-`TosSetResult`-Pfad; die unten genannten Werte `105`/`160` wurden nicht erneut gelesen, `unknown`.)
+
 Auch Interop-ToS-Annahme während der Init (gemeinsames `<trackable>`-Id-/Result-Paar, dokumentiert im Init-Flow des `interop`-Themas):
 
 ```
-→ SET xmlns="tos" <trackable id="20240306" result="105"/>   (TOS gezeigt)
-→ SET xmlns="tos" <trackable id="20240306" result="160"/>   (TOS akzeptiert)
+→ SET xmlns="tos" <trackable id="20240306" result="105"/>   (TOS shown)
+→ SET xmlns="tos" <trackable id="20240306" result="160"/>   (TOS accepted)
 ```
 
 ### 4.7 Bug-Reporting (`xmlns="fb:thrift_iq"`)
 
-`found in`. Legacy-Bug-Report-Einreichung (Tag `105`):
+`found in` (2.26.20.8). Legacy-Bug-Report-Einreichung (Tag `105`). (geändert in 2.27.2.2: der `type="set"`-Builder für Tag 105 wurde nicht gefunden, daher ist der Baum unten für 2.27.2.2 `unknown`; das Fehlen eines Builders ist kein Beweis, dass er weg ist. Die gefundenen `xmlns="fb:thrift_iq"`-Builder sind alle `type="get"`: `GetCTWAContextIQ` (`smax_id` `"4"`; `account_number`/`code`/`expected_source_url`/`support_icebreakers`), ein `smax_id`-`"91"`-Builder und ein `verify_link`-Request in `DeepLinkActivity`; `found`. Der Business-Build hat ebenfalls das Literal.):
 
 ```
 → IQ xmlns="fb:thrift_iq" type="set" tag="105"
@@ -307,7 +309,7 @@ Auch Interop-ToS-Annahme während der Init (gemeinsames `<trackable>`-Id-/Result
 ← IQ type="result"
 ```
 
-Ein moderner Pfad existiert über MEX-Mutation `RequestPeerLogsUploadForBugMutation` (hier außerhalb des Umfangs; `mex-graphql`-Thema).
+Ein moderner Pfad existiert über MEX-Mutation `RequestPeerLogsUploadForBugMutation` (hier außerhalb des Umfangs; `mex-graphql`-Thema; Literal in 2.27.2.2 weiterhin in `ReportBugProtocolHelper` vorhanden, `found`).
 
 ### 4.8 SyncD — App-State-Sync (`xmlns="w:sync:app:state"`)
 
@@ -327,10 +329,11 @@ Collection-Namen (App-State-Kategorien):
 | Collection | Was sie synchronisiert |
 |---|---|
 | `critical_block` | Chat-Mutes, Pin, Archiv (kritisch) |
-| `default` | Allgemeine Chat-Einstellungen |
 | `regular_high` | Nachrichten, Medien |
 | `regular_low` | Weniger kritischer State |
-| `md_msg_hist` | Multi-Device-Nachrichten-History |
+| `regular`, `critical_unblock_low` | In der Collection-Enum vorhanden (2.27.2.2); Rollen `unknown` |
+
+(geändert in 2.26.49.6/2.27.2.2: die früheren Zeilen `default` und `md_msg_hist` sind keine Collection-Literale (0 Treffer für `md_msg_hist` im 2.27.2.2-Smali) und wurden entfernt. Enum `smali_classes13/X/P92` (`A00()` = Ordinal+1): `regular`=1, `regular_low`=2, `regular_high`=3, `critical_block`=4, `critical_unblock_low`=5; `X/P9K` ist eine Menge derselben fünf Namen; `found`. Wofür die Ints auf dem Wire verwendet werden, ist `unknown`; die obigen „Was sie synchronisiert"-Beschreibungen stammen aus der Quelle und sind `inferred`.)
 
 Dirty-Sync-Trigger:
 
@@ -368,17 +371,18 @@ Protobuf `SyncActionMessage` trägt die App-State-Mutation (Feld-Layout: **unkno
 
 `found in`. Status-Privacy ist `xmlns="status"` (§4.2). Alle anderen Privacy-Einstellungen sind MEX-Queries (`mex-graphql`-Thema), ausgespielt über `MexPrivacySettingsHandler`:
 
-| Feature-Name | Was es kontrolliert |
+(geändert in 2.26.49.6, erneut geprüft in 2.27.2.2: die erste Spalte ist das String-Literal in der 17-Einträge-Liste in `MexPrivacySettingsHandler`; dass es der exakte Wire-Wert ist, ist `inferred` (Listen-Consumer nicht nachverfolgt). Die früheren langen Namen `LAST_SEEN`, `PROFILE_PHOTO`, `READ_RECEIPTS`, `GROUPS`, `CALLS` trägt die APK nicht, und `STATUS`, `SCREENSHOT`, `LIVE_LOCATION` sind keine Literale im Handler (ob anderer Code sie trägt: `unknown`).)
+
+| Wire-String | Was es kontrolliert (Beschreibung der Quelle; aus dem Namen `inferred`) |
 |---|---|
-| `LAST_SEEN` | Wer dein Last-Seen sieht |
+| `LAST` | Wer dein Last-Seen sieht |
 | `ONLINE` | Wer sieht, wenn du online bist |
-| `PROFILE_PHOTO` | Wer dein Profilbild sieht |
-| `STATUS` | Wer deinen Status sieht |
-| `READ_RECEIPTS` | Sichtbarkeit von Lesebestätigungen |
-| `GROUPS` | Wer dich zu Gruppen hinzufügen kann |
-| `CALLS` | Wer dich anrufen kann |
-| `SCREENSHOT` | Screenshot-Blockierung |
-| `LIVE_LOCATION` | Teilen des Live-Standorts |
+| `PROFILE` | Wer dein Profilbild sieht |
+| `ABOUT` | Wer deinen Info-Text sieht |
+| `READRECEIPTS` | Sichtbarkeit von Lesebestätigungen |
+| `GROUPADD` | Wer dich zu Gruppen hinzufügen kann |
+| `CALLADD` | Wer dich anrufen kann |
+| `STICKERS`, `PIX`, `DEFENSE`, `CHANNELVIEW`, `CHANNELCREATION` | Als Literale vorhanden; Semantik `unknown` |
 | `MESSAGES` | Wer dir schreiben kann |
 | `LINKED_PROFILES` | Sichtbarkeit von FB-/IG-Profil-Verlinkung |
 | `COVER_PHOTO` | Sichtbarkeit des Titelbilds |
@@ -421,7 +425,7 @@ Protobuf `SyncActionMessage` trägt die App-State-Mutation (Feld-Layout: **unkno
         <enc v="2" type="pkmsg">{encrypted_call_key}</enc>
       </device>
     </destination>
-    <device-identity>{binary_identity}</device-identity>   ← nur im Companion-Modus
+    <device-identity>{binary_identity}</device-identity>   ← companion mode only
   </offer>
 </call>
 ```
@@ -442,11 +446,11 @@ Protobuf `SyncActionMessage` trägt die App-State-Mutation (Feld-Layout: **unkno
 - Call aktiv (`CallState.ACTIVE`) oder verbunden → `terminate` wird **mit Retry** gesendet.
 - Bot-Call, oder einsam-verbundener State → `terminate` wird **ohne Retry** gesendet.
 - `preSendTerminate()` räumt zuerst ausstehende Offer-Stanzas auf.
-- `enc_rekey`: Mechanismus `found in`; der Zweck „für Reconnects" ist die eigene Lesart der Quelle (**inferred**, hier nicht unabhängig neu hergeleitet). Gesendet, wenn ein Device mitten im Call neu verbindet — neuer verschlüsselter E2E-Key speziell an das reconnectete Device. Die `<enc>`-Node enthält einen Retry-Zähler, Bereich **0–4**.
+- `enc_rekey`: Mechanismus `found in`; der Zweck „für Reconnects" ist die eigene Lesart der Quelle (**inferred**, hier nicht unabhängig neu hergeleitet). Gesendet, wenn ein Device mitten im Call neu verbindet — neuer verschlüsselter E2E-Key speziell an das reconnectete Device. Die `<enc>`-Node enthält einen Retry-Zähler, Bereich **0–4** (`inferred` für 2.27.2.2: der Wert ist das byte-geparste Attribut `count` in `VoipUtilV2/getRetryCount` („invalid retry count!"); dort wurde keine 0–4-Grenze gesehen). (2.27.2.2, `found`: der `terminate`-Retry/No-Retry-Zweig auf `CallState.ACTIVE`/`CONNECTED_LONELY`/`isBotCall` und `preSendTerminate` sind weiterhin in `OutgoingSignalingHandler`; die Tags `enc_rekey`, `lobby`, `link_join`, `link_query`, `link_create` sind weiterhin vorhanden, Richtungen nicht erneut verifiziert.)
 
 ### 5.5 Bot-Calls (AI-Group-Calls)
 
-`found in`. Wenn `callInfo.isBotCall == true`, trägt der Offer-Payload zusätzliche Felder: `adType` (External-Ad-Reply-Typ), `callEntryPoint` (gated durch Feature-Flag **24935**), `nativeFlowCallButtonPayload`, `deeplinkPayload`.
+`found in`. Wenn `callInfo.isBotCall == true`, trägt der Offer-Payload zusätzliche Felder: `adType` (External-Ad-Reply-Typ), `callEntryPoint` (gated durch Feature-Flag **24935**; in 2.27.2.2 erneut bestätigt: `OutgoingSignalingHandler` prüft `0x6167`, `found`, ausgelieferter Wert `unknown`), `nativeFlowCallButtonPayload`, `deeplinkPayload`.
 
 ---
 
@@ -466,11 +470,11 @@ VoipStanzaChildNode node = new VoipStanzaChildNode.Builder("enc")
     .build()
 ```
 
-`VoipStanzaChildNode.fromProtocolTreeNode(C12140br)` konvertiert zwischen den beiden Node-Formaten.
+`VoipStanzaChildNode.fromProtocolTreeNode(C12140br)` konvertiert zwischen den beiden Node-Formaten. (`C12140br` ist die `2.26.20.8`-Id, in 2.27.2.2 nicht neu aufgelöst. `VoipStanzaChildNode` + `$Builder` und `ProtocolJniHelper` (`createProtocolTreeNode`/`getAttributes`/`getChildren`/`getData`) existieren in 2.27.2.2 weiterhin, `found`.)
 
 ### 6.2 `ProtocolJniHelper`
 
-JNI-Bridge für native Protocol-Tree-Manipulation; genutzt vom nativen Calling-Stack (`libwa.so`), um IQ-Stanzas aus C++ zu bauen, bevor sie an die Java-/Kotlin-Schicht übergeben werden.
+JNI-Bridge für native Protocol-Tree-Manipulation; genutzt vom nativen Calling-Stack (`libwhatsapp.so`, `inferred`; geändert in 2.27.2.2: der alte Name `libwa.so` wird nicht ausgeliefert), um IQ-Stanzas aus C++ zu bauen, bevor sie an die Java-/Kotlin-Schicht übergeben werden.
 
 ---
 
@@ -478,11 +482,11 @@ JNI-Bridge für native Protocol-Tree-Manipulation; genutzt vom nativen Calling-S
 
 `found in` (statische `const-string`-/`const-string/jumbo`-`xmlns`-Literal-Extraktion über Smali). Node-Bäume in §4–§5 bleiben auf `2.26.20.8` begrenzt; dieser Abschnitt trackt nur die Namespace-Literal-Fläche über spätere Builds.
 
-### 7.1 Präfixierte (`w:`/`urn:xmpp:`/`fb:`) Namespace-Menge — stabil bei 30 über `2.26.37.6` → `2.26.38.10` → `2.26.41.6`
+### 7.1 Präfixierte (`w:`/`urn:xmpp:`/`fb:`) Namespace-Menge — stabil bei 30 über `2.26.37.6` → `2.26.38.10` → `2.26.41.6`; 29 ab `2.26.49.6`/`2.27.2.2` (siehe §7.5)
 
 `fb:graphql`, `fb:multiway`, `fb:thrift_iq`, `fb:update`, `urn:xmpp:ping`, `urn:xmpp:whatsapp:account`, `urn:xmpp:whatsapp:dirty`, `urn:xmpp:whatsapp:push`, `w:account_defence`, `w:auth:backup:token`, `w:auth:key`, `w:b`, `w:biz`, `w:biz:catalog`, `w:biz:directory`, `w:biz:msg_feedback`, `w:biz:p2b_report`, `w:comms`, `w:comms:chat`, `w:g2`, `w:gp2`, `w:interop`, `w:m`, `w:mex`, `w:p`, `w:pay`, `w:profile:picture`, `w:qr`, `w:stats`, `w:sync:app:state`.
 
-Kein präfixierter Namespace wurde über alle drei erneuten Prüfungen hinweg hinzugefügt oder entfernt (`2.26.37.6`→`2.26.38.10`: keiner hinzugefügt, keiner entfernt; `2.26.38.10`→`2.26.41.6`: keiner hinzugefügt, keiner entfernt).
+Kein präfixierter Namespace wurde über alle drei erneuten Prüfungen hinweg hinzugefügt oder entfernt (die Liste oben ist die 30-Einträge-Menge von `2.26.41.6`; `w:biz:p2b_report` ist in `2.27.2.2` kein Literal mehr, §7.5) (`2.26.37.6`→`2.26.38.10`: keiner hinzugefügt, keiner entfernt; `2.26.38.10`→`2.26.41.6`: keiner hinzugefügt, keiner entfernt).
 
 ### 7.2 Delta gegenüber der `2.26.20.8`-Baseline-Tabelle
 
@@ -499,11 +503,26 @@ Vorbehalte zu beiden Zeilen (`found in` / explizite Vorsicht der Quelle, **nicht
 
 ### 7.3 Business-Variante
 
-`w:biz_utils` ist Business-exklusiv, beobachtet im `2.26.37.6`-Business-Build (`WA-Business_2.26.39.3`, ein anderer exakter Build als die Consumer-Builds `2.26.38.10`/`2.26.41.6`). Ob es bei Business-Build `2.26.38.10` oder `2.26.41.6` exakt weiterhin ausgeliefert wird, ist **unknown** — kein `com.whatsapp.w4b`-Paket bei diesen exakten Versionen war lokal zur Prüfung verfügbar. Bei `2.26.41.6` ist `w:biz_utils` im **Consumer**-Smali bestätigt abwesend (0 Treffer), wie für einen Business-exklusiven Namespace erwartet — das sagt nichts über den Business-Build selbst aus.
+`w:biz_utils` ist Business-exklusiv, beobachtet im `2.26.37.6`-Business-Build (`WA-Business_2.26.39.3`, ein anderer exakter Build als die Consumer-Builds `2.26.38.10`/`2.26.41.6`). Ob es bei Business-Build `2.26.38.10` oder `2.26.41.6` exakt weiterhin ausgeliefert wird, ist **unknown** (2.27.2.2: in 1 Smali-Datei des Business-Builds `2.27.2.2` vorhanden und im Consumer-Build abwesend, `found`) — kein `com.whatsapp.w4b`-Paket bei diesen exakten Versionen war lokal zur Prüfung verfügbar. Bei `2.26.41.6` ist `w:biz_utils` im **Consumer**-Smali bestätigt abwesend (0 Treffer), wie für einen Business-exklusiven Namespace erwartet — das sagt nichts über den Business-Build selbst aus.
 
 ### 7.4 Methodennotizen (`found in`)
 
 Extraktion: `grep`-/`const-string`-Scan über alle `smali*`-Verzeichnisse des Builds (`2.26.38.10`: `smali`..`smali_classes12`; `2.26.41.6`: `smali`..`smali_classes13` — ein Dex-Verzeichnis mehr als `2.26.38.10`, vollständig durchgefegt). Durchgänge mit engem (`[A-Za-z0-9:_]`) und erweitertem (`[A-Za-z0-9:._-]`) Zeichenklassen-Filter lieferten bei jedem Build dieselbe 30-Namespace-präfixierte Menge — kein Literal ging an der Zeichenklassen-Wahl verloren. Per dynamischer String-Konkatenation gebaute Namespaces sind für Literal-Extraktion außerhalb des Umfangs (**unknown** von Konstruktion her, nicht als abwesend behauptet).
+
+### 7.5 2.27.2.2-Re-Check (Consumer `2.27.2.2`, Business-Stichprobe)
+
+`found in` (`const-string`-/`const-string/jumbo`-Scan über alle Consumer-Smali-Verzeichnisse; Stichproben, keine vollständige Neuanalyse).
+
+| Punkt | Ergebnis 2.27.2.2 |
+|---|---|
+| Präfixierte Namespace-Literal-Menge | **29** (geändert: 30 → 29). Wie `2.26.49.6` |
+| Weggefallen ggü. Liste in §7.1 | `w:biz:p2b_report` (0 Treffer; Ursache `unknown`, dynamische Konstruktion nicht ausgeschlossen) |
+| Hinzugekommen ggü. Liste in §7.1 | keine |
+| Weiterhin als Literal abwesend | `w:biz:merchant_info`, `w:web` (0 Treffer) |
+| Business-exklusiv | `w:biz_utils`: 0 Treffer im Consumer, im Business-Build vorhanden |
+| Bare-Namespaces / Consent-Strings | `status`, `encrypt`, `usync`, `md`, `tos`, `privatestats`, `ctwa_consumer_consent`, `trackable`/`20240306` weiterhin als Literale vorhanden (nur Namen) |
+
+Web-abgeleitetes Vokabular (§2–§3) wurde unter Android nur auf String-Präsenz geprüft; die Web-Schemas selbst (194 Ops, 15 Root-Tags, 29 Notification-Varianten, Bäume, Zählungen) lassen sich anhand der APK weder bestätigen noch widerlegen (`unknown`). Als Smali-Literale vorhanden (`found`): `link_code_companion_reg`, `companion_hello`, `link_code_pairing_wrapped_companion_ephemeral_pub`, `companion_server_auth_key_pub`, Notification-Typen `account_sync`/`companion_reg_refresh`/`digital_commerce_subscription`/`disappearing_mode`/`mediaretry`/`privacy_token`/`psa`/`server_sync`, Receipt-Vokabular (`played-self`, `read-self`, `peer_msg`, `server-error`, `inactive`, `enc_rekey_retry`, `participant_pn`, `participant_username`, `is_lid`), Call-Attribute (`call-creator`, `call-id`, `caller_country_code`, `caller_pn`, `sender_lid`) und Kinder `offer_notice`/`group_update`/`preaccept`, Newsletter-`live_updates`-Tags, `w:g2` `add_request`/`phash`, Stream-Tags. Die Call-Kinder `accept_ack`, `flow_control`, `offer_nack`, `relay_election`, `relay_latency`, `video_state_ack` sind nicht im Smali, aber Strings in nativen Libs (`libwhatsapp.so`, zusätzlich `libwhatsappmerged.so` für `flow_control`, `librust.so` für `relay_latency`; nur Präsenz). Keine Treffer irgendwo für `w:growth`, `peer_participant_pn`, `web_client`: plausibel nur Web, `inferred` (ein dynamisch gebauter String lässt sich nicht ausschließen).
 
 ---
 
@@ -517,13 +536,13 @@ Dieses Thema in diesem Repository ist die Web-stammende Hälfte eines dokumentie
 | Gemeinsame Signaling-Schritte | `offer`, `accept`, `reject`, `terminate`, `enc_rekey`, Group-Call-Metadaten | `offer`, `accept`, `reject`, `terminate`, `enc_rekey`, `lobby`/Group-Calls |
 | Companion-Pairing | `CompanionHello`-IQ-Op, `xmlns="md"` (§2.3) | QR→`<iq xmlns="md">`-Registrierungs-Flow (§4.9) |
 
-Die beiden Schemata sind **unabhängig voneinander hergeleitet, nicht gegeneinander kreuzvalidiert** — dieser Report behauptet nicht, dass sie byte-identisch sind, nur dass sie dasselbe Subsystem aus zwei Blickwinkeln dokumentieren. Über `call` und `md` hinaus ist das Ausmaß der 1:1-Überlappung zwischen dem Web-Operationskorpus (§2) und dem Android-Namespace-Katalog (§4) **unknown** — es existiert keine systematische Gegenüberstellung der beiden Korpora in der Brain-Evidenz.
+Die beiden Schemata sind **unabhängig voneinander hergeleitet, nicht gegeneinander kreuzvalidiert** — dieser Report behauptet nicht, dass sie byte-identisch sind, nur dass sie dasselbe Subsystem aus zwei Blickwinkeln dokumentieren. Über `call` und `md` hinaus ist das Ausmaß der 1:1-Überlappung zwischen dem Web-Operationskorpus (§2) und dem Android-Namespace-Katalog (§4) **unknown** — es existiert keine systematische Gegenüberstellung der beiden Korpora in der Research archive-Evidenz.
 
 ---
 
 ## 9. Praktische Implikation (eigene Schlussfolgerung, keine Quellenaussage)
 
-**Dieser Abschnitt ist die eigene Einschätzung der Brain-Quelle, unverändert übernommen — in diesem Report nicht unabhängig neu hergeleitet.** `baron-baileys-v2` (ein Client-Implementierungsprojekt, pausiert seit 2026-11-01 laut Repo-Konvention) implementiert XMPP-artiges Binär-Node-Encode/Decode handgebaut und hat sich für punktuelle Cross-Checks der Stanza-Form auf Ad-hoc-Capture-Dumps verlassen. Die eigene Sicht der Brain-Quelle ist, dass `wa-spec`s `index.json`/`index.d.ts` (Ursprung von §2–§3) für diesen Bedarf deutlich besser passt — systematisch, versioniert, pro Attribut typisiert inklusive aufgelöster Enum-Mengen, täglich aktualisiert — während festgehalten wird, dass es Live-Capture **nicht** ersetzen **kann**: Kardinalität/Optionalität werden aus dem Parser-Kontrollfluss abgeleitet, nicht aus einer gesampelten Wertverteilung echten Traffics. Dies ist speziell der Stanza-Satz von WhatsApp Web; Überlappung mit Androids Wire-Vokabular (§8) ist *erwartet*, nicht unabhängig verifiziert, da beide dasselbe Noise-getunnelte Binär-XMPP-Protokoll zum selben Multi-Device-Backend sprechen.
+**Dieser Abschnitt ist die eigene Einschätzung der Research archive-Quelle, unverändert übernommen — in diesem Report nicht unabhängig neu hergeleitet.** `baron-baileys-v2` (ein Client-Implementierungsprojekt, pausiert seit 2026-11-01 laut Repo-Konvention) implementiert XMPP-artiges Binär-Node-Encode/Decode handgebaut und hat sich für punktuelle Cross-Checks der Stanza-Form auf Ad-hoc-Capture-Dumps verlassen. Die eigene Sicht der Research archive-Quelle ist, dass `wa-spec`s `index.json`/`index.d.ts` (Ursprung von §2–§3) für diesen Bedarf deutlich besser passt — systematisch, versioniert, pro Attribut typisiert inklusive aufgelöster Enum-Mengen, täglich aktualisiert — während festgehalten wird, dass es Live-Capture **nicht** ersetzen **kann**: Kardinalität/Optionalität werden aus dem Parser-Kontrollfluss abgeleitet, nicht aus einer gesampelten Wertverteilung echten Traffics. Dies ist speziell der Stanza-Satz von WhatsApp Web; Überlappung mit Androids Wire-Vokabular (§8) ist *erwartet*, nicht unabhängig verifiziert, da beide dasselbe Noise-getunnelte Binär-XMPP-Protokoll zum selben Multi-Device-Backend sprechen.
 
 ---
 
@@ -546,29 +565,30 @@ Die beiden Schemata sind **unabhängig voneinander hergeleitet, nicht gegeneinan
 | `urn:xmpp:whatsapp:push` | Push-Notification-Tokens |
 | `urn:xmpp:ping` | XMPP-Keepalive-Ping |
 
-Alle 12 sind bei `2.26.41.6` weiterhin als Literale vorhanden (§7.1); keine wurde seit dem `2.26.20.8`-Snapshot weiter aufgelöst.
+Alle 12 sind bei `2.26.41.6` weiterhin als Literale vorhanden (§7.1); keine wurde seit dem `2.26.20.8`-Snapshot weiter aufgelöst. (geändert in 2.27.2.2: 11 von 12 bleiben Literale; `w:biz:merchant_info` ist abwesend (0 Treffer, §7.5), Ursache `unknown`.)
 
 ---
 
 ## 11. Unknowns
 
-Evidenz-Tiers gemäß dem eigenen `found`-/`tested`-/`inferred`-/`unknown`-Vertrag jedes Brain-Themas (`IMPORTANT.md`). Nichts in diesem Report ist `tested on` — beide Quellen-Themen sind rein statisch.
+Evidenz-Tiers gemäß dem eigenen `found`-/`tested`-/`inferred`-/`unknown`-Vertrag jedes Research archive-Themas (`IMPORTANT.md`). Nichts in diesem Report ist `tested on` — beide Quellen-Themen sind rein statisch.
 
 **Found (direkt aus der Quelle gelesen, hier stärkste Stufe):**
 - Web: vollständiger struktureller §2–§3-Korpus — 194 IQ-Operationen, 15 Server-Push-Root-Tags, alle transkribierten Node-Bäume, Attrs, Enum-Wertelisten, Variantennamen.
-- Android: alle §4–§6-Namespace-Node-Bäume, Call-Stanza-Tags/-Felder, Protokoll-Infrastruktur-Klassennamen, Feature-Flag-IDs (**3843**, **24935**), und das §7-Namespace-Literal-Inventar über 4 Builds.
+- Android: alle §4–§6-Namespace-Node-Bäume (`2.26.20.8`; nur die mit 2.27.2.2 markierten Punkte wurden erneut gelesen), Call-Stanza-Tags/-Felder, Protokoll-Infrastruktur-Klassennamen, Feature-Flag-IDs (**3843**, **24935**), und das §7-Namespace-Literal-Inventar über 5 Builds (bis `2.27.2.2`).
 
-**Inferred (die eigene Lesart des Brains oder dieses Reports, keine wortwörtliche Quellenaussage):**
-- Zweck „für Reconnects" von `enc_rekey` (§5.4) — Mechanismus ist found, Zweck ist die eigene Lesart der Android-Quelle.
+**Inferred (die eigene Lesart des Forschungsarchivs oder dieses Reports, keine wortwörtliche Quellenaussage):**
+- Zweck „für Reconnects" von `enc_rekey` (§5.4) — Mechanismus ist found, Zweck ist die eigene Lesart der Android-Quelle; der Retry-Bereich 0–4 und die Flag-3843-Verknüpfung (§4.2) sind für 2.27.2.2 ebenfalls `inferred`; die SyncD-Collection-Beschreibungen (§4.8), die Behauptung zum MEX-Privacy-Wire-Wert (§4.10) und das native Hosting durch `libwhatsapp.so` (§4.4, §6.2) sind `inferred`.
 - Spalte „wahrscheinlicher Zweck" in §10 für ungelöste Namespaces — die eigene Benennung der Quelle, nicht aus einem geparsten Node-Baum abgeleitet.
-- Die plattformübergreifende Überlappungs-Behauptung aus §8 und der gesamte praktische-Implikations-Abschnitt aus §9 — explizit die eigene Einschätzung des Brains, keine `wa-spec`-/Android-Quellenaussage.
+- Die plattformübergreifende Überlappungs-Behauptung aus §8 und der gesamte praktische-Implikations-Abschnitt aus §9 — explizit die eigene Einschätzung des Forschungsarchivs, keine `wa-spec`-/Android-Quellenaussage.
 - „Neue, oder zuvor nicht gelistete" Namespace-Einträge in §7.2 — könnten bereits vorhanden und früher lediglich nicht erfasst gewesen sein; festgehalten als „beobachtet", nicht als „nachweislich neu".
 
 **Unknown (fehlende Evidenz, nicht als falsch oder wahr angenommen):**
-- Vollständiger `Success`-Response-Baum für `GetGroupInfo` (§2.4) — in der Quellen-`index.json` vorhanden, in der Brain-Datei nicht transkribiert.
-- Binäre Protobuf-Feld-Layouts für `<wam>` (§4.4), `CallMessage` (§5.3) und `SyncActionMessage` (§4.9) — Existenz des Payloads ist found, interne Feldnummern sind nicht in der Brain-Evidenz.
-- Ausgelieferter (vs. definierter) Wert der Feature-Flags **3843** und **24935** — serverseitig gesteuert, statisch nicht beobachtbar.
-- Namespace-/Node-Baum-Parität von WhatsApp Business an den exakten Builds `2.26.38.10` und `2.26.41.6` — keine Business-APK an diesen exakten Versionen war für die Extraktions-Durchgänge des Brains verfügbar (§7.3).
-- Ob literal-abwesende Namespaces (`w:biz:merchant_info`, `w:web`) tatsächlich entfernt sind vs. dynamisch gebaut (String-Konkatenation) — Ursache der Abwesenheit ist bei jeder erneuten Prüfung explizit `unknown` (§7.2).
-- Systematisches 1:1-Mapping zwischen dem Web-Smax-RPC-Korpus (§2) und dem Android-Namespace-Katalog (§4) über `call`/`md` hinaus — es existiert keine Gegenüberstellung in der Brain-Evidenz (§8).
+- Vollständiger `Success`-Response-Baum für `GetGroupInfo` (§2.4) — in der Quellen-`index.json` vorhanden, in der Research archive-Datei nicht transkribiert.
+- Binäre Protobuf-Feld-Layouts für `<wam>` (§4.4), `CallMessage` (§5.3) und `SyncActionMessage` (§4.9) — Existenz des Payloads ist found, interne Feldnummern sind nicht in der Research archive-Evidenz.
+- Ausgelieferter (vs. definierter) Wert der Feature-Flags **3843** und **24935** — serverseitig gesteuert, statisch nicht beobachtbar. Die Flag-3843-Gating-Stelle wurde in 2.27.2.2 nicht gefunden (§4.2).
+- Die `fb:thrift_iq`-`type="set"`-Tag-`105`-Bug-Report-IQ in 2.27.2.2 (§4.7), der `upi-batch`-Baum (§4.3) und die Wire-Verwendung der SyncD-Collection-Ints (§4.8).
+- Namespace-/Node-Baum-Parität von WhatsApp Business an den exakten Builds `2.26.38.10` und `2.26.41.6` — keine Business-APK an diesen exakten Versionen war für die Extraktions-Durchgänge des Forschungsarchivs verfügbar (§7.3). Business `2.27.2.2` wurde nur stichprobenartig geprüft (`w:biz_utils`, `fb:thrift_iq`-Literal).
+- Ob literal-abwesende Namespaces (`w:biz:merchant_info`, `w:web` und seit `2.26.49.6` `w:biz:p2b_report`) tatsächlich entfernt sind vs. dynamisch gebaut (String-Konkatenation) — Ursache der Abwesenheit ist bei jeder erneuten Prüfung explizit `unknown` (§7.2).
+- Systematisches 1:1-Mapping zwischen dem Web-Smax-RPC-Korpus (§2) und dem Android-Namespace-Katalog (§4) über `call`/`md` hinaus — es existiert keine Gegenüberstellung in der Research archive-Evidenz (§8).
 - Ob die Enum-Wertemengen des WhatsApp-Web-`wa-xml` (§2–§3) vollständige Kataloge oder Untergrenzen sind — die Quelle besagt explizit, dass nur beobachtet-verglichene Werte erfasst werden, daher ist eine aufgelöste `enumValues`-Liste eine Untergrenze, keine garantiert vollständige Menge.

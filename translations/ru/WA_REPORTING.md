@@ -1,4 +1,4 @@
-<!-- src-sha1: 09dd00f496c4831ec33afbfd78f4db63a78bf014 -->
+<!-- src-sha1: f13082ea0c201e0e199f5f418322286936ce9cbb -->
 # WhatsApp Жалобы (Reporting) — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-17
 **Область:** жалобы на пользователя/контакт, группу, канал, статус, звонок и сообщение — стансы SMAX `spam`, `spam_list`, типы жалоб, точки входа `spam_flow`, токены отчётности, загрузка содержимого, UI жалобы/блокировки, report-to-admin, станса блокировки и списки причин, серверные ошибки, клиентские сигналы о злоупотреблении, Baileys
@@ -11,24 +11,24 @@
 
 Все утверждения — статический анализ декомпилированного APK. Уровень: **found** = прочитано в коде, **inferred** = выведено из кода, **unknown** = не разрешено. Ничего здесь не было захвачено по протоколу.
 
-| Сущность | Имя в 2.26.41.6 | Роль |
-|--------|----------------|------|
-| Строитель IQ (многоцелевой, `$t` выбирает форму) | `C9EN` | строит каждый IQ жалобы (типы 0, 18-23) и многие не связанные с этим IQ |
-| Узел причины/точки входа | `C9E2` | `spam_list` с `spam_flow`, `wi_trace_id`, `is_known_chat`, ... (`xmlns="spam"`) |
-| Дочерний узел настройки группы | `C9E1` | `allow_admin_reports` / `not_allow_admin_reports` |
-| Обёртка содержимого | `C31080DfY` | `raw`, `content_validation`, `reporting_token`, `reporting_token_key` |
-| Разные узлы | `C31084Dfc`, `C31085Dfd` | флаги (`multicast`, `url_text`, ...), `biz_opt_out`, `reporting` |
-| Сериализатор ("ReportRpcUtils") | `C33446EhE` | `getMessageMixin` / `getMessageRaw`, сборка токена |
-| Менеджер SMAX | `SpamRPCManager` | `A01`-`A06`, один на каждый вид жалобы |
-| Репозиторий | `SpamReportRepo` | маршрутизация по классу JID, локальные побочные эффекты |
-| Обёртки RPC | `IndividualSpamReportRpc`, `GroupSpamReportRpc`, `NewsletterSpamReportRpc`, `StatusSpamReportRpc`, `ChannelStatusSpamReportRpc`, `EventSpamReportRpc` | пакет `com.whatsapp.reportinfra.rpc` |
-| Белый список происхождения | `C9ZJ` | валидирует точку входа (78 значений) |
+| Сущность | Имя в 2.26.41.6 | Имя в 2.27.2.2 | Роль |
+|--------|----------------|---------------|------|
+| Строитель IQ (многоцелевой, `$t` выбирает форму) | `C9EN` | `X/DQd` | строит каждый IQ жалобы (типы 0, 18-23; 2.27.2.2: типы smax 19-24, раздел 2.1) и многие не связанные с этим IQ |
+| Узел причины/точки входа | `C9E2` | `X/BHh` | `spam_list` с `spam_flow`, `wi_trace_id`, `is_known_chat`, ... (`xmlns="spam"`) |
+| Дочерний узел настройки группы | `C9E1` | `X/II7` | `allow_admin_reports` / `not_allow_admin_reports` |
+| Обёртка содержимого | `C31080DfY` | `X/DQB` | `raw`, `content_validation`, `reporting_token`, `reporting_token_key` |
+| Разные узлы | `C31084Dfc`, `C31085Dfd` | не разрешались повторно | флаги (`multicast`, `url_text`, ...), `biz_opt_out`, `reporting` |
+| Сериализатор ("ReportRpcUtils") | `C33446EhE` | `X/ETk` | `getMessageMixin` / `getMessageRaw`, сборка токена |
+| Менеджер SMAX | `SpamRPCManager` | `SpamRPCManager` (`smali_classes16`) | `A01`-`A06`, один на каждый вид жалобы (имя пакета не обфусцировано; соответствие A01-A06 видам не изменилось) |
+| Репозиторий | `SpamReportRepo` | `SpamReportRepo` | маршрутизация по классу JID, локальные побочные эффекты |
+| Обёртки RPC | `IndividualSpamReportRpc`, `GroupSpamReportRpc`, `NewsletterSpamReportRpc`, `StatusSpamReportRpc`, `ChannelStatusSpamReportRpc`, `EventSpamReportRpc` | те же шесть плюс `CallSpamReportRpc` (семь; изменено в 2.27.2.2) | пакет `com.whatsapp.reportinfra.rpc` |
+| Белый список происхождения | `C9ZJ` | `X/Bd3` | валидирует точку входа (78 значений; **93 принимаемых входа в 2.27.2.2**, раздел 7) |
 | UI | `ReportSpamDialogFragment` (+ `reportAsSpam$1`, `triggerExtraAction$2`, `ReportSpamDialogViewModel`) | диалог жалобы, опциональная блокировка/выход |
 | Исполнитель блокировки | `C227489sZ` → `C34631Yx` | IQ `blocklist` |
 | Report-to-admin | `RtaXmppClient` | очередь жалоб `w:g2` |
 | Хранилище токенов | `C23070uA` | таблицы `reporting_info`, `reporting_info_content` |
 
-Имена различаются по сборке; каждое обфусцированное имя выше было разрешено в 2.26.41.6 из стабильных строк (`spam_list`, `spam_flow`, `reporting_token_key`, `GET_REPORTING_INFO_LIST`, `blocklist`).
+Имена различаются по сборке; каждое обфусцированное имя выше было разрешено в 2.26.41.6 из стабильных строк (`spam_list`, `spam_flow`, `reporting_token_key`, `GET_REPORTING_INFO_LIST`, `blocklist`). Столбец 2.27.2.2 разрешён повторно из тех же строк (id строителя/причины/содержимого/переключателя админа — из повторной проверки research archive; `X/ETk` — из строк лога `ReportRpcUtils/...` плюс `MissingFkAtReport`; `X/Bd3` — из `Invalid BlockSpamReportOrigin value`). Все остальные обфусцированные id ниже (`C227489sZ`, `C34631Yx`, `C23070uA`, `H2U`, классы ответов, ...) — имена 2.26.41.6 и не разрешались повторно.
 
 **Повторно проверено на 2.26.45.10** (found): `com.whatsapp.reportinfra.rpc.*` (шесть обёрток RPC) и
 `com.whatsapp.reportinfra.repo.SpamReportRepo` не изменились — те же шесть классов, та же маршрутизация по классу JID, те же
@@ -36,6 +36,21 @@
 новая поверхность жалоб; это тот же пакет, документированный выше, только повторно подтверждённый. Хук метрики
 производительности WAM (`wam_spam_report_perf`, раздел 11.3) теперь видимо идёт через именованный помощник
 `ReportSpamPerfMetric$Companion`, на один слой ближе к `SpamReportRepo` — та же телеметрия, без новых полей.
+
+**Повторно проверено на 2.27.2.2** (found, smali apktool; consumer, Business выборочно проверен research archive; ничего не тестировалось на живом сервере). Модель протокола не изменилась: `spam_list`/`spam_flow`/`wi_trace_id` (ровно 24 символа)/`is_known_chat`, типы `content_validation` `e2e_proto_message`/`mms_retry`/`plaintext_v3`, `reporting_token`/`reporting_token_key`, report-to-admin `w:g2` с id smax **385**, узлы переключателя админа, нативный `WCMMessageSecretAPIUsecaseCreateDerived` через `JniBridge`, `ReportingTokenInfo` (`reportingTag` **1**, `reportingTagTimestamp` **2**; `Message.reportingTokenInfo` **62**), запасной вариант из 5 причин для рекламы в статусе, строки причин блокировки, столбцы/таблицы БД. Изменено в 2.27.2.2:
+
+| Изменение | Подробности |
+|--------|--------|
+| Обфусцированные id ротированы | таблица в разделе 1 |
+| Порядковые номера `$t` типов жалоб smax сдвинулись на +1 | событие 19, группа 20, пользователь 21, newsletter 22, статус 23, статус канала V2 24; report-to-admin (одно сообщение) — `$t=1`, `$t=0` — не связанный ctor (раздел 2.1, 4.1) |
+| enum `spam_flow` 97 → **109** значений, белый список 78 → **93** принимаемых входа | раздел 7 |
+| Обёртки RPC: семь классов | добавлен `CallSpamReportRpc` (пустой ctor, два поля, без вызова `SpamRPCManager`, создаётся из `X/Aop`; новый ли он в этой сборке — unknown) |
+| Валидатор точки входа бросает `IllegalStateException` | в 2.26.41.6 было `IllegalArgumentException` (раздел 7) |
+| Классы JID жалобы | группа `X/1vQ`, newsletter `X/1wG`, статус `X/2f5` — первый аргумент ctor A04/A03/A05; старые `C34081Zf`/`C34831as`/`C193388Py` — имена 2.26.41.6 |
+
+Выборочная проверка флагов в 2.27.2.2 (литерал присутствует, семантика гейта не перечитывалась): **22256** в `X/ETk`, **5718** в `X/ClF`, **20085** в `X/Cdc` (область `handleUserReport`), **36386** в `SpamReportRepo$triggerReportCall$2`, **25218** и **6145** в `ReportSpamDialogFragment$triggerExtraAction$2`. Не найдены: **25818**, **14249**, **12987**/**12990**, **6578** (класс гейта диалога завершения `X/Bz8` не содержит литерала флага, так что гейты переехали или передаются снаружи).
+
+В research archive `Querys/graphql-diff-2.26.49.6-to-2.27.2.2.md` нет новых, удалённых или ротированных операций, связанных с жалобами (операции жалоб Business P2B/каталога по-прежнему присутствуют).
 
 ---
 
@@ -45,7 +60,7 @@
 
 `SpamReportRepo.A02(contact, status, entryPoint, wiTraceId, messages, includeCallLogs)` ветвится по классу JID:
 
-| JID жалобы | Класс RPC | `SpamRPCManager` | Строитель `$t` | Класс ответа | Метка лога |
+| JID жалобы | Класс RPC | `SpamRPCManager` | Строитель `$t` (2.26.41.6) | Класс ответа (2.26.41.6) | Метка лога |
 |--------------|-----------|------------------|--------------|----------------|-----------|
 | выбранный объект статуса (`AbstractC31014DeU` не null) на JID newsletter | `ChannelStatusSpamReportRpc` | `A02` | 23 | `C43535Iyq` | StatusReportV2 |
 | пользователь (PN, LID, interop) | `IndividualSpamReportRpc` | `A01` | 20 | `C43534Iyp` | IndividualReport |
@@ -56,7 +71,9 @@
 | всё остальное | нет | нет | нет | нет | брошено `SpamReportRepo: unrecognized jid`, возвращается как сбой |
 | bot-чат | нет (см. 3.3) | нет | нет | нет | `C214999If` |
 
-Прочие формы `C9EN`, которые не являются жалобами на спам: `$t=0` жалоба администраторам и `$t=1` переключатель настройки группы (раздел 9), `$t=2` предложения подгрупп, `$t=24/25/26` узлы `status`. RPC события вызывается из лямбд корутин (`AYs`, `Aaa`); исходный UI unknown (точки входа события `event_home_report` / `event_info_report` существуют, так что жалобы на события предполагаются).
+(Изменено в 2.27.2.2: каждый `$t` smax выше — +1: событие **19**, группа **20**, пользователь **21**, newsletter **22**, статус **23**, статус канала V2 **24**; `$t` — индекс switch R8, а не значение в протоколе; соответствие `A01`-`A06` видам и маршрутизация по классу JID не изменились; id классов ответов не разрешались повторно. `EventSpamReportRpc` снова класс с обычным именем в `smali_classes7`, путь события `A06` вызывается из `X/Ccs`/`X/Zub`.)
+
+Прочие формы `C9EN`, которые не являются жалобами на спам: `$t=0` жалоба администраторам и `$t=1` переключатель настройки группы (раздел 9; изменено в 2.27.2.2: ctor `reports`/`report`/`message_id` — это `$t=1`, `$t=0` — ctor `remove`/`linked_groups`, новый порядковый номер переключателя настройки не сопоставлялся), `$t=2` предложения подгрупп, `$t=24/25/26` узлы `status`. RPC события вызывается из лямбд корутин (`AYs`, `Aaa`); исходный UI unknown (точки входа события `event_home_report` / `event_info_report` существуют, так что жалобы на события предполагаются).
 
 ### 2.2 Жалобы на звонки — это жалобы на пользователя (found)
 
@@ -125,7 +142,7 @@ RPC не выдают два соседних узла `spam_list`. Основн
 
 Доказательство: конструкторы `C9EN` для 18-23 вызывают `C9E2.A00(iq, reasonNode)` = `iq.A04(node)`; `C9E2` кейс 5 строит `iq{to, xmlns="spam"} > spam_list{wi_trace_id, spam_flow}`; `C19380nJ.A00.getServer() = "s.whatsapp.net"`. `id` у IQ приходит из `MessageClientSmaxWrapper.A01()` (`n<hex counter>`, `C10140Tq.A0H`). Таймаут отправки 32000 мс (`A0F(node, id, cont, type, 32000, ...)`); пустой ответ (таймаут/сбой доставки) становится `C216549Uq`.
 
-Типы 0 и 1 устанавливают `xmlns="w:g2"` и `to=<group>` буквально; типы 18-23 строят `<iq type="set">` и полагаются на слияние для `to` и `xmlns`. Id типа, передаваемый отправителю — **98** (группа, newsletter, событие) и **385** (report-to-admin).
+Типы 0 и 1 устанавливают `xmlns="w:g2"` и `to=<group>` буквально; типы 18-23 строят `<iq type="set">` и полагаются на слияние для `to` и `xmlns`. (Изменено в 2.27.2.2: литералы `w:g2` находятся в ctor `$t=0`-`3` — `$t=1` это ctor report-to-admin, остальные — операции с группой, такие как `sub_group_suggestions_action` и `remove`/`linked_groups`; ctor жалоб smax 19-24, включая жалобу на группу, не несут литерала `xmlns`/`w:g2` и по-прежнему полагаются на слияние; xmlns smax-типов в протоколе остаётся выведенным из слияния.) Id типа, передаваемый отправителю — **98** (группа, newsletter, событие) и **385** (report-to-admin).
 
 ### 4.2 Опциональные соседние узлы, слитые в `spam_list`
 
@@ -259,6 +276,18 @@ RPC не выдают два соседних узла `spam_list`. Основн
 
 97 значений (found, `C9E2` кейс 5, порядок = порядок массива). Аргумент `flow` передаётся через `C9ZJ.A00`, который принимает **78** из них и в остальных случаях бросает `IllegalArgumentException("Invalid BlockSpamReportOrigin value")`. Все шесть обёрток RPC вызывают его, и `SpamReportRepo.A02` перехватывает исключение и возвращает сбой (клиентская ошибка, станса не отправляется). 78 — это строгое подмножество из 97. 19 отклонённых значений: `account_info, account_info_report_as_guest_user, block_dialog, call_log, call_spam_dialog_block, channel_status_report, chat_fmx_card_report_as_guest_user, chat_list_context_menu_block, chat_list_swipe_delete_block_upsell, chat_list_swipe_delete_report_upsell, ent_client, frx, group_chatlist_swipe_leave_report_upsell, group_info, guest_call_participant_report, guest_call_report, overflow_menu, overflow_menu_community_report, payment_transaction_report`. Это вероятно только-блокировка или происхождения из других RPC (предположено). `channel_status_report` присутствует в enum, но отклоняется `C9ZJ`; какое значение flow передаёт вызывающий для статуса канала — unknown.
 
+**Изменено в 2.27.2.2** (found; enum `X/BHh`, `new-array` размера 0x6d; валидатор `X/Bd3`):
+
+| Пункт | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| Размер enum `spam_flow` | 97 | **109**: все 97 старых значений сохранены, добавлено 12 (ниже) |
+| Валидатор принимает | 78 | **93** входа: 91 значение enum + 2 алиаса, переписываемых в значение протокола (`payments_home_consumer` → `payment_transaction_report`, `chat_fmx_intro_card` → `user_controls_stop_block`; два алиаса не являются значениями enum) |
+| Отклонённые значения enum | 19 | **18**: 19 выше минус `call_spam_dialog_block` (теперь принимается); `payment_transaction_report` достижим только через алиас |
+| Тип сбоя | `IllegalArgumentException` | `IllegalStateException` (то же сообщение, создаётся `X/2JB.A0s`); `SpamReportRepo` по-прежнему перехватывает `Exception` и возвращает сбой |
+| Вызывающие | все шесть обёрток | `Individual`, `Group`, `Newsletter`, `Status` (два места), `ChannelStatus` вызывают его напрямую; `X/Ccs` (вызывающий путь события по research archive, связь предположена) тоже ссылается на него; у `CallSpamReportRpc` вызова нет |
+
+12 добавленных значений, все принимаются `X/Bd3`: звонки `call_history_likely_spam_intervention_block`, `call_info_likely_spam_education_block`, `post_spam_call_feedback_inside_app_block`, `post_spam_call_feedback_outside_app_block`; карточки FMX `chat_fmx_card_v2_block`, `chat_fmx_card_v2_block_suspicious`; чат `chat_theme_screen_overflow_menu_report`; оповещения о мошенничестве на устройстве (группы) `odml_scam_alert_group_banner_exit`, `odml_scam_alert_group_banner_trust`, `odml_scam_alert_group_blocker_exit`, `odml_scam_alert_group_card_exit`, `odml_scam_alert_group_card_trust`. В какой сборке добавлено каждое — unknown. Таблица поверхностей ниже — список из 97 значений 2.26.41.6; 12 значений укладываются в названные здесь строки поверхностей.
+
 | Поверхность | Значения |
 |---------|--------|
 | Чат / 1:1 | `chat`, `message_menu`, `overflow_menu`, `overflow_menu_report`, `overflow_menu_block`, `block_dialog`, `block_header_chat`, `chat_list_block`, `chat_list_context_menu_block`, `chat_list_noinsub_block`, `chat_list_swipe_delete_block_upsell`, `chat_list_swipe_delete_report_upsell`, `triggered_block`, `notification_block`, `missed_call_notification_block`, `feedback_not_interested_block`, `user_controls_stop_block`, `media_viewer`, `view_once_viewer`, `account_info`, `account_info_block`, `account_info_report`, `account_info_report_as_guest_user`, `album_media_menu_report`, `iab_menu_report`, `extension_menu_report`, `comment_actions_bottom_sheet`, `payment_transaction_report` |
@@ -321,7 +350,7 @@ RPC не выдают два соседних узла `spam_list`. Основн
 <!-- response: report{message_id} > reporter{jid, timestamp} x1..19999 -->
 ```
 
-Содержимое, токен или `spam_flow` не отправляются; только id сообщения. Ошибки только логируют `Rta::<op>/onError: <code>` или `/onDeliveryFailure: Network Failure`.
+(Повторно проверено в 2.27.2.2: `RtaXmppClient` `reportMessageToAdmin` / `getReportedMessages`, id smax 385 `0x181`, ctor строителя `$t=1`.) Содержимое, токен или `spam_flow` не отправляются; только id сообщения. Ошибки только логируют `Rta::<op>/onError: <code>` или `/onDeliveryFailure: Network Failure`.
 
 ### 9.2 Переключатель жалоб участников (found)
 
@@ -405,7 +434,7 @@ await sock.query({
 
 | Симптом | Причина | Уровень |
 |---------|-------|------|
-| toast `str3bf8`, ничего не отправлено | `C9ZJ` отклонил значение `flow` (`Invalid BlockSpamReportOrigin value`) | found |
+| toast `str3bf8`, ничего не отправлено | `C9ZJ` отклонил значение `flow` (`Invalid BlockSpamReportOrigin value`; 2.27.2.2: `X/Bd3`, `IllegalStateException`) | found |
 | сбой `unrecognized jid` | JID чата не является ни пользователем/группой/статусом/newsletter | found |
 | жалоба "не удаётся" без toast | серверная ошибка 548: `C9ZI.A00` возвращает тот же непустой объект результата, что и путь бота | found |
 | общий toast сбоя | 400/403/429/500/501, или таймаут (32 с) → `C216549Uq` | found |
@@ -420,7 +449,7 @@ await sock.query({
 |----------------|------|
 | `spam_list@source` | подающего жалобу. Это пользователь, который добавил подающего жалобу в группу |
 | `spam_list@subject` (группа, канал) | причина. Это имя группы/канала |
-| `spam_flow` | причина жалобы. Это поверхность UI, которая запустила жалобу (97 значений) |
+| `spam_flow` | причина жалобы. Это поверхность UI, которая запустила жалобу (97 значений; 109 в 2.27.2.2) |
 | жалоба (xmlns `spam`) | блокировка (xmlns `blocklist`), report-to-admin (xmlns `w:g2`), отказ от маркетинга (xmlns `optoutlist`, `C31105Dfx`, далее не анализировалось) |
 | два узла `spam_list` | один слитый `spam_list` (атрибуты и дочерние элементы объединены) |
 | жалоба на звонок | жалоба на событие. Жалобы на звонок — это тип 20 с элементом `call`; тип 18 — это `event_id` |
@@ -470,7 +499,7 @@ await sock.query({
 | Серверная проверка токена, выпуск `reporting_tag`, как решается `server_flagged` | серверная логика, не в APK |
 | Происхождение `wi_trace_id` | генератор не найден в декомпиле |
 | Триггер UI жалобы на событие, форма протокола жалобы на bot-чат | только вызывающие лямбды (`AYs`, `Aaa`) / `reportUgc` не трассирован дальше `C33437Eh4` |
-| Строка flow, которую передаёт вызывающий жалобы на статус канала | `channel_status_report` отклоняется `C9ZJ` |
+| Строка flow, которую передаёт вызывающий жалобы на статус канала | `channel_status_report` отклоняется `C9ZJ` (в 2.27.2.2 по-прежнему отклоняется `X/Bd3`) |
 | Порог очистки `reporting_info*` | вызывающий `FP7` кейс 6 не трассирован |
 | Загрузка локальной записи скан-сканирования скама | потребитель не найден |
 | Схема на каждую запись дочернего `reporting` каждого сообщения и назначение вызова флага 20085 | строится из строк БД, логика потребителя не прочитана |

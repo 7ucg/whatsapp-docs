@@ -1,4 +1,4 @@
-<!-- src-sha1: 5428e0461d6ea8f961256e4ead0fe3df30ea4164 -->
+<!-- src-sha1: 7e0dd0775bb28b92eb5eaa48409999c7da2f1047 -->
 # WhatsApp Elusión de la censura — Full RE Report
 **Versión:** 2.26.41.6 | **Fecha:** 2026-10-23
 **Alcance:** Alternativas de conectividad en Android cuando chatd está bloqueado: WhatsApp Proxy configurado por el usuario (interfaz de ajustes, almacenamiento, enlace para compartir, uso en chatd y media), servicio de proxy dirigido por el servidor (túnel Psiphon, módulo Voltron, restricciones de región y VPN, túnel SOCKS con cabecera PROXY v2), lista de IP de respaldo (`<ib><fbip>`, archivo `fbips`), push de desbloqueo (`fbips`, `unblocking_props`, `psl`), cadena de respaldo DNS, proveedores de relay de registro y estrategias de reintento, roles de Tigon y DGW, seguimiento del estado de conexión y diagnósticos, interacción de reintentos, feature flags, mecanismos ausentes, comparación con Baileys
@@ -7,7 +7,7 @@
 
 ## 1. Qué hay presente en esta compilación
 
-Todas las afirmaciones provienen del análisis estático del APK decompilado; no se capturó nada en la red. Niveles: **found** = leído en código o recursos, **inferred** = deducido, **unknown** = no resuelto. Los nombres ofuscados son específicos de cada compilación y se volvieron a resolver en 2.26.41.6. El transporte de chatd, el handshake, la escalera de hosts y el backoff están en [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) y no se repiten aquí.
+Todas las afirmaciones provienen del análisis estático del APK decompilado; no se capturó nada en la red. Niveles: **found** = leído en código o recursos, **inferred** = deducido, **unknown** = no resuelto. Los nombres ofuscados son específicos de cada compilación y se volvieron a resolver en 2.26.41.6; los ids de clase de este informe son ids de 2.26.41.6 salvo que se indique otra versión. Revisión parcial de 2.27.2.2: las secciones afectadas están marcadas en línea y los handles que sobrevivieron se listan en 17. El transporte de chatd, el handshake, la escalera de hosts y el backoff están en [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) y no se repiten aquí.
 
 | Mecanismo | Estado | Puntos de entrada | Tier |
 |-----------|--------|-------------------|------|
@@ -132,7 +132,7 @@ Lo que el host del proxy hace con el stream no es visible desde el cliente. Que 
 
 ### 4.2 Recurso de configuración `res/raw/proxyservice_config.json` (found)
 
-Sin cambios desde 2.26.34.4. Lo lee `C42448IfJ.getPsiphonConfig`; el marcador de formato `ClientVersion` se rellena con el versionCode de la app (`264100600`).
+Lo lee `C42448IfJ.getPsiphonConfig`; el marcador de formato `ClientVersion` se rellena con el versionCode de la app (`264100600` en 2.26.41.6; `270200200` en 2.27.2.2). Cambios desde 2.26.34.4: `LightProxyLimitDestinationAddresses` se eliminó en 2.26.49.6 y sigue ausente en 2.27.2.2 (17 claves de nivel superior, 6775 bytes, idéntico byte a byte en consumer y Business 2.27.2.2; todos los demás valores iguales, found). Id de recurso raw `proxyservice_config` = 0x7f14005b en 2.27.2.2 (0x7f14005a en 2.26.49.6).
 
 | Campo | Valor / uso |
 |-------|-------------|
@@ -142,7 +142,8 @@ Sin cambios desde 2.26.34.4. Lo lee `C42448IfJ.getPsiphonConfig`; el marcador de
 | `Emit*` (dirección del cliente, avisos de diagnóstico, parámetros de red), `DisableServerEntriesReporter` | todos true; alimentan `onClientAddress`, `onDiagnosticMessage` |
 | `ConnectionWorkerPoolSize`, `EstablishTunnelTimeoutSeconds` | 30, 0 |
 | `TransformHostNameProbability`, `TLSFragmentClientHelloProbability` | 0.9, 0.5 (parámetros anti-DPI para el motor nativo; efecto inferred a partir de los nombres) |
-| `EnableLightProxy`, `LightProxyLimitDestinationAddresses` | true; `g.whatsapp.net` y `g-fallback.whatsapp.net` en los puertos 80, 443, 5222 |
+| `EnableLightProxy` | true (2.27.2.2: sin cambios) |
+| `LightProxyLimitDestinationAddresses` | `g.whatsapp.net` y `g-fallback.whatsapp.net` en los puertos 80, 443, 5222 en 2.26.41.6 (cambiado en 2.27.2.2: clave ausente del JSON; si se aplica una lista de destinos permitidos en otro lugar es unknown) |
 
 Cambios en tiempo de ejecución: un objeto JSON del flag **23879** (fuente de flags previa al login) o **23846** (fuente regular) se fusiona clave por clave sobre el archivo. El modo de importación PSL (`C42448IfJ.A03`) fuerza `DisableTunnels=true`, `EnableLightProxy=false`. Las entradas de servidor embebidas se leen de `assets/proxyservice/voltron_meta_embedded_server_entries` (o del zip del módulo) cuando el flag **23730** / **23731** está activo; formato: int32 big-endian con el recuento, luego recuento veces (longitud int32, bytes), cada entrada codificada en hex, una por línea (`C45480Jst.A01`).
 
@@ -441,7 +442,7 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 |--------------|---------|
 | Proxy de usuario vs servicio de proxy | proxy de usuario = host elegido, paso 12, terminal, enlace para compartir; servicio de proxy = túnel SOCKS Psiphon dirigido por el servidor para los pasos 5 y 13; se excluyen mutuamente |
 | `C48201yM` vs paso 12 | `C48201yM` es el socket de túnel SOCKS del servicio de proxy; el paso 12 es el proxy de usuario y usa un socket plano o TLS |
-| Proxy ligero vs túnel pesado | el proxy ligero se limita a los seis destinos `g` / `g-fallback` listados; el túnel pesado es la sesión Psiphon completa |
+| Proxy ligero vs túnel pesado | el proxy ligero se limita a los seis destinos `g` / `g-fallback` listados en 2.26.41.6 (cambiado en 2.27.2.2: la clave de destinos ya no está en la configuración, aplicación unknown); el túnel pesado es la sesión Psiphon completa |
 | `fbip` vs push `fbips` vs `fallback_*` | `<ib><fbip>` y el push `fbips` dan IP de respaldo de chatd; `fallback_hostname` / `fallback_ip*` son atributos de `media_conn` (sección 16 del informe Noise) |
 | Relay de registro vs chatd | la lista de proveedores nunca alimenta la secuencia de chat |
 | WhatsApp Proxy vs proxy del sistema | el proxy del sistema no se lee para chatd |
@@ -486,3 +487,21 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 | Enrutamiento entrante de `wa.me/proxy` antes de `DeepLinkActivity` (los filtros del manifest cubren `wa.me`) | no rastreado más allá de la activity |
 | Si la configuración de respaldo de DGW del lado Java permanece desactivada en nativo, y cualquier respaldo solo nativo | unknown |
 | Comportamiento de las entradas del paso 8 dentro de una ejecución con Psiphon activo | inferred directo |
+| Si la lista de destinos permitidos del proxy ligero se aplica fuera de la configuración en 2.27.2.2 | unknown |
+| Elementos de 17 no reverificados: destinos DNS UDP 8.8.8.8 / 8.8.4.4 (no se encontró literal de texto en el smali de 2.27.2.2; puede ser numérico), recuentos de la tabla de hosts fija, tabla de saltos de pasos, valores por defecto de flags | no reverificado |
+
+---
+
+## 17. Revisión 2.27.2.2 (parcial)
+
+Comprobación estática puntual del árbol consumer (versionCode 270200200) y del árbol Business, más la reverificación 2.27.2.2 del research archive para la configuración de Psiphon. Niveles según `IMPORTANT.md`; nada probado en vivo. El encabezado permanece en 2.26.41.6 porque no se reverificó todo el informe.
+
+| Afirmación | Resultado | Nivel |
+|-------|--------|------|
+| Campos de configuración, valores, tres claves públicas, `AdditionalParameters` de 5300 caracteres | sin cambios respecto a 2.26.41.6 salvo la clave eliminada del proxy ligero (sección 4.2); JSON de consumer y Business idénticos | found |
+| Módulo Voltron `proxyservice` con `libgojni.so` por ABI listado por hash; `ca.psiphon.PsiphonTunnel` carga `gojni`; `psi.Psi` incluido | confirmado; el pegamento Java de Psiphon está ahora en `smali_classes15`, los shims gomobile `Psi$proxy*` en `smali_classes16` | found |
+| Proveedores de relay de dominio (plantillas y hosts `amazon`, `google`), TSV de dos líneas | sin cambios | found |
+| Ids de flag 2784, 4020, 4073, 4074, 13545, 18724, 18725, 18871-18875, 19067, 19144, 19372, 19613, 19905, 19906, 23630, 23730, 23731, 23846, 23879, 24067, 24068, 24645, 25452, 25539, 25850, 26334, 28186, 28189, 29362, 34525, 36306, 36980, 26734, 26735 | los literales numéricos siguen presentes en el smali de 2.27.2.2, con consumidores en las áreas esperadas (prober, puerta de región, espera de configuración, máscara del resolver, deep link); roles no re-rastreados; consumidor de 24645 no localizado | found (solo presencia) |
+| Handles de cadena: `user_proxy_setting_pref`, `ConnectionSequence/socketConfigForUserProxy`, `proxy_has_segments`, `chatTLS`, `unblocking_props`, `unblocking`, `wfac_ban`, `Cold-importing push payload`, `proxy_service_update`, `good_direct_chatd_session`, `ProxyHeaderWriter` (byte TLV `E8`), `using-wa-proxy-service`, `WATigonProxyObserver`, `DomainFrontingManager/probe-regd`, `executePostWithRetry/applying backoff`, `primary dns resolver failed`, dominio DGW `gateway.facebook.com` | todos presentes | found |
+
+Los ids de clase rotaron. Titulares de 2.27.2.2 re-resueltos por cadena (usar estos, no los ids de 2.26.41.6 de arriba): orquestador `X/0h7` (prober, `country_check`, `has_external_connectivity`), titular de configuración `X/MTq`, secuencia de conexión `X/1UD` / `X/1TF`, `X/1Tt` (`proxy_service_update`, `good_direct_chatd_session`), escritor PROXY v2 `X/1a3`, wrapper HTTP `X/0vP`, observador Tigon `X/0hB`, parser de unblocking `X/O3E`, importación en frío PSL `X/OkD`, probe de registro `X/Oh7`, resolver `X/WuY`. `SettingsUserProxyActivity`, `DeepLinkActivity` y `RetryingHttpClient` conservan sus nombres. No re-resueltos: `K09`, `C12660bX` / `C12690ba`, `C45421Jrl`, `C37151de`, `AbstractC47101wK` y los demás ids de 2.26.41.6.

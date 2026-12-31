@@ -1,4 +1,4 @@
-<!-- src-sha1: fc8a72cc6a0b2175778aea2e6a4ee1fbf38be47c -->
+<!-- src-sha1: d4fa0213e5fe9e344fa5319eb75f8e8d1db3b6df -->
 ---
 hide:
   - navigation
@@ -75,6 +75,14 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-account-plus-outline: **[Kayıt](WA_REGISTRATION.md)**
+
+    ---
+
+    /v2/* HTTPS API üzerinden Android telefon numarası kaydı: 2.27.2.2 endpoint tablosu, OTP yöntemleri ve seçimi, endpoint başına istek/yanıt alanları, 46 hata nedeni, bekleme alanları, cihaz kontrolleri, anahtar paketi, push ile teslim ve mex doc_id'leri.
+
+    `APK 2.27.2.2`
+
 -   :material-sync: **[Uygulama Durumu Senkronizasyonu](WA_APPSTATE_SYNC.md)**
 
     ---
@@ -90,6 +98,22 @@ hide:
     TCP üzerinden chatd, Noise XX el sıkışması, ClientPayload, binary node kodlaması, yeniden bağlanma geri çekilmesi, Tigon.
 
     `APK 2.26.41.6`
+
+-   :material-lan-connect: **[Tigon Taşıma Katmanı](WA_TIGON_TRANSPORT.md)**
+
+    ---
+
+    WhatsApp'taki Meta Tigon HTTP/MNS yığını ve DistribGW ağ geçidi: sınıf aileleri, TigonHttpClientConfig, yeni DGWTigonService ve libdgw-tigon-service.so, Tigon Noise kanalı, OHTTP röleleri, libtigon-ue-reporter, yönlendirme ile chatd karşılaştırması.
+
+    `APK 2.27.2.2`
+
+-   :material-bell-ring-outline: **[Push Bildirimleri ve Amazon Device Messaging](WA_PUSH_ADM.md)**
+
+    ---
+
+    FCM ve Meta FBNS push kaydı, token ve payload anahtarı işleme, urn:xmpp:whatsapp:push yapılandırma IQ'ları, gelen push türleri, push ile teslim edilen kayıt OTP'si ve 2.27.2.2'de Amazon ADM'nin kaldırılması.
+
+    `APK 2.27.2.2`
 
 -   :material-phone-in-talk: **[Çağrı Sinyalleşmesi](WA_CALL_SIGNALING.md)**
 
@@ -107,7 +131,7 @@ hide:
 
     `APK 2.26.41.6`
 
--   :material-sync-multiple: **[USync](WA_USYNC.md)**
+-   :material-sync: **[USync](WA_USYNC.md)**
 
     ---
 
@@ -155,6 +179,38 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-folder-open-outline: **[WhatsApp Uygulama Veri Kökü](WA_APP_DATA_ROOT.md)**
+
+    ---
+
+    Uygulamanın özel veri dizininin dosya dosya haritası: çoklu hesap düzeni, shared_prefs aileleri, 19 veritabanının tamamı, files/, cache/ ve küçük dizinler; yazıcı, yaşam döngüsü ve hassasiyet bilgisiyle, yalnızca yapı.
+
+    `APK 2.26.49.6`
+
+-   :material-tune-variant: **[Yerel Depolama: Shared Preferences](WA_LOCAL_STORAGE_PREFS.md)**
+
+    ---
+
+    Tam shared_prefs kataloğu: factory mekanizması, alana göre dosyalar ve sahip/köken, anahtar aileleri ve türleri, kimlik bilgisi pref'leri (yalnızca adlar), AI ToS bayrakları ve 2.26.34.4'ten 2.27.2.2'ye sapma.
+
+    `APK 2.27.2.2`
+
+-   :material-database-clock-outline: **[Yerel Depolama: Önbellekler ve Telemetri](WA_LOCAL_STORAGE_CACHE_TELEMETRY.md)**
+
+    ---
+
+    Cihaz üstü önbellekler (QPL izleri, VoIP metrikleri, Tigon/watls/Bloks/Flows, medya, WebView) ve Falco/Lacrima telemetri depoları: konumlar, biçimler, saklama süresi ve yerel veri sınıfları, yalnızca statik.
+
+    `APK 2.27.2.2`
+
+-   :material-import: **[Android Oturum İçe Aktarma](WA_ANDROID_SESSION_IMPORT.md)**
+
+    ---
+
+    keystore.xml Noise anahtarı depolaması ve PBKDF2+AES-OFB şifre çözme, axolotl.db alan eşlemesi ile birincil cihaz auth durumu ve 2.27.2.2 sınıf-id yeniden doğrulaması.
+
+    `APK 2.27.2.2`
+
 -   :material-key-chain-variant: **[Mesaj Sırları](WA_MESSAGE_SECRETS.md)**
 
     ---
@@ -162,6 +218,14 @@ hide:
     messageSecret, HKDF kullanım senaryosu anahtarları, şifrelenmiş reaksiyonlar, anketler ve etkinlikler, stanza uzantıları.
 
     `APK 2.26.41.6`
+
+-   :material-lock-outline: **[Kripto Yapıları Kataloğu](WA_CRYPTO_SCHEMES.md)**
+
+    ---
+
+    WhatsApp'ın belgelenmiş kripto yapılarının kataloğu (#PWD_WA:11, message-secret HKDF, medya anahtarları, Noise, ADV, Shortcake, OPAQUE/VOPRF, WAFFLE, syncd, çağrı anahtarları, crypt15): KDF/şifre parametreleri, wa-decrypt kapsamı ve kanıt katmanları.
+
+    `APK 2.27.2.2`
 
 -   :material-swap-horizontal: **[Interop](WA_INTEROP.md)**
 
@@ -195,6 +259,22 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-link-box-variant-outline: **[Derin Bağlantılar ve Intent'ler](WA_DEEP_LINKS.md)**
+
+    ---
+
+    DeepLinkActivity takma adı, ayrıştırıcı ve dağıtıcı, tüketici ve Business için şemalar ve ana bilgisayarlar, ret nedeni geçitleri, bugbash ve override-abprops bağlantıları ve dışa aktarılan bileşenlerin intent eylemleri.
+
+    `APK 2.27.2.2`
+
+-   :material-web: **[Uygulama İçi Tarayıcı Betikleri](WA_IN_APP_BROWSER.md)**
+
+    ---
+
+    WhatsApp'ın uygulama içi WebView'ına enjekte edilen 16 iabjs_* betiği: nonce korumalı birleşik JS köprüsü, giriş/ödeme/OTP otomatik doldurma kancaları, telemetri, native enjektör sınıfları, güvenlik özellikleri ve açık sorular.
+
+    `APK 2.27.2.2`
+
 -   :material-credit-card-outline: **[Ödemeler](WA_PAYMENTS.md)**
 
     ---
@@ -202,6 +282,14 @@ hide:
     Ödeme mesaj türleri, Hindistan UPI/NPCI CL kimlik bilgisi katmanı, GraphQL doc_id'leri, reddetme/hata işleme.
 
     `APK 2.26.41.6`
+
+-   :material-bank-outline: **[Ödemeler: UPI, NPCI OTP Kuralları ve Ortak Kütüphane](WA_PAYMENTS_UPI_NPCI.md)**
+
+    ---
+
+    NPCI Common Library varlık seti (sürüm şablonları, doğrulama, CL hata kodları, credType değerleri), kimlik bilgisi/challenge blok biçimleri ve her iki CL neslini kapsayan 7 kurallı OTP otomatik okuma kural seti, 2.26.34.4'ten 2.27.2.2'ye.
+
+    `APK 2.27.2.2`
 
 -   :material-account-child-outline: **[Yönetilen Hesap](WA_MANAGED_ACCOUNT.md)**
 
@@ -226,6 +314,30 @@ hide:
     Mod/kurcalama tespit yüzeyi, genel ACRA mod probu, WaEnhancer saldırı yüzeyi.
 
     `APK 2.26.41.6`
+
+-   :material-certificate-outline: **[Kod Şeffaflığı](WA_CODE_TRANSPARENCY.md)**
+
+    ---
+
+    APK kod şeffaflığı JWT'leri (RS256, Meta sertifikası, sürüm başına özet manifestleri) ve ayrı libtransparency.so Ed25519 yapıt doğrulayıcısı: şemalar, profiller, id'ye göre anahtarlar, sonuç kodları.
+
+    `APK 2.27.2.2`
+
+-   :material-signature-freehand: **[APK İmzalama ve Sürüm Kanalı](WA_APK_SIGNING.md)**
+
+    ---
+
+    APK imza şemaları v1-v3.1, genel parmak iziyle tek imzacılı WhatsApp LLC/Brian Acton soyu, Google Play kaynak damgası, tüketici/Business eşitliği, beta sürüm kanalı sabitleri ve 47 günlük derlenmiş build son kullanma mekanikleri.
+
+    `APK 2.27.2.2`
+
+-   :material-puzzle-outline: **[Üçüncü Taraf İstemciler ve Modlar](WA_THIRD_PARTY_CLIENTS_AND_MODS.md)**
+
+    ---
+
+    zapo-js (protokol istemcisi), WAEnhancer (Xposed kanca modülü) ve FaWhatsApp'ı (GB ailesi repack) karşılaştırır: her birinin neyi değiştirdiği, stok 2.27.2.2 tespitinin ne gözlemlediği ve nelerin bilinmediği.
+
+    `APK 2.27.2.2`
 
 -   :material-bullhorn-variant-outline: **[Kanallar ve Bültenler](WA_CHANNELS_NEWSLETTERS.md)**
 
@@ -307,7 +419,7 @@ hide:
 
     `APK 2.26.45.10`
 
--   :material-binary: **[Binary Node Kodlaması](WA_BINARY_NODE_ENCODING.md)**
+-   :material-numeric: **[Binary Node Kodlaması](WA_BINARY_NODE_ENCODING.md)**
 
     ---
 
@@ -323,6 +435,14 @@ hide:
 
     `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
 
+-   :material-tag-multiple-outline: **[XMPP Ad Alanları (Android)](WA_XMPP_NAMESPACES.md)**
+
+    ---
+
+    Özelliğe göre gruplanmış Android xmlns/IQ ad alanlarının eksiksiz kataloğu: yön, fiiller, öznitelikler, bildirim token'ları, 2.27.2.2'ye sürüm farkları (29 tüketici, 30 Business önekli) ve kanıt katmanları.
+
+    `APK 2.27.2.2`
+
 -   :material-message-text-outline: **[Mesaj Stanza Uzantıları](WA_MESSAGE_STANZA_EXTENSIONS.md)**
 
     ---
@@ -331,21 +451,53 @@ hide:
 
     `APK 2.26.35.8 (re-verified through 2.26.47.6)`
 
+-   :material-bug-outline: **[Beta, Debug ve Geliştirici Özellikleri](WA_DEV_BETA_FEATURES.md)**
+
+    ---
+
+    Tüketici ve Business sürümlerindeki her beta, debug, geliştirici, dahili ve henüz etkinleştirilmemiş özellik: ne yaptığı, neyin geçit olduğu (AB prop'ları, pref'ler, intent'ler, derleme bayrakları), gönderilen varsayılanı ve beta kanalı/son kullanma mekanikleri.
+
+    `APK 2.27.2.2`
+
+-   :material-code-braces: **[Protobuf Şema Kurtarma](WA_PROTO_SCHEMA.md)**
+
+    ---
+
+    Protobuf şemasının protobuf-lite RawMessageInfo'dan nasıl yeniden kurulduğu (2.27.2.2: 1102 tüketici / 971 Business mesajı), 2.26.49.6'ya karşı addan bağımsız fark, konuya göre değişiklikler, name_map kullanımı, indirilebilir .proto dosyaları.
+
+    `APK 2.27.2.2`
+
+-   :material-format-list-bulleted: **[Kablo Mesajı Kataloğu](WA_MESSAGE_CATALOG.md)**
+
+    ---
+
+    Kataloglanmış 114 kablo mesajının üretilmiş dizini: 2.27.2.2 proto'dan yeniden okunan Message alan numaraları ve proto türleri, anahtar alanlar, grup, kanıt katmanı, kullanım sayıları, belge bağlantıları, 8 kataloglanmamış alan.
+
+    `APK 2.27.2.2`
+
+-   :material-source-branch: **[Sürümden Sürüme Değişiklikler](WA_VERSION_CHANGES.md)**
+
+    ---
+
+    Uygulamanın 2.26.41.6'dan 2.26.45.10 üzerinden 2.27.2.2'ye build başına değişiklik günlüğü: paketler, özellikler, proto farkları, doc_id değişiklikleri, native kütüphaneler, imzalama ve beta kanalı olguları, düzeltilen iddialar.
+
+    `APK 2.27.2.2`
+
 -   :material-graphql: **[GraphQL/Mex Sorgu ID Referansı](WA_GRAPHQL_MEX_IDS.md)**
 
     ---
 
     6 birinci taraf sorgu-ID sisteminin (`mex`, `www`, `facebook-schema`, `wamo`, `whatsapp-schema`, `whatsapp-client-persist`) tüm bilinen `doc_id`'leri, artı Android-Web ID farklılığı.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 -   :material-cube-outline: **[Native Kütüphaneler Referansı](WA_NATIVE_LIBS.md)**
 
     ---
 
-    79 native `.so` kütüphanesinin tamamı: boyut, dışa aktarımlar, köken, derleme kapsamı, inferred/found amaç — her biri indirilebilir yeniden yapılandırılmış kaynak `.zip` dosyasıyla birlikte.
+    89 native `.so` kütüphanesinin tamamı: boyut, dışa aktarımlar, köken, derleme kapsamı, inferred/found amaç — her biri indirilebilir yeniden yapılandırılmış kaynak `.zip` dosyasıyla birlikte.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 -   :material-wrench-cog-outline: **[RE Metodolojisi ve Araçları](WA_RE_METHODOLOGY.md)**
 
@@ -353,7 +505,7 @@ hide:
 
     Her raporun arkasındaki statik analiz hattı: cihazsız Superpack native kütüphane çıkarımı, obfuscated ad kurtarma, protobuf şema yeniden yapılandırması, toplu native derleme.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 </div>
 

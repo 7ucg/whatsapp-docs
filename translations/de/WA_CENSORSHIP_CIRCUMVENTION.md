@@ -1,4 +1,4 @@
-<!-- src-sha1: 5428e0461d6ea8f961256e4ead0fe3df30ea4164 -->
+<!-- src-sha1: 7e0dd0775bb28b92eb5eaa48409999c7da2f1047 -->
 # WhatsApp Zensurumgehung — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-10-23
 **Umfang:** Android-Konnektivitäts-Fallbacks bei blockiertem chatd: vom Nutzer konfigurierter WhatsApp Proxy (Settings-UI, Speicherung, Share-Link, Nutzung durch chatd und Media), servergesteuerter Proxy-Service (Psiphon-Tunnel, Voltron-Modul, Region- und VPN-Gates, SOCKS-Tunnel mit PROXY-v2-Header), Fallback-IP-Liste (`<ib><fbip>`, Datei `fbips`), Unblocking-Push (`fbips`, `unblocking_props`, `psl`), DNS-Fallback-Kette, Registrierungs-Relay-Provider und Retry-Strategien, Rollen von Tigon und DGW, Verbindungsstatus-Tracking und Diagnose, Zusammenspiel der Retries, Feature-Flags, fehlende Mechanismen, Vergleich mit Baileys
@@ -7,7 +7,7 @@
 
 ## 1. Was dieser Build enthält
 
-Alle Aussagen stammen aus der statischen Analyse der dekompilierten APK; nichts wurde auf der Leitung mitgeschnitten. Tiers: **found** = in Code oder Ressourcen gelesen, **inferred** = abgeleitet, **unknown** = nicht aufgelöst. Obfuskierte Namen gelten pro Build und wurden in 2.26.41.6 neu aufgelöst. chatd-Transport, Handshake, Host-Leiter und Backoff stehen in [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) und werden hier nicht wiederholt.
+Alle Aussagen stammen aus der statischen Analyse der dekompilierten APK; nichts wurde auf der Leitung mitgeschnitten. Tiers: **found** = in Code oder Ressourcen gelesen, **inferred** = abgeleitet, **unknown** = nicht aufgelöst. Obfuskierte Namen gelten pro Build und wurden in 2.26.41.6 neu aufgelöst; Klassen-IDs in diesem Report sind 2.26.41.6-IDs, sofern nicht markiert. Teilweise Neuprüfung für 2.27.2.2: betroffene Abschnitte sind inline markiert, die erhalten gebliebenen Handles stehen in 17. chatd-Transport, Handshake, Host-Leiter und Backoff stehen in [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) und werden hier nicht wiederholt.
 
 | Mechanismus | Zustand | Einstiegspunkte | Tier |
 |-------------|---------|-----------------|------|
@@ -132,7 +132,7 @@ Was der Proxy-Host mit dem Stream macht, ist clientseitig nicht sichtbar. Dass e
 
 ### 4.2 Konfigurationsressource `res/raw/proxyservice_config.json` (found)
 
-Unverändert seit 2.26.34.4. Gelesen von `C42448IfJ.getPsiphonConfig`; der Format-Platzhalter `ClientVersion` wird mit dem App-versionCode gefüllt (`264100600`).
+Gelesen von `C42448IfJ.getPsiphonConfig`; der Format-Platzhalter `ClientVersion` wird mit dem App-versionCode gefüllt (`264100600` in 2.26.41.6; `270200200` in 2.27.2.2). Geändert seit 2.26.34.4: `LightProxyLimitDestinationAddresses` wurde in 2.26.49.6 entfernt und fehlt in 2.27.2.2 weiterhin (17 Top-Level-Schlüssel, 6775 Bytes, byte-identisch in Consumer und Business 2.27.2.2; alle übrigen Werte gleich, found). Raw-Ressourcen-ID `proxyservice_config` = 0x7f14005b in 2.27.2.2 (0x7f14005a in 2.26.49.6).
 
 | Feld | Wert / Verwendung |
 |------|-------------------|
@@ -142,7 +142,8 @@ Unverändert seit 2.26.34.4. Gelesen von `C42448IfJ.getPsiphonConfig`; der Forma
 | `Emit*` (Client-Adresse, Diagnose-Notices, Netzwerkparameter), `DisableServerEntriesReporter` | alle true; speisen `onClientAddress`, `onDiagnosticMessage` |
 | `ConnectionWorkerPoolSize`, `EstablishTunnelTimeoutSeconds` | 30, 0 |
 | `TransformHostNameProbability`, `TLSFragmentClientHelloProbability` | 0.9, 0.5 (Anti-DPI-Parameter für die native Engine; Wirkung aus den Namen inferred) |
-| `EnableLightProxy`, `LightProxyLimitDestinationAddresses` | true; `g.whatsapp.net` und `g-fallback.whatsapp.net` auf den Ports 80, 443, 5222 |
+| `EnableLightProxy` | true (2.27.2.2: unverändert) |
+| `LightProxyLimitDestinationAddresses` | `g.whatsapp.net` und `g-fallback.whatsapp.net` auf den Ports 80, 443, 5222 in 2.26.41.6 (geändert in 2.27.2.2: Schlüssel fehlt im JSON; ob anderswo eine Zielliste erzwungen wird, ist unknown) |
 
 Laufzeitänderungen: Ein JSON-Objekt aus Flag **23879** (Pre-Login-Flag-Quelle) oder **23846** (reguläre Quelle) wird Key für Key über die Datei gemergt. Der PSL-Import-Modus (`C42448IfJ.A03`) erzwingt `DisableTunnels=true`, `EnableLightProxy=false`. Eingebettete Server-Einträge werden aus `assets/proxyservice/voltron_meta_embedded_server_entries` (oder dem Modul-Zip) gelesen, wenn Flag **23730** / **23731** an ist; Format: Big-Endian-int32-Anzahl, dann Anzahl-mal (int32-Länge, Bytes), jeder Eintrag hex-kodiert, einer pro Zeile (`C45480Jst.A01`).
 
@@ -441,7 +442,7 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 |-------------------|--------|
 | Nutzer-Proxy vs Proxy-Service | Nutzer-Proxy = gewählter Host, Schritt 12, terminal, Share-Link; Proxy-Service = servergesteuerter Psiphon-SOCKS-Tunnel für die Schritte 5 und 13; sie schließen sich gegenseitig aus |
 | `C48201yM` vs Schritt 12 | `C48201yM` ist der SOCKS-Tunnel-Socket des Proxy-Service; Schritt 12 ist der Nutzer-Proxy und verwendet einen einfachen oder TLS-Socket |
-| Light-Proxy vs Heavy-Tunnel | Light-Proxy ist auf die sechs aufgelisteten `g` / `g-fallback`-Ziele beschränkt; Heavy-Tunnel ist die volle Psiphon-Session |
+| Light-Proxy vs Heavy-Tunnel | Light-Proxy ist in 2.26.41.6 auf die sechs aufgelisteten `g` / `g-fallback`-Ziele beschränkt (geändert in 2.27.2.2: der Ziel-Schlüssel fehlt in der Konfiguration, Durchsetzung unknown); Heavy-Tunnel ist die volle Psiphon-Session |
 | `fbip` vs `fbips`-Push vs `fallback_*` | `<ib><fbip>` und Push-`fbips` liefern chatd-Fallback-IPs; `fallback_hostname` / `fallback_ip*` sind `media_conn`-Attribute (Noise-Report Abschnitt 16) |
 | Registrierungs-Relay vs chatd | die Provider-Liste speist nie die Chat-Sequenz |
 | WhatsApp Proxy vs System-Proxy | der System-Proxy wird für chatd nicht gelesen |
@@ -486,3 +487,21 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 | Eingehendes Routing von `wa.me/proxy` vor `DeepLinkActivity` (Manifest-Filter decken `wa.me` ab) | nicht über die Activity hinaus verfolgt |
 | Ob die Java-seitige DGW-Fallback-Konfiguration nativ aus bleibt, und jeder rein native Fallback | unknown |
 | Verhalten von Schritt-8-Einträgen in einem Lauf mit aktivem Psiphon | inferred direkt |
+| Ob die Light-Proxy-Zielliste in 2.27.2.2 außerhalb der Konfiguration erzwungen wird | unknown |
+| In 17 nicht neu geprüfte Punkte: DNS-UDP-Ziele 8.8.8.8 / 8.8.4.4 (in 2.27.2.2-Smali kein Textliteral gefunden; evtl. numerisch), Zähler der fest einkodierten Host-Tabelle, Schritt-Überspringtabelle, Flag-Defaults | nicht neu geprüft |
+
+---
+
+## 17. 2.27.2.2-Neuprüfung (teilweise)
+
+Statische Stichprobe des Consumer-Baums (versionCode 270200200) und des Business-Baums, plus die 2.27.2.2-Neuverifikation der Psiphon-Konfiguration im Research archive. Tiers gemäß `IMPORTANT.md`; nichts live getestet. Der Header bleibt bei 2.26.41.6, weil nicht der ganze Report neu geprüft wurde.
+
+| Aussage | Ergebnis | Tier |
+|---------|----------|------|
+| Konfigurationsfelder, Werte, drei öffentliche Schlüssel, `AdditionalParameters` 5300 Zeichen | unverändert gegenüber 2.26.41.6 bis auf den entfernten Light-Proxy-Schlüssel (Abschnitt 4.2); Consumer- und Business-JSON identisch | found |
+| Voltron-Modul `proxyservice` mit `libgojni.so` pro ABI per Hash gelistet; `ca.psiphon.PsiphonTunnel` lädt `gojni`; `psi.Psi` ausgeliefert | bestätigt; Psiphon-Java-Glue jetzt in `smali_classes15`, gomobile-`Psi$proxy*`-Shims in `smali_classes16` | found |
+| Domain-Relay-Provider (`amazon`-, `google`-Templates und Hosts), zweizeiliges TSV | unverändert | found |
+| Flag-IDs 2784, 4020, 4073, 4074, 13545, 18724, 18725, 18871-18875, 19067, 19144, 19372, 19613, 19905, 19906, 23630, 23730, 23731, 23846, 23879, 24067, 24068, 24645, 25452, 25539, 25850, 26334, 28186, 28189, 29362, 34525, 36306, 36980, 26734, 26735 | numerische Literale in 2.27.2.2-Smali weiterhin vorhanden, mit Konsumenten in den erwarteten Bereichen (Prober, Regions-Gate, Config-Wait, Resolver-Maske, Deep Link); Rollen nicht neu verfolgt; Konsument von 24645 nicht gefunden | found (nur Vorhandensein) |
+| String-Handles: `user_proxy_setting_pref`, `ConnectionSequence/socketConfigForUserProxy`, `proxy_has_segments`, `chatTLS`, `unblocking_props`, `unblocking`, `wfac_ban`, `Cold-importing push payload`, `proxy_service_update`, `good_direct_chatd_session`, `ProxyHeaderWriter` (TLV-Byte `E8`), `using-wa-proxy-service`, `WATigonProxyObserver`, `DomainFrontingManager/probe-regd`, `executePostWithRetry/applying backoff`, `primary dns resolver failed`, `gateway.facebook.com`-DGW-Domain | alle vorhanden | found |
+
+Klassen-IDs wurden rotiert. Per String neu aufgelöste 2.27.2.2-Halter (diese verwenden, nicht die 2.26.41.6-IDs oben): Orchestrator `X/0h7` (Prober, `country_check`, `has_external_connectivity`), Config-Halter `X/MTq`, Verbindungssequenz `X/1UD` / `X/1TF`, `X/1Tt` (`proxy_service_update`, `good_direct_chatd_session`), PROXY-v2-Writer `X/1a3`, HTTP-Wrapper `X/0vP`, Tigon-Observer `X/0hB`, Unblocking-Parser `X/O3E`, PSL-Cold-Import `X/OkD`, Registrierungs-Probe `X/Oh7`, Resolver `X/WuY`. `SettingsUserProxyActivity`, `DeepLinkActivity` und `RetryingHttpClient` behalten ihre Namen. Nicht neu aufgelöst: `K09`, `C12660bX` / `C12690ba`, `C45421Jrl`, `C37151de`, `AbstractC47101wK` und die übrigen 2.26.41.6-IDs.

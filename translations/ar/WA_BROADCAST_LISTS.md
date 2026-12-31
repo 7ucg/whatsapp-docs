@@ -1,4 +1,4 @@
-<!-- src-sha1: e4fe5d62fca781d0449295a5d549413929d95191 -->
+<!-- src-sha1: e44f3e1a318cec4da8b586a3394a9acc5e358428 -->
 # WhatsApp قوائم البث — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** قوائم البث الكلاسيكية وبث الحالات (status) على Android: نموذج JID من نوع `@broadcast` (قائمة / حالة / موقع)، إنشاء القائمة، حدود العضوية وقواعد المستلمين، IQ من نوع `w:b` (جلب القوائم، حذف قائمة، الحصة)، حالة التطبيق `business_broadcast_list`، ترحيل LID، التخزين المحلي، الاستنساخ لكل مستلم عند الإدراج، stanza الإرسال (توزيع sender-key، `phash`، `bucketing`، `<cap>`، إعدادات الرسائل المؤقتة لكل مستلم)، تجميع ack والإيصالات، الحصة الشهرية للبث، حظر تحذير السبام، GAP، النشر على `status@broadcast` (`SendE2eStatusJob`، الأجزاء، الدلاء اليدوية)، أوضاع خصوصية الحالة، الأصدقاء المقرّبون والجماهير المخصصة، الرد على الحالة / التفاعل / الإشارة / الإشعار، جداول الحالة، feature flags، مقارنة مع Baileys
@@ -17,6 +17,24 @@
 | مستخدم الحالة الوهمي الخاص | `status_me` (محلي) | 11 | `C0Dh` | اسم مستعار محلي فقط، وليس JID على الشبكة (الدور inferred) |
 
 خارج النطاق: القنوات newsletters (`SendNewsletterStatusJob` مهمة منفصلة)، حملات Business والإحصاءات، بثوث نظام Android.
+
+### 1.1 إعادة التحقق في 2.27.2.2 (found، ساكن؛ بقي الترويسة على 2.26.41.6)
+
+جرى الفحص مقابل شجرة apktool الاستهلاكية لـ 2.27.2.2 وملف proto الخاص بـ 2.27.2.2؛ الدماغ: `Protocols/broadcast-lists/info.md` "2.27.2.2 re-verification (2026-12-30)". النتيجة: لا تغيّر سلوكي في القوائم الكلاسيكية ولا في `status@broadcast` ضمن كل ما فُحص؛ دُوِّرت معرّفات الأصناف، لذا فكل معرّف صنف في هذا التقرير هو اسم من 2.26.41.6 ما لم يحمل وسم 2.27.2.2. لم يُختبر شيء على خادم حي.
+
+| الادعاء | 2.27.2.2 | المقبض المُعاد حله (2.27.2.2) |
+|---------|----------|-------------------------------|
+| تخصيص المعرّف (2.2)، من 1..20 رقمًا، أول رقم `1`..`9`، الخادم `broadcast`، النوع 3 | مؤكَّد | المخصِّص `X.0iX`، صنف JID `X.2MX` (كان `C0YJ.A0E` / `C99P`) |
+| IQ جلب القوائم / الحذف `w:b` (3.3) | مؤكَّد | `BroadcastXmppMethods` = `X.0oX` (كان `C18240lQ`)، معالج نتيجة الجلب `X.3ZO` (كان `AKU`)؛ السلسلتان `sendGetBroadcastLists` و`sendDeleteBroadcastList` دون تغيير |
+| IQ الحصة `w:b`، `smax_id` 143، `type="get"` (5.1) | مؤكَّد | بانٍ الطلب `X.DQd`؛ يقرأ `BroadcastListQuotaProtocol` الحقول `limits` / `is_heavy_sender` / `messages_left` / `total_limit` / `timeframe` (`start_ts_s`, `end_ts_s`, `reset_ts_s`)، الحد الأعلى لـ `messages_left` هو 300 (`0x12c`)، وأكواد الخطأ 400 / 401 / 403 / 500 مربوطة كما في 5.1 |
+| حالة التطبيق `business_broadcast_list`، الترتيب 62، المجموعة `regular`، apiVersion 7، حقل `SyncActionValue` رقم **69** (3.4) | مؤكَّد | التعداد `X.P9L` (كان `EnumC24865AnN`)، الطفرة `X.DKw` (كان `C26057BNq`)؛ الحقول 1..6 في proto `BusinessBroadcastListAction` و1..2 في `BroadcastListParticipant` متطابقة، ولا مدخل في proto-diff |
+| الحقل **44** `status_privacy`، حقول `StatusPrivacyAction` 1..6، حقول القائمة المخصصة 1..5، `statusNotificationMessage` 98 (`responseMessageKey` 1، `originalMessageKey` 2، `type` 3)، `statusMentionMessage` 87، `groupStatusMentionMessage` 92، `groupStatusMessage` 96، `groupStatusMessageV2` 103، `statusQuestionAnswerMessage` 105، `statusQuotedMessage` 109، `statusStickerInteractionMessage` 110 (6.3، 6.5) | مؤكَّد | proto الخاص بـ 2.27.2.2؛ رسالة القائمة المخصصة تسمى الآن `CustomList` في proto المفكوك التعتيم (كانت `StatusCustomList`)، بالحقول الخمسة نفسها |
+| قيم `status_setting`: `allowlist` / `closefriends` / `contacts` / `customlist` / `denylist` (6.1) | مؤكَّد | مجموعة القيم في `X.DQY` (كان `C9E2`)؛ تعداد نوع المهمة `X.DZw`: `STATUS` 0، `STATUS_ADD_ON` 1، `STATUS_NOTIFY` 2 |
+| أكواد تحذير السبام **101**..**106** (5.2) | مؤكَّد | يغطي switch في `SpamWarningActivity` القيم 0x65..0x6a |
+| السلاسل في 3.2 و3.5 و4.4 و5.1 و6.1 و6.4 (`missing_pn_lid_mapping_for_broadcast`, `lid-broadcast-filtered-participants`, `broadcast_would_be_cleared`, `received peer broadcast message on companion-mode`, `refresh_broadcast_lists`, `message_broadcast_ephemeral`, `buildBroadcastListEphemeralSettings`, `BroadcastCloneOnInsertProcessor`, `broadcast-statusdowngrade`, `nosuchmessage for broadcast`, `message-table-scan`, `no ack within 300000ms`, `Unknown manual SKB audience name`, `manual_user_group_bucket`, `status_send_part`, `status_receipt_device`, `StatusEmptyAudienceGuard`, `threebuckets`, `primcomp`) | موجودة | سلاسل دون تغيير |
+| السلسلة الافتراضية للإعداد **20278**، ومعرّفات flags **13537 16585 16656 13818 15515 19790 26867 30111 16731 28183 28184 28185 28199 34545 28731 27031 29113 23463 23639 23874 14837** (7) | المعرّفات ما زالت موجودة كثوابت في مواقع الاستدعاء وفي جداول القيم الافتراضية `X.0E0` / `X.07U`؛ لم تُعد قراءة القيم الافتراضية | السلسلة `20278` وقيمتها `{"max_messages": 10000, "farthest_time_days": 30}` ما زالت في جدولي قيم افتراضية (`X.07U`, `X.08k`) دون قارئ لـ `farthest_time_days` (5.3 دون تغيير) |
+
+جديد في 2.27.2.2 (found): في `StatusStanzaBuildFailureReason` ثلاثة ثوابت إضافية، `INVALID_ORG_TARGET` و`UNSUPPORTED_LEGACY_ORG` و`UNSUPPORTED_ORG_OPERATION`، بجانب الثمانية المذكورة في 6.1. هي معرَّفة في التعداد فقط (لم يُعثر على موضع استخدام آخر)؛ أما أن "ORG" تشير إلى هدف بنمط مؤسسة فهو inferred من الأسماء.
 
 | المكوّن | الاسم في 2.26.41.6 | الدور |
 |---------|--------------------|-------|
@@ -270,7 +288,7 @@ iq get xmlns=w:b smax_id=143
 | مهلة ack | 300000 ms (`no ack within 300000ms`) |
 | الأجزاء | تُقسَّم الجماهير الكبيرة: `status_send_part` (`status_row_id`, `part_code`, `is_first_part`, `device_count`, `state`, `sent_timestamp`, `ack_timestamp`, `error_code`, `stanza_devices_hash`)؛ تتبع الأجهزة في `status_receipt_device` (`uuid`, `receipt_device_jid`, `receipt_device_timestamp`, `primary_device_version`, `part_code`) |
 | حالة المجموعة | `buildGroupStatus called with non-PermanentGroupJid`؛ `is_group_status`؛ حقول Message 92 / 96 / 103 |
-| إخفاقات البناء | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN` |
+| إخفاقات البناء | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN`؛ يضيف 2.27.2.2 `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION` (1.1) |
 | إخفاقات المهمة | `encryption_limit`, `out_of_memory`, `payload_too_large`, `stanza_error`, `stanza_too_large` (يُعالَج عندما يكون flag **29113** مفعّلًا), `unrecoverable_error` |
 
 ### 6.2 الجمهور: أوضاع الخصوصية (found)

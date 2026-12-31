@@ -1,4 +1,4 @@
-<!-- src-sha1: 8651b8d090e77403eb4a371175327e71510f2e61 -->
+<!-- src-sha1: 9865dab2523160b58f205ef7cc654e9d61ad6b40 -->
 # WhatsApp Ban System — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-17
 **Kapsam:** Ban akışı, WFAC yaşam döngüsü, spam sinyali toplama, GraphQL protokolü, itiraz sistemi, şüpheli işaretleme, önleme
@@ -41,6 +41,8 @@ XMPP login <failure reason=…>                   MEX GraphQL (pull-based)
   SMB soft-enforcement banner                 ◄── XMPP business notification `biz_integrity_warning_notification` (see 7.4)
 ```
 
+(2.27.2.2: bu diyagramdaki her obfuscate id yeniden rotasyona girdi; güncel id'ler 12.2'dedir. `Main.A5W()` artık `Main.A4k()`'dır; ban-durumu fetch'inin `xwa2_fetch_wa_users` bağlantısı doğrulanmadı, bkz. 2.3.)
+
 **Kritik bulgu (2.26.41.6'da düzeltildi):** ban durumu senkronizasyonu (WFAC) **MEX GraphQL üzerinden pull tabanlıdır**; ancak bağlantı anındaki ban ve uyarı *olayları* XMPP üzerinden, login `<failure>` node'unda gelir (reason 402/403/416/406, bölüm 8.1). SMB soft-enforcement uyarısı bir XMPP business bildirimidir. `<stream:error>` üzerinden ban sinyali bulunamadı (bu işleyici yalnızca `code` 515/516, `conflict type="device_removed"` ve `ack` kick'leriyle ilgilenir).
 
 ---
@@ -52,7 +54,7 @@ XMPP login <failure reason=…>                   MEX GraphQL (pull-based)
 | Durum | Değer | Anlamı |
 |-------|-------|---------|
 | `UNKNOWN_IN_CLIENT` | 0 | Yerel önbellek yok (tanınmayan herhangi bir string için de fallback) |
-| `CHECKPOINTED` | 1 | Yumuşak kısıtlama, doğrulama gerektirebilir. Sunucu string'i `NO_APPEAL_OPENED`, `AbstractC38371GmM.A00` tarafından `CHECKPOINTED`'a eşlenir (yeni) |
+| `CHECKPOINTED` | 1 | Yumuşak kısıtlama, doğrulama gerektirebilir. Sunucu string'i `NO_APPEAL_OPENED`, `AbstractC38371GmM.A00` tarafından `CHECKPOINTED`'a eşlenir (yeni; 2.27.2.2: `UNBANNED` / `NO_APPEAL_OPENED` / `BANNED` string zinciri `X/Ipd` içindedir, `CHECKPOINTED=1`, `UNBANNED=2`, `BANNED=3` durum eşleyicisi `X/Hy9` içindedir; `NO_APPEAL_OPENED` -> `CHECKPOINTED` hedefi yeniden okunmadı) |
 | `BANNED` | 3 | Kesin ban, hesap kısıtlı, itiraz mümkün |
 | `UNBANNED` | 2 | Tamamen işlevsel |
 
@@ -67,7 +69,7 @@ wfac_ban_violation_source   → INT (intent extra 0/1/2 kept, anything else -1; 
 wfac_last_ban_status_fetch_timestamp_ms → LONG (throttle, new)
 ```
 
-Prefs wrapper'ı: `HLK` (durum getter'ı `C36188FnW.A00` ile ayrıştırır: geçersiz string "Invalid BanState" fırlatır). ViewModel: `C36188FnW` (WfacBanViewModel).
+Prefs wrapper'ı: `HLK` (durum getter'ı `C36188FnW.A00` ile ayrıştırır: geçersiz string "Invalid BanState" fırlatır). ViewModel: `C36188FnW` (WfacBanViewModel). (2.27.2.2: prefs wrapper'ı ve "Invalid BanState: " ayrıştırıcısı `X/Hy9`'dur, found; `wfac_ban_violation_source` kıskacı (0/1/2, aksi halde -1) `Hy9.A1d()`'dir, found.)
 
 ### 2.3 Durum Geçiş Akışı
 
@@ -82,6 +84,7 @@ Registration state == 21? (fully registered)
     │ YES
     ▼
 GraphQL: xwa2_fetch_wa_users (with token) (still present, `AWS`, `C46770Kc0`)
+(changed in 2.27.2.2: the token fetch is found (`WfacBanRepository/fetchBanStatus` reads `wfac_ban_status_token`, `X/JyQ`, request `X/Myy` with query id `4276154569100535`, body `app_id` + `request_token`); the name `xwa2_fetch_wa_users` occurs only in the MEX argo/pando assets, no link from `X/Myy` to it was found: unknown. Registration-state-21 gate: found in `Main.A4k()`, not in the fetch path)
     │
     ▼
 Throttle: skip if last fetch < 5000 ms ago (refreshInterval) or a fetch is in flight (generation counter); 60 s timeout runnable (new)
@@ -101,6 +104,8 @@ Başarılı itiraz veya hesap serbest bırakıldığında (`WfacBanViewModel.A0x
 2. Kullanıcının oturumunu kapatır (finishAffinity)
 3. Login ekranına yönlendirir
 
+2.27.2.2'de değişti (found): sıfırlama gövdesi `X/Hy9` içindeki `Hy9.A1e(Activity)`'dir (log etiketi `WfacBanViewModel/resetRegistration`); `WfacBanActivity`'nin kendisinde `finishAffinity` çağrısı yoktur. Yönlendirme hedefi login ekranı değil, kayıt EULA activity'sidir (`com.whatsapp.registration.app.EULA`, `X/ML3.A01` ile oluşturulur, flag'ler `0x10008000`). Tetikleyici, `WfacBanDecisionFragment` içindeki (`X/H8n`, etiketler `reg_new_number_started` / `account_verification_started`) bir kullanıcı düğme dokunuşudur; bunu çağıran bir itiraz-başarı callback'i bulunamadı, dolayısıyla "başarılı itiraz veya hesap serbest bırakıldığında" gösterilmemiştir (sunucu tarafı ön koşulu bilinmiyor).
+
 ---
 
 ## 3. BizIntegrityQuery — GraphQL Protokolü
@@ -110,7 +115,7 @@ Başarılı itiraz veya hesap serbest bırakıldığında (`WfacBanViewModel.A0x
 | Parametre | Değer |
 |-----------|-------|
 | Query adı | `BizIntegrityQuery` |
-| doc_id | `28596420510007620` (değişti; önceden `25975613018777537`, 2.26.38.10'da rotasyona girdi, 2.26.41.6 persist-id kataloğunda doğrulandı; client_doc_id `14769534217004148908396994706`) |
+| doc_id | `40370505212564418` (2.27.2.2'de değişti, bu raporun 2.26.41.6 değerine göre; geçmiş: 2.26.26.4'te `25975613018777537`, 2.26.38.10'dan itibaren `28596420510007620` (2.26.41.6), 2.26.45.10'da `28832448019783479`, 2.26.48.10'dan itibaren `40370505212564418`, 2.26.49.6 ve 2.27.2.2'de değişmedi; `assets/whatsapp-android-mex_client_persist_ids.json` içinde bulundu (found); client_doc_id `14769534218110973381527379263` (2.27.2.2; 2.26.41.6'da `14769534217004148908396994706` idi)) |
 | Şema | `whatsapp-android-mex` |
 | Taşıma | MEX HTTP/2 POST → `/mex/query` |
 | JID biçimi | `<shortNum>@lid` (örn. `1910@lid`) |
@@ -141,7 +146,7 @@ query BizIntegrityQuery($userJids: [ID!]!) {
 }
 ```
 
-### 3.3 Yanıt DTO'su — `BizIntegritySignals` (`C51530MtC`; 2.26.26.4'te C39833Hhl idi)
+### 3.3 Yanıt DTO'su — `BizIntegritySignals` (`C51530MtC`; 2.26.26.4'te C39833Hhl idi; sınıf id'si 2.27.2.2'de yeniden rotasyona girdi, yeniden çözülmedi; 17 saklanan alan değişmedi, bkz. 5.1)
 
 ```
 BizIntegritySignals(
@@ -219,7 +224,9 @@ IntegrityTagInfo {
 | 27269 | Gelen/giden mesaj sayısını ayırma (mevcut) |
 | 34166 | injection id, feature flag değil (bkz. WA_AB_PROPS.md); `start_chat_trust_signals` yazıcısı (`ContactInfoActivity`) tarafından kullanılır |
 
-`BizIntegritySignalsManager.A02` içindeki bellek önbelleği: girdiler 60000 ms geçerli (found).
+`BizIntegritySignalsManager.A02` içindeki bellek önbelleği: girdiler 60000 ms geçerli (found; 2.27.2.2: `0xea60` literal'i hâlâ `com.whatsapp.bizintegritysignals.BizIntegritySignalsManager` içinde, artık `smali_classes13`).
+
+2.27.2.2 flag yeniden kontrolü (aksi belirtilmedikçe found): flag id'leri `X/07U` / `X/0E0` içindeki config-default tablolarının anahtarlarıdır (2.26.41.6'da `C08J`). Orada doğrulananlar: 11061, 11064, 11065, 12709, 16349, 19793, 26697, 27269, 12840 (değer, `automation_bulk_messaging` `max_dismiss_count` 7 / `max_display_days` 7 JSON'udur), 20278 (değer, `max_messages` 10000 / `farthest_time_days` 30 JSON'udur). Tüketicilerin literal ile doğrulananları: `BizIntegritySignalsManager` içinde 11061 (`0x2b35`) ve 16349 (`0x3fdd`); `integrityai.impl.InputFeatureProviderImpl` (ve `IntegrityAiGroupInputFeatureProvider`) içinde 31535 / 31536; `FMXSafetyTipsBottomSheetFragment` içinde ve research archive'de kayıtlı `X/Aqs`, `X/C8a` içinde 19893; 25631 literal'i `GapEnforcementTrigger` içindedir (smali_classes3); 14837 literal'i artık o sınıfta değildir (`X/0wt`, `X/ORl`, `X/ZmI`, `X/3LU` içinde geçer; rolü yeniden türetilmedi). 11064, 12709, 19793, 26697 ve 34166'nın varsayılan değerleri ile çağrı yeri rolleri yeniden türetilmedi (id yalnızca default tablosunda mevcut: işlev için inferred).
 
 ---
 
@@ -246,7 +253,7 @@ Yerel metriklerden BizIntegrity isteğine giden hiçbir ok istemcide yoktur (3.2
 
 ### 4.2 Trust Tier Hiyerarşisi (sunucu tarafından atanır)
 
-WhatsApp APK'sında derlenmiş enum olarak bulundu (2.26.41.6'da `M5B`; değerler değişmedi):
+WhatsApp APK'sında derlenmiş enum olarak bulundu (2.26.41.6'da `M5B`; değerler değişmedi; 2.27.2.2: `SUSPICIOUS`, `TIER_0` ila `TIER_3` string'leri `X/RRu` içinde, `UNTIERED` `X/Q0f` / `X/R0d` içinde, enum gövdesi ve `UNSET_OR_UNRECOGNIZED_ENUM_VALUE` yeniden okunmadı):
 
 | Tier | Anlamı | Etki |
 |------|---------|--------|
@@ -352,20 +359,22 @@ Intent extra `spam_warning_reason_key` ile iletilir; XMPP login `<failure reason
 
 ### 4.8 Şüpheli işaretlemeyle ilgili SpamFlow kategorileri
 
-APK'da 97 kategori (found: `C9E2`, 96 girdilik dizi artı en sona eklenen `1_1_spam_banner_report`, indeksler 0 ila 96; önceki 92 sayısı ve tablodaki indeksler geçersizdir). Liste, SMAX node'u `spam_list` içinde ad ile serileştirilir (girdi başına `spam_flow` özniteliği, isteğe bağlı 24 karakterlik `wi_trace_id`), dolayısıyla indeks yalnızca istemci dizisindeki konumdur, wire değeri değildir. Yeni: `odml_scam_alert_blocked_composer_block`, `odml_scam_alert_suspicious_banner_block/_trust`, `odml_scam_alert_fmx_card_block/_trust`, `biz_spam_banner_block`, `1_1_spam_banner_block`, `chat_fmx_card_block`, `group_spam_banner_report`, `left_group_spam_banner_report`. Doğrudan şüpheli durumuna bağlı olanlar:
+APK'da 2.26.41.6'da 97 kategori (found: `C9E2`, 96 girdilik dizi artı en sona eklenen `1_1_spam_banner_report`, indeksler 0 ila 96; önceki 92 sayısı ve tablodaki indeksler geçersizdir). **2.27.2.2'de değişti (found):** dizi (`X/BHh`, constructor `new-array` boyutu `0x6d`) **109** girdi içerir, indeksler 0 ila 108, `1_1_spam_banner_report` hâlâ sonda (108). Bu raporda listelenen adlara göre eklenenler: `account_info`, `account_info_block`, `chat_fmx_card_v2_block(_suspicious)`, `community_home_suspicious_banner_exit_dialog`, `group_fmx_card_leave(_non_suspicious)`, `odml_scam_alert_group_*` grup varyantları (`banner_exit/_trust`, `blocker_exit`, `card_exit/_trust`) ve diğerleri; bunlardan hangilerinin 2.26.41.6'dan sonra yeni olduğu bilinmiyor (2.26.41.6 ad listesi tutulmadı). Aşağıdaki yeni sütun 2.27.2.2 indeksini verir; `spam_list` SMAX node'unun oluşturulması hâlâ aynı sınıftadır (yeniden okunmadı). Liste, SMAX node'u `spam_list` içinde ad ile serileştirilir (girdi başına `spam_flow` özniteliği, isteğe bağlı 24 karakterlik `wi_trace_id`), dolayısıyla indeks yalnızca istemci dizisindeki konumdur, wire değeri değildir. Yeni: `odml_scam_alert_blocked_composer_block`, `odml_scam_alert_suspicious_banner_block/_trust`, `odml_scam_alert_fmx_card_block/_trust`, `biz_spam_banner_block`, `1_1_spam_banner_block`, `chat_fmx_card_block`, `group_spam_banner_report`, `left_group_spam_banner_report`. Doğrudan şüpheli durumuna bağlı olanlar:
 
-| İndeks | Kategori | Anlamı |
-|-------|----------|---------|
-| 23 | `chat_fmx_card_block_server_flagged_suspicious` | Sunucu tarafından şüpheli işaretlendi → FMX block |
-| 24 | `chat_fmx_card_block_suspicious` | Şüpheli flag'i nedeniyle sohbet engellendi |
-| 27 | `chat_fmx_card_safety_tools_block_suspicious` | Şüpheli için güvenlik araçları gösterildi |
-| 70 | `odml_scam_alert_bottom_sheet_block` | Cihaz üstü ML scam → block |
-| 71 | `odml_scam_alert_bottom_sheet_trust` | Cihaz üstü ML scam → trust |
-| 76 | `one_to_one_spam_banner_block_server_flagged_suspicious` | 1:1 spam banner'ı (sunucu tarafından işaretlendi) |
-| 85 | `trust_question_bottomsheet_block_server_flagged_suspicious` | Güven sorusu (sunucu tarafından işaretlendi) |
-| 89 | `user_initiated_chat_suspicious_banner_block` | Sohbet başlatma şüpheli banner'ı |
-| 94 | `1_1_old_spam_banner_block` | Eski spam banner'ı |
-| 96 | `1_1_spam_banner_report` | 1:1 spam şikayeti |
+| İndeks (2.26.41.6) | İndeks (2.27.2.2) | Kategori | Anlamı |
+|-------|-------|----------|---------|
+| 23 | 25 | `chat_fmx_card_block_server_flagged_suspicious` | Sunucu tarafından şüpheli işaretlendi → FMX block |
+| 24 | 26 | `chat_fmx_card_block_suspicious` | Şüpheli flag'i nedeniyle sohbet engellendi |
+| 27 | 29 | `chat_fmx_card_safety_tools_block_suspicious` | Şüpheli için güvenlik araçları gösterildi |
+| 70 | 75 | `odml_scam_alert_bottom_sheet_block` | Cihaz üstü ML scam → block |
+| 71 | 76 | `odml_scam_alert_bottom_sheet_trust` | Cihaz üstü ML scam → trust |
+| 76 | 86 | `one_to_one_spam_banner_block_server_flagged_suspicious` | 1:1 spam banner'ı (sunucu tarafından işaretlendi) |
+| 85 | 97 | `trust_question_bottomsheet_block_server_flagged_suspicious` | Güven sorusu (sunucu tarafından işaretlendi) |
+| 89 | 101 | `user_initiated_chat_suspicious_banner_block` | Sohbet başlatma şüpheli banner'ı |
+| 94 | 106 | `1_1_old_spam_banner_block` | Eski spam banner'ı |
+| 96 | 108 | `1_1_spam_banner_report` | 1:1 spam şikayeti |
+
+İki sürümdeki on adın tamamı 2.27.2.2'de mevcuttur (found, `X/BHh`; ayrıca `X/Bd3`, `X/Cdl` içinde).
 
 ### 4.9 Koruma mekanizmaları — istemcinin gösterdikleri
 
@@ -417,7 +426,7 @@ Bu bölüm, yukarıdaki alanlardan türetilmiş tavsiyedir. İstemcide bunların
 
 ### 5.1 `wa.db` — `wa_biz_integrity_signals`
 
-2.26.41.6 (found, `C53116Nmn`, `_id` dahil 17 sütun): `is_meta_verified` ve `fmx_business_holdout_group` eklenir; `fb_linked_page_number_of_likes`, `ig_linked_page_number_of_followers`, `join_date_ms`, `last_sync_ts` REAL'dir, `mv_friction_eligibility` ve `is_meta_verified` için belirtilmiş varsayılan yoktur. Unique indeksler `biz_integrity_signals_jid_index`, `biz_integrity_signals_chat_row_id_index`; trigger `contact_bd_for_business_integrity_signals` (BEFORE DELETE ON wa_contacts). Store: `LwI` (etiketler `QUERY_BIZ_INTEGRITY_SIGNALS_BY_JID` / `_BY_ROW_ID`, `BizIntegritySignalsStore/saveBusinessIntegritySignals`). Aşağıdaki şema 2.26.26.4 sürümüdür.
+2.26.41.6 (found, `C53116Nmn`, `_id` dahil 17 sütun): `is_meta_verified` ve `fmx_business_holdout_group` eklenir; `fb_linked_page_number_of_likes`, `ig_linked_page_number_of_followers`, `join_date_ms`, `last_sync_ts` REAL'dir, `mv_friction_eligibility` ve `is_meta_verified` için belirtilmiş varsayılan yoktur. Unique indeksler `biz_integrity_signals_jid_index`, `biz_integrity_signals_chat_row_id_index`; trigger `contact_bd_for_business_integrity_signals` (BEFORE DELETE ON wa_contacts). Store: `LwI` (etiketler `QUERY_BIZ_INTEGRITY_SIGNALS_BY_JID` / `_BY_ROW_ID`, `BizIntegritySignalsStore/saveBusinessIntegritySignals`). Aşağıdaki şema 2.26.26.4 sürümüdür. 2.27.2.2 (found): şema artık `X/CNR` (`smali_classes7`), `is_meta_verified` ve `fmx_business_holdout_group` dahil 16 veri sütununun tamamı artı `_id`, her iki unique indeks ve `contact_bd_for_business_integrity_signals` trigger'ı değişmedi; okuma projeksiyonu ve `hide_safety_tools_for_business` / `join_date_ms` işlenmesi `X/Pmd` içindedir (`smali_classes13`, şekil eşleşmesi, tam izlenmedi). `start_chat_trust_signals`, `integrity_chat_info` ve `wa_biz_integrity_chat_settings` hâlâ mevcut (`X/CUv` / `X/COH`, `X/0SW` / `X/4tz`, `X/CNQ`).
 
 ```sql
 CREATE TABLE wa_biz_integrity_signals (
@@ -582,7 +591,7 @@ Found: bir bilgi sayfası ("learn more" bağlantıları `about-blocking-reportin
 | `WfacBanDecisionFragment` | Kullanıcı eylemi (itiraz gönderildi) |
 | `WfacUnbanDecisionFragment` | İtiraz sonrası onay |
 
-Tetikleyici (değişti): `Main.A5D()` kalktı; eşdeğeri `Main.A5W()`'dir, başlangıçta `wfac_ban_state`'i okur ("UNBANNED" / "BANNED" / "CHECKPOINTED" üzerinde switch, kayıt durumu 21, log "main/me/wfac ban") ve `HBC` üzerinden `WfacBanActivity`'yi başlatır. Hiçbir SharedPreferences değişiklik dinleyicisi bulunamadı. `wfac_ban_state`, ban-durumu fetch işleyicisi ve `WfacBanActivity.onCreate` tarafından yazılır (2.3). Login-failure yolu (403) bunun yerine daha eski `com.whatsapp.userban.ui.BanAppealActivity`'yi (`HBB`) açar. 2.26.41.6: sınıflar artık `com.whatsapp.waffle.wfac.ui` içinde (ayrıca `WfacBanBaseFragment`); activity `HBC` intent yardımcısı ve `I1T` ekran geçişi (`transitionToScreen`) ile açılır.
+Tetikleyici (değişti): `Main.A5D()` kalktı; eşdeğeri `Main.A5W()`'dir, başlangıçta `wfac_ban_state`'i okur ("UNBANNED" / "BANNED" / "CHECKPOINTED" üzerinde switch, kayıt durumu 21, log "main/me/wfac ban") ve `HBC` üzerinden `WfacBanActivity`'yi başlatır. Hiçbir SharedPreferences değişiklik dinleyicisi bulunamadı. `wfac_ban_state`, ban-durumu fetch işleyicisi ve `WfacBanActivity.onCreate` tarafından yazılır (2.3). Login-failure yolu (403) bunun yerine daha eski `com.whatsapp.userban.ui.BanAppealActivity`'yi (`HBB`) açar. 2.26.41.6: sınıflar artık `com.whatsapp.waffle.wfac.ui` içinde (ayrıca `WfacBanBaseFragment`); activity `HBC` intent yardımcısı ve `I1T` ekran geçişi (`transitionToScreen`) ile açılır. 2.27.2.2 (found): `WfacBanActivity` artık `smali_classes10` içinde (`com.whatsapp.waffle.wfac.ui`), `Main.A5W()` artık `Main.A4k()`'dır (kayıt durumu `0x15` = 21, log "main/me/wfac ban", intent `X/JDy.A00` ile oluşturulur; `HBC` kalktı), activity prefs yardımcısı olarak `X/Hy9`'u tutar; `SpamWarningActivity` artık `smali_classes7` içinde; login-failure işleyicisi `C0ZH`, `X/0dw`'dir. `X/H8n` (`WfacBanDecisionFragment`), Meta uygulamalarına itiraz devrini yönetir (`fb://feed/`, `m.facebook.com`, `redirect_to_source_app`).
 
 #### 7.3a Ban itiraz akışında Play Integrity attestation prewarm'ı (2.26.45.10'da yeni, found)
 
@@ -595,6 +604,8 @@ Tetikleyici (değişti): `Main.A5D()` kalktı; eşdeğeri `Main.A5W()`'dir, baş
 | `BanAppealExistRequester` | İtiraz/ban varlığını kontrol eder ve `appeal_token`, `backup_token` ile `ban_appeal` isteğinin kendisinin yaşadığı yerdir (loglanan bir hata durumu olarak `no_appeal_token`) |
 
 `BanAppealActivity`, `BanAppealPlayIntegrityPrewarmer$prewarm$1`'i doğrudan kendi resume-path metodu içinde (smali'de yeniden adlandırılmış `A44`) oluşturur ve bir coroutine scope'unda başlatır — yani prewarm, itiraz ekranı açıldığı anda başlar, gönderim anında değil; bu sayede `BanAppealExistRequester` itirazı postaladığında token zaten hazırlanmış olur. Prewarmer, kendi dört adlandırılmış hata sonucunu düz string olarak loglar: `"BanAppealPlayIntegrityPrewarmer/prewarm nonpositive_timeout"`, `"...prepare_failed"`, `"...api_error"`, `"...unavailable"` — kendi hata modlarının tek yapılandırılmış kanıtı budur; buna karşılık gelen bir başarı-yolu string literali bulunamadı (muhtemelen yalnızca log satırı olmayan, önbelleğe alınmış bir token nesnesi).
+
+**2.27.2.2 yeniden kontrolü (found):** üç sınıfın üçü de yeni id'lerle `smali_classes12` altında hâlâ mevcut: prewarmer `X/Ouh` (yukarıdaki dört hata string'i hâlâ literal: `nonpositive_timeout`, `prepare_failed`, `api_error`, `unavailable`), `BanAppealExistRequester` (ad string'i `X/MJe`, `X/Ooy`, `X/Ov0`, `X/OvB` içinde; `no_appeal_token` `X/OvB` ve `X/N4W` içinde). İtiraz adım enum'u `X/N5R` dört aşamayı adlandırır: `fetchBanAppealStatus` (`STATUS_FETCH`), `submitBanAppealRequest` (`SUBMIT`), `generateBanAppealSignal` (`SIGNAL_GENERATION`), `submitBanAppealExist` (`EXIST_SUBMIT`). Toplanan sinyaller şifrelenmiş itiraz payload'ında son bulur, bkz. 10.
 
 **Bağımsız olarak erişilemez**: Play Integrity, üçüncü taraf bir istemcinin başka bir cihaz için sahteleyemeyeceği veya tekrar oynatamayacağı, Google tarafından attest edilmiş, cihaz/uygulama başına bir token verir — bu, itiraz otomasyonunun eşiğini yükseltir, yeni bir itiraz yüzeyi açmaz. `unbanReasonData`/`IN_REVIEW` ban durumları ve itiraz akışının geri kalanı (7.3, 7.3'ün tablosu) türü itibarıyla değişmedi; yalnızca gönderim yolu bu attestation adımını kazandı.
 
@@ -626,7 +637,7 @@ Değişti: tetikleyici, `is_suspicious=true` + `"business_policy_violation"` iç
 }]
 ```
 
-Önceki raporun JSON'u (`notification_type: soft_enforcement`, `violation_type`, `education_url`, `action_required`) istemcide yoktur. UI: `com.whatsapp.banner.softenforcementsmb` içinde `SMBSoftEnforcementEducationFragment`, `WABIEnforcementEducationFragment`.
+Önceki raporun JSON'u (`notification_type: soft_enforcement`, `violation_type`, `education_url`, `action_required`) istemcide yoktur. UI: `com.whatsapp.banner.softenforcementsmb` içinde `SMBSoftEnforcementEducationFragment`, `WABIEnforcementEducationFragment`. 2.27.2.2 (found): her iki fragment da `smali_classes10` içinde mevcut (`WABIEnforcementEducationFragment`, `automation_bulk_messaging` ve `severe`'e başvurur; `SMBSoftEnforcementEducationFragment`, "Error deserializing SMBSoftEnforcementNotification:" loglar); bildirim işleyicisi `X/1Dw` (çocuk `biz_integrity_warning_notification`, bildirim id'si önceki gibi `0xca` = 202), preference store `X/JNl` (`smb_soft_enforcement_banner-` ve `smb_soft_enforcement_banner-all-json-` önekleri, sayaçlar `total_days`, `click_count`, `dismiss_count`). Öznitelik düzeyinde ayrıştırma yeniden okunmadı.
 
 ---
 
@@ -638,7 +649,7 @@ Found: tip 129 (`0x81`, `C57172Xr`) bir sistem mesajı `C198788cr` içinde oluş
 
 ### 7.6 ODML Scam Alert (cihaz üstü ML)
 
-ACS token `"WA_ODML"` ile indirilebilir ML modeli (`OdmlModelDownloadClient` içinde bulundu, `ODML_MODEL_DOWNLOAD`, id `27301080136160169`, TTL 345600 sn = 4 gün; önbellek boyutu 64 bulunamadı). `ScamDetectionSettingsActivity` ile kullanıcı tarafından açılıp kapatılabilir. Huni, oturum ID'si / kaynak / giriş noktası intent extra'ları ile izlenir.
+ACS token `"WA_ODML"` ile indirilebilir ML modeli (`OdmlModelDownloadClient` içinde bulundu, `ODML_MODEL_DOWNLOAD`, id `27301080136160169`, TTL 345600 sn = 4 gün; önbellek boyutu 64 bulunamadı; 2.27.2.2: id `27301080136160169` ve `WA_ODML` hâlâ `com.whatsapp.integrityai.modeldownload.OdmlModelDownloadClient` içinde literal, kardeş bir `OdmlSignedKeyFetcher` mevcut, TTL yeniden türetilmedi). `ScamDetectionSettingsActivity` ile kullanıcı tarafından açılıp kapatılabilir. Huni, oturum ID'si / kaynak / giriş noktası intent extra'ları ile izlenir.
 
 ---
 
@@ -661,6 +672,8 @@ ACS token `"WA_ODML"` ile indirilebilir ML modeli (`OdmlModelDownloadClient` iç
 | 406 | 5 | `code` | Tercih `underage_account_banned` |
 | 416 | 11 | `vt`, `violation_reason`, `source_acct`, `appeal_token` | `WfacManager.startUnderageBanFlow`; `violation_reason == "u13_checkpoint"` `support_ban_appeal_user_banned_from_chat_disconnect`'i ayarlar |
 | diğer | 0 | - | Logout ("exception-password" yolu) |
+
+2.27.2.2 (found): ayrıştırıcı `smali/X/0fh`'dir (log "ConnectionThread/login/failure/reason=", literal'ler `0x193` = 403, `0x195` = 405, `0x1a0` = 416; `vt`, `appeal_token`, `violation_reason`, `source_acct`, `is_eu` mevcut), istemci tepkisi `X/0dw.handleMessage` içindedir (`0x192` = 402, `0x196` = 406 literal'leri `0fh` içinde; `spam_warning_reason_key`, `software_forced_expiration`, `underage_account_banned`, `u13_checkpoint` ve `ContextualAgeCollectionActivity` literal'lerinin hepsi `0dw` içinde), failure DTO'su `X/1pO` (25 alan: 13 ban/ihlal alanı artı `ageCollection`, `ageSource`, `ageTimelockJurisdiction`, `logout*`; `1wZ`'nin ardılı şekilden çıkarılmıştır: inferred). `type` numaraları (2, 13, 14, 15, 7, 3, 5, 11) yeniden türetilmedi.
 
 Tüm failure tipleri ayrıca isteğe bağlı logout UI özniteliklerini okur: `logout_message_header`, `logout_message_subtext`, `logout_message_locale`, `logout_main_button_text`, `logout_main_button_url`, `logout_secondary_button_text`, `logout_secondary_button_url`. `location`, yönlendirme için node'dan okunur.
 
@@ -691,7 +704,7 @@ Bulunamadı. Ne `urn:ietf:params:xml:ns:xmpp-stanzas` namespace'i ne de "Account
 
 ## 9. Tam Veri Akışı (Uçtan Uca)
 
-(2.26.41.6'da yeniden kontrol edildi: doc_id `28596420510007620`, girdi biçimi `query_input`, yukarıdaki sınıf adları. 2.26.26.4 diyagramının `isBanned` -> `wfac_ban_state` -> `Main.A5D()` okları kaldırıldı, çünkü kodda böyle bir bağlantı yoktur; bkz. bölüm 1 ve 2.3.)
+(2.26.41.6'da yeniden kontrol edildi: doc_id `28596420510007620` (2.27.2.2'de değişti: `40370505212564418`, bkz. 3.1), girdi biçimi `query_input`, yukarıdaki sınıf adları (2.27.2.2'de rotasyona girdi, bkz. 12.2). 2.26.26.4 diyagramının `isBanned` -> `wfac_ban_state` -> `Main.A5D()` okları kaldırıldı, çünkü kodda böyle bir bağlantı yoktur; bkz. bölüm 1 ve 2.3.)
 
 ```
 [Open chat / send message]
@@ -711,7 +724,7 @@ Bulunamadı. Ne `urn:ietf:params:xml:ns:xmpp-stanzas` namespace'i ne de "Account
   BizIntegritySignalsGraphQLFetcher
     → HTTP/2 POST /mex/query
     → Variables: input{query_input:[{jid, privacy_token?}], telemetry{context:"INTERACTIVE"}}
-    → doc_id: 28596420510007620
+    → doc_id: 40370505212564418   (2.27.2.2; 28596420510007620 in 2.26.41.6)
            │
            ▼
   Response → BizIntegritySignals DTO
@@ -745,9 +758,15 @@ Bulunamadı. Ne `urn:ietf:params:xml:ns:xmpp-stanzas` namespace'i ne de "Account
 
 ---
 
-## 10. İtiraz İsteği (2.26.41.6)
+## 10. İtiraz İsteği (2.26.41.6; 2.27.2.2 değişiklikleri son paragrafta)
 
 `C37414GLt` içinde bulundu: istek `variables` JSON'u `user_request{client_ephemeral_pub_key_base64, ciphertext_base64, encryption_nonce_base64}` ve `app_id`'i (`"dev.app.id"`) taşır; şifrelemeden önceki düz metin `{token, debug_info, description}`'dır; bağlam etiketi `"WA_INAPP_BAN_APPEALS"` (key derivation bilgisi). Taşıma (found, `AbstractC40195HfH`): MEX değil, `https://<host>.facebook.com/graphql`'e `doc_id` ve bir `access_token` alanı içeren düz bir Facebook Graph POST'u. `C37414GLt`, `hg3.A04.A00()` true olduğunda `doc_id` **38509456535312323**'ü, değilse **5473316762755318**'i geçirir. `submitBanAppeal` işlem adı, 2.26.41.6'nın java_src, smali, assets veya res'inde string olarak geçmez ve her iki doc_id de projenin query kataloğunda yoktur, dolayısıyla ad doğrulanmamıştır. Gönderimden önce, `C40191HfD`, şifreleme için anahtar materyalini sağlayan `data.purpose_public_keys{purpose_public_ek, purpose_public_ik, purpose_public_ik_sig, purpose_dummy_ciphertext, purpose_dummy_nonce}` içeren bir ilk yanıtı ayrıştırır.
+**2.27.2.2'de değişti (found, `smali_classes12` içindeki `X/Msl`; `C37414GLt`, `X/Msl`'dir, `WA_INAPP_BAN_APPEALS` ve `user_request{client_ephemeral_pub_key_base64, ciphertext_base64, encryption_nonce_base64}` / `app_id` `"dev.app.id"` literal'leriyle eşleşti):**
+- İstek tek bir `doc_id` literal'i taşır: `38509456535312323` (`0x88d0258d47d7c3`, `X/HKH` graph-request constructor'ına geçirilir). Alternatif `5473316762755318` ve `hg3.A04.A00()` switch'i bulunamadı: 2.27.2.2'nin smali'sinde veya assets'inde onun ondalık ya da hex literal'i yoktur. Değerlerin hiçbiri MEX persist-id kataloğunda değildir, işlem adı doğrulanmamış kalır.
+- Düz metin form JSON'u `{token, debug_info, description}` artı, bir sinyal nesnesi mevcutsa `signals{version: 1, <key>: <value>...}`'dir; girdiler sinyal toplayıcının (7.3a, `generateBanAppealSignal` aşaması) kurduğu bir map'ten gelir. `signals` anahtarının 2.26.41.6'da var olup olmadığı bilinmiyor (2.26.41.6 okuması yalnızca üç anahtarı kaydetti). Sinyal anahtar adları ve değer kaynakları izlenmedi.
+- Taşıma: `X/Pzc`, Facebook Graph host URL'lerinden oluşan bir tablo tutar (`graph-www.facebook.com/graphql`, `b-graph.facebook.com/graphql`, `payments-graph`, `genai-graph`, diğerleri); itirazın hangi girdiyi kullandığı izlenmedi, dolayısıyla `https://<host>.facebook.com/graphql` genel biçimi olarak kalır.
+- `purpose_public_keys` hâlâ ayrıştırılır (`X/NAc`, `X/OXt`, `com.whatsapp.userban.data.BanAppealRepository`, `X/Fn3`).
+
 
 ---
 
@@ -787,3 +806,45 @@ Bulunamadı. Ne `urn:ietf:params:xml:ns:xmpp-stanzas` namespace'i ne de "Account
 | XMPP hata token'ları | `policy-violation`, `403` token'ları | sözlükte yok; `forbidden`/`service-unavailable` ve 8.3 metinleri yok |
 
 2.26.41.6'da hâlâ açık: `wfac_ban_violation_source` 0/1/2'nin arkasındaki kategori adları; flag 20278 ve flag 12840'ın tüketicisi; yardımcı `N5r.A01`'in semantiği; WaFA raporlarının içeriği; kısıtlı hesaplar için IQ başına hata işlenmesi (8.3); FMX kartında hesap yaşı gösterimi; `C1P2.A01()`'in arkasındaki flag.
+
+---
+
+## 12. 2.27.2.2 Yeniden Doğrulama (statik, tüketici `com.whatsapp` 2.27.2.2; canlı test yapılmadı)
+
+Başlıktaki Sürüm/Tarih 2.26.41.6 olarak kalır: 4.6 / 4.10 bölümleri (inferred tablolar), 7.1 / 7.2 / 7.5 intent sözleşmeleri, 8.2 token sözlüğü ve 8.3 yeniden kontrol edilmedi. Yukarıda dokunulan her iddia satır içi bir 2.27.2.2 etiketi taşır. Obfuscate id'ler her build'de rotasyona girer; aşağıdakiler `WA-APK-BETA/2.27.2.2/apktool-base` (smali + assets) içinde string / şekil ile yeniden çözüldü.
+
+### 12.1 Ne değişti (aksi belirtilmedikçe found)
+
+| Öğe | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| `BizIntegrityQuery` doc_id | `28596420510007620` | `40370505212564418` (2.26.45.10'da `28832448019783479`, 2.26.48.10'da `40370505212564418` olarak rotasyona girdi; persist-id asset'i); client_doc_id `14769534218110973381527379263` |
+| SpamFlow kategorileri | 97 (0 ila 96) | 109 (0 ila 108, `X/BHh`); izlenen on ad yeniden indekslendi (4.8) |
+| Ban sıfırlama | "itiraz başarısında / serbest bırakmada", login'e yönlendirme, `WfacBanActivity` içinde | `X/Hy9.A1e`; `WfacBanDecisionFragment` içinde kullanıcı düğme dokunuşu; hedef kayıt EULA activity'si; itiraz-başarı çağıranı bulunamadı |
+| Ban-durumu fetch | token ile `xwa2_fetch_wa_users` | token fetch doğrulandı; istek `X/Myy` query id `4276154569100535`; `xwa2_fetch_wa_users`'a bağlantı bilinmiyor |
+| İtiraz `doc_id` | `38509456535312323` veya `5473316762755318` (switch) | yalnızca `38509456535312323` literal'i bulundu; `5473316762755318` yok |
+| İtiraz düz metni | `{token, debug_info, description}` | + isteğe bağlı `signals{version:1, ...}` (2.26.41.6 okumasına göre yeni: bilinmiyor) |
+| İtiraz aşamaları | kaydedilmedi | `X/N5R`: `fetchBanAppealStatus`, `submitBanAppealRequest`, `generateBanAppealSignal`, `submitBanAppealExist` |
+| Prewarm (7.3a) | `BanAppealPlayIntegrityPrewarmer` dört hata string'i | `X/Ouh` içinde aynı dört string |
+| `wa_biz_integrity_signals`, flag'ler, SMB soft-enforcement, spam-warning 101 ila 106, ODML id'si, XMPP `<failure>` reason'ları | belgelendiği gibi | mevcut, anlamsal değişiklik yok |
+
+Anlamsal hüküm: şüpheli / ban hattının mantığında değişiklik yok (istemci hâlâ yalnızca sunucu flag'lerini render eder, `is_banned` için hâlâ okuyucu bulunamadı); `BizIntegrityQuery`'nin 2.26.48.10'dan beri `doc_id` rotasyonu yok.
+
+### 12.2 Id haritası 2.26.41.6 -> 2.27.2.2
+
+| Rol | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| Main kayıt / WFAC dağıtımı | `Main.A5W()`, intent `HBC` | `Main.A4k()` (kayıt durumu 21, "main/me/wfac ban"), intent `X/JDy.A00` |
+| WFAC prefs yardımcısı / ViewModel | `HLK` / `C36188FnW` | `X/Hy9` |
+| Login `<failure>` ayrıştırıcısı / işleyicisi | `HandlerThreadC12340b0.A13` / `C0ZH` | `X/0fh` / `X/0dw.handleMessage` |
+| Failure DTO'su | `C45351tB` | `X/1pO` (şekilden çıkarıldı: inferred) |
+| Sinyal tablosu şeması | `C53116Nmn` | `X/CNR` |
+| SpamFlow dizisi | `C9E2` | `X/BHh` |
+| Trust-tier string'leri | `M5B` | `X/RRu` (yalnızca string'ler) |
+| Config default tabloları | `C08J` / `C09W` | `X/07U` / `X/0E0` |
+| SMB soft-enforcement işleyicisi / prefs | `AnonymousClass142` / `C35894FgV` | `X/1Dw` / `X/JNl` |
+| İtiraz isteği oluşturucusu | `C37414GLt` | `X/Msl` |
+| `WfacBanActivity` / `SpamWarningActivity` | `waffle.wfac.ui` / `userban.spamwarning` | `smali_classes10` / `smali_classes7` (aynı paketler) |
+
+### 12.3 2.27.2.2'de yeniden doğrulanmadı
+
+Sunucu tarafı ban / şüpheli semantiği (statik olarak gözlemlenemez), 4.6 ve 4.10 tabloları (inferred), 7.1, 7.2, 7.5 UI sözleşmeleri, 8.2 ikili sözlük token'ları ve 8.3, 8.1'deki `type` numaraları, 7.4'teki SMB öznitelik ayrıştırması, `C51015Mjl` yanıt-ayrıştırıcı id'si ve `BizIntegritySignals` DTO id'si, 6.x istemci sayaçları (`N54`, 975 parçası), WaFA (6.5), 11064 / 12709 / 19793 / 26697 / 34166 / 14837 flag rolleri, ban mantığında native-lib katılımı.

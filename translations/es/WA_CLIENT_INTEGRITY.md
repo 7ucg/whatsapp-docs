@@ -1,4 +1,4 @@
-<!-- src-sha1: 5b13c3f7b36a9c8020c6b30e797517ca2cfae4d1 -->
+<!-- src-sha1: 8b86669c507155d1c5afaf95f8e15c3285975180 -->
 # WhatsApp Integridad del Cliente — Full RE Report
 **Versión:** 2.26.41.6 | **Fecha:** 2026-10-17
 **Alcance:** Integridad y atestación del cliente Android — atestación de clave de Keystore ("blacknoise"), Play Integrity (API Java estándar y API nativa clásica), librería nativa de tokens WASafe, stanzas `integrity_payload` / `keystore_attestation`, parámetro de registro `gpia`, autocomprobación de firma de la app, flag de origen de instalación, telemetría de root / emulador / cliente modificado (`wam_daily`), qué está controlado por puerta vs. solo reportado, qué permanece unknown
@@ -9,7 +9,7 @@
 
 No existe una única puerta de control. El cliente produce varias pruebas y señales independientes; cada una se genera en el dispositivo y se envía al servidor. No se encontró código del lado del cliente que se niegue a ejecutarse en un cliente modificado, rooteado o re-firmado. Todas las afirmaciones son análisis estático del APK decompilado (`versionCode 264100600`). Niveles: **found** = leído en código, **inferred** = deducido, **unknown** = no resoluble de forma estática.
 
-Los nombres ofuscados son por build y se volvieron a resolver a partir de cadenas estables en 2.26.41.6.
+Los nombres ofuscados son por build y se volvieron a resolver a partir de cadenas estables en 2.26.41.6. Los ids de clase y las letras de método en las tablas de abajo son de 2.26.41.6 salvo que estén etiquetados; los ids re-resueltos de 2.27.2.2 (versionCode `270200200`, consumer `com.whatsapp`) están en 1.1. La versión del encabezado se deja en 2.26.41.6 porque no todas las afirmaciones se re-verificaron; cada afirmación tocada para 2.27.2.2 lleva una etiqueta en línea. Solo análisis estático, nada probado en vivo.
 
 | Mecanismo | Produce | Enviado como | Uso del servidor |
 |-----------|----------|---------|-----------|
@@ -40,7 +40,29 @@ No es atestación de integridad, no confundir (ver 11): `com.whatsapp.integritya
 | Future de origen de instalación | `CHH` | `install_source_official` |
 | Evento diario WAM | `C0Fp` (`getEventNameForFalco()` = `wam_daily`) | flags del dispositivo |
 | Rellenador de flags WAM | `Cdt` (smali) | rellena los booleanos de `C0Fp` |
-| Helpers de root / emulador | `C00L` | `A0F` root, `A0C` emulador, `A0B` ROM personalizada, `A0D` automatización de pruebas |
+| Helpers de root / emulador | `C00L` | `A0F` root, `A0C` emulador, `A0B` ROM personalizada, `A0D` automatización de pruebas (las letras de método cambiaron en 2.27.2.2, ver 1.1) |
+
+### 1.1 Ids re-resueltos de 2.27.2.2 (found, por cadenas y uso de campos en el árbol apktool)
+
+Los ids rotan por build. Cada id de abajo se emparejó mediante las mismas cadenas estables, ids de prop o tags de log que en la tabla de 2.26.41.6; donde una clase fusiona muchos casos no relacionados (`Oje`, `OjV`, `Oh2`) solo se afirma la presencia de las constantes, no la propiedad.
+
+| Nombre en 2.26.41.6 | Nombre en 2.27.2.2 | Resuelto mediante |
+|----------------|---------------|------------------|
+| `C25730yT` (blacknoise) | `X/18X` | `my_personal_mini_pony`, prefs `ka_*`, `attestation-creation` / `-nocertchain` / `-nosign`, props 1934, 2074-2079, 2427, 4878. Letras de método: `A00` generar (privado), `A04` cadena (static), `A05` borrar, `A07` puerta (prop 1934), `A08` firmar. El enum de modo es `X/02A` (mapeo dinámico/estático no re-resuelto) |
+| `C41141ly` / `RunnableC48591z1` (stanza) | `X/2HN` | construye el nodo `keystore_attestation`, pref `ka_stanza_sent_ts`, props 1935 y 2067, puerta `18X.A07()` |
+| job del handler de conexión | `X/0b7` | nombre de job `sendKeystoreAttestation` |
+| `K49` (HTTP de registro) | `X/O52` | `gpia`, `gpia-param-prepare`, `regtime_ka`, props 3753, 4696, 26215 |
+| `C45007Jkc` (wrapper de Play Integrity) | `com.whatsapp.integritysignals.waiutils.GpiaLowLatencyClient` y `GpiaSuspendingClient` (sin ofuscar) | `setCloudProjectNumber(0x44711c14aa)` = `293955441834` (sin cambios), prefs `pref_gpia_prepare_call_count_in_last_interval` / `pref_last_gpia_prepare_call_timestamp`, ventana de 60000 ms, límite 5, cadenas `GPIA_PREPARE_CALL_`, `GPIA_TRIGGER_CALL_` |
+| `JCX` / eventos del error reporter | `X/MrU` | `gpia_at_md_prepare`, `gpia_at_md_generate_attestation`, `ka_at_md_generate_attestation` |
+| `H1K` / `H1J` (dispositivo vinculado) | `X/Oje` / `X/OjV` (clases fusionadas) | props 6430, 6431, 7217 (+6432) en `Oje`; 7006, 7007, 7009, 7010 (+7008) y 6433, 6434 en `OjV`; `md-pairing` en `X/Oqi`, `X/Ovo` y `GpiaLowLatencyClient` |
+| `AbstractC38241gg` (puerta de firma) | `X/1dT` | cadena SHA-1 `OKD31QX-GP7GT780Psqq8xDb15k`, ventana de versión (ver 5.1) |
+| `C27965CCj` (verificador) | `X/MKi` (`A00(pkg, certBytes)`), obtención del cert `X/JQL.A00` | `JQL` también contiene la misma cadena SHA-1; flujo del verificador como en 5.2 |
+| `RunnableC29340CoR` (atributos comunes) | `X/OhJ` | atributos 6251, 10255, 15611 establecidos en un solo método |
+| `CHH` (future de origen de instalación) | `X/0xE` (`A01` future) | atributo 10255; comparación con `com.android.vending` en `X/OhJ` |
+| `C0Fp` / `Cdt` (`wam_daily`) | `X/MpA` (evento, `getEventNameForFalco()` = `wam_daily`) / `X/OXo` (rellenador de campos) | `is_rooted`, `is_genymotion`, `is_monkeyrunner_running`, `is_using_custom_rom`, `is_whatsapp_plus_user`, `install_source`; `OXo` establece `MpA.A0U/A0V/A0W` |
+| `C00L` | `X/00P` | `A0H(telephony helper)` root, `A0E` emulador, `A0D` ROM personalizada, `A0F` automatización de pruebas (`fb.running_sapienz`) |
+| `C10V` / `C1Z` / `C28049CFz` / `KH2` | `X/18P` / `X/Nc7` / `X/NvK` / `X/WaB` | `DC-RTED ` + `DC-BACRM `, `rted ` + `nw-wap `, `register-phone-rtd`, `ExtraDeviceInfoCollector` |
+| `JniBridge` | `com.whatsapp.wamsys.JniBridge` (sin cambios) | `sendAttestationResult`, `safety-net-attestation`, `integrity_payload`, `wsafeplatform_context`, `jvidispatchIOO` |
 
 ---
 
@@ -48,7 +70,7 @@ No es atestación de integridad, no confundir (ver 11): `com.whatsapp.integritya
 
 ### 2.1 Generación de claves (`C25730yT.A02`)
 
-Todo controlado por el ab-prop **1934** (`A06()`, default `true`).
+Todo controlado por el ab-prop **1934** (`A06()`, default `true`). (2.27.2.2: los mismos ids de prop 1934, 2074, 2075, 2076, 2078, 2079, 2427, 4878 y los mismos nombres de pref `ka_*`, alias de fallback `my_personal_mini_pony`, `EC`/`RSA`+`PKCS1`, digests `SHA-256`/`SHA-512` y estructura del desafío vistos en `X/18X`; la puerta ahora es `A07()`. Los valores default no se re-leyeron.)
 
 | Elemento | Valor | Nivel |
 |------|-------|------|
@@ -84,7 +106,7 @@ nonce     = caller-supplied bytes, else SecureRandom(ab-prop 2078 bytes, default
 
 ### 2.4 Firma (`C25730yT.A07`)
 
-`Signature.getInstance(prop 2075)` sobre un payload del llamador con la clave estática. Si falta la entrada de clave -> `attestation-nosign` "cannot sign payload, att pair missing". No se encontraron llamadores de `A07` en el código decompilado (posibles huecos de decompilación); a dónde se enviaría una firma es unknown.
+`Signature.getInstance(prop 2075)` sobre un payload del llamador con la clave estática. Si falta la entrada de clave -> `attestation-nosign` "cannot sign payload, att pair missing". No se encontraron llamadores de `A07` en el código decompilado (posibles huecos de decompilación); a dónde se enviaría una firma es unknown. (Cambiado en 2.27.2.2: el firmante es `X/18X.A08(payload, nonce)` y sí tiene llamadores. `JniBridge.jnidispatchOO` caso 4 firma un array de bytes entregado por el código nativo, nonce = bytes de `X/18W.A0H()`; `X/NrS` (Kotlin) lo llama y convierte el resultado en cadena vía `X/MJZ.A17`. `A08` llama al método de generación de claves con el nonce antes de firmar (condiciones no trazadas). Qué firma el nativo y a dónde va la firma: unknown. found para los sitios de llamada.)
 
 ### 2.5 Cuatro consumidores de la cadena
 
@@ -95,7 +117,7 @@ nonce     = caller-supplied bytes, else SecureRandom(ab-prop 2078 bytes, default
 | 3 | Inicio de registro de dispositivo vinculado (`C0YS` `startcompanionreg` -> `H1K.A00`) | dinámico | clave pública estática del cliente | cacheado en `H1K` (campo `A02`), renovado por un helper tipo `KeyAttestationLifetimeManager`; controlado por ab-props **6430** (default `true`), **7217** (bucket), intervalo **6431** (600000 ms), reintentos **6433**/**6434** | found (caché); el consumidor de los bytes cacheados no está resuelto: unknown |
 | 4 | API de servidor de passkey (`I16` caso 18, `PasskeyServerApiImpl`) | dinámico | bytes provistos por el servidor | se devuelven al llamador de passkey | found (qué hace el llamador es unknown) |
 
-Puerta de la stanza para #1: `A06()` y ab-prop **1935** (default `true`), y como máximo una vez cada ab-prop **2067** segundos (default 86400), guardado en la pref `ka_stanza_sent_ts`. Una cadena nula registra `blacknoise: got null attestation chain in custom stanza` y no envía nada (found).
+Puerta de la stanza para #1: `A06()` y ab-prop **1935** (default `true`), y como máximo una vez cada ab-prop **2067** segundos (default 86400), guardado en la pref `ka_stanza_sent_ts`. Una cadena nula registra `blacknoise: got null attestation chain in custom stanza` y no envía nada (found). (2.27.2.2: props de puerta de la stanza 1935 y 2067, pref `ka_stanza_sent_ts`, job `sendKeystoreAttestation` y nombre de nodo `keystore_attestation` vistos de nuevo en `X/2HN` / `X/0b7`; el consumidor de passkey `PasskeyServerApiImpl` sigue presente, los sitios de llamada de los consumidores #2-#4 no se re-trazaron. Los props 2863/2864 aparecen en la clase fusionada `X/Oh2`, 4696 en `X/O52`, los props de dispositivo vinculado 6430/6431/7217 en `X/Oje`; un nuevo prop vecino 6432 aparece en `X/Oje`, significado unknown.)
 
 Forma de la stanza (found):
 
@@ -126,6 +148,8 @@ Vínculo: como el nonce en #1 a #3 es la propia clave pública estática Noise d
 
 Sitios de llamada a prepare (found): `RegisterPhone` (tag `register_phone`), `VerifyPhoneNumber` (tag `verify_phone`), emparejamiento de dispositivo vinculado (tag `md-pairing`, `H1J`), más una ruta de reintento en `C41354Hz3`.
 
+(2.27.2.2, found) El wrapper ahora es el par sin ofuscar `com.whatsapp.integritysignals.waiutils.GpiaLowLatencyClient` (prepare: `StandardIntegrityManager.prepareIntegrityToken`, número de proyecto en la nube sin cambios en `293955441834`, máximo 5 prepares cada 60000 ms en las mismas prefs, tags de cadena `GPIA_PREPARE_CALL_` / `GPIA_TRIGGER_CALL_`) y `GpiaSuspendingClient` (variante con corrutinas; lee el prop 4263 y registra tiempos de `_queue` / `_call`). Su hook de fallo acepta los tags `md-pairing` y `debugtool`. Una clase del lado del registro `com.whatsapp.registration.core.integritysignals.*` envuelve la solicitud en una corrutina con `caller_budget_ms` = prop 4263 y la etiqueta de fallo `on_failure_exception/1004` (1004 = timeout en la tabla de códigos de 2.26.41.6; mapeo inferred). Si `GpiaLowLatencyClient` / `GpiaSuspendingClient` son nuevos en 2.27.2.2 frente a 2.26.49.6: unknown (no comparado). Los códigos de error internos 1001-1005 y los sitios de llamada de `RegisterPhone` / `VerifyPhoneNumber` no se re-leyeron.
+
 ### 3.2 Parámetro HTTP de registro `gpia`
 
 `K49.A0V` agrega un campo al mapa de la solicitud HTTP de registro:
@@ -147,6 +171,8 @@ map.put("gpia", token);
 
 Default `false` significa que el parámetro solo se envía cuando el servidor habilita el prop 3753. Si el servidor de registro lo requiere: unknown.
 
+(2.27.2.2, found) Sigue en `X/O52` tras el prop **3753**, clave de mapa `gpia`, métrica de tiempo `gpia-param-prepare`. Cambiado: la solicitud ahora corre mediante corrutinas de Kotlin (el helper `X/OvP` y una clase de solicitud Kotlin la alimentan; presupuesto prop 4263), y el valor del mapa es un `byte[]` creado a partir de la cadena del token (`X/7RG.A1U(String)`), no el `String` mostrado arriba; la codificación de bytes no se leyó (inferred UTF-8). El prop **26215** sigue visto en `X/O52`; el prop **4696** también (espera de `regtime_ka`).
+
 ### 3.3 Token de emparejamiento de dispositivo vinculado
 
 `H1J` (controlado por `A07(...)`, prop **7006** default `false`, intervalo **7007** = 21600000 ms) prepara ("md-pairing") y `I16` caso 3 solicita un token con nonce = base64(clave pública estática, flags 3), timeout prop **7010** (1000 ms). Los fallos se registran como `gpia_at_md_prepare` / `gpia_at_md_generate_attestation`. El consumidor del token no está resuelto (unknown).
@@ -163,9 +189,11 @@ node = <ib><integrity_payload>{string}</integrity_payload></ib>   // C10140Tq.A0
 metric type "safety-net-attestation", result "success"/"failed"
 ```
 
+(2.27.2.2, found) `libwhatsapp.so` sigue teniendo todas las cadenas `WAJIntegrityGpiaStatusRequest*`, `_WAJIntegrityTriggerGPIAWithRequestAttributes`, `_WAJIntegritySendResponseOrRetry`, `_WCAAPIGenerateGPIAParamOnMain`, `WAIntegrityPrepareSafeSignals(WASafeDetectionType)`, `safesignals/prepare` / `safesignals/generate` y `WASafeSignalsStub`; el sumidero Java en `JniBridge` (`integrity_payload`, `safety-net-attestation`, `sendAttestationResult`) no cambió. La misma librería también contiene las cadenas `WAJIntegrityDataStore*`, `WAJIntegrityEncryptionUtils`, `WAJIntegrityHashUtils`, `_WAJIntegrityCreateEncryptedAES256CBC`, `_WAJIntegrityHashCreateFileSHABase64EncodedData` (presentes; si son nuevas frente a 2.26.41.6 y qué protegen: unknown; propósito solo por los nombres, inferred).
+
 La cadena de tipo de métrica `safety-net-attestation` es una etiqueta legada; no se usa ninguna API de SafetyNet (ver 10). La afirmación "el `WAJIntegrityGpiaStatusRequest` nativo produce la cadena `integrity_payload`" es **inferred** a partir de los nombres; la cadena de llamadas dentro del código nativo despojado de símbolos no fue trazada. Qué dispara una solicitud de estado nativa (programación del cliente vs. solicitud del servidor) es unknown.
 
-El nativo lee ab-props a través de `jnidispatchIII(feature, kind)`; IDs mapeados (found): kind 0: 12->13178, 13->13456, 15->22925, 16->24048; kind 1: 13->13455. `jnidispatchO(1)` devuelve la cadena de ab-prop **10266** (default vacío). El propósito de estos props es unknown.
+El nativo lee ab-props a través de `jnidispatchIII(feature, kind)`; IDs mapeados (found): kind 0: 12->13178, 13->13456, 15->22925, 16->24048; kind 1: 13->13455. `jnidispatchO(1)` devuelve la cadena de ab-prop **10266** (default vacío). El propósito de estos props es unknown. (2.27.2.2: el prop 10266 sigue leído en `JniBridge`; la tabla de mapeo de `jnidispatchIII` no se re-leyó.)
 
 ### 3.5 Otros usuarios de Play Integrity
 
@@ -183,12 +211,12 @@ El nativo lee ab-props a través de `jnidispatchIII(feature, kind)`; IDs mapeado
 | Hook | Comportamiento | Nivel |
 |------|-----------|------|
 | `jnidispatchI(4)` | carga `libwasafe.so` (`"wasafe"`), registra `WCAAPIEnsureSafeLibraryLoaded libwasafe.so load failed` en `UnsatisfiedLinkError` | found |
-| `jnidispatchI(5)` | devuelve la pref `runtime_override` de SharedPreferences `wsafeplatform_context`, si no, la constante `1090327562` | found |
-| Atributo WAM **15611** | la misma constante, escrita como cadena `1090327562` en atributos comunes | found |
+| `jnidispatchI(5)` | devuelve la pref `runtime_override` de SharedPreferences `wsafeplatform_context`, si no, la constante `1090327562` (cambiado en 2.27.2.2: la constante es `1142674896` = `0x441bd5d0`) | found |
+| Atributo WAM **15611** | la misma constante, escrita como cadena `1090327562` en atributos comunes (cambiado en 2.27.2.2: cadena `1142674896`, establecida en `X/OhJ`) | found |
 
-El significado de `1090327562` es unknown (candidato: valor de runtime / tipo de detección de WASafe, no verificado).
+El significado de `1090327562` es unknown (candidato: valor de runtime / tipo de detección de WASafe, no verificado). (Resuelto en 2.27.2.2, found: `0x441bd5d0` es el build id de la app. El mismo literal está en el constructor de la cadena de versión `X/00X.A00()` junto a `"2.27.2.2"` y en el campo `build_id` del constructor de reportes de error `X/18P`. Por lo tanto la "constante" cambia en cada build, no es un tipo de detección de WASafe, y 15611 reporta el build id. Que `1090327562` fuera el build id de 2.26.41.6 es inferred a partir de esto, no verificado en ese build.)
 
-### 4.2 `libwasafe.so` (14480 bytes, arm64, stripped)
+### 4.2 `libwasafe.so` (14480 bytes, arm64, stripped; build 2.26.41.6, superado en 2.27.2.2, ver 4.2a)
 
 Exports: `WASafeSignalsCreate`, `WASafeSignalsConfigure`, `WASafeSignalsPrepare`, `WASafeSignalsGetBase64EncodedData`, `WASafeSignalsRelease`, `WASafeStatus`. Imports: libc (`stat`, `rand`, `srand`, `gettimeofday`, `malloc`…) y `WASafeDepsCrypto*` de `libwasafedeps.so`.
 
@@ -198,11 +226,28 @@ Exports: `WASafeSignalsCreate`, `WASafeSignalsConfigure`, `WASafeSignalsPrepare`
 | `WASafeSignalsPrepare()` | escribe la constante de estado `0x1092` en una global; ningún otro trabajo | found |
 | `WASafeSignalsGetBase64EncodedData()` | pasa los datos/longitud del contexto por encrypt+base64 (`sub_6a00`) y devuelve `{ptr, len}` | found |
 
-Este build de `libwasafe.so` no contiene recolección de señales: no hay cadenas de root, debugger, hook, emulador o rutas de archivo, y el único import de filesystem es `stat`. `libwhatsapp.so` también contiene una cadena `WASafeSignalsStub` y `WAIntegrityPrepareSafeSignals(WASafeDetectionType)` con las etiquetas de log `safesignals/prepare` y `safesignals/generate` (found). De dónde provienen los datos que se cifran es unknown.
+Este build (2.26.41.6) de `libwasafe.so` no contiene recolección de señales (no es cierto para 2.27.2.2, ver 4.2a): no hay cadenas de root, debugger, hook, emulador o rutas de archivo, y el único import de filesystem es `stat`. `libwhatsapp.so` también contiene una cadena `WASafeSignalsStub` y `WAIntegrityPrepareSafeSignals(WASafeDetectionType)` con las etiquetas de log `safesignals/prepare` y `safesignals/generate` (found). De dónde provienen los datos que se cifran es unknown.
+
+#### 4.2a `libwasafe.so` en 2.27.2.2: el stub reemplazado por sondeos reales (cambiado en 2.27.2.2; evidencia: delta de `native-libs/libwasafe.so` del research archive, `readelf`/`nm`, decompilación Ghidra)
+
+| Elemento | 2.26.49.6 (nota del research archive) | 2.27.2.2 | Nivel |
+|------|------------------------|----------|------|
+| Tamaño | 12,960 B | 21,608 B, sha256 `3a1c8321...e7d9a6`, build-id `b9b9e586...22bb52f874e5` | found |
+| Exports | 6 | los mismos 6 nombres (`Configure`, `Create`, `GetBase64EncodedData`, `Prepare`, `Release`, `WASafeStatus`) | found |
+| Nuevos imports de libc | | `getauxval`, `__system_property_get`, `strncmp`, `memcmp` (además de `stat`, `rand`, `srand`, `gettimeofday` vistos antes) | found |
+| `WASafeSignalsPrepare` | stub, guarda `0x1092` | 0x444 bytes; toma un argumento de máscara de bits; con el bit 0 activo decodifica 14 cadenas y ejecuta 10 comprobaciones: comparaciones de propiedades del sistema (códigos `0x564d01`..`0x564d07`, cuatro de ellas mediante un clasificador de valores con una lista de bloqueo de 7 tokens) y tres sondeos de existencia con `stat()` (`0x564d08`..`0x564d0a`); un acierto guarda su código e incrementa un contador; sin aciertos guarda `0x1092` como antes | found (estructura) |
+| Significado de los códigos | | la mitad alta `0x564d` es ASCII "VM": se lee como marcadores de detección de máquina virtual / emulador | inferred |
+| Nombres de propiedades, rutas de archivo, tokens | | cifrados en reposo, no decodificados | unknown |
+| Protección de cadenas | un decodificador (Feistel con clave FNV-1a) | dos variantes de decodificador con nuevas constantes (`WASafeSignalsCreate` 17 cadenas, `Prepare` 14, clasificador 8) | found |
+| `WASafeSignalsCreate` (0x738 B) | construye un blob de texto de 240 bytes, 13 sondeos `stat`, 19 campos, palabra de estado al final | mismo layout; el campo final ahora lleva el resultado de Prepare, así que el token cifrado reporta qué comprobación saltó | found (cableado), inferred (significado) |
+| Constructor `_INIT_0` | | lee `getauxval(AT_HWCAP)`; en Exynos 9810 (`ro.arch` empieza con `exynos9810`) desactiva los atómicos LSE; no es lógica de seguridad | found / propósito inferred |
+| Clave pública del servidor | constante de 32 bytes | idéntica byte a byte (prefijo sha256 `eb99a0d5`), movida al offset de archivo `0xe4b`; rotación frente a 2.26.36.1 unknown | found |
+
+Consecuencias: las afirmaciones de 4.2 "escribe la constante de estado `0x1092` y no hace otro trabajo" y "no hay recolección de señales" ya no se sostienen para 2.27.2.2, y la afirmación de ausencia de 6.4 "no hay cadenas de root/emulador en el nativo" queda debilitada (las cadenas están cifradas en reposo, así que la ausencia de texto plano no prueba nada). Qué es el argumento pasado a `Prepare` / `Configure` desde `libwhatsapp.so`, cuáles son las propiedades y rutas, y si el servidor usa los códigos VM: unknown. Nada de esto se observó en un dispositivo.
 
 ### 4.3 `libwasafedeps.so`
 
-Exports `WASafeDepsCryptoInputCreate`, `...SetServerPublicKey`, `...SetData`, `...EncryptBase64`, `...ResultGetData/GetLength/Release`; imports mbedtls (`ctr_drbg`, `entropy`, `gcm_setkey`, `gcm_crypt_and_tag`). Estructura (found a partir de imports y nombres): clave efímera aleatoria, secreto compartido con una clave pública del servidor, AES-GCM, base64. La curva exacta y el KDF no se volvieron a decompilar para este build; una construcción Curve25519 ECDH + AES-GCM es **inferred**. El valor y la rotación de la clave pública del servidor: unknown.
+Exports `WASafeDepsCryptoInputCreate`, `...SetServerPublicKey`, `...SetData`, `...EncryptBase64`, `...ResultGetData/GetLength/Release`; imports mbedtls (`ctr_drbg`, `entropy`, `gcm_setkey`, `gcm_crypt_and_tag`). Estructura (found a partir de imports y nombres): clave efímera aleatoria, secreto compartido con una clave pública del servidor, AES-GCM, base64. La curva exacta y el KDF no se volvieron a decompilar para este build; una construcción Curve25519 ECDH + AES-GCM es **inferred**. El valor y la rotación de la clave pública del servidor: unknown. (2.27.2.2, found: `libwasafedeps.so` pesa 15,384 B y tiene el mismo sha256 que el build 2.26.49.6; exporta las mismas 8 funciones `WASafeDepsCrypto*`, importa `mbedtls_gcm_*`, `ctr_drbg`, `entropy`, `platform_zeroize` y `MCIBase64EncodeURLSafeCreateASCIIString`, por lo que la cadena de salida es base64 URL-safe. Si coincide con el binario 2.26.36.1 / 2.26.41.6: no comparado.)
 
 #### 4.3a Construcción decompilada de `WASafeDepsCryptoEncryptBase64` (evidencia: decompilación Ghidra de 2.26.36.1 de `libwasafe.so`/`libwasafedeps.so`, found)
 
@@ -216,7 +261,7 @@ Exports `WASafeDepsCryptoInputCreate`, `...SetServerPublicKey`, `...SetData`, `.
 | 4 | `mbedtls_gcm_init` / `_setkey` / `_crypt_and_tag` — AES-GCM cifra los datos de señal (`WASafeDepsCryptoInputSetData`) bajo una clave derivada del secreto compartido; la longitud de entrada está limitada a `< 0x2801` (10241 bytes) | found |
 | 5 | Salida = `ephemeral_pub ‖ AES-GCM ciphertext+tag`, codificada en base64 — el valor que `WASafeSignalsGetBase64EncodedData` (4.2) devuelve como token | found |
 
-Los nombres de función son como fueron decompilados (`FUN_0010597c`, etc. son nombres automáticos de Ghidra en ese extracto, no resueltos a un símbolo de librería). Sigue abierto en este build, no resuelto por lo anterior y no reafirmado como found: el KDF del secreto compartido X25519 a la clave AES-GCM, la derivación del nonce de GCM, y el valor/rotación de la clave pública del servidor (todo unknown, igual que en 4.3). Las señales concretas del dispositivo cifradas por esta construcción y los valores del enum `WASafeDetectionType` también son unknown — el `WASafeSignalsPrepare` de este build es un stub (4.2, "escribe la constante de estado `0x1092` en una global; ningún otro trabajo"), así que no se observó recolección de señales para decompilar; un build más completo o datos suministrados por el llamador vía `...SetData` llevarían los bytes de señal reales, no este.
+Los nombres de función son como fueron decompilados (`FUN_0010597c`, etc. son nombres automáticos de Ghidra en ese extracto, no resueltos a un símbolo de librería). Sigue abierto en este build, no resuelto por lo anterior y no reafirmado como found: el KDF del secreto compartido X25519 a la clave AES-GCM, la derivación del nonce de GCM, y el valor/rotación de la clave pública del servidor (todo unknown, igual que en 4.3). Las señales concretas del dispositivo cifradas por esta construcción y los valores del enum `WASafeDetectionType` también son unknown — el `WASafeSignalsPrepare` de este build es un stub (4.2, "escribe la constante de estado `0x1092` en una global; ningún otro trabajo"), así que no se observó recolección de señales para decompilar; un build más completo o datos suministrados por el llamador vía `...SetData` llevarían los bytes de señal reales, no este. (Cambiado en 2.27.2.2: `Prepare` ya no es un stub, ver 4.2a; la decompilación de 36.1 de `libwasafedeps.so` aún debería aplicar porque esa librería es idéntica byte a byte al build 2.26.49.6, pero la identidad 36.1-49.6 no se verificó.)
 
 ---
 
@@ -226,12 +271,12 @@ Los nombres de función son como fueron decompilados (`FUN_0010597c`, etc. son n
 
 ```java
 long vc = versionCode;
-if (vc < 264100600 || vc > 264100608) return 0;          // outside window
+if (vc < 264100600 || vc > 264100608) return 0;          // outside window (2.27.2.2: 270200200 .. 270200208, `X/1dT`)
 sha1 = Base64(SHA-1(signatures[0]), 11);
 return "OKD31QX-GP7GT780Psqq8xDb15k".equals(sha1) ? 1 : 0;
 ```
 
-La ventana de versión comienza en el `versionCode` de este build (264100600). El resultado se cachea en un static.
+La ventana de versión comienza en el `versionCode` de este build (264100600). El resultado se cachea en un static. (2.27.2.2, found: la ventana es `0x101aed88`..`0x101aed90` = 270200200..270200208 = el `versionCode` de este build y +8, así que de nuevo rota con cada build; la cadena SHA-1 `OKD31QX-GP7GT780Psqq8xDb15k` no cambió. La puerta es `X/1dT.A00`, resultado 1 solo cuando la ventana y el SHA-1 coinciden.)
 
 ### 5.2 Verificador (`C27965CCj.A00(pkg, certBytes)`)
 
@@ -241,7 +286,7 @@ La ventana de versión comienza en el `versionCode` de este build (264100600). E
 | 2 | Si el paquete no es ninguno de los dos: devuelve `true` inmediatamente | found |
 | 3 | Si no, SHA-256 de los bytes del certificado, enmascarado con XOR y comparado con dos valores embebidos de 32 bytes; coincide -> `false`, no coincide -> `true` | found |
 
-La decompilación de este método falló; los pasos se leyeron del dump de instrucciones.
+La decompilación de este método falló; los pasos se leyeron del dump de instrucciones. (2.27.2.2: el verificador es `X/MKi.A00(pkg, certBytes)`, cert vía `X/JQL.A00`; las comparaciones de paquete enmascarado con XOR y de SHA-256 siguen ahí. Los valores embebidos no se volvieron a comparar.)
 
 ### 5.3 Consumidor
 
@@ -253,11 +298,13 @@ if (r == 1) r = verifier(pkg, cert) ? 0 : 1;
 common attribute 6251 = r;                   // 1 = both checks passed, 0 = otherwise
 ```
 
+(2.27.2.2, found: misma lógica en `X/OhJ`: `1dT.A00` = 1, luego `MKi.A00` true da 0, false da 1; el atributo común 6251 se establece ahí, junto a 10255 y 15611.)
+
 Así, **6251 = 1** significa "el certificado de firma coincide con los valores embebidos de WhatsApp" (found); 0 significa no coincidencia o build fuera de la ventana (found). El valor solo se reporta en telemetría. Nada en el cliente reacciona a él (no se encontró ninguna ruta de código que lea el resultado para bloquear o degradar). Uso del servidor: unknown.
 
 ### 5.4 Origen de instalación
 
-`getInstallSourceInfo().getInstallingPackageName()` (SDK >= 30, si no `getInstallerPackageName`) comparado con `com.android.vending` (`C18970md`, `RunnableC29340CoR`): guardado en el future `CHH.A01`. Se reporta como atributo WAM **10255** y como `install_source_official` en los conjuntos de atributos de logging (`HO4`, `C08650Nr`, `AbstractC35718FdU`). También el campo `install_source` de `C0Fp` (`wam_daily`). Usos separados de la misma comparación seleccionan el instalador de módulos Voltron (`AbstractC12860bs`) (found). El resultado es telemetría más enrutamiento de descarga de módulos; no se encontró aplicación coercitiva (enforcement).
+`getInstallSourceInfo().getInstallingPackageName()` (SDK >= 30, si no `getInstallerPackageName`) comparado con `com.android.vending` (`C18970md`, `RunnableC29340CoR`): guardado en el future `CHH.A01`. Se reporta como atributo WAM **10255** y como `install_source_official` en los conjuntos de atributos de logging (`HO4`, `C08650Nr`, `AbstractC35718FdU`). También el campo `install_source` de `C0Fp` (`wam_daily`). Usos separados de la misma comparación seleccionan el instalador de módulos Voltron (`AbstractC12860bs`) (found). El resultado es telemetría más enrutamiento de descarga de módulos; no se encontró aplicación coercitiva (enforcement). (2.27.2.2, found: el atributo 10255 se establece en `X/OhJ` a partir del future `X/0xE.A01` y `OhJ` contiene el literal `com.android.vending`. `getInstallerPackageName` ahora se llama desde 15 archivos smali, incluidos `WhatsAppLibLoader` (log `load-startup-libs: install source`), `com.facebook.common.dextricks.DexStoreUtils` y 13 clases `X/*` ofuscadas, 7 de ellas con el literal `com.android.vending`. Qué desencadena una discrepancia ahí: unknown; no se encontró enforcement.)
 
 ---
 
@@ -269,16 +316,18 @@ Así, **6251 = 1** significa "el certificado de firma coincide con los valores e
 
 | Campo | Fuente | Nivel |
 |-------|--------|------|
-| `is_rooted` | `C00L.A0F(telephony helper)` | found |
-| `is_using_custom_rom` | `C00L.A0B()` (cadenas de kernel/fabricante/display: cyanogen, debug, Darky, XDAndroid, MIUI…) | found |
-| `is_whatsapp_plus_user` | `Class.forName("org.acra.ACRA")` tiene éxito (la clase está ausente de este APK; típicamente empaquetada por clientes de terceros) | found (comprobación); "típicamente empaquetada" inferred |
-| `is_genymotion` | sondeo de paquete para la región `com.genymotion.superuser` en `Cdt`; condición exacta parcialmente trazada | found (sondeo), lógica inferred |
-| `is_monkeyrunner_running` | fuente no resuelta | unknown |
+| `is_rooted` | `C00L.A0F(telephony helper)` (2.27.2.2: `X/00P.A0H(telephony helper)`) | found |
+| `is_using_custom_rom` | `C00L.A0B()` (cadenas de kernel/fabricante/display: cyanogen, debug, Darky, XDAndroid, MIUI…) (2.27.2.2: `X/00P.A0D()`, misma lista de cadenas) | found |
+| `is_whatsapp_plus_user` | `Class.forName("org.acra.ACRA")` tiene éxito (2.27.2.2: el literal `org.acra.ACRA` sigue en `X/OXo`, `X/18P`, `X/Nc7`) (la clase está ausente de este APK; típicamente empaquetada por clientes de terceros) | found (comprobación); "típicamente empaquetada" inferred |
+| `is_genymotion` | sondeo de paquete para la región `com.genymotion.superuser` en `Cdt`; condición exacta parcialmente trazada (2.27.2.2, `X/OXo`: true cuando existe el archivo `/dev/com.genymotion.superuser.daemon` o el paquete `com.genymotion.superuser` está instalado) | found (sondeo), lógica inferred en 2.26.41.6; found en 2.27.2.2 |
+| `is_monkeyrunner_running` | fuente no resuelta (2.27.2.2, `X/OXo`: ejecuta `ps` vía `Runtime.exec` y busca `com.android.commands.monkey` en la salida) | unknown en 2.26.41.6; found en 2.27.2.2 |
 | `google_play_services_available`, `google_play_services_version`, `install_source` | presentes en el mismo evento | found |
 
 ### 6.2 Heurística de root `C00L.A0F`
 
 Static cacheado. Verdadero cuando se cumple alguna de: `Build.TAGS` contiene `test-keys`; existe `/system/app/Superuser.apk`; `su` ejecutable en `/system/bin/su` o `/system/xbin/su` (`canExecute`), con logging extra `app/dly`; product/model/manufacturer tipo emulador (`sdk`) o sin SIM/telefonía (el flag `z` solo se usa para el sufijo del log, found). Helpers relacionados: `A0C` emulador (marca/dispositivo `generic`, `goldfish`, `ranchu`, `google_sdk`, `Emulator`, `Android SDK built for x86`, `Genymotion`), `A0D` automatización de pruebas (propiedad del sistema `fb.running_sapienz`).
+
+(Cambiado en 2.27.2.2, found: los cuatro helpers se movieron a `X/00P` con letras nuevas: root `A0H`, emulador `A0E`, ROM personalizada `A0D`, automatización de pruebas `A0F`. Las comprobaciones de root de `A0H` son las mismas (`test-keys`, `/system/app/Superuser.apk`, `/system/bin/su`, `/system/xbin/su`, log `app/dly `). La lista de emulador creció: además de las cadenas de arriba ahora también coincide con `unknown`, `sdk_google`, `sdk`, `sdk_x86`, `sdk_gphone64_arm64`, `vbox86p`, `emulator`, `simulator`. La lista de ROM personalizada sigue teniendo `cyanogen`, `debug`, `Darky`, `XDAndroid`, `MIUI` y más. Contra qué campos de Build se comparan las cadenas de emulador no se re-leyó.)
 
 ### 6.3 Dónde se consume `A0F`
 
@@ -290,19 +339,21 @@ Static cacheado. Verdadero cuando se cumple alguna de: `Build.TAGS` contiene `te
 | `Cdt` | `wam_daily.is_rooted` | found |
 | `KH2` (crash reporter `lacrima`) | `ExtraDeviceInfoCollector` escribe el flag de root (`test-keys`, `Superuser.apk`, `su` en `PATH`) en los reportes de fallos | found |
 
+(2.27.2.2: consumidores re-resueltos como `X/18P` (`DC-RTED ` vía `A0H`, `DC-BACRM ` vía `A0D`), `X/Nc7` (`rted `, `nw-wap `), `X/NvK` (`register-phone-rtd`), `X/WaB` (crash reporter `ExtraDeviceInfoCollector`, `lacrima`), `X/OXo` -> `MpA` (`wam_daily`). Existen nuevos sitios de llamada de `A0F` (automatización de pruebas) en `X/NbW`, `X/MKX`, `ChatTransferActivity` y `SettingsGoogleDrive`; qué hacen con él no se leyó.)
+
 Ninguno de estos bloquea el registro o la mensajería (found: ninguna rama termina el flujo por estos booleanos). Si el servidor pondera los flags de `wam_daily`: unknown.
 
 ### 6.4 No encontrado
 
 | Comprobación | Resultado |
 |-------|--------|
-| Cadenas de Magisk, Xposed (`de.robv`), Substrate, Frida en el código de WhatsApp (`libwhatsapp.so`, Java) | not found |
+| Cadenas de Magisk, Xposed (`de.robv`), Substrate, Frida en el código de WhatsApp (`libwhatsapp.so`, Java) | not found (2.27.2.2: no se volvió a barrer; debilitado porque el nuevo `libwasafe.so` decodifica sus cadenas en runtime, 4.2a) |
 | Autocomprobación de `ro.kernel.qemu`, `FLAG_DEBUGGABLE` | not found |
-| Lista de paquetes prohibidos para clientes modificados conocidos (GB, FM, Plus) | not found |
+| Lista de paquetes prohibidos para clientes modificados conocidos (GB, FM, Plus) | not found (2.27.2.2: no se volvió a barrer) |
 | Autocomprobación de CRC de dex / assets | not found en esta pasada (no se buscó exhaustivamente) |
 | Comprobación de clave respaldada por hardware (`KeyInfo.isInsideSecureHardware`) en el código de atestación propio de WhatsApp | not found (solo en las clases de librería `BinderC48420LDc`, `C51962N8y`) |
-| `FetchIntegritySignals`, `IntegrityChallengeResponse`, `relax_integrity_constraints_for_bb_wa_tenured_accounts` | not found en ninguna parte del APK (Java, smali, assets, nativo) |
-| API `SafetyNet` | not found |
+| `FetchIntegritySignals`, `IntegrityChallengeResponse`, `relax_integrity_constraints_for_bb_wa_tenured_accounts` | not found en ninguna parte del APK (Java, smali, assets, nativo) (2.27.2.2: `FetchIntegritySignals` e `IntegrityChallengeResponse` siguen ausentes del árbol apktool según la re-verificación del research archive; el tercer nombre no se volvió a buscar; la ausencia en el árbol no es evidencia de que no existan en el servidor o la web) |
+| API `SafetyNet` | not found (2.27.2.2: `safety-net-attestation` sigue siendo solo una etiqueta de métrica en `JniBridge`) |
 
 `isDebuggerConnected` aparece solo en el detector de ANR (`SigquitBasedANRDetector`) y en los helpers de fallos.
 
@@ -338,6 +389,8 @@ Ninguno de estos bloquea el registro o la mensajería (found: ninguna rama termi
 
 Los defaults son los valores compilados; el servidor puede sobrescribir los ab-props (found: tabla de props; los valores del servidor son unknown).
 
+Verificación en 2.27.2.2 (found para los ids, defaults no re-leídos): los ids 1934, 1935, 2067, 2074, 2075, 2076, 2078, 2079, 2427, 2863, 2864, 3753, 4263, 4696, 4878, 6430, 6431, 6433, 6434, 7006, 7007, 7009, 7010, 7217, 10266 y 26215 siguen apareciendo todos en las clases de integridad listadas en 1.1 (`X/18X`, `X/2HN`, `X/O52`, `X/Oje`, `X/OjV`, `X/Oh2`, `JniBridge`, los clientes Gpia). Los ids de prop no se renumeraron; no se encontró ningún id de la tabla que se haya movido. La propiedad de los props de dispositivo vinculado (clases fusionadas `Oje`/`OjV`) no está resuelta a una sola función. Nuevos vecinos 6432 y 7008 aparecen junto a los props de dispositivo vinculado (significado unknown).
+
 ---
 
 ## 8. Casos de error
@@ -352,8 +405,8 @@ Los defaults son los valores compilados; el servidor puede sobrescribir los ab-p
 | `blacknoise: not boostrapped for reg` | `C25810yb.A00` en false en tiempo de registro | la atestación se omite para ese registro |
 | Play Integrity 1001 / 1002 / 1003 / 1004 / 1005 | sin red / > 5 prepare cada 60 s / no preparado / timeout / sin clave estática | códigos internos (`JCX`) |
 | Falta `gpia` en la solicitud de registro | prop 3753 en false o la solicitud falló (resultado null puesto como vacío) | ver 3.2 |
-| `libwasafe.so load failed` | `UnsatisfiedLinkError` | solo se registra |
-| Atributo de firma 6251 = 0 | APK re-firmado, certificado distinto, o build fuera de `264100600..264100608` | solo telemetría |
+| `libwasafe.so load failed` | `UnsatisfiedLinkError` | solo se registra (2.27.2.2: la cadena `JniCallbacksAndroidIntegrity/WCAAPIEnsureSafeLibraryLoaded libwasafe.so load failed` sigue en `JniBridge`) |
+| Atributo de firma 6251 = 0 | APK re-firmado, certificado distinto, o build fuera de `264100600..264100608` (2.27.2.2: `270200200..270200208`) | solo telemetría |
 
 ---
 
@@ -381,10 +434,11 @@ Solución: ninguna derivable estáticamente. Enviar valores fabricados no está 
 | Atestación estática vs. dinámica | alias estático `..._static` (registro), alias dinámico (post-conexión, dispositivo vinculado, passkey) |
 | Nonce | clave pública estática del cliente en tres consumidores; bytes del servidor en el consumidor de passkey |
 | `blacknoise` vs. WASafe | atestación de Keystore (Java) vs. librería nativa de blob cifrado |
-| WASafe vs. "señales" | el `libwasafe.so` de este build no recolecta nada; el nombre implica señales, el código no |
+| WASafe vs. "señales" | el `libwasafe.so` de 2.26.41.6 no recolecta nada; el nombre implica señales, el código no. Cambiado en 2.27.2.2: `Prepare` ahora ejecuta sondeos de propiedades del sistema y `stat` (4.2a), así que el nombre ya no engaña; el conjunto de señales sigue siendo unknown |
 | 6251 vs. 10255 | coincidencia de firma vs. instalador de Play |
 | `is_whatsapp_plus_user` vs. una allowlist de clientes modificados | un sondeo reflectivo de clase; no existe ninguna allowlist |
 | `integrityai`, `bizintegritysignals` | funciones de seguridad de contenido / negocio (detección de estafas, UI de señales de negocio), no atestación del cliente |
+| Build id vs. valor de WASafe | 2.27.2.2: el atributo 15611 y el default de `jnidispatchI(5)` son el build id de la app `1142674896`, no un tipo de WASafe |
 | WFAC / `waffle` | UI de baneo y vinculación de cuentas, no un componente de atestación |
 | Reporte vs. aplicación (enforcement) | todos los resultados de root, emulador, firma e instalador encontrados son telemetría o texto de soporte |
 
@@ -394,14 +448,16 @@ Solución: ninguna derivable estáticamente. Enviar valores fabricados no está 
 
 | Componente | Hechos | Nivel |
 |-----------|-------|------|
-| `com.whatsapp.integrityai` | `IntegrityAiOrchestrator`, `ScamDetectorImpl`, descarga de modelo (`IntegrityAiModelDownloadCoordinator`, tier de dispositivo), UI de opt-in `ScamDetectionSettingsActivity`; etiqueta de almacén de resultados `IntegrityAi/ScamDetectionResultStore`; un clasificador nativo llamado `kaleidoscope` no fue re-verificado en este build | found (estructura); la parte nativa es unknown |
+| `com.whatsapp.integrityai` | `IntegrityAiOrchestrator`, `ScamDetectorImpl`, descarga de modelo (`IntegrityAiModelDownloadCoordinator`, tier de dispositivo), UI de opt-in `ScamDetectionSettingsActivity`; etiqueta de almacén de resultados `IntegrityAi/ScamDetectionResultStore`; un clasificador nativo llamado `kaleidoscope` no fue re-verificado en este build (2.27.2.2: según el research archive, `kaleidoscope` en `librust.so` se lee como un validador de tipo de archivo adjunto, validadores zip/gz/PDF/`was` y coincidencia jpeg/png, sin cadenas de ban/scam/phishing; "no es un clasificador de integridad" es inferred; `review/ScamVerdictReviewWorker` lee la tabla `integrity_analysis_result`, etiquetas y acciones controladas unknown) | found (estructura); la parte nativa es unknown |
 | `com.whatsapp.bizintegritysignals` | fetcher y manager de GraphQL para las señales de integridad de negocio mostradas en la UI | found |
 | `com.whatsapp.waffle.wfac` | UI de decisión de baneo (`WfacBanActivity`, `WfacBanDecisionFragment`, `WfacUnbanDecisionFragment`) | found |
-| `com.whatsapp.waffle.accountlinking` y relacionados | vinculación de cuentas, SSO, crossposting, verificación de edad | found |
+| `com.whatsapp.waffle.accountlinking` y relacionados | vinculación de cuentas, SSO, crossposting, verificación de edad (directorios de 2.27.2.2: accountlinking, age, api, clientcacheprivate, companions, crossposting, deeplink, foagraph, foalinking, integration, reglinkingupsell, sso, wfac; `clientcacheprivate` y `foalinking` pueden ser nuevos, propósito unknown) | found |
 
 ---
 
 ## 12. Flujo de extremo a extremo
+
+Los ids de clase del diagrama son de 2.26.41.6; los equivalentes de 2.27.2.2 están en 1.1. La forma del flujo no se re-trazó de extremo a extremo en 2.27.2.2; los cambios son los clientes Gpia que reemplazan a `C45007Jkc`, el valor `gpia` como `byte[]`, el firmante invocable por JNI (2.4) y el WASafe que ya no es un stub (4.2a).
 
 ```
 [Registration screens: RegisterPhone / VerifyPhoneNumber]
@@ -449,14 +505,15 @@ Solución: ninguna derivable estáticamente. Enviar valores fabricados no está 
 |----------|-------------|
 | Validación y aplicación en el servidor de cualquier token | del lado del servidor, no se observó tráfico |
 | Qué dispara el `WAJIntegrityGpiaStatusRequest` nativo y cómo se construye el nonce | código nativo despojado de símbolos no trazado (decompilador para la librería grande no disponible aquí) |
-| De dónde provienen los datos de entrada de WASafe y qué significa `1090327562` | no se encontró ningún productor en los nativos despojados de símbolos |
+| De dónde provienen los datos de entrada de WASafe y qué significa `1090327562` | no se encontró ningún productor en los nativos despojados de símbolos. 2.27.2.2: el número es el build id de la app (4.1), resuelto; el origen de los datos sigue unknown (`Create` construye su propio blob de 240 bytes, 4.2a) |
 | Derivación de clave (KDF) del secreto compartido X25519 de WASafe → AES-GCM y derivación del nonce de GCM (4.3a) | no se volvió a decompilar; los cuerpos de función posteriores al paso ECDH no fueron trazados |
 | Valor/rotación de la clave pública del servidor de WASafe (4.3a) | suministrada por el llamador vía `WASafeDepsCryptoInputSetServerPublicKey`, no se encontró ningún productor |
-| Señales concretas de dispositivo de WASafe y valores del enum `WASafeDetectionType` (4.3a) | el `WASafeSignalsPrepare` de este build es un stub (4.2); no hay código de recolección de señales para decompilar |
+| Señales concretas de dispositivo de WASafe y valores del enum `WASafeDetectionType` (4.3a) | 2.26.41.6: `WASafeSignalsPrepare` es un stub (4.2). 2.27.2.2: existen sondeos reales (4.2a) pero sus nombres de propiedades, rutas de archivo y tokens están cifrados en reposo y no decodificados; los argumentos reales de `Configure` / `Prepare` desde `libwhatsapp.so` no se leyeron |
+| Uso en el servidor de los códigos VM de WASafe `0x564d01`..`0x564d0a` (4.2a) | sin evidencia del servidor; la lectura "VM" es inferred a partir de la mitad alta ASCII |
 | Uso nativo de los bytes de atestación en tiempo de registro | solo es visible la entrada JNI (`jvidispatchIOO(1)`) |
 | Consumidores de la cadena cacheada de `H1K` y el token de `H1J` | los sitios de llamada no están resueltos en el código decompilado |
 | Significado del ab-prop 10266 y los IDs de feature de `jnidispatchIII` | solo valores |
-| Fuente de `is_monkeyrunner_running`, condición exacta de `is_genymotion` | no trazado |
-| Llamadores de `C25730yT.A07` (firma) | ninguno encontrado; posibles huecos de decompilación |
+| Fuente de `is_monkeyrunner_running`, condición exacta de `is_genymotion` | no trazado en 2.26.41.6; trazado en 2.27.2.2 (la salida de `ps` contiene `com.android.commands.monkey`; archivo del daemon de Genymotion o paquete, 6.1) |
+| Llamadores de `C25730yT.A07` (firma) | ninguno encontrado en 2.26.41.6; posibles huecos de decompilación. 2.27.2.2: llamadores encontrados (`JniBridge.jnidispatchOO` caso 4, `X/NrS`, 2.4); el payload nativo firmado y el destino de la firma son unknown |
 | Si existe alguna aplicación (enforcement) para los flags de telemetría | no se encontró ninguna rama del cliente; el servidor es unknown |
 </content>

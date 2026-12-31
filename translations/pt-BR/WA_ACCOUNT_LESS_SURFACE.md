@@ -1,15 +1,15 @@
-<!-- src-sha1: 166366154a0dd7893ab70aa91166a96d5a2e788f -->
+<!-- src-sha1: 0bea0bbac5dee14c3eb0268495cc08b0a5098164 -->
 # WhatsApp Superfície sem Conta — Full RE Report
-**Versão:** 2.26.41.6 | **Data:** 2026-10-23
+**Versão:** 2.27.2.2 | **Data:** 2026-12-31
 **Escopo:** o que o cliente Android expõe sem conta registrada ou antes de o registro ser concluído — componentes exportados no manifest (activities, aliases, services, receivers, providers), telas de pré-registro e roteamento por estado de registro, deep links e links web, endpoints HTTP e Graph não autenticados, tabela de hosts compilada no app, formulário de suporte deslogado, status de banimento e pontos de entrada de recurso, identificadores enviados antes do login, superfícies IPC de terceiros, o que permanece unknown
 
 ---
 
 ## 1. O que "sem conta" significa nesta build
 
-Não existe um único "modo deslogado". Vários caminhos independentes rodam enquanto o cliente não possui JID de usuário, sessão de chat autenticada ou tem um registro inacabado. Cada caminho substitui a conta por uma credencial diferente. Todas as afirmações são análise estática do APK decompilado (`versionCode 264100600`, target SDK 36, min SDK 23). Nada foi observado na rede. Tiers: **found** = lido no código ou no manifest, **inferred** = deduzido do código, **unknown** = não resolvível estaticamente. Documentação defensiva: superfícies e controles são descritos, não exercitados.
+Não existe um único "modo deslogado". Vários caminhos independentes rodam enquanto o cliente não possui JID de usuário, sessão de chat autenticada ou tem um registro inacabado. Cada caminho substitui a conta por uma credencial diferente. Todas as afirmações são análise estática do APK decompilado (`versionCode 270200200`, target SDK 37, min SDK 23; alterado na 2.27.2.2, era `264100600` / SDK 36 na 2.26.41.6). Nada foi observado na rede. Tiers: **found** = lido no código ou no manifest, **inferred** = deduzido do código, **unknown** = não resolvível estaticamente. Documentação defensiva: superfícies e controles são descritos, não exercitados.
 
-Nomes ofuscados mudam a cada build e foram re-resolvidos a partir de strings estáveis na 2.26.41.6.
+Nomes ofuscados mudam a cada build e foram re-resolvidos a partir de strings estáveis na 2.26.41.6. Ids de classe escritos abaixo sem tag são valores da 2.26.41.6 e foram rotacionados na 2.27.2.2; os ids da 2.27.2.2 re-resolvidos por string ou constante estão em 1.1. Re-verificado contra a 2.27.2.2 por parse do manifest e constantes smali: contagens e flags do manifest, network config (22 pins, mesmos domínios), estados de `Main`, códigos de deep link e ab-props, tabela de endpoints de registro, doc_ids de banimento / MEX, partes do formulário de suporte, tabela de DNS, flags 3651 / 6617 / 7050 / 22436, strings de `PhoneId` e `Orbit`. Esses itens levam a tag "(2.27.2.2)" onde mudaram ou foram resolvidos pela primeira vez; valores sem tag nessas áreas coincidiram. Todo o resto (por exemplo os valores de `entrypoint`, `tos_version`, os produtores de `fid` / `fdid`, os internos dos providers da família de apps e os conjuntos de confiança em 9.1) não foi relido e mantém a leitura da 2.26.41.6.
 
 | Caminho | Credencial que substitui a conta | Transporte | Classes principais (2.26.41.6) |
 |---------|----------------------------------|------------|--------------------------------|
@@ -26,24 +26,47 @@ Nomes ofuscados mudam a cada build e foram re-resolvidos a partir de strings est
 
 Não coberto aqui, veja os relatórios vinculados: etapas de registro, métodos de OTP e motivos de falha ([WA_ACCOUNT_SECURITY.md](WA_ACCOUNT_SECURITY.md) seção 3); tokens de atestação enviados no registro ([WA_CLIENT_INTEGRITY.md](WA_CLIENT_INTEGRITY.md)); máquina de estados de banimento e criptografia do recurso ([WA_BAN_SYSTEM_DEEP_EN.md](WA_BAN_SYSTEM_DEEP_EN.md) seções 2, 10); login Noise e registro de companion ([WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md)); telemetria WAM ([WA_WAM_ANALYTICS.md](WA_WAM_ANALYTICS.md)).
 
+### 1.1 Ids de classe re-resolvidos na 2.27.2.2 (found, string / constante smali)
+
+| Função | 2.26.41.6 | 2.27.2.2 | Âncora |
+|--------|-----------|----------|--------|
+| Helper de registro (`checkPreChatdABProps`, atributos de dispositivo) | `K49` | `X/O52` | `reg_http_check_pre_chatd_ab_props`, `pref_pre_chatd_ab_hash`, `simnum`, `hasinrc` |
+| Pacote de chaves de registro | `C45446JsB` | `X/NrP` | `authkey`, `e_ident`, `e_pq_last_resort_*` |
+| Tabela de endpoints `/v2/*` | `AbstractC45307Jps` | `X/Now` | 16 caminhos XOR-18 (research archive) |
+| Envio do funil pré-número | `PrePnBaseFunnelLogger` | `X/OuD` | `PrePnBaseFunnelLogger/send`, `RegistrationHttpManager/sendPrePNClientFunnelLog` |
+| Envio do formulário de suporte | `C47328KmN` | `X/HhX` (`LoggedOutContactFormApi`), extras em `X/HxP` | `logged_out_contact_form`, `noclient/verification` |
+| Uploader de logs / texto de `debug_info` | `C10V` | `X/18P` (+ `X/0A4` para crashlogs) | `logs.tar.gz`, `Socket Conn`, `wa_clb_data` |
+| Poll de status de banimento / poll de estado | `C37604GYf`, `C37409GLo` | `X/Myy` (4276154569100535), `X/Msk` (27883644401256929) | `app_id`, `request_token` |
+| Envio de recurso de banimento | `C37414GLt` | `X/Msl` (38509456535312323) | `WA_INAPP_BAN_APPEALS` |
+| Operação de chave do cliente | `C37408GLn` | `X/Msj` (5803265299734043) | constante doc_id |
+| Helpers de vinculação de contas Meta | `GYd`, `GYe`; `GYg/h/i` | `X/G1w`, `X/Myx` + `X/OhH`; `X/87P`, `X/87Q`, `X/87R` | constantes doc_id (mapeamento um-para-um de `GYg/h/i` não resolvido) |
+| Tabela de DNS / `DnsCache` | `AbstractC47101wK` / `C36881dC` | `X/WCo` / `X/WuZ` (+ `X/WuY` para `resolveViaMnsDns`) | `e1..e16`, `g`, `v`; `hardcoded dns resolver disabled` |
+| Conexão de chat sem JID | `HandlerThreadC12340b0` | `X/0fh` | `ConnectionThread/connect/ignored/jid null` |
+| Fetch da chave reCAPTCHA | `C44464JbH` | `X/NWD` | `recaptcha/verify_key` |
+| Allow-list de SSO Orbit | `AbstractC62035Rsx` | `X/Ljw` | `is not allowlisted` |
+| Parser / dispatcher de deep links | `IJB` | `X/Hsh` | códigos em 4.2 |
+| Método de roteamento de `Main` / getter de estado | `Main.A5W` / `C0Gk.A02()` | `Main.A4k` / `X/0Fa.A02()` | tags em 3.1 |
+
+Classes não listadas (`C31991Nz`, `R5t`, `N5I`, `C37413GLs`, `C37605GYg`, `AbstractC40195HfH`, `C45775Jyk`, `CHA`, `AbstractC28130CKz`) não foram re-resolvidas; seus ids da 2.26.41.6 permanecem como escritos.
+
 ---
 
 ## 2. Manifest: componentes exportados
 
-### 2.1 Contagens (found, `AndroidManifest.xml`, analisado sob `<application>`)
+### 2.1 Contagens (found, `AndroidManifest.xml`, analisado sob `<application>`; valores da 2.27.2.2, 2.26.41.6 entre colchetes)
 
 | Tipo | Declarados | Exportados (`true` explícito; nenhum depende do padrão implícito) |
 |------|-----------:|-----------------------------------------------------------------:|
-| `activity` | 828 | 22 |
-| `activity-alias` | 33 | 29 (14 são aliases de launcher `AppIcon01..14` desabilitados) |
-| `service` | 61 | 16 |
-| `receiver` | 68 | 19 |
-| `provider` | 19 | 11 |
-| Total | 1009 | 97 |
+| `activity` | 924 [828] | 23 [22] |
+| `activity-alias` | 40 [33] | 32 [29] (14 são aliases de launcher `AppIcon01..14` desabilitados) |
+| `service` | 63 [61] | 18 [16] |
+| `receiver` | 75 [68] | 18 [19] |
+| `provider` | 20 [19] | 12 [11] |
+| Total | 1122 [1009] | 103 [97] |
 
-Das 97 entradas exportadas: 20 estão `enabled="false"` (14 aliases de ícone, service de car-app, receiver ADM, activity e provider de migração iOS, dois receivers de intent UPI da Índia); 24 carregam `permission` / `readPermission`; 6 são protegidas por uma permissão `signature` definida pelo WhatsApp; 56 estão habilitadas sem permissão no manifest. Qualquer verificação além do manifest está no código (seção 9).
+Das 103 entradas exportadas (alterado na 2.27.2.2, eram 97): 23 estão `enabled="false"` (14 aliases de ícone, dois services de car-app, activity e provider de migração iOS, dois receivers de intent UPI da Índia, três entradas do Meta AI: aliases `AskMetaAiTextAction` e `FbQpImageDraftCapability`, service `AskMetaAiTileService`); 24 carregam `permission` / `readPermission`; 6 são protegidas por uma permissão `signature` definida pelo WhatsApp; 59 estão habilitadas sem permissão no manifest (eram 56). O receiver ADM da 2.26.41.6 não está mais no manifest. Qualquer verificação além do manifest está no código (seção 9).
 
-Permissões customizadas (found): `REGISTRATION`, `IDENTITY_VERIFICATION`, `MIGRATION_CONTENT_PROVIDER`, `BROADCAST`, `MAPS_RECEIVE`, `RECEIVE_ADM_MESSAGE`, `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` são `protectionLevel="signature"`. `com.whatsapp.sticker.READ` não tem `protectionLevel` (padrão normal).
+Permissões customizadas (found, 2.27.2.2): `REGISTRATION`, `IDENTITY_VERIFICATION`, `MIGRATION_CONTENT_PROVIDER`, `BROADCAST`, `MAPS_RECEIVE`, `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` e `com.whatsapp.sticker.READ` são `protectionLevel="signature"` (alterado na 2.27.2.2: `sticker.READ` não tinha `protectionLevel` na 2.26.41.6; `RECEIVE_ADM_MESSAGE` não é mais declarada).
 
 ### 2.2 Pontos de entrada que rodam sem conta
 
@@ -51,7 +74,8 @@ Permissões customizadas (found): `REGISTRATION`, `IDENTITY_VERIFICATION`, `MIGR
 |------------|-----------|--------|--------------------------------------|
 | `com.whatsapp.Main` | sim | `MAIN` / `LAUNCHER`, `MULTIWINDOW_LAUNCHER` | launcher único; roteia por estado de registro (seção 3) |
 | `com.whatsapp.home.ui.HomeActivity` + aliases `AcceptInviteLinkActivityDeepLink`, `EventDeepLink`, `HomeActivity` | sim | `chat.whatsapp.com`, `call.whatsapp.com`, `event.whatsapp.com`, `whatsapp://chat`, `call`, `event`, NFC `application/com.whatsapp.chat`, `.join` | nenhuma verificação de registro encontrada na própria `HomeActivity` (inferred: uma classe base redireciona, não resolvido) |
-| `DeepLinkActivity` via 4 aliases | alias sim, alvo não | veja seção 4 | ponto de entrada de links |
+| `DeepLinkActivity` via 5 aliases (alterado na 2.27.2.2: `OrgInviteLinkDeepLink` somado aos 4 da 2.26.41.6) | alias sim, alvo não | veja seção 4 | ponto de entrada de links |
+| `com.whatsapp.deeplink.ui.WhatsAppVpcEntryActivity` (2.27.2.2) | sim, `noHistory` | `https://familycenter.meta.com/approval/confirm_info_proto/`, `autoVerify`; meta-data `com.meta.familycenter.vpcrouting.PROTOCOL_VERSION=1`; também `whatsapp://vpc` via `TextAndDirectChatDeepLink` | link de verificação parental / family-center (inferred a partir dos nomes); se exige conta é unknown. Se é novo na 2.27.2.2 é unknown (não consta na lista da 2.26.41.6) |
 | `com.whatsapp.deeplink.ui.TpalOAuthRedirectActivity` | sim | `www.whatsapp.com/oauth_account_linking/login_redirect`, `/oauth_account_linking_mobile/login_redirect`, `whatsapp://third_party_oauth` | receptor de redirect OAuth, `noHistory` |
 | `com.whatsapp.cuif.ConsentActivity` | sim | `whatsapp://consent` | lê os extras `flow_name`, `source`, `extra_params`, `device_id`, `app_id`; comportamento no pré-registro não resolvido |
 | `com.whatsapp.Conversation` | sim | `sms:` / `smsto:` `VIEW` / `SENDTO` | ponto de entrada do handler de SMS do sistema |
@@ -69,16 +93,16 @@ Permissões customizadas (found): `REGISTRATION`, `IDENTITY_VERIFICATION`, `MIGR
 | Grupo | Componentes | Proteção |
 |-------|-------------|----------|
 | Conteúdo de terceiros | `Conversation` (handler de `sms:`), `ExternalShareAlias` (`SEND`, `SEND_MULTIPLE`, `*/*`), `ContactPicker` (`PICK`, `CREATE_SHORTCUT`), `SetAsProfilePhoto` (`ATTACH_DATA`) | nenhuma no manifest |
-| Stickers | `SendStickerCommandActivity`, `AddThirdPartyStickerPackActivity` (+ alias), `StickerCommandProvider`, `WhitelistPackQueryContentProvider` | nenhuma no manifest |
+| Stickers | `SendStickerCommandActivity`, `AddThirdPartyStickerPackActivity` (+ alias), `StickerCommandProvider`, `WhitelistPackQueryContentProvider`, `StickerPackSubmissionProvider` (2.27.2.2: exportado, sem permissão no manifest; não consta na lista da 2.26.41.6, novidade unknown) | nenhuma no manifest |
 | IPC da família Meta | `FamilyAppsCredentialsProvider`, `FamilyAppsUserValuesProvider`, `WaAccountsCenterService` (`com.whatsapp.wfl.OPERATION`), `QuickSendsContactsProvider`, `OrbitSsoProvider`, `OrbitMessagesProvider`, `OrbitCompanionLinkActivity`, `InstrumentationService`, `InstrumentationAuthActivity`, `WhatsAppBugReportingBridgeActivity` | verificações do chamador no código (seção 9) |
 | Companions de dispositivo | `WearOsListenerService`, `GarminBindingServiceShim`, `IQGarminBindingService`, `TetheredService`, `WhatsAppCarAppService` (desabilitado) | nenhuma no manifest |
 | Integração Google | `BackupNowService`, `BackupStateService`, `OsMigrationAppDataService` (`BACKUP`), `DeferredRestoreBroadcastReceiver` (`BACKUP`), `WakeUpService` (permissão de notificação de exposição) | parcial |
 
-Também exportados: hooks de configurações (`SettingsNotifications`, `SettingsDataUsageActivity`, configure de widget `AppAuthenticationActivity`), landing de chamadas (`SystemDialerCallLandingActivity`, `VoiceMessagingActivity`), receivers de bibliotecas (`WidgetProvider`, `BootReceiver`, `AppUpdatedReceiver`, `ExternalMediaStateReceiver`, `WAFbnsPreloadReceiver`, `FirebaseInstanceIdReceiver`, entradas de work-manager e profile-install atrás de `BIND_JOB_SERVICE` / `DUMP`), entradas Pixel (`com.google.permission.besties.API`) e as entradas desabilitadas de UPI da Índia e migração iOS. `IdentityVerificationActivity` (NFC `application/com.whatsapp.identity.ui`) exige a permissão signature `IDENTITY_VERIFICATION`.
+Também exportados: hooks de configurações (`SettingsNotifications`, `SettingsDataUsageActivity`, configure de widget `AppAuthenticationActivity`), landing de chamadas (`SystemDialerCallLandingActivity`, `VoiceMessagingActivity`), receivers de bibliotecas (`WidgetProvider`, `BootReceiver`, `AppUpdatedReceiver`, `ExternalMediaStateReceiver`, `WAFbnsPreloadReceiver`, `FirebaseInstanceIdReceiver`, entradas de work-manager e profile-install atrás de `BIND_JOB_SERVICE` / `DUMP`), entradas Pixel (`PixelBestiesUpsellActivity`, `PixelBestiesApiContentProvider`, permissão `com.google.permission.besties.API`), `ContactsSyncAdapterService` e as entradas desabilitadas de UPI da Índia, migração iOS e (2.27.2.2) Meta AI. `IdentityVerificationActivity` (NFC `application/com.whatsapp.identity.ui`) exige a permissão signature `IDENTITY_VERIFICATION`.
 
 ### 2.4 Componentes de pré-registro não exportados (found)
 
-As 806 activities não exportadas incluem toda tela de registro (seção 3.2), `LoggedOutContactFormActivity`, `LoggedOutContactSuccessActivity`, `BanAppealActivity`, `WfacBanActivity`, `PrimaryLoginBackActivity`, `RemoveLoggedOutAccountsActivity`. Três receivers de alarme não exportados conduzem lembretes de registro: `RegRetryVerificationReceiver` (`com.whatsapp.alarm.REGISTRATION_RETRY`, `SMS_RECEIVED_WHILE_INACTIVE`), `OnboardingIncompleteReceiver` (`ONBOARDING_INCOMPLETE`), `EnterPhoneNumberNotificationReceiver` (`ENTER_PHONE_NUMBER`). Providers não exportados: `FileProvider`, `SecureFileProvider`, `MediaProvider`, `AccountSwitchingContentProvider`, `RestartAppContentProvider`, `InstrumentationProvider` (todos com `grantUriPermissions` quando declarado).
+As 901 activities não exportadas (2.27.2.2; 806 na 2.26.41.6) incluem toda tela de registro (seção 3.2), `LoggedOutContactFormActivity`, `LoggedOutContactSuccessActivity`, `BanAppealActivity`, `WfacBanActivity`, `PrimaryLoginBackActivity`, `RemoveLoggedOutAccountsActivity`. Três receivers de alarme não exportados conduzem lembretes de registro: `RegRetryVerificationReceiver` (`com.whatsapp.alarm.REGISTRATION_RETRY`, `SMS_RECEIVED_WHILE_INACTIVE`), `OnboardingIncompleteReceiver` (`ONBOARDING_INCOMPLETE`), `EnterPhoneNumberNotificationReceiver` (`ENTER_PHONE_NUMBER`). Providers não exportados: `FileProvider`, `SecureFileProvider`, `MediaProvider`, `AccountSwitchingContentProvider`, `RestartAppContentProvider`, `InstrumentationProvider` (todos com `grantUriPermissions` quando declarado).
 
 ### 2.5 Flags da aplicação e política de rede (found)
 
@@ -95,9 +119,9 @@ As 806 activities não exportadas incluem toda tela de registro (seção 3.2), `
 
 ## 3. Telas de pré-registro e roteamento por estado
 
-### 3.1 Roteamento de `Main` por estado de registro (found, smali de `Main.A5W`)
+### 3.1 Roteamento de `Main` por estado de registro (found, smali de `Main.A5W`; `Main.A4k` e getter de estado `X/0Fa.A02()` na 2.27.2.2)
 
-`Main` lê o estado de registro (`C0Gk.A02()`) e o objeto da própria conta armazenado. As tags de log são âncoras estáveis.
+`Main` lê o estado de registro (`C0Gk.A02()`) e o objeto da própria conta armazenado. As tags de log são âncoras estáveis. Todos os estados numéricos abaixo foram relidos como comparações `const` na 2.27.2.2 e permanecem inalterados; o ramo `me` é uma cadeia de if, o ramo `no-me` um packed switch.
 
 | Estado | Tag de log | Destino |
 |-------:|------------|---------|
@@ -110,6 +134,7 @@ As 806 activities não exportadas incluem toda tela de registro (seção 3.2), `
 | 51 | `main/me/pending login-back verification` | verificação de login-back (extra `login_back_verification`) |
 | 56 | `main/me/username`, `main/no-me/username` | etapa de username |
 | qualquer | `main/no-me/first-factor password` | ramo de senha de primeiro fator (sem objeto de conta própria) |
+| no-me (2.27.2.2) | `main/no-me/pending login-back verification`, `main/no-me/logged out, going to PrimaryLoginBackActivity` | ramos de login-back sem objeto de conta própria; também novas strings de log `main/me/route=PrimaryLoginBackActivity/state=LOGGED_OUT` e `main/me/logged-out phone fallback resume (state=`. Estados numéricos do switch `no-me` não mapeados (unknown) |
 | qualquer | `main/invalid/registration state=` | log de estado inválido |
 
 O mesmo método constrói intents (found) para `VerifyPhoneNumber`, `DeviceConfirmationRegistrationActivity`, `ExportMigrationDataExportedActivity`, `BanAppealActivity` (extra `launch_source`), `DeleteAccountConfirmation` e a entrada padrão `RegisterPhone`. Uma preferência `logged_out_phone_fallback_pending` retoma em `RegisterPhone` (`main/me/logged-out phone fallback resume`). Um token IDV mintado (`minted_idv_token`, `minted_idvtoken_expiry_time_secs`) é verificado, e um token expirado ou vazio reinicia o fluxo de remediação. Qual estado numérico corresponde a qual etapa no servidor é inferred a partir dos nomes das tags.
@@ -128,6 +153,7 @@ O mesmo método constrói intents (found) para `VerifyPhoneNumber`, `DeviceConfi
 | Modo companion | `com.whatsapp.companionmode.registration.ui.RegisterAsCompanionActivity`, `RegisterAsCompanionEnterNumberActivity`, `RegisterAsCompanionLinkCodeActivity`, `CompanionBootstrapActivity`, `CompanionPostLogoutActivity` |
 | Deslogado | `logout.ui.PrimaryLoginBackActivity`, `RemoveLoggedOutAccountsActivity`, `loginfailure.LogoutMessageActivity` |
 | Suporte | `inappsupport.ui.app.LoggedOutContactFormActivity`, `LoggedOutContactSuccessActivity` |
+| Também declaradas na 2.27.2.2 (não constam na lista da 2.26.41.6; novidade unknown, todas não exportadas) | `RegLinkChoiceActivity`, `accountscenter.NtaPhoneNumberPicker`, `com.whatsapp.registration.simbinding.ui.{SimBindingWarningActivity, RegistrationSimBindingWarningActivity, SimBindingPermissionActivity, SimBindingSettingsActivity}`, `logout.ui.PrimaryLogoutActivity`, `ChangeNumberOverview`, `NotifyContactsSelector`; finalidade inferred apenas pelos nomes |
 
 ### 3.3 Seletores de idioma e país (found)
 
@@ -146,7 +172,8 @@ O mesmo método constrói intents (found) para `VerifyPhoneNumber`, `DeviceConfi
 
 | Alias | Alvo | Filtros |
 |-------|------|---------|
-| `TextAndDirectChatDeepLink` | `DeepLinkActivity` | `http(s)://api.whatsapp.com`, `wa.me`; `https://[www.]whatsapp.com` caminhos `/channel`, `/channel_status`, `/updates`, `/aimediainput`, `/aivoice`, `/dl`, `/privacy/disclosure`, `/wamo/status/link-{instagram,facebook}-in-house-ad`; schemes `whatsapp`, `whatsapp-smb`, `whatsapp-consumer`, `whatsapp-sheet` (listas de hosts, mais de 100 hosts) |
+| `TextAndDirectChatDeepLink` | `DeepLinkActivity` | `http(s)://api.whatsapp.com`, `wa.me`; `https://[www.]whatsapp.com` caminhos `/channel`, `/channel_status`, `/updates`, `/aimediainput`, `/aivoice`, `/dl`, `/privacy/disclosure`, `/wamo/status/link-{instagram,facebook}-in-house-ad`; schemes `whatsapp`, `whatsapp-smb`, `whatsapp-consumer`, `whatsapp-sheet` (listas de hosts, mais de 100 hosts; 2.27.2.2: 50 hosts `whatsapp`, 58 `whatsapp-consumer`, 1 `whatsapp-smb` (`r`), 1 `whatsapp-sheet`). O manifest da 2.27.2.2 também lista os caminhos `/download`, `/username` (perfil) e os hosts `whatsapp://caravan`, `chat-theme`, `bugbash`, `subscriptions`, `vpc`, `hatch`, `hatch-start-onboarding`, `profile`; novidade em relação à 2.26.41.6 não verificada |
+| `OrgInviteLinkDeepLink` (2.27.2.2) | `DeepLinkActivity` | `https://www.whatsapp.com/org/`, `whatsapp://org`; handler e gate unknown |
 | `VerifyOtpDeepLink` | `DeepLinkActivity` | `http(s)://b.whatsapp.com`, `http(s)://v.whatsapp.com` |
 | `FoaDeeplinkActivityAliasUniversalLink`, `FoaDeeplinkActivityAliasAppScheme` | `DeepLinkActivity` | sem filtro neste manifest (declarado para a biblioteca de deep links da família Meta) |
 | `AcceptInviteLinkActivityDeepLink` | `HomeActivity` | `chat.whatsapp.com` |
@@ -157,12 +184,14 @@ O mesmo método constrói intents (found) para `VerifyPhoneNumber`, `DeviceConfi
 
 | Link | Âncora do parser | Comportamento |
 |------|------------------|---------------|
-| `https://[www.]whatsapp.com/dl?wsu=<6 digits>` | `IJB.A01`: caminho `dl`, query `wsu` casando com `\d{6}`, log `DeepLinkHelper/parseUri/web signup uri`, código **193** | transferência de cadastro web; valor validado apenas por regex no cliente |
+| `https://[www.]whatsapp.com/dl?wsu=<6 digits>` | `IJB.A01` (`X/Hsh` na 2.27.2.2, código e regex inalterados): caminho `dl`, query `wsu` casando com `\d{6}`, log `DeepLinkHelper/parseUri/web signup uri`, código **193** | transferência de cadastro web; valor validado apenas por regex no cliente |
 | `whatsapp://s/signup` (único segmento de caminho `signup`) | `IJB.A01` código **216**, protegido pelos ab-props **25005** ou **25801**; handler `handleInAppSignupDeepLink` exige scheme `whatsapp` e query `s` | cadastro in-app; registra via `ApiSignupFlowLogger` com `signup_id` (pareamento do host `s` inferred a partir do manifest) |
 | `https://v.whatsapp.com/<code>`, `https://b.whatsapp.com/<code>` (último segmento do caminho) e `whatsapp://r?c=<code>` | ramo de registro de `DeepLinkActivity`, log `DeepLinkActivity/Registration deeplink/registration state:` | link de OTP por email. O estado 1 abre `RegisterPhone` com extra `tapped_sms_link`; o estado 2 abre `VerifyEmail` com `email_otp`, `entrypoint`, `session_id`, `challenge_flow=false` e reporta `email_otp_deeplink_redirect_to_register_name`; outros estados redirecionam para as configurações (`settings_verification_email_address_verified`, inferred). O código é repassado como extra; a verificação é no servidor (unknown) |
 | `whatsapp://code-linking?auth=<nonce>` | código **77**, handler `maybeStartCodeLinkingFlow`, ab-prop **4560** (`ENABLE_CODE_LINKING_DEEP_LINK_CODE`), pref `adl_deep_link_nonce` com janela de 300000 (unidade inferred como ms) | fluxo de código de dispositivo vinculado; ignorado quando a flag está desligada ou o nonce é mais antigo que a janela |
 | `whatsapp://help/<segment>` | código **62**; o ramo offline registra `DeepLinkActivity/help/no-connectivity` | artigo de ajuda |
 | `whatsapp://support` | código **30** (extraído do parser; o handler registra `about/no-connectivity`) | tela de suporte / sobre, exige conectividade |
+
+Re-verificado na 2.27.2.2 (found): códigos 193, 216, 77, 62, 30, ab-props 25005 / 25801 / 4560, a janela de nonce de 300000 (`0x493e0`) e as strings `tapped_sms_link` e `email_otp_deeplink_redirect_to_register_name` estão inalterados em `X/Hsh` / `DeepLinkActivity`. Contraste: `whatsapp://bugbash` exige uma conta própria existente (`hasMe`) mais um AB prop, portanto não é uma entrada sem conta (research archive `Etc/dev-beta-features-2.27.2.2`).
 
 ### 4.3 O gate de pré-registro
 
@@ -170,7 +199,7 @@ O mesmo método constrói intents (found) para `VerifyPhoneNumber`, `DeviceConfi
 |--------|--------|------|
 | `DeepLinkActivity/deeplink not allowed before registration/` e motivo `not_allowed_before_registration` | presente; o enum de motivo mapeia o valor 0 para essa string; o produtor do motivo 0 para links comuns não foi isolado | found (strings), unknown (produtor) |
 | Handlers por código | cada handler verifica o estado de registro por conta própria (chamadas `C0Gk.A0C()` / `A02()` nos corpos do switch) | found |
-| Allowlist de códigos deslogados | não re-resolvida: `C02T` é um serial executor nesta build e `C02U` é uma classe compartilhada de constantes inteiras, então nomes de classe anteriores não se mapeiam | unknown |
+| Allowlist de códigos deslogados | não re-resolvida: `C02T` é um serial executor nesta build e `C02U` é uma classe compartilhada de constantes inteiras, então nomes de classe anteriores não se mapeiam; ainda não resolvida na 2.27.2.2 (a string `DeepLinkActivity/deeplink not allowed before registration/` está presente nela) | unknown |
 | Resultado `JXK` (`code`, `source`, motivo) construído por `IJB`, `IJC`, `IJD`, `IJE` | saída do parser consumida por `DeepLinkActivity.A0w` | found |
 
 Resolver conteúdo (um chat, um canal, um diretório) ainda exige uma conta: os handlers de convite de grupo e `wa.me/<phone>` usam a sessão autenticada (inferred a partir dos nomes dos handlers; não rastreado de ponta a ponta aqui).
@@ -181,7 +210,7 @@ Resolver conteúdo (um chat, um canal, um diretório) ainda exige uma conta: os 
 
 ### 5.1 HTTP de registro (found)
 
-16 caminhos, chave XOR 18 em `AbstractC45307Jps`, todos redecodificados na 2.26.41.6: `/v2/exist`, `/v2/code`, `/v2/register`, `/v2/security`, `/v2/challenge`, `/v2/passkey_auth`, `/v2/consent`, `/v2/client_log`, `/v2/pre_pn_client_log`, `/v2/autoconf`, `/v2/autoconf_verifier`, `/v2/invite_preview`, `/v2/reg_onboard_abprop`, `/v2/device_logout_send`, `/v2/device_logout_fetch`, `/v2/wfs`. Duas constantes adicionais decodificam para `ENC` e `H` (uso unknown). As listas de campos do primeiro grupo estão em [WA_ACCOUNT_SECURITY.md](WA_ACCOUNT_SECURITY.md) seção 3.1. O host base `v.whatsapp.net` é o nome na tabela compilada (5.4); o código que junta host e caminho está nas stacks wamsys / Kotlin e não foi lido aqui (inferred).
+16 caminhos, chave XOR 18 em `AbstractC45307Jps` (`X/Now` na 2.27.2.2, mesmos 16 caminhos), todos redecodificados na 2.26.41.6: `/v2/exist`, `/v2/code`, `/v2/register`, `/v2/security`, `/v2/challenge`, `/v2/passkey_auth`, `/v2/consent`, `/v2/client_log`, `/v2/pre_pn_client_log`, `/v2/autoconf`, `/v2/autoconf_verifier`, `/v2/invite_preview`, `/v2/reg_onboard_abprop`, `/v2/device_logout_send`, `/v2/device_logout_fetch`, `/v2/wfs`. Duas constantes adicionais decodificam para `ENC` e `H` (uso unknown). As listas de campos do primeiro grupo estão em [WA_ACCOUNT_SECURITY.md](WA_ACCOUNT_SECURITY.md) seção 3.1. O host base `v.whatsapp.net` é o nome na tabela compilada (5.4); o código que junta host e caminho está nas stacks wamsys / Kotlin e não foi lido aqui (inferred).
 
 O seletor `K49.A0b` escolhe a stack Kotlin (`KotlinRegistrationBridge`) ou a stack nativa `wamsys`; a stack nativa precisa fazer bootstrap primeiro (`ensureWamsysForRegBootstrapped`, erro `FAIL_TO_INITIALIZE_WAMSYS`).
 
@@ -189,10 +218,10 @@ O seletor `K49.A0b` escolhe a stack Kotlin (`KotlinRegistrationBridge`) ou a sta
 
 | Host / URL | Método | Autenticação no código | Chamador | Sem conta? |
 |------------|--------|------------------------|----------|------------|
-| `https://www.whatsapp.com/contact/noclient/verification/` | multipart POST | nenhuma | `C47328KmN` case 0 (formulário de suporte) | sim |
+| `https://www.whatsapp.com/contact/noclient/verification/` | multipart POST | nenhuma | `C47328KmN` case 0 (formulário de suporte; `X/HhX` na 2.27.2.2, URL inalterada) | sim |
 | `https://graph.<pref_graphql_domain>/graphql` (padrão `graph.whatsapp.com`) | POST JSON | app client token compilado no body `access_token` | `AbstractC40195HfH` e subclasses | sim (status de banimento / recurso) |
 | `https://crashlogs.whatsapp.net/wa_clb_data`, `/wa_fls_upload_check`, `/wa_profilo_data`, `/whatson_logs_upload` | POST | app token compilado (o upload de log adiciona `access_token`, `type`, `from_jid`, `ticket_id`, `build_id`) | `C10V`, `C05640An`, `ExceptionsUploadService`, `ProfiloUploadService`, `CM8` | roda sem login; conteúdo de `from_jid` quando deslogado unknown |
-| `https://acs.whatsapp.com/graphql` | POST | token ACS ou config OHAI (sem JID) | `C31991Nz`, `R5t` | sim (requisições de-identificadas) |
+| `https://acs.whatsapp.com/graphql` | POST | token ACS ou config OHAI (sem JID) | `C31991Nz`, `R5t`; 2.27.2.2: `AcsOhaiFetcher`, `StickerStoreUsageReporter` (`acs_token`, `x-acs-project-name`), `ForwardCounterApi` (requisição OHAI), `MusicApi`, `PrivateExperimentConfigApi` (lista não exaustiva; novidade em relação à 2.26.41.6 unknown) | sim (requisições de-identificadas) |
 | `https://static.whatsapp.net/wa/static/{downloadable,network_resource,payments/*}`, `/sticker?...`, `/payments/background` | GET | nenhuma | loaders de assets da UI | sim |
 | `https://mmg.whatsapp.net/proxygen/health`, base `https://mmg.whatsapp.net` (config 22436) | GET | nenhuma | mídia / health | sim |
 | `https://www.gstatic.com/recaptcha/verify_key/orcas/prod/android/verify_key.txt` | GET | nenhuma | `C44464JbH` (usado por `RequestCodeRepository`, `VerifyCodeRepository`, `VerifyPhoneNumber`) | sim (captcha de registro) |
@@ -208,11 +237,11 @@ Tokens compilados: existem duas formas no estilo Facebook, `WA|<app_id>|<secret>
 
 | Item | Detalhe |
 |------|---------|
-| Tabela compilada `AbstractC47101wK` | host para lista IPv4 / IPv6 de 18 nomes: `e1..e16`, `g`, `v` sob `.whatsapp.net` (cada um com um gêmeo com ponto final); não precisa de rede |
+| Tabela compilada `AbstractC47101wK` (`X/WCo` na 2.27.2.2, mesmos 18 nomes) | host para lista IPv4 / IPv6 de 18 nomes: `e1..e16`, `g`, `v` sob `.whatsapp.net` (cada um com um gêmeo com ponto final); não precisa de rede |
 | `C36881dC` (DnsCache) | ordem de uso: resolver primário, resolver DNS MNS (`DnsCache/resolveViaMnsDns`, a string `v.whatsapp.net` é testada nesse ramo), resolver secundário, tabela hardcoded; consultas hardcoded falham com `no hardcoded ips found for <host>` quando a tabela não tem entrada e são puladas com `hardcoded dns resolver disabled` quando o bit de opção está desligado |
 | Host de chat | a entrada `g.whatsapp.net` é lida diretamente (`C36881dC.A01`) |
 
-O formato wire do resolver MNS vive em código nativo: unknown.
+O formato wire do resolver MNS vive em código nativo: unknown. Na 2.27.2.2 não há `libwamsys.so` em `Libs/`; `wamsys` é um pacote Java (`com.whatsapp.wamsys.JniBridge`) cuja string de classe aparece em `libwhatsapp.so`, e os símbolos `crossapp::tigonhttp::mns` estão em `libwhatsappmerged.so` (found segundo o research archive; mecanismo do resolver não lido, unknown).
 
 ### 5.4 Caminhos REST que não existem (found negativo)
 
@@ -234,7 +263,7 @@ Nenhum fetch REST não autenticado para gating ou config (`/gk`, `/props`, `/con
 
 Campos do formulário: email (chips de sugestão `@gmail.com`, `@hotmail.com`, `@icloud.com`, `@outlook.com`, `@yahoo.com`), descrição, até 3 screenshots escolhidos do `MediaStore`.
 
-Envio (`C47328KmN` case 0, tag `logged_out_contact_form`, argumento final 20 de significado não resolvido):
+Envio (`C47328KmN` case 0, tag `logged_out_contact_form`, argumento final 20 de significado não resolvido; na 2.27.2.2 o mesmo multipart é construído em `X/HhX` sob a tag de log `LoggedOutContactFormApi`, extras `skip_saga_copy` / `saga_copy` / `pn` em `X/HxP` e `LoggedOutContactFormActivity$onSendClicked$1`; nomes das partes, `ANDROID`, qualidade JPEG 0x50, limites de 2048 px e 10 MiB relidos sem mudança, os arquivos de screenshot se chamam `screenshot_*.jpg`; `X/JYS` também carrega a chave de extra `...LoggedOutContactFormActivity.useClientlessEmail`, não analisada):
 
 | Parte | Nome | Conteúdo |
 |-------|------|----------|
@@ -272,11 +301,11 @@ Resultado: o status HTTP vai para um callback de resultado (`C46422KQg`); uma fa
 
 ### 7.2 Atributos de dispositivo nas requisições de registro (found, helpers de `K49` `A0O`, `A0Q`, `A0R`, `A0U`, `A0W`, `A0X`)
 
-`network_radio_type`, `simnum` (`0` / `1`), `hasinrc` (arquivo `rc2` presente), `pid` (id do processo), `device_ram`, `sim_type`, `airplane_mode_type`, `cellular_strength` (nível de sinal, `5` por padrão), `roaming_type`, `preloads_app_manager_id`, `preloads_attribution`, `entrypoint` (`create_paa` ou `suma`), `tos_version` (`5`), `old_phone_number` (fluxo de troca de número). Chaves de métricas de telemetria na mesma classe (found, uso na requisição não confirmado): `network_operator_name`, `sim_operator_name`, `sim_state`, `read_phone_permission_granted`, `mistyped`, `c2dm_reg_id` (lido das prefs).
+`network_radio_type`, `simnum` (`0` / `1`), `hasinrc` (arquivo `rc2` presente), `pid` (id do processo), `device_ram`, `sim_type`, `airplane_mode_type`, `cellular_strength` (nível de sinal, `5` por padrão), `roaming_type`, `preloads_app_manager_id`, `preloads_attribution`, `entrypoint` (`create_paa` ou `suma`), `tos_version` (`5`), `old_phone_number` (fluxo de troca de número). 2.27.2.2 (`X/O52`, strings found, uso na requisição não rastreado): chaves de helper `security_entrypoint`, `consent_entrypoint`, `exist_entrypoint` ao lado de `entrypoint`. Chaves de métricas de telemetria na mesma classe (found, uso na requisição não confirmado): `network_operator_name`, `sim_operator_name`, `sim_state`, `read_phone_permission_granted`, `mistyped`, `c2dm_reg_id` (lido das prefs).
 
 ### 7.3 Conteúdo do log de funil (found, `PrePnBaseFunnelLogger$sendPrePNFunnelLog$1`)
 
-Antes de existir um número, o cliente envia: `current_screen`, `previous_screen` (pref `pref_previous_screen`, padrão `unknown`), `action_taken`, `event_name`, `access_funnel_type=wa`, `app_campaign_download_source`, `is_add_account_flow`, `android_advertising_id`, `ab_key`, `device_country`, `fdid`, os atributos de dispositivo acima e `entrypoint`. Em fluxos de adicionar conta ou fallback deslogado, também envia `primary_logout_session_id` e `number_of_accounts`. O envio é pulado quando o bootstrap do wamsys falha.
+Antes de existir um número, o cliente envia: `current_screen`, `previous_screen` (pref `pref_previous_screen`, padrão `unknown`), `action_taken`, `event_name`, `access_funnel_type=wa`, `app_campaign_download_source`, `is_add_account_flow`, `android_advertising_id`, `ab_key`, `device_country`, `fdid`, os atributos de dispositivo acima e `entrypoint`. Em fluxos de adicionar conta ou fallback deslogado, também envia `primary_logout_session_id` e `number_of_accounts`. O envio é pulado quando o bootstrap do wamsys falha. 2.27.2.2 (`X/OuD`, strings found): a mesma classe também lê as prefs `logged_out_add_account_pending`, `logged_out_phone_fallback_pending`, a chave `logout_session_id` e `trace_id_int`, e envia por `RegistrationHttpManager/sendPrePNClientFunnelLog` (bridge Kotlin ou caminho wamsys); como `logout_session_id` e `trace_id_int` se mapeiam para campos da requisição não foi rastreado.
 
 ### 7.4 `debug_info` do formulário de suporte (found, `C10V.A08`, o argumento JID é `null` nesta chamada)
 
@@ -288,42 +317,43 @@ Rótulos escritos no texto: `useragent`, `Socket Conn`, `Connection`, `Server`, 
 
 ### 8.1 Requisições Graph com app token (found)
 
-A classe base `AbstractC40195HfH.CND` constrói `https://graph.<A0f()>/graphql` (`A0f()` = pref `pref_graphql_domain`, padrão `whatsapp.com`; as subclasses `GEV`, `GEX`, `GET`, `GEW`, `GEU` e a família de troca de conta Meta `C45F` mudam para `facebook.com` / `instagram.com`). Body JSON: variáveis da operação, `access_token` (token compilado quando a subclasse não passa nenhum), `doc_id`, `lang`, `Content-Type`. O header `X-FB-Request-Analytics-Tags` é adicionado quando ausente.
+A classe base `AbstractC40195HfH.CND` (id da 2.26.41.6; as classes de requisição da 2.27.2.2 estão em 1.1) constrói `https://graph.<A0f()>/graphql` (`A0f()` = pref `pref_graphql_domain`, padrão `whatsapp.com`; as subclasses `GEV`, `GEX`, `GET`, `GEW`, `GEU` e a família de troca de conta Meta `C45F` mudam para `facebook.com` / `instagram.com`). Body JSON: variáveis da operação, `access_token` (token compilado quando a subclasse não passa nenhum), `doc_id`, `lang`, `Content-Type`. O header `X-FB-Request-Analytics-Tags` é adicionado quando ausente.
 
 | Classe | doc_id | Variáveis | Finalidade |
 |--------|-------:|-----------|------------|
-| `C37604GYf` | **4276154569100535** | `app_id` (`dev.app.id`), `request_token` | poll de status de banimento WFAC (`WfacBanRepository/fetchBanStatus`, token da pref `wfac_ban_status_token`) |
-| `C37409GLo` | **27883644401256929** ou **4276154569100535** (booleano) | idem | status de banimento via `HG2.A01` |
-| `C37414GLt` | **38509456535312323** ou **5473316762755318** (booleano) | `app_id`, `user_request{client_ephemeral_pub_key_base64, ciphertext_base64, encryption_nonce_base64}`; plaintext `{token, debug_info, description}`, contexto `WA_INAPP_BAN_APPEALS` | envio de recurso de banimento (`C40191HfD`); detalhes em [WA_BAN_SYSTEM_DEEP_EN.md](WA_BAN_SYSTEM_DEEP_EN.md) seção 10 |
-| `C37408GLn` | **5803265299734043** | `app_id`, `client_pub_key` | finalidade unknown (envia uma chave pública do cliente); chamador não rastreado |
-| `C37601GYc`, `GYd`, `GYe` | `GYd` **25453433540999208**, `GYe` **25974020015520396** (`GYc` não carrega id na própria classe) | `caller_name` `fx_waffle_contextual_pause_account_match`, `wa_waffle_certs`, `fx_waffle_foa_unpause` | helpers de vinculação de contas Meta |
-| `C37605GYg`, `GYh`, `GYi` | **26573478745654327**, **26742313962085910**, **27503298369362501**, **28331348373116386**, **25840634418966704** | header `IG-Set-Waffle-Graphql-Access-Token`, chave `ACCESS_TOKEN` | vinculação de contas Facebook / Instagram; é exigido um token de conta vinculada (inferred a partir dos nomes de header e chave) |
-| `C37413GLs` | **7236799486398397** | `batches`, `device_model`, `device_os`, `device_os_version`, `event_time`, `is_employee`, `primary_locale` | lotes de eventos do cliente (inferred a partir dos nomes das variáveis) |
+| `C37604GYf` | **4276154569100535** | `app_id` (`dev.app.id`), `request_token` | poll de status de banimento WFAC (`WfacBanRepository/fetchBanStatus`, token da pref `wfac_ban_status_token`); 2.27.2.2: `X/Myy` (constante smali `0xf3123d2188cf7`), id inalterado |
+| `C37409GLo` | **27883644401256929** ou **4276154569100535** (booleano) | idem | status de banimento via `HG2.A01`; 2.27.2.2: o id 27883644401256929 fica em sua própria classe de requisição `X/Msk` (mesmo body `app_id` + `request_token`), nenhuma seleção booleana entre os dois ids foi lida |
+| `C37414GLt` | **38509456535312323** ou **5473316762755318** (booleano) | `app_id`, `user_request{client_ephemeral_pub_key_base64, ciphertext_base64, encryption_nonce_base64}`; plaintext `{token, debug_info, description}`, contexto `WA_INAPP_BAN_APPEALS` | envio de recurso de banimento (`C40191HfD`); alterado na 2.27.2.2: ocorre apenas 38509456535312323 (`X/Msl`, papel do doc_id inferred), 5473316762755318 não está presente como constante smali; as chaves do plaintext são `token`, `debug_info`, `description` mais um objeto `signals` (`version` + mapa), todos criptografados em `user_request` (`signals` visto apenas na 2.27.2.2; a leitura da 2.26.41.6 é a lista de chaves nesta linha); detalhes em [WA_BAN_SYSTEM_DEEP_EN.md](WA_BAN_SYSTEM_DEEP_EN.md) seção 10 |
+| `C37408GLn` | **5803265299734043** | `app_id`, `client_pub_key` | finalidade unknown (envia uma chave pública do cliente); chamador não rastreado; 2.27.2.2: `X/Msj`, id inalterado |
+| `C37601GYc`, `GYd`, `GYe` | `GYd` **25453433540999208**, `GYe` **25974020015520396** (`GYc` não carrega id na própria classe) | `caller_name` `fx_waffle_contextual_pause_account_match`, `wa_waffle_certs`, `fx_waffle_foa_unpause` | helpers de vinculação de contas Meta; ambos os ids inalterados na 2.27.2.2 (classes em 1.1) |
+| `C37605GYg`, `GYh`, `GYi` | **26573478745654327**, **26742313962085910**, **27503298369362501**, **28331348373116386**, **25840634418966704** | header `IG-Set-Waffle-Graphql-Access-Token`, chave `ACCESS_TOKEN` | vinculação de contas Facebook / Instagram; é exigido um token de conta vinculada (inferred a partir dos nomes de header e chave); os cinco ids inalterados na 2.27.2.2 (classes em 1.1) |
+| `C37413GLs` | **7236799486398397** | `batches`, `device_model`, `device_os`, `device_os_version`, `event_time`, `is_employee`, `primary_locale` | lotes de eventos do cliente (inferred a partir dos nomes das variáveis); 2.27.2.2: 7236799486398397 não está presente como constante smali, os nomes das variáveis ocorrem em `QplUploadScheduler$QPLUploadWorker` e outras classes; a classe de requisição não está resolvida (unknown) |
 
-O doc_id 6960707423955525 (um id legado de mutation de recurso reportado para builds antigas) não ocorre na 2.26.41.6. Os nomes de operação das requisições de recurso e status não são carregados por essas classes (unknown).
+O doc_id 6960707423955525 (um id legado de mutation de recurso reportado para builds antigas) não ocorre na 2.26.41.6 nem na 2.27.2.2. Os nomes de operação das requisições de recurso e status não são carregados por essas classes (unknown).
 
 Diferença em relação a [WA_BAN_SYSTEM_DEEP_EN.md](WA_BAN_SYSTEM_DEEP_EN.md) seção 10: para `C37414GLt`, `C37409GLo` e `C37604GYf` o host é `graph.<pref_graphql_domain>` (padrão `graph.whatsapp.com`); apenas as subclasses listadas acima o sobrescrevem para `facebook.com`.
 
 ### 8.2 Operações MEX com ponto de chamada em tempo de registro ou deslogado (found, schema `whatsapp-android-mex`)
 
-doc_ids de `assets/whatsapp-android-mex_client_persist_ids.json` (e dos arquivos `www` / `wamo` quando indicado).
+doc_ids de `assets/whatsapp-android-mex_client_persist_ids.json` (e dos arquivos `www` / `wamo` quando indicado). Re-comparado com o asset da 2.27.2.2: 14 das 20 operações abaixo coincidem; as 6 que diferem estão marcadas (2.27.2.2) com o valor antigo. As 6 já haviam mudado até a 2.26.49.6 e não rotacionaram de novo na 2.27.2.2 (o research archive `Querys/graphql-diff-2.26.49.6-to-2.27.2.2.md` não lista nenhuma delas).
 
 | Operação | doc_id | Ponto de chamada |
 |----------|-------:|------------------|
 | `GetAutoConfConfidenceChallenge` | 25578301865133112 | `C40175Het`, `C40196HfI` (ping de confiança do autoconf) |
 | `ValidateVerifierConfidence` | 25879669248324812 | `C40196HfI`, `C40197HfJ` |
-| `FetchReachoutTimelockQuery` | 25627902213558773 | `RunnableC23952AUh` |
+| `FetchReachoutTimelockQuery` | 28799938419666228 (2.27.2.2; era 25627902213558773) | `RunnableC23952AUh` |
 | `RemoveAccountReachoutTimelock` | 25040013452293167 | não rastreado |
-| `UserCountryCodeGet` | 25292528387076991 | `MexUserCountryCodeRepository` |
-| `MobileConfigFetchQuery` | 29248978061376279 | não rastreado |
-| `SubmitAge`, `GetAgeExperience`, `SetAgeExperienceMutation` | 26049558371296621, 26567868986241476, 26051006311231325 | fluxos de idade |
+| `UserCountryCodeGet` | 28521691434198653 (2.27.2.2; era 25292528387076991) | `MexUserCountryCodeRepository` |
+| `MobileConfigFetchQuery` | 38808546565425547 (2.27.2.2; era 29248978061376279) | não rastreado |
+| `SubmitAge`, `GetAgeExperience`, `SetAgeExperienceMutation` | 26049558371296621, 39911998051779941 (2.27.2.2; era 26567868986241476), 26051006311231325 | fluxos de idade |
 | `TosSetResult` | 25225843213776555 | aceite dos termos |
 | `GetWaOldResponse` | 25784374561179853 | verificar via telefone antigo |
 | `WWWTriggerAcountRecovery` | 24896267680055094 | `AccountRecoveryManager` (variáveis `nonce_encryption_key`, `use_case`, `registration_trace_id`, `request_id`) |
-| `WWWCreateUser`, `WWWDeleteUser`, `WWWGetCertificates` | 8548056818544135, 7989555047767245, 25094190163544446 | vinculação de contas |
-| `OhaiKeyConfigQuery` | 25069818679280758 | `N5I` (bootstrap ACS / OHAI) |
+| `WWWCreateUser`, `WWWDeleteUser`, `WWWGetCertificates` | 8548056818544135, 7989555047767245, 26134625216181237 (2.27.2.2; era 25094190163544446 para `WWWGetCertificates`) | vinculação de contas |
+| `OhaiKeyConfigQuery` | 24125252010416736 (2.27.2.2; era 25069818679280758) | `N5I` (bootstrap ACS / OHAI) |
 | `CreateEnforcementAppeal` | 26933630359642347 | cliente de enforcement de newsletter |
 | `NewsletterCreateReportAppeal` (mex), `CreateGroupSuspensionAppealMutation` (www), `WamoReportPromoAppealV2Mutation` (wamo) | 27792557363683798, 25646047815072526, 26867425009592691 | operações de recurso (vinculadas à conta; presentes nos assets) |
+| `GetAccountEmailStateQuery` (novo na 2.27.2.2) | 40577184611896434 | string em `X/5OF` ao lado de `whatsapp-android-mex`; estado do email da conta, relação com o caminho sem conta apenas inferred, variáveis unknown |
 
 MEX é enviado como um IQ `xmlns="w:mex"` com `<query query_id=...>` (`C19370nI`) pela conexão de chat (`WAChatdGraphQLClient`). Se essas operações rodam em uma sessão sem conta não está estabelecido: veja 8.3.
 
@@ -353,7 +383,7 @@ Um broadcast ordenado. O receiver lê um extra `PendingIntent` `auth` dos extras
 | `FamilyAppsUserValuesProvider` | uma seleção `foa_wo_wa_link_eligibility_values`, `getCallingPackage()` lido |
 | `WaAccountsCenterService` | ação `com.whatsapp.wfl.OPERATION`; o corpo da classe é um stub na decompilação (verificações unknown) |
 | `QuickSendsContactsProvider` | etapas de validação de `getCallingPackage()` registradas (`validation_start` / `validation_end`); serve arquivos de foto criptografados `.enc` e colunas de contato (`obfuscated_chat_id`, `display_name`, `profile_photo_uri`, `photo_key`) |
-| `OrbitSsoProvider` (`com.whatsapp.orbit.v2.sso`) | gate por feature flag; o pacote chamador deve estar em uma allow-list (`AbstractC62035Rsx.A00`, caso contrário `SecurityException ... is not allowlisted`); uma verificação de pré-condição (`BS3()`) antes de qualquer método; métodos `get_profile` (retorna `display_name`, `phone_number`, `avatar_uri`, `avatar_mime_type`), `get_accounts`, `get_nonce`, `get_token`; caminho de arquivo `avatar` somente leitura. A allow-list é casada por nome de pacote em `A01()`; verificação de certificado, se houver, não está nesse método (unknown). O que `BS3()` testa é inferred como estado de login |
+| `OrbitSsoProvider` (`com.whatsapp.orbit.v2.sso`) | gate por feature flag; o pacote chamador deve estar em uma allow-list (`AbstractC62035Rsx.A00`, caso contrário `SecurityException ... is not allowlisted`); uma verificação de pré-condição (`BS3()`) antes de qualquer método; métodos `get_profile` (retorna `display_name`, `phone_number`, `avatar_uri`, `avatar_mime_type`), `get_accounts`, `get_nonce`, `get_token`; caminho de arquivo `avatar` somente leitura. 2.27.2.2 (strings found, `com.whatsapp.orbitsso.OrbitSsoProvider`, allow-list em `X/Ljw`): as chamadas carregam um extra `protocol_version` (versões ausentes ou inválidas são rejeitadas, `Protocol Version is missing.`, `Invalid protocol version:`), um bundle `method_request` e respondem com `protocol_result` / `protocol_result_message`; a string `account_id` ocorre nos handlers de `get_profile`, `get_accounts`, `get_nonce` e `get_token` (chave de requisição ou de resultado não distinguida); métodos não suportados são rejeitados (`Unsupported method:`). A allow-list é casada por nome de pacote em `A01()`; verificação de certificado, se houver, não está nesse método (unknown). O que `BS3()` testa é inferred como estado de login |
 | `OrbitMessagesProvider` (`com.whatsapp.orbitmessages`) | arquivos abrem apenas com modo `r`, último segmento `media`, valores `media_handle` com prefixo `v1.` decifrados com AES-GCM; verificações do chamador não localizadas (unknown) |
 | `OrbitCompanionLinkActivity` | lê `getCallingPackage()` e o extra `qr_data`; timers de hold / consentimento; retorna apenas o resultado (`return_result_only`) via `CompanionHelloConfirmationActivity` |
 | `InstrumentationService`, `InstrumentationAuthActivity`, `WhatsAppBugReportingBridgeActivity` | não analisados |
@@ -399,7 +429,7 @@ A identidade por usuário do caminho de recurso é o token opaco emitido pelo se
 
 | Não confundir | Fato |
 |---------------|------|
-| Exportado vs alcançável sem conta | 97 entradas exportadas; a maioria não faz nada útil até existir uma conta registrada; apenas as entradas em 2.2 e 4.2 têm tratamento de estado de registro |
+| Exportado vs alcançável sem conta | 103 entradas exportadas (2.27.2.2; 97 na 2.26.41.6); a maioria não faz nada útil até existir uma conta registrada; apenas as entradas em 2.2 e 4.2 têm tratamento de estado de registro |
 | App token vs user token | o `WA|<app_id>|<secret>` compilado identifica o app; chamadas de banimento adicionam um request token opaco, não uma sessão de usuário |
 | `fdid` vs advertising id | `fdid` é um UUID gerado pelo app que sobrevive ao re-registro; advertising id é o valor do Google |
 | Formulário de suporte deslogado vs suporte in-app | o formulário faz POST para `www.whatsapp.com/contact/noclient/verification/` com campos digitados; o suporte in-app usa a sessão (não analisado) |
@@ -431,7 +461,7 @@ A identidade por usuário do caminho de recurso é o token opaco emitido pelo se
     │                         [WfacBanActivity / BanAppealActivity]
     │                                 Graph POST graph.whatsapp.com/graphql
     │                                 doc 4276154569100535 | 27883644401256929  (status, request_token)
-    │                                 doc 38509456535312323 | 5473316762755318  (appeal, encrypted)
+    │                                 doc 38509456535312323  (appeal, encrypted; 5473316762755318 absent in 2.27.2.2)
     ▼
 [Help needed]
     LoggedOutContactFormActivity ──► POST www.whatsapp.com/contact/noclient/verification/
@@ -457,3 +487,5 @@ A identidade por usuário do caminho de recurso é o token opaco emitido pelo se
 | Operações que carregam `@deidentified` | em `*_pando_flatbuffer_data.bin`, sem schema |
 | Significado de "NTA", do produtor do id secundário `phoneyid_id`, de `c2dm_reg_id` como campo de requisição | apenas nomes |
 | Se `HomeActivity` pode ser lançada sem registro e o que ela faz | gate da classe base não resolvido |
+| Handlers e exigência de conta de `OrgInviteLinkDeepLink`, `WhatsAppVpcEntryActivity`, `StickerPackSubmissionProvider` e das telas simbinding / `RegLinkChoiceActivity` da 2.27.2.2 | apenas nomes e filtros do manifest; handlers não lidos; novidade em relação à 2.26.41.6 não verificada |
+| Classe de requisição e portador do doc_id dos lotes de eventos do cliente (7236799486398397 não é constante smali na 2.27.2.2); estados numéricos `no-me` de `Main` | não resolvidos na 2.27.2.2 |

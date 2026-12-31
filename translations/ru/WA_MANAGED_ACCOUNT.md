@@ -1,4 +1,4 @@
-<!-- src-sha1: 3f456309f1ce11a70a08dd912d84e40193c760ad -->
+<!-- src-sha1: 994329149ac9e500b3e5bd5ecf8360f6c6befd6b -->
 # WhatsApp Управляемый аккаунт — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-11-01
 **Область:** видимая клиенту система родительского контроля «managed account» (привязка sponsor/dependent, роли, age experience, PIN, настройки приватности, отвязка, операции w:mex, локальное хранение, feature flags); отдельный, не связанный набор сигналов для бизнес-номеров, которыми управляет Business Solution Provider через Cloud API (issuer сертификата verified-name, поля host-storage/actual-actors, coexistence UI, тип аккаунта hosted multi-device); как эти два различаются
@@ -31,7 +31,7 @@
 | `SPONSOR` | "Sponsor" | аккаунт родителя/опекуна |
 | `SPONSOR_ADMIN` | "Sponsor Admin" | sponsor с расширенными правами (точные дополнительные права не прослежены) |
 
-Роль текущего устройства считывается из локального состояния методом `SharedPreferencesOnSharedPreferenceChangeListenerC08490Nb.A04()` и кэшируется `C08530Nf` ("ManagedAccountStartupPreferences", имя выведено (inferred) из его лог-тега `ManagedAccountStartupPreferences/...`).
+(2.27.2.2: enum роли теперь `X/0XO`, те же четыре константы и debug-метки, found.) Роль текущего устройства считывается из локального состояния методом `SharedPreferencesOnSharedPreferenceChangeListenerC08490Nb.A04()` и кэшируется `C08530Nf` ("ManagedAccountStartupPreferences", имя выведено (inferred) из его лог-тега `ManagedAccountStartupPreferences/...`).
 
 ### 2.2 Связь — между аккаунтами, а не между устройствами
 
@@ -47,7 +47,7 @@ ManagedAccountConnection(
   ageExperience)        // EnumC96934Gf, section 2.3
 ```
 
-(`AnonymousClass586`, found; поля подтверждены его `toString`.) В этом пакете нигде нет pairing QR, ADV-подписи, обмена companion-ключами — сравните с реальным протоколом companion-устройств в `WA_LINKED_DEVICE_PAIRING.md`, раздел 5, который не связан с этим. Точка входа онбординга — deep link, обрабатываемый `ManagedAccountSponsorOnboardingViewModel` (пакет `managedaccount.deeplink`, found), а не поток на основе сканирования.
+(`AnonymousClass586`, found; поля подтверждены его `toString`.) (изменено в 2.27.2.2: класс записи — `X/NvC`, а его `toString` содержит седьмое поле `snoozeStatus`, сохраняемое в таблице connections как столбец `snooze_status`, found; смысл значения не прослежен. Enum состояния graduation — `X/N2G`, enum age-experience — `X/14J`, те же константы, что перечислены в 2.3.) В этом пакете нигде нет pairing QR, ADV-подписи, обмена companion-ключами — сравните с реальным протоколом companion-устройств в `WA_LINKED_DEVICE_PAIRING.md`, раздел 5, который не связан с этим. Точка входа онбординга — deep link, обрабатываемый `ManagedAccountSponsorOnboardingViewModel` (пакет `managedaccount.deeplink`, found), а не поток на основе сканирования.
 
 ### 2.3 Age experience и graduation
 
@@ -67,23 +67,26 @@ ManagedAccountConnection(
 
 | Операция | doc_id | Место вызова найдено | Переменные (в этой сборке) |
 |---|---|---|---|
-| `ManagedAccountInitiateLinkingQuery` | `26671873552498548` | `MexManagedAccountInitiateLinkingApi.A00` | `input:{"dummy": null}` — **`phone_number` не передаётся**; предыдущее предположение, что этот вызов несёт номер dependent, не подтверждается для данного места вызова |
-| `ManagedAccountQuery` | `27232244463035262` | `ManagedAccountStateSynchronizer.A01` | `input:{"unused": null}` — **`jid` отсутствует**; запрос привязан к сессии, а не параметризован JID в этом месте вызова |
-| `ManagedAccountValidateLinkingQuery` | `35449808311284430` | упомянут (совпадение по имени в assets); переменные не прослежены до места вызова в этой сборке | unknown |
-| `ManagedAccountAcceptLinkingMutation` | `26708926155457677` | упомянут; переменные не прослежены | unknown |
-| `ManagedAccountCompleteLinkingMutation` | `26866501363013203` | упомянут; переменные не прослежены | unknown |
-| `ManagedAccountRevokeLinkingMutation` | `27435058196100677` | упомянут; переменные не прослежены | unknown |
-| `ManagedAccountSyncActivities` | `26594352680227840` | упомянут; переменные не прослежены | unknown |
-| `ManagedAccountUpdatePinMutation` | `27653949584193082` | упомянут; переменные не прослежены | unknown |
-| `ManagedAccountGetSponsorAgeVerificationInfoQuery` | `26433623289634522` | упомянут; переменные не прослежены | unknown |
+| `ManagedAccountInitiateLinkingQuery` | `26671873552498548` (изменено в 2.27.2.2: `28264032386609618`) | `MexManagedAccountInitiateLinkingApi.A00` | `input:{"dummy": null}` (2.27.2.2: вызов по-прежнему передаёт единственный объект `input`; член `dummy` повторно не читался) — **`phone_number` не передаётся**; предыдущее предположение, что этот вызов несёт номер dependent, не подтверждается для данного места вызова |
+| `ManagedAccountQuery` | `27232244463035262` (изменено в 2.27.2.2: `29121455097488792`; место вызова в 2.27.2.2 — `ManagedAccountMonoApi` `paaQuery`) | `ManagedAccountStateSynchronizer.A01` | `input:{"unused": null}` — **`jid` отсутствует**; запрос привязан к сессии, а не параметризован JID в этом месте вызова |
+| `ManagedAccountValidateLinkingQuery` | `35449808311284430` (изменено в 2.27.2.2: `28035190062820424`) | упомянут (совпадение по имени в assets); переменные не прослежены до места вызова в этой сборке (2.27.2.2: `MexSponsorValidateLinkingApi`) | unknown (2.27.2.2, found: `linking_token`, `pairing_material`) |
+| `ManagedAccountAcceptLinkingMutation` | `26708926155457677` (без изменений в 2.27.2.2) | упомянут; переменные не прослежены (2.27.2.2: `MexSponsorAcceptLinkingApi`) | unknown (2.27.2.2, found: `linking_token`, `pairing_material`, `sponsor_pin`) |
+| `ManagedAccountCompleteLinkingMutation` | `26866501363013203` (без изменений в 2.27.2.2) | упомянут; переменные не прослежены (2.27.2.2: `MexManagedAccountCompleteLinkingApi`) | unknown (2.27.2.2, found: `sponsor_jid`, `sponsor_pin`) |
+| `ManagedAccountRevokeLinkingMutation` | `27435058196100677` (изменено в 2.27.2.2: `30074286548926705`, хеш текста операции тоже изменился; consumer и Business) | упомянут; переменные не прослежены (2.27.2.2: `ManagedAccountRevokeLinkingApi`) | unknown (2.27.2.2, found: входной `jid`; ключ ответа `revoked_connections`) |
+| `ManagedAccountSyncActivities` | `26594352680227840` (без изменений в 2.27.2.2) | упомянут; переменные не прослежены (2.27.2.2: `MexSyncActivitiesApi`) | unknown (2.27.2.2, found как ключи input-builder: `jid`, `pn_jid`, `username`, `notify_name`, `common_groups_count`, `common_group_names`; направление потока данных inferred) |
+| `ManagedAccountUpdatePinMutation` | `27653949584193082` (без изменений в 2.27.2.2) | упомянут; переменные не прослежены (2.27.2.2: `ManagedAccountUpdatePinApi`) | unknown (2.27.2.2, found: `dependent_jid`, `sponsor_pin` = Base64 массива байт) |
+| `ManagedAccountGetSponsorAgeVerificationInfoQuery` | `26433623289634522` (изменено в 2.27.2.2: `29104233315860238`) | упомянут; переменные не прослежены (2.27.2.2: `MexSponsorAgeVerificationApi`, строковых констант нет) | unknown |
+| `ManagedAccountGraduationLinkingQuery` (2.27.2.2) | `30706865882246449` | семейство `GraduationLinkingRefresher` / `GraduationLinkingRecord` | unknown |
+| `ManagedAccountGraduationSetAgeExperienceMutation` (2.27.2.2) | `40426055237041295` | `ManagedAccountGraduationCommitApi` (вход `age_experience`: `STANDARD`/`U18`/`U18_BR`/`U16_BR`/`U13`) | `age_experience` (found) |
+| `ManagedAccountAcknowledgeTransitionMutation` (2.27.2.2) | `29732909109637030` | `ManagedAccountAcknowledgeTransitionApi` | `dependent_jid` (found) |
 
-Тела ответов за пределами общих success/error-оболочек не были прочитаны ни для одной из девяти; результат успеха `ManagedAccountInitiateLinkingQuery` (`C135065o7`, `toString()` буквально `"PAA Initiate Linking Success"`, found) несёт две строки и int, имена полей которых не определены — почти наверняка это linking-токен/deep-link URL и срок действия, но это inferred, а не прочитано из именованного поля.
+Три строки с пометкой 2.27.2.2 присутствуют в каталоге 2.27.2.2 (research archive фиксирует 12 операций `ManagedAccount*`, идентичных 2.26.49.6, кроме Revoke); существовали ли они в 2.26.41.6, не проверялось. Argo wire-type asset 2.27.2.2 называет корни ответов `xwa2_paa_*` (например, `xwa2_paa_initiate_linking {pairing_material, base_url, linking_token, expiration_time}`, `xwa2_paa_validate_linking {dependent_user, lid_jid}`, `xwa2_paa_revoke_linking {ended_graduation_window}`; found), а не `xwa2_managed_account_*`. Тела ответов за пределами общих success/error-оболочек не были прочитаны ни для одной из девяти; результат успеха `ManagedAccountInitiateLinkingQuery` (`C135065o7`, `toString()` буквально `"PAA Initiate Linking Success"`, found) несёт две строки и int, имена полей которых не определены — почти наверняка это linking-токен/deep-link URL и срок действия, но это inferred, а не прочитано из именованного поля (2.27.2.2: argo-корень перечисляет `pairing_material`, `base_url`, `linking_token`, `expiration_time`, found как имена; сопоставление двух строк и int с этими именами — inferred).
 
 Существует отдельный, не-mex путь: `C14E.java` (`PaaAcceptLinkingIBHandler`) разбирает входящую станзу/уведомление, несущее атрибут `sponsor_jid` (found) — это серверный push, который вызывает UI, а не собственный запрос `AcceptLinkingMutation`.
 
 ### 3.2 Повтор при ошибке доставки
 
-`MexManagedAccountInitiateLinkingApi.A01` повторяет вызов initiate до заданного вызывающей стороной количества раз при коде ошибки **471** ("delivery failure"), логируя `MexManagedAccountInitiateLinkingApi/requestSponsorLinkingMaterial delivery failure, retrying` (found).
+`MexManagedAccountInitiateLinkingApi.A01` повторяет вызов initiate до заданного вызывающей стороной количества раз при коде ошибки **471** ("delivery failure"), логируя `MexManagedAccountInitiateLinkingApi/requestSponsorLinkingMaterial delivery failure, retrying` (found; лог-строка и константа 0x1d7 = 471 повторно найдены в 2.27.2.2).
 
 ---
 
@@ -127,7 +130,7 @@ ManagedAccountConnection(
 
 ### 5.6 Debug-поверхности
 
-`ManagedAccountDebugConnectionActivity` и `ManagedAccountDebugPinAuthActivity` существуют в этой сборке (found). Этот проход не устанавливает, достижимы ли они из release UI или только из внутреннего/debug build-флага (inferred: только для debug, по соглашению об именовании и отсутствию найденного пути запуска из production-экранов).
+`ManagedAccountDebugConnectionActivity` и `ManagedAccountDebugPinAuthActivity` существуют в этой сборке (found). Этот проход не устанавливает, достижимы ли они из release UI или только из внутреннего/debug build-флага (inferred: только для debug, по соглашению об именовании и отсутствию найденного пути запуска из production-экранов). (2.27.2.2, из dev-beta-обхода research archive: оба объявлены в манифесте без `exported` и без intent-фильтра, consumer и Business, и ни `startActivity`/`const-class`, нацеленных на них, не найдено, found. Экран connection содержит кнопки "Add Connection", "Change Pin", "Clear Pushname", "Delete All", "Generate Alerts", "Refresh", а его действие add записывает фиктивную связь через `ManagedAccountLinkingRepository.A05(lid, phoneJid, role, timestamp)`; экран PIN содержит "Set PIN", "Authenticate", "Clear Stored PIN" и кнопки "Succeed"/"Fail", found. Только локальный эффект и «staged but not wired» — inferred; состояние по умолчанию: насколько найдено, недостижимы из поставляемого UI.)
 
 ---
 
@@ -161,6 +164,8 @@ ManagedAccountConnection(
 
 ## 8. Feature flags
 
+(2.27.2.2: все пять id ниже по-прежнему присутствуют, теперь в `X/0od` вместо `C08520Ne`, с ротированными буквами методов: **34268** `A04`, **30174** `A05`, **16763** `A07`, **33355** `A08` и `A0C`; int `privacy_dependent_account_messages`, по умолчанию `1`, читается в `A09`. **30174** также повторно найден в `ManagedAccountSponsorUpsellActivity`, а **31562** — в `ManagedAccountAlertInfoActivity`. found.)
+
 | ID | Где | Управляет |
 |---|---|---|
 | **30174** | `C08520Ne.A02`, `ManagedAccountSponsorUpsellActivity` | допустимость sponsor-upsell |
@@ -192,7 +197,7 @@ public boolean A02() { return this.A07 != null && this.A07.startsWith("ent:"); }
 public boolean A03() { return this.A07 != null && this.A07.startsWith("smb:"); }
 ```
 
-`"ent:"` и `"smb:"` — два префикса issuer, которые этот клиент различает (found, литеральные строки). `smb:` соответствует сертификату, выданному для обычного, self-operated приложения WhatsApp Business; `ent:` соответствует сертификату, выданному для enterprise/API-интегрированного пути — это ближайший первично-клиентский, кодовый эквивалент «self-managed business account» vs. «BSP/Cloud-API-managed business account» (сопоставление этих префиксов с двумя реальными категориями — **inferred**, выведено из самих префиксов и из того, как они потребляются в `AbstractC198638cc.A00`, а не из какой-либо строки документации внутри клиента).
+`"ent:"` и `"smb:"` — два префикса issuer, которые этот клиент различает (found, литеральные строки). (2.27.2.2: оба литерала сохранились; обёртка — `X/1Fo` с именованными полями `hostStorage`, `actualActors`, `privacyModeTs` в классе `PrivacyMode` `X/1Fn`; там `A02()` — это `hostStorage == 2`, `A03()` — проверка `ent:`, `A04()` — проверка `smb:`, found. Буквы методов отличаются от листинга ниже, который остаётся таким, как виден в 2.26.41.6.) `smb:` соответствует сертификату, выданному для обычного, self-operated приложения WhatsApp Business; `ent:` соответствует сертификату, выданному для enterprise/API-интегрированного пути — это ближайший первично-клиентский, кодовый эквивалент «self-managed business account» vs. «BSP/Cloud-API-managed business account» (сопоставление этих префиксов с двумя реальными категориями — **inferred**, выведено из самих префиксов и из того, как они потребляются в `AbstractC198638cc.A00`, а не из какой-либо строки документации внутри клиента).
 
 `AbstractC198638cc.A00` сворачивает проверку issuer и отдельный булев флаг (`A09`, значение не определено — возможно, «сертификат отсутствует/отозван», что согласуется с пользовательским текстом «no longer an official business account» в разделе 9.2) в 4-значный код «client» (found):
 
@@ -213,7 +218,7 @@ public static final int A00(AnonymousClass119 c) {
 
 - id **15** достигается всякий раз, когда код «client» равен 4 (сертификат отсутствует/отозван), независимо от других полей.
 - ids **5, 6, 9, 10** — единственные id, достижимые, когда боковой метод-гейт `A05()` (несвязанная проверка block/mute-стиля на чате) истинен, а также достижимые обычным путём при `hostStorage == 2` — они стабильно управляют простыми строками *"This business uses a secure service from Meta to manage this chat/call"* (`str080d`/`str080f`/`str0c9c`/`str0f5a`, found, места вызова проверены по resource-id в `C23324A5w`/`ContactInfoActivity`).
-- ids **16** и **17** — остаточные случаи (не известный кортеж и не id 15) и управляют семейством строк "multiple tools" / "no longer an official business account" (`str38ef`-`str38fb`, `str08b3`-`str08c7`): *"This business has chosen to use multiple tools to chat with its customers... Chats between only you and this business are managed by a secure service from Meta... this business is using the WhatsApp Business app"* — т.е. состояние **coexistence**, когда номер одновременно достижим и через приложение Business на устройстве, и через API-hosted путь, за флагами **12729**, **18047**, **23933**, **7131**, **29343** (found, в `PrivacyInfoBottomSheet`/`ContactInfoActivity`, каждый выбирает между старой и новой парой строк для одного и того же состояния).
+- ids **16** и **17** — остаточные случаи (не известный кортеж и не id 15) и управляют семейством строк "multiple tools" / "no longer an official business account" (`str38ef`-`str38fb`, `str08b3`-`str08c7`): *"This business has chosen to use multiple tools to chat with its customers... Chats between only you and this business are managed by a secure service from Meta... this business is using the WhatsApp Business app"* — т.е. состояние **coexistence**, когда номер одновременно достижим и через приложение Business на устройстве, и через API-hosted путь, за флагами **12729**, **18047**, **23933**, **7131**, **29343** (found, в `PrivacyInfoBottomSheet`/`ContactInfoActivity`, каждый выбирает между старой и новой парой строк для одного и того же состояния). (2.27.2.2: **12729**, **18047**, **23933** повторно найдены в `PrivacyInfoBottomSheet`, **18047** также в `EncryptionChangeDialogFragment`; **7131** и **29343** не были повторно найдены в этих двух классах или `ContactInfoActivity`, поэтому их размещение для 2.27.2.2 не подтверждено. `business_state_id` по-прежнему устанавливается в `EncryptionChangeDialogFragment` и `PrivacyInfoBottomSheet`.)
 
 Результат IQ `remove-companion-device` в несвязанном потоке multi-device может нести дочерний элемент `coex_token` (`WA_LINKED_DEVICE_PAIRING.md` §7.1) — та же концепция «coexistence», потребитель также не прослежен с этой стороны.
 
@@ -229,7 +234,7 @@ public static final int A00(AnonymousClass119 c) {
 
 ### 9.4 Телеметрия
 
-Событие логирования `wam_ts_navigation` (`C1EO`, found) несёт три независимых булевых поля бизнес-контекста на каждую залогированную навигацию: `is_cloudapi`, `is_onpremises`, `is_smb`, плюс `is_canonical_ent_present` и `is_meta_ai_thread`. `ChatDescription` (`com.whatsapp.gapenforcement.dto`) отдельно несёт `isEnterpriseBusiness`. Ни один из классов не раскрывает, как вычисляются эти булевы значения, помимо того, что уже описано в разделах 9.1/9.2; они только для отчётности и не управляют каким-либо видимым пользователю поведением в прочитанных файлах.
+Событие логирования `wam_ts_navigation` (`C1EO`, found) несёт три независимых булевых поля бизнес-контекста на каждую залогированную навигацию: `is_cloudapi`, `is_onpremises`, `is_smb`, плюс `is_canonical_ent_present` и `is_meta_ai_thread`. `ChatDescription` (`com.whatsapp.gapenforcement.dto`) отдельно несёт `isEnterpriseBusiness`. Ни один из классов не раскрывает, как вычисляются эти булевы значения, помимо того, что уже описано в разделах 9.1/9.2; они только для отчётности и не управляют каким-либо видимым пользователю поведением в прочитанных файлах. (2.27.2.2: строковые константы `is_cloudapi`, `is_onpremises`, `is_canonical_ent_present`, `is_meta_ai_thread`, `isEnterpriseBusiness` повторно найдены; id класса события ротирован.)
 
 ---
 
@@ -259,10 +264,10 @@ ManagedAccountInitiateLinkingQuery (no vars) ──►│
    │  share with dependent (deep link / code)   │
    │                                            │                                 │
    │                                            │◄── dependent opens link ───────│
-   │                                            │   ManagedAccountValidateLinkingQuery {linking_token, sponsor_jid} (assets; call site not traced)
-   │                                            │   ManagedAccountAcceptLinkingMutation {linking_token} (assets; call site not traced)
+   │                                            │   ManagedAccountValidateLinkingQuery {linking_token, pairing_material} (2.27.2.2 MexSponsorValidateLinkingApi)
+   │                                            │   ManagedAccountAcceptLinkingMutation {linking_token, pairing_material, sponsor_pin} (2.27.2.2 MexSponsorAcceptLinkingApi)
    │◄── notification: sponsor_jid (PaaAcceptLinkingIBHandler) ────────────────────│
-   │                                            │   ManagedAccountCompleteLinkingMutation {linking_token} (assets; call site not traced)
+   │                                            │   ManagedAccountCompleteLinkingMutation {sponsor_jid, sponsor_pin} (2.27.2.2 MexManagedAccountCompleteLinkingApi)
    ▼                                            │                                 ▼
 local ManagedAccountConnection row created on both sides (role=SPONSOR / DEPENDENT, connectionLid, connectionPnJid, linkTs)
    │                                            │                                 │
@@ -294,11 +299,25 @@ C198628cb.A02() → business_state_id (0-17)
 |---|---|
 | Полная таблица tuple→`business_state_id` (все 18 значений) | region-overflow декомпилятора на `C198628cb.A02()`; несколько веток слиты |
 | Точное числовое значение `hostStorage`/`actualActors` помимо суррогата через префикс issuer `smb:`/`ent:` | в этом клиенте нет именованных констант; сопоставление с терминами on-premises/Cloud-API/BSP — inferred из публичной терминологии Business Platform, не прочитано из кода |
-| Переменные/поля ответа `ManagedAccountValidateLinkingQuery`, `AcceptLinkingMutation`, `CompleteLinkingMutation`, `RevokeLinkingMutation`, `SyncActivities`, `UpdatePinMutation`, `GetSponsorAgeVerificationInfoQuery` | doc_id подтверждены в assets; в этой сборке не найдено место вызова с именами переменных |
+| Переменные/поля ответа `ManagedAccountValidateLinkingQuery`, `AcceptLinkingMutation`, `CompleteLinkingMutation`, `RevokeLinkingMutation`, `SyncActivities`, `UpdatePinMutation`, `GetSponsorAgeVerificationInfoQuery` | doc_id подтверждены в assets; в сборке 2.26.41.6 не найдено место вызова с именами переменных. 2.27.2.2: ключи запросов прочитаны из классов `Mex*Api` (раздел 3.1), кроме `GetSponsorAgeVerificationInfoQuery` (их нет); поля ответов по-прежнему не прочитаны, кроме argo-имён |
 | Значение булевого `A09`, питающего код «client» 4 | потребляется только как гейт; без имени или комментария |
 | Дополнительные права `SPONSOR_ADMIN` по сравнению с `SPONSOR` | роль существует; дифференцированное поведение не прослежено |
 | Расшифровка кодовых названий PAA / PMA / PMTA | никогда не раскрывается в строках или комментариях; только контекст использования |
-| Достижимость `ManagedAccountDebugConnectionActivity`/`DebugPinAuthActivity` из release-сборок | по именованию похоже на debug-only; путь запуска не найден ни в одну, ни в другую сторону |
+| Достижимость `ManagedAccountDebugConnectionActivity`/`DebugPinAuthActivity` из release-сборок | по именованию похоже на debug-only; путь запуска не найден ни в одну, ни в другую сторону (2.27.2.2: не exported, ни launcher, ни `startActivity`/`const-class` не найдены; триггер по-прежнему неизвестен) |
 | Серверный provisioning номера, hosted через Cloud-API (раздел 9.3) | целиком на стороне сервера; этот клиент никогда не инициирует это и только наблюдает итоговые маркеры |
 | Может ли какой-либо код клиента отличить «управляется Meta напрямую» от «управляется сторонним BSP через Cloud API Meta» | оба случая, похоже, сводятся к одним и тем же сигналам `hostStorage`/`actualActors`/platform-type; отдельное поле-идентификатор BSP не найдено |
 | Реальный трафик | только статический анализ |
+
+---
+
+## 13. Примечание о повторной проверке 2.27.2.2 (2026-12-31)
+
+Выборочная проверка consumer 2.27.2.2 (дерево apktool) плюс дельты `2.27.2.2` из research archive; заголовок остаётся на 2.26.41.6, так как отчёт не перепроверялся целиком. Только статика, на живом сервере ничего не тестировалось.
+
+| Группа утверждений | Результат в 2.27.2.2 | Tier |
+|---|---|---|
+| Набор классов parental-supervision, константы enum role/age/graduation, строки PIN/log/pref (`triggerTeenGraduationEagerly`, `paa_*`, `privacy_dependent_account_messages`, `is_pmta`, `is_teen_dependent`, `extra_auth_entry_point`) | без изменений; обфусцированные id ротированы (см. пометки в 2.1/2.2/8) | found |
+| doc_ids | 5 из 9 ротированы относительно этого отчёта: Query, InitiateLinking, ValidateLinking, GetSponsorAgeVerificationInfo, RevokeLinking (пометки в 3.1); 4 без изменений | found |
+| Новое в каталоге 2.27.2.2 относительно списка этого отчёта | 3 операции graduation/transition, поле `snoozeStatus`, классы graduation (`GraduationCommitter`, `PmaGraduationChoiceActivity`, `ManagedAccountMigrationTaskExecutor`); существовали ли они до 2.27.2.2, не проверялось | found (наличие) |
+| Ключи запросов ранее не прослеженных операций | определены из классов `Mex*Api` (3.1) | found; направление потока inferred |
+| Раздел 9 о бизнес-сертификате | `ent:`/`smb:`, `hostStorage`/`actualActors`/`privacyModeTs` найдены повторно; таблица `business_state_id` (id 0-17) и ресурсные id `str...` не перепроверялись | found / unverified |

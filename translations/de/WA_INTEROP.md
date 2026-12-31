@@ -1,4 +1,4 @@
-<!-- src-sha1: 8d1c772149420abe245fd6a70c2b6615d2ab4fc5 -->
+<!-- src-sha1: 8c32060dbed46cec0c8d4099f1eec051baa4778d -->
 # WhatsApp Interop — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-10-23
 **Umfang:** Interoperabilität mit Drittanbieter-Chats auf Android (DMA-Stil): Feature-Gating und AB-Flags, Consent-Hinweis und Opt-in, Integrator-Liste, Interop-JID-Domains und binärer JID-Tag, Nutzer-Discovery (`w:interop` FetchUsers), `w:interop` IQ set, eingeschränkter `InteropMessage`-Plaintext und unterstützte Nachrichtentypen, Unterschiede bei Verschlüsselung und Stanza, Interop-Gruppen (MEX-Ops, Notifications, Add-Privacy), Reachability-Ping, Blockieren und Melden, Speicherung, Fehlerfälle, Unterschiede zu nativen Chats, Vergleich mit Baileys
@@ -7,7 +7,7 @@
 
 ## 1. Was es ist (technisch)
 
-Interop lässt einen WhatsApp-Account 1:1-Nachrichten und Gruppennachrichten mit Accounts anderer Messaging-Apps ("Integratoren") austauschen. Der Client spricht nie mit diesen Apps. Er spricht mit den WhatsApp-Servern, die jeden Drittanbieter-Account als synthetische JID in der Domain `interop` abbilden (Gruppen: `interop.g.us`). Alle Aussagen stammen aus der statischen Analyse der dekompilierten APK; es wurde nichts auf der Leitung mitgeschnitten oder gegen einen Server ausgeführt. Tiers: **found** = in Code oder Ressourcen gelesen, **inferred** = aus dem Code abgeleitet, **unknown** = nicht aufgelöst. Obfuskierte Namen gelten pro Build und wurden in 2.26.41.6 anhand stabiler Strings neu aufgelöst (`InteropOptInManager/`, `InteropChatMessageHandler/`, `IntegratorManager/`, `w:interop`, `integrator_display_name`, `xwa2_interop_*`).
+Interop lässt einen WhatsApp-Account 1:1-Nachrichten und Gruppennachrichten mit Accounts anderer Messaging-Apps ("Integratoren") austauschen. Der Client spricht nie mit diesen Apps. Er spricht mit den WhatsApp-Servern, die jeden Drittanbieter-Account als synthetische JID in der Domain `interop` abbilden (Gruppen: `interop.g.us`). Alle Aussagen stammen aus der statischen Analyse der dekompilierten APK; es wurde nichts auf der Leitung mitgeschnitten oder gegen einen Server ausgeführt. Tiers: **found** = in Code oder Ressourcen gelesen, **inferred** = aus dem Code abgeleitet, **unknown** = nicht aufgelöst. Obfuskierte Namen gelten pro Build und wurden in 2.26.41.6 anhand stabiler Strings neu aufgelöst (`InteropOptInManager/`, `InteropChatMessageHandler/`, `IntegratorManager/`, `w:interop`, `integrator_display_name`, `xwa2_interop_*`). Versionsumfang: Der Berichtskörper ist die Analyse von 2.26.41.6; gegen 2.27.2.2 stichprobenartig geprüfte Aussagen tragen ein Inline-Tag, und Abschnitt 16 listet, was erneut verifiziert wurde und was nicht. Klassen-IDs in den Tabellen sind 2.26.41.6-IDs, sofern nicht getaggt; sie rotieren pro Build.
 
 Status in diesem Build:
 
@@ -40,10 +40,12 @@ Status in diesem Build:
 
 | Methode | Bedingung | Verwendet für |
 |---------|-----------|---------------|
-| `A01()` | Account ist kein abhängiger Account nach Altersregeln (`C14980fa.A00` -> `C08520Ne.A03()` -> `C08530Nf.A03()` false; abhängiger Typ `EnumC08540Ng.DEPENDENT`) **und** AB **7495** | alles; Chatlisten-Ordner, Badge, Compose |
+| `A01()` (2.27.2.2: diese Prüfung ist `A02()`, siehe unten) | Account ist kein abhängiger Account nach Altersregeln (`C14980fa.A00` -> `C08520Ne.A03()` -> `C08530Nf.A03()` false; abhängiger Typ `EnumC08540Ng.DEPENDENT`) **und** AB **7495** | alles; Chatlisten-Ordner, Badge, Compose |
 | `A02()` | `A01()` und kein Companion (`AnonymousClass091.BRD()` false, d. h. `registration_device_id` ist 0) | Opt-in-Manager, Einstellungen, Integrator-Auswahl, Notification-Handler |
 | `A00()` | `A01()` und AB **15732** | Eintrag "New group", Gruppen-Privacy-Schritt |
 | `A03()` | `A01()` und AB **11479** | Unified-Inbox-Schritt und kombinierte Inbox |
+
+Geändert in 2.27.2.2 (found): Das Gate ist `X/1j7` (der Getter-Name `getInteropRolloutManager` ist jetzt ein echter Name in `X/1n5`), und seine Methoden sind um eins verschoben: berechtigt (Dependent-Prüfung und AB **7495**, Konstante `0x1d47`) = `A02()`; primär (kein Companion, über `BVi()`, und berechtigt) = `A03()`; Gruppen (berechtigt und AB **15732**, `0x3d74`) = `A01()`; Unified Inbox (berechtigt und AB **11479**, `0x2cd7`) = `A04()`. Flag-IDs und Bedingungen sind unverändert.
 
 `InteropSettingsActivity.onResume` (ruft `finish()` auf), `InteropOptInSelectIntegratorsActivity.onCreate`, `InteropOptInManager` und der `w:interop` Notification-Handler prüfen `A02()` erneut.
 
@@ -319,13 +321,15 @@ Eine Gruppe ist `{gid}@interop.g.us` (Typ 28). Mitglieder sind WhatsApp-Accounts
 
 ### 9.2 MEX-Operationen (found; doc_ids aus `assets/whatsapp-android-mex_client_persist_ids.json`)
 
+Erneut verifiziert in 2.27.2.2: Alle sieben doc_ids unten stimmen exakt mit diesem Asset überein. Zwei Zeilen wurden in 2.26.45.10 rotiert (markiert); die anderen fünf sind seit 2.26.41.6 unverändert.
+
 | Operation | doc_id | Root-Feld | Input | Output / Hinweise |
 |-----------|--------|-----------|-------|-------------------|
 | `GroupsCreateInteropGroup` | `25726817620301611` | `xwa2_interop_group_create` | `input.participants[{jid}]` | `group`: `gid`, `creation_time`, `creator_v2`, `display_name`, `participants_v2`; kein Subject gesendet |
 | `LeaveInteropGroup` | `25346167795013271` | `xwa2_interop_group_leave` | `input.groups_to_leave[{gid}]` | pro Gruppe `response_code`; {200, 400, 401, 403, 404, 405} als endgültig behandelt |
 | `AddParticipantsToInteropGroup` | `25732168276369451` | `xwa2_interop_add_participants_to_group` | `input.gid`, `input.participants[{jid}]` | WhatsApp-Mitglieder werden zuerst von PN auf LID gemappt; `null`-LID bricht den Aufruf ab |
-| `QueryInteropGroupInfo` | `32734144032867938` | `xwa2_interop_group_query_by_id` | `group_input.gid` | `state`, `gid`, `creation_time`, `creator_v2`, `participants_v2` |
-| `InteropPrivacySettingsQuery` | `24849123668112654` | `xwa2_fetch_wa_users` -> `interop_privacy_settings` | `interop_privacy_settings_query_input{feature, dhash}` für die eigene LID | `settings_data`, `dhash`, `denied_contacts[{jid}]` |
+| `QueryInteropGroupInfo` | `39533770812933291` (geändert in 2.26.45.10; war `32734144032867938` bis 2.26.41.6; unverändert in 2.27.2.2) | `xwa2_interop_group_query_by_id` | `group_input.gid` | `state`, `gid`, `creation_time`, `creator_v2`, `participants_v2` |
+| `InteropPrivacySettingsQuery` | `24110014502008943` (geändert in 2.26.45.10; war `24849123668112654` bis 2.26.41.6; unverändert in 2.27.2.2) | `xwa2_fetch_wa_users` -> `interop_privacy_settings` | `interop_privacy_settings_query_input{feature, dhash}` für die eigene LID | `settings_data`, `dhash`, `denied_contacts[{jid}]` |
 | `InteropPrivacySettingsUpdate` | `25421856497452763` | `xwa2_interop_privacy_setting_update` | `feature`, `setting` | `success` |
 | `InteropPrivacySettingWithContactListUpdate` | `24913399124998598` | `xwa2_interop_privacy_setting_with_contact_list_update` | `contact_list_type`, `contacts`, `dhash` (`none`, falls nicht vorhanden), `feature`, `setting` | `success` |
 
@@ -362,7 +366,7 @@ Create- und Add-Fehler erscheinen als "This group couldn't be created" / "Make s
 | Thema | Baileys | Android 2.26.41.6 |
 |-------|---------|-------------------|
 | Integratoren | hartcodiert `12` (BirdyChat, email) und `13` (Haiket, pn) | keine im Client; Server-Liste |
-| Batch-Lookup | `INTEROP_BATCH_MAX = 256` | **20** (Request-Builder und Response-Parser) |
+| Batch-Lookup | `INTEROP_BATCH_MAX = 256` | **20** (Request-Builder und Response-Parser; in 2.27.2.2 erneut bestätigt: Schranke `0x14` in `X/IIX` und `X/IIU`) |
 | Opt-out | `<opt_out_integrators><integrator_list>` | kein solcher Node; Opt-in-IQ mit kürzerer Liste |
 | Reachability set | `<reachability_settings enabled><user external_id integrator_id/>` | `<integrator id/>`-Kinder |
 | Consent | `tos` IQ `trackable id=20240306 result=105`, dann `160` | Hinweis 20240306 Stage 160 = akzeptiert (found); Wire-Form der Hinweis-IQ nicht verfolgt |
@@ -449,3 +453,25 @@ Warum es fehlschlägt (inferred aus dem oben verglichenen Code):
 | Reader der Flags 3953, 5759, 6613, 18670, 20999, 11518, 13532, 14070 | kein Literal-Reader; evtl. über Descriptors gelesen |
 | Read Receipts gegenüber Interop-Kontakten | `ClientPayload.interopData` (Feld **38**, `C38671hT`: `accountId` 1, `token` 2, `enableReadReceipts` 3) existiert im Schema; nichts in diesem Build befüllt es |
 | Ob der Server die Regel der Europäischen Region durchsetzt | nur UI-Text; keine Client-Prüfung |
+
+---
+
+## 16. Re-Verifikation 2.27.2.2 (2026-12-31)
+
+Statische Stichproben im apktool-Baum von 2.27.2.2 (Consumer) plus die Re-Verifikation von `Protocols/interop` im Research archive; nichts gegen einen Server ausgeführt. Nettoergebnis: keine Änderung des Interop-Verhaltens gegenüber 2.26.41.6 außer den zwei doc_id-Rotationen (bereits in 2.26.45.10); obfuskierte IDs wurden rotiert. Der Header bleibt bei 2.26.41.6, weil nicht der gesamte Bericht erneut geprüft wurde.
+
+| Aussage | Befund (2.27.2.2) | Tier | Beleg |
+|---------|-------------------|------|-------|
+| Sieben Interop-MEX-doc_ids (9.2) | bestätigt; die IDs für Group-Info und Privacy-Query sind die rotierten Werte | found | `assets/whatsapp-android-mex_client_persist_ids.json` listet alle sieben Operationen |
+| `w:interop` IQ-Formen: block/unblock `blocklist>item[action,jid]`, `reachability_settings[enabled]`, `integrator fetch="all"`, `opt_in_integrators>integrator_list` | bestätigt | found | Builder `X/IIT`, `X/IIU`, `X/DbD`, `X/DmW` |
+| Gate-Flags 7495 / 15732 / 11479 | bestätigt, Klassen- und Methodennamen geändert | found | `X/1j7` (siehe 2.1) |
+| FetchUsers-Schranke 20, Integrator-ID-Schranke 999 | bestätigt | found | `0x14` / `0x3e7` in `X/IIX`, `X/IIU`, `X/IIT` |
+| Receive-Pipeline-Strings, Unknown-Field-Check, `interop_group_skdm_processing_enabled`, `DecryptionCallbackInterop`, `buildE2eInteropMessage`, `invalid interop group jid` | vorhanden | found | Handler `X/EsG` (war `C34720F4p`), Decryption-Callback `X/Eio` (war `C34471Exu`); AB 5760 Konstante `0x1680` gelesen in `X/Dma`; AB 38723 wird über einen Descriptor gelesen (`A1M(09d)`), Literal nicht gefunden |
+| Prefs, Tabellen und Strings (`interop_reach_*`, `suspended_interop_groups`, `group_capable_integrators`, `wa_block_list_interop`, `SAVED_INTEROP_CONTACTS`, `raw_contact_id = -5`, `interop_badge_prefs`, UI-Strings aus 5.5, 6.2, 9.2) | vorhanden | found | smali- / `res/values/strings.xml`-Greps |
+| `GROUPADD` in `InteropPrivacySettingsManager` | vorhanden (unobfuskierte Klasse) | found | `com/whatsapp/interop/privacy/` |
+| `ClientPayload.interopData` Feld **38** `{accountId 1, token 2, enableReadReceipts 3}` | unverändert | found | Research archive `whatsapp-deobfuscated.proto` 2.27.2.2 |
+| Integrator-Konstanten 12 / 13 (BirdyChat, Haiket) im Client | nicht vorhanden | found | kein String `birdychat` / `haiket` in smali, res oder assets |
+| Generierte Indizes der MEX-Gruppen-Ops | pro Build geändert (create `0xe`, leave `0xf`, add `0xd`, query `0x10`; 2.26.49.6 `0x2d` / `0x2e` / `0x2c` / `0x2f`) | inferred | `X/5OL`, `X/5O3`, `X/5NX` zu `X/3py.A18(Object,I)`; Switch-Indizes pro Build, keine stabilen Opcodes |
+| Consent-Notice 20240306 Stufen 105 / 160 (5.1) | Literal `20240306` vorhanden (`X/07U`, `X/08k`); Interop-Init-Aufrufer und Stufen nicht erneut nachverfolgt | unknown | `DisclosureResultSendJob` baut weiterhin `tos`-IQs |
+
+Nicht erneut verifiziert in 2.27.2.2 (bleibt bei 2.26.41.6): MEX-Root-Feldnamen (`xwa2_interop_*`; Literale per einfachem smali-Grep nicht gefunden, vermutlich in generiertem Code), MEX-Notification-Handler, JID-Validierungsregeln und Behandlung der Binary-Tags 244/245, DTF-Feldmenge und Receive-Limits (8.2, 8.3), Send-seitige Zweige (8.4), Integrator-Parser-Limits, Opt-in-Wizard, Einstellungsbildschirme, Chatlisten-UI, Baileys-Vergleich. Business (2.27.2.2) nicht untersucht. Kein Interop-Eintrag im Dev-/Beta-Feature-Sweep von 2.27.2.2.

@@ -1,4 +1,4 @@
-<!-- src-sha1: 63d0fdfddd50a3be0e2677a48c4b914185cd8cc2 -->
+<!-- src-sha1: 7d4c0a0dd8bcb32b5d03a50e46a21d16f761bb50 -->
 # WhatsApp Stanzas XML — Full RE Report
 **Versão:** WhatsApp Web `2.3000.1046183720` (extração `xml-stanzas` do wa-spec) + árvores de nó do WhatsApp Android `2.26.20.8`, literais de namespace re-verificados até a `2.26.41.6` | **Data:** 2026-12-03
 **Escopo:** camada de wire binário-XMPP (protocolo de stanza tunelado via Noise), corpus de operações IQ do Smax RPC do WhatsApp Web, tabela de despacho de stanza server-push do WhatsApp Web, catálogo de namespace `xmlns` do WhatsApp Android, protocolo de stanza VoIP `<call>` do Android, SyncD de sincronização de estado de app, pareamento de dispositivo companheiro, namespaces de pagamentos/WAM/encrypt/ToS/relatório de bugs, deltas de namespace/versão entre plataformas (Web vs. Android)
@@ -7,7 +7,7 @@
 
 ## 1. Visão geral
 
-A camada de wire do WhatsApp abaixo do transporte Noise é uma árvore de "stanza" semelhante a XMPP binário (tag + attrs + filhos, a mesma forma em todas as plataformas de cliente). Este report mescla dois tópicos do brain que documentam essa camada a partir de duas plataformas de cliente diferentes e dois pipelines de extração independentes:
+A camada de wire do WhatsApp abaixo do transporte Noise é uma árvore de "stanza" semelhante a XMPP binário (tag + attrs + filhos, a mesma forma em todas as plataformas de cliente). Este report mescla dois tópicos do research archive que documentam essa camada a partir de duas plataformas de cliente diferentes e dois pipelines de extração independentes:
 
 | Superfície | Plataforma | Extração | Classe de evidência | Versão |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ iq[id=<generated stanzaId>, to=<groupJid, arg t>, type="get", xmlns="w:g2"]
     add_request[admin=<userJid>, code=<string>, expiration=<int>]   (OPTIONAL_CHILD, min=0 max=1)
 ```
 
-Respostas (3 variantes): `WASmaxInGroupsGetGroupInfoResponseClientError` / `...ServerError` / `...Success`. A árvore `Success` (metadados completos do grupo — participantes, subject, criação, descrição, configurações de efemeridade) existe no `index.json`, mas não é transcrita no arquivo do brain (detalhe **unknown** além deste apontamento).
+Respostas (3 variantes): `WASmaxInGroupsGetGroupInfoResponseClientError` / `...ServerError` / `...Success`. A árvore `Success` (metadados completos do grupo — participantes, subject, criação, descrição, configurações de efemeridade) existe no `index.json`, mas não é transcrita no arquivo do research archive (detalhe **unknown** além deste apontamento).
 
 ---
 
@@ -199,7 +199,7 @@ Esta é a visão do lado Web da mesma superfície de wire que o tópico Android 
     <privacy/>
 ← IQ type="result"
     <privacy>
-      <list type="contacts"/>          ← configuração atual
+      <list type="contacts"/>          ← current setting
     </privacy>
 
 → IQ type="set" xmlns="status"
@@ -210,7 +210,7 @@ Esta é a visão do lado Web da mesma superfície de wire que o tópico Android 
       <list type="customlist" id="list-id" listname="Close Friends" emoji="⭐" selected="true">
         <user jid="...@s.whatsapp.net"/>
       </list>
-      <list type="customlist" id="old-list-id" deleted="true"/>   ← excluir uma lista personalizada
+      <list type="customlist" id="old-list-id" deleted="true"/>   ← delete a custom list
     </privacy>
 ← IQ type="result"
 ```
@@ -226,7 +226,7 @@ Enum interno `statusDistribution` (`found in`):
 
 Campos da lista personalizada `<list type="customlist">` (`found in`): `id` (UUID), `listname`, `emoji`, `deleted="true"`, `selected="true"`, filhos `<user jid="..."/>`.
 
-**Timeout:** 32 s; retry condicionado pela feature flag **3843** (`found in` — ID/função da flag; o valor servido é controlado pelo servidor, `unknown`).
+**Timeout:** 32 s; retry condicionado pela feature flag **3843** (`found in` — ID/função da flag; o valor servido é controlado pelo servidor, `unknown`). (2.27.2.2: o timeout de 32 s é reconfirmado, `found` — `SendStatusPrivacyListJob` passa a const `0x7d00`; o ponto de condicionamento pela flag 3843 não foi localizado nessa classe de job, então o vínculo com a flag é `inferred` para a 2.27.2.2. Os campos `<list type="customlist">`, `listname`, `emoji`, `isDeleted` ainda estão presentes; nomes exatos de atributo de wire e o enum 0/1/2/4 não foram relidos.)
 
 ### 4.3 Pagamentos UPI (`xmlns="w:pay"`)
 
@@ -242,7 +242,7 @@ Campos da lista personalizada `<list type="customlist">` (`found in`): `id` (UUI
     <upi><banks>...</banks></upi>
 ```
 
-Valores de `provider-type` / `account-type`: `CREDIT`, `CREDIT_LINE`, `CURRENT`, `DEFAULT`. Outras operações de pagamento (PIX Brasil, gestão de mandato, chaves de pagamento) passam por HTTPS GraphQL, não por este namespace (fora do escopo aqui, conforme a fonte).
+Valores de `provider-type` / `account-type`: `CREDIT`, `CREDIT_LINE`, `CURRENT`, `DEFAULT`. Outras operações de pagamento (PIX Brasil, gestão de mandato, chaves de pagamento) passam por HTTPS GraphQL, não por este namespace (fora do escopo aqui, conforme a fonte; `inferred`). (2.27.2.2: `w:pay` também carrega um IQ `upi-batch` com `type="set"` (action, version `"2"`, provider-type, include-banks, popular-banks, account-type; `IPS`, `found`; árvore completa `unknown`), e `IndiaUpiGetBankListGraphqlManager` tem um caminho GraphQL de lista de bancos usando `upi-get-banks`. `upi-batch` já existe na 2.25.20.83, portanto não é novo na 2.27.2.2. O construtor de requisição `get` e o parser de resposta `upi-get-banks` continuam presentes.)
 
 ### 4.4 Estatísticas WAM (`xmlns="w:stats"`)
 
@@ -254,7 +254,7 @@ Valores de `provider-type` / `account-type`: `CREDIT`, `CREDIT_LINE`, `CURRENT`,
 ← IQ type="result"
 ```
 
-Tratado nativamente por `libwa.so`, sem envolvimento em nível de aplicação, conforme a descrição da fonte. O payload `<wam>` é um blob protobuf binário de telemetria (layout de campos: **unknown** aqui). Cobertura adjacente do lado Web: tópico `wam-analytics`.
+Tratado nativamente por `libwhatsapp.so` (alterado na 2.27.2.2: nenhum `libwa.so` é distribuído; `libwhatsapp.so` contém a string de nome de classe `com/whatsapp/wamsys/JniBridge`, hospedagem nativa `inferred`), sem envolvimento em nível de aplicação, conforme a descrição da fonte. (2.27.2.2: `JniBridge` ainda constrói o IQ `w:stats` com `type="set"`, `found`.) O payload `<wam>` é um blob protobuf binário de telemetria (layout de campos: **unknown** aqui). Cobertura adjacente do lado Web: tópico `wam-analytics`.
 
 ### 4.5 Troca de chave de criptografia (`xmlns="encrypt"`)
 
@@ -270,7 +270,7 @@ Tratado nativamente por `libwa.so`, sem envolvimento em nível de aplicação, c
           <signature>{signature_bytes}</signature></skey>
 ← IQ type="result"
 
-→ IQ xmlns="encrypt" type="get"      (busca para um dispositivo)
+→ IQ xmlns="encrypt" type="get"      (fetch for a device)
     <user jid="{target_jid}" reason="identity"><key/></user>
 ← IQ type="result"
     <user jid="{jid}">
@@ -290,16 +290,18 @@ Tratado nativamente por `libwa.so`, sem envolvimento em nível de aplicação, c
 ← IQ type="result"
 ```
 
+(2.27.2.2, `found`: `ConsumerCtwaDisclosureProtocolHelper` constrói este IQ com `smax_id="130"`, `value="true"`, `version="1"` como literal nesta build. `DisclosureResultSendJob` constrói o `<trackable id result>` com set para `s.whatsapp.net` e também tem um caminho MEX `TosSetResult`; os valores `105`/`160` abaixo não foram relidos, `unknown`.)
+
 Também aceitação de ToS de interop durante a inicialização (par `<trackable>` id/result compartilhado, documentado no fluxo de init do tópico `interop`):
 
 ```
-→ SET xmlns="tos" <trackable id="20240306" result="105"/>   (TOS exibido)
-→ SET xmlns="tos" <trackable id="20240306" result="160"/>   (TOS aceito)
+→ SET xmlns="tos" <trackable id="20240306" result="105"/>   (TOS shown)
+→ SET xmlns="tos" <trackable id="20240306" result="160"/>   (TOS accepted)
 ```
 
 ### 4.7 Relatório de bugs (`xmlns="fb:thrift_iq"`)
 
-`found in`. Envio de relatório de bug legado (tag `105`):
+`found in` (2.26.20.8). Envio de relatório de bug legado (tag `105`). (alterado na 2.27.2.2: o construtor `type="set"` da tag 105 não foi localizado, então a árvore abaixo é `unknown` para a 2.27.2.2; a ausência de um construtor não prova que ele sumiu. Os construtores `xmlns="fb:thrift_iq"` encontrados são todos `type="get"`: `GetCTWAContextIQ` (`smax_id` `"4"`; `account_number`/`code`/`expected_source_url`/`support_icebreakers`), um construtor com `smax_id` `"91"` e uma requisição `verify_link` de `DeepLinkActivity`; `found`. A build Business também tem o literal.)
 
 ```
 → IQ xmlns="fb:thrift_iq" type="set" tag="105"
@@ -307,7 +309,7 @@ Também aceitação de ToS de interop durante a inicialização (par `<trackable
 ← IQ type="result"
 ```
 
-Existe um caminho moderno via mutação MEX `RequestPeerLogsUploadForBugMutation` (fora do escopo aqui; tópico `mex-graphql`).
+Existe um caminho moderno via mutação MEX `RequestPeerLogsUploadForBugMutation` (fora do escopo aqui; tópico `mex-graphql`; literal ainda presente na 2.27.2.2 em `ReportBugProtocolHelper`, `found`).
 
 ### 4.8 SyncD — sincronização de estado de app (`xmlns="w:sync:app:state"`)
 
@@ -327,10 +329,11 @@ Nomes de coleção (categorias de estado de app):
 | Coleção | O que sincroniza |
 |---|---|
 | `critical_block` | Mudo, fixado, arquivamento de chats (crítico) |
-| `default` | Configurações gerais de chat |
 | `regular_high` | Mensagens, mídia |
 | `regular_low` | Estado menos crítico |
-| `md_msg_hist` | Histórico de mensagens multi-dispositivo |
+| `regular`, `critical_unblock_low` | Presentes no enum de coleções (2.27.2.2); papéis `unknown` |
+
+(alterado na 2.26.49.6/2.27.2.2: as antigas linhas `default` e `md_msg_hist` não são literais de coleção (0 ocorrências de `md_msg_hist` no smali da 2.27.2.2) e foram removidas. Enum `smali_classes13/X/P92` (`A00()` = ordinal+1): `regular`=1, `regular_low`=2, `regular_high`=3, `critical_block`=4, `critical_unblock_low`=5; `X/P9K` é um conjunto dos mesmos cinco nomes; `found`. Para que os inteiros são usados no wire é `unknown`; as descrições de "O que sincroniza" acima são da fonte e `inferred`.)
 
 Gatilho de sincronização suja (dirty-sync):
 
@@ -368,17 +371,18 @@ O protobuf `SyncActionMessage` carrega a mutação de estado de app (layout de c
 
 `found in`. A privacidade de status é `xmlns="status"` (§4.2). Todas as outras configurações de privacidade são consultas MEX (tópico `mex-graphql`), expostas via `MexPrivacySettingsHandler`:
 
-| Nome do recurso | O que controla |
+(alterado na 2.26.49.6, re-checado na 2.27.2.2: a primeira coluna é o literal de string na lista de 17 entradas em `MexPrivacySettingsHandler`; que seja o valor exato de wire é `inferred` (consumidor da lista não rastreado). Os nomes longos anteriores `LAST_SEEN`, `PROFILE_PHOTO`, `READ_RECEIPTS`, `GROUPS`, `CALLS` não são o que o APK carrega, e `STATUS`, `SCREENSHOT`, `LIVE_LOCATION` não são literais no handler (se outro código os carrega: `unknown`).)
+
+| String de wire | O que controla (descrição da fonte; `inferred` pelo nome) |
 |---|---|
-| `LAST_SEEN` | Quem vê seu "visto por último" |
+| `LAST` | Quem vê seu "visto por último" |
 | `ONLINE` | Quem vê quando você está online |
-| `PROFILE_PHOTO` | Quem vê sua foto de perfil |
-| `STATUS` | Quem vê seu status |
-| `READ_RECEIPTS` | Visibilidade de confirmação de leitura |
-| `GROUPS` | Quem pode adicionar você a grupos |
-| `CALLS` | Quem pode ligar para você |
-| `SCREENSHOT` | Bloqueio de captura de tela |
-| `LIVE_LOCATION` | Compartilhamento de localização em tempo real |
+| `PROFILE` | Quem vê sua foto de perfil |
+| `ABOUT` | Quem vê seu texto de Recado |
+| `READRECEIPTS` | Visibilidade de confirmação de leitura |
+| `GROUPADD` | Quem pode adicionar você a grupos |
+| `CALLADD` | Quem pode ligar para você |
+| `STICKERS`, `PIX`, `DEFENSE`, `CHANNELVIEW`, `CHANNELCREATION` | Presentes como literais; semântica `unknown` |
 | `MESSAGES` | Quem pode enviar mensagens a você |
 | `LINKED_PROFILES` | Visibilidade de vínculo de perfil FB/IG |
 | `COVER_PHOTO` | Visibilidade da foto de capa |
@@ -421,7 +425,7 @@ O protobuf `SyncActionMessage` carrega a mutação de estado de app (layout de c
         <enc v="2" type="pkmsg">{encrypted_call_key}</enc>
       </device>
     </destination>
-    <device-identity>{binary_identity}</device-identity>   ← apenas no modo companheiro
+    <device-identity>{binary_identity}</device-identity>   ← companion mode only
   </offer>
 </call>
 ```
@@ -442,11 +446,11 @@ O protobuf `SyncActionMessage` carrega a mutação de estado de app (layout de c
 - Chamada ativa (`CallState.ACTIVE`) ou conectada → `terminate` enviado **com retry**.
 - Chamada de bot, ou estado conectado-solitário → `terminate` enviado **sem retry**.
 - `preSendTerminate()` limpa primeiro as stanzas de offer pendentes.
-- `enc_rekey`: mecanismo **found in**; o propósito "para reconexões" é a própria leitura da fonte (**inferred**, não re-derivado independentemente aqui). Enviado quando um dispositivo se reconecta no meio de uma chamada — nova chave E2E criptografada especificamente para o dispositivo reconectado. O nó `<enc>` inclui um contador de retry, intervalo **0–4**.
+- `enc_rekey`: mecanismo **found in**; o propósito "para reconexões" é a própria leitura da fonte (**inferred**, não re-derivado independentemente aqui). Enviado quando um dispositivo se reconecta no meio de uma chamada — nova chave E2E criptografada especificamente para o dispositivo reconectado. O nó `<enc>` inclui um contador de retry, intervalo **0–4** (`inferred` para a 2.27.2.2: o valor é o atributo `count` parseado como byte em `VoipUtilV2/getRetryCount` ("invalid retry count!"); nenhum limite 0–4 foi visto ali). (2.27.2.2, `found`: o ramo retry/sem-retry de `terminate` em `CallState.ACTIVE`/`CONNECTED_LONELY`/`isBotCall` e `preSendTerminate` ainda estão em `OutgoingSignalingHandler`; as tags `enc_rekey`, `lobby`, `link_join`, `link_query`, `link_create` ainda estão presentes, direções não reverificadas.)
 
 ### 5.5 Chamadas de bot (chamadas de Grupo com IA)
 
-`found in`. Quando `callInfo.isBotCall == true`, o payload de offer carrega campos extras: `adType` (tipo de ad-reply externo), `callEntryPoint` (condicionado pela feature flag **24935**), `nativeFlowCallButtonPayload`, `deeplinkPayload`.
+`found in`. Quando `callInfo.isBotCall == true`, o payload de offer carrega campos extras: `adType` (tipo de ad-reply externo), `callEntryPoint` (condicionado pela feature flag **24935**; reconfirmado na 2.27.2.2: `OutgoingSignalingHandler` testa `0x6167`, `found`, valor servido `unknown`), `nativeFlowCallButtonPayload`, `deeplinkPayload`.
 
 ---
 
@@ -466,11 +470,11 @@ VoipStanzaChildNode node = new VoipStanzaChildNode.Builder("enc")
     .build()
 ```
 
-`VoipStanzaChildNode.fromProtocolTreeNode(C12140br)` converte entre os dois formatos de nó.
+`VoipStanzaChildNode.fromProtocolTreeNode(C12140br)` converte entre os dois formatos de nó. (`C12140br` é o id da `2.26.20.8`, não re-resolvido na 2.27.2.2. `VoipStanzaChildNode` + `$Builder` e `ProtocolJniHelper` (`createProtocolTreeNode`/`getAttributes`/`getChildren`/`getData`) ainda existem na 2.27.2.2, `found`.)
 
 ### 6.2 `ProtocolJniHelper`
 
-Ponte JNI para manipulação nativa de árvore de protocolo; usada pela pilha de chamadas nativa (`libwa.so`) para construir stanzas IQ a partir de C++ antes de entregá-las à camada Java/Kotlin.
+Ponte JNI para manipulação nativa de árvore de protocolo; usada pela pilha de chamadas nativa (`libwhatsapp.so`, `inferred`; alterado na 2.27.2.2: o nome antigo `libwa.so` não é distribuído) para construir stanzas IQ a partir de C++ antes de entregá-las à camada Java/Kotlin.
 
 ---
 
@@ -478,11 +482,11 @@ Ponte JNI para manipulação nativa de árvore de protocolo; usada pela pilha de
 
 `found in` (extração estática de literal `xmlns` via `const-string`/`const-string/jumbo` sobre smali). As árvores de nó em §4–§5 permanecem restritas à `2.26.20.8`; esta seção acompanha apenas a superfície de literal de namespace em builds posteriores.
 
-### 7.1 Conjunto de namespace prefixado (`w:`/`urn:xmpp:`/`fb:`) — estável em 30 entre `2.26.37.6` → `2.26.38.10` → `2.26.41.6`
+### 7.1 Conjunto de namespace prefixado (`w:`/`urn:xmpp:`/`fb:`) — estável em 30 entre `2.26.37.6` → `2.26.38.10` → `2.26.41.6`; 29 a partir da `2.26.49.6`/`2.27.2.2` (ver §7.5)
 
 `fb:graphql`, `fb:multiway`, `fb:thrift_iq`, `fb:update`, `urn:xmpp:ping`, `urn:xmpp:whatsapp:account`, `urn:xmpp:whatsapp:dirty`, `urn:xmpp:whatsapp:push`, `w:account_defence`, `w:auth:backup:token`, `w:auth:key`, `w:b`, `w:biz`, `w:biz:catalog`, `w:biz:directory`, `w:biz:msg_feedback`, `w:biz:p2b_report`, `w:comms`, `w:comms:chat`, `w:g2`, `w:gp2`, `w:interop`, `w:m`, `w:mex`, `w:p`, `w:pay`, `w:profile:picture`, `w:qr`, `w:stats`, `w:sync:app:state`.
 
-Nenhum namespace prefixado adicionado ou removido em nenhuma das três re-checagens (`2.26.37.6`→`2.26.38.10`: nenhum adicionado, nenhum removido; `2.26.38.10`→`2.26.41.6`: nenhum adicionado, nenhum removido).
+Nenhum namespace prefixado adicionado ou removido em nenhuma das três re-checagens (a lista acima é o conjunto de 30 entradas da `2.26.41.6`; `w:biz:p2b_report` não é mais um literal na `2.27.2.2`, §7.5) (`2.26.37.6`→`2.26.38.10`: nenhum adicionado, nenhum removido; `2.26.38.10`→`2.26.41.6`: nenhum adicionado, nenhum removido).
 
 ### 7.2 Delta vs. a tabela baseline da `2.26.20.8`
 
@@ -499,11 +503,26 @@ Ressalvas para ambas as linhas (`found in` / cautela explícita da fonte, **não
 
 ### 7.3 Variante Business
 
-`w:biz_utils` é exclusivo do Business, observado na build Business `2.26.37.6` (`WA-Business_2.26.39.3`, uma build exata diferente das builds consumidor `2.26.38.10`/`2.26.41.6`). Se ainda está presente na build Business exata `2.26.38.10` ou `2.26.41.6` é **unknown** — nenhum pacote `com.whatsapp.w4b` nessas versões exatas estava disponível localmente para checagem. Na `2.26.41.6`, `w:biz_utils` está confirmado ausente (0 ocorrências) no smali **consumidor**, como esperado para um namespace exclusivo do Business — isso não se pronuncia sobre a própria build Business.
+`w:biz_utils` é exclusivo do Business, observado na build Business `2.26.37.6` (`WA-Business_2.26.39.3`, uma build exata diferente das builds consumidor `2.26.38.10`/`2.26.41.6`). Se ainda está presente na build Business exata `2.26.38.10` ou `2.26.41.6` é **unknown** (2.27.2.2: presente em 1 arquivo smali da build Business `2.27.2.2` e ausente na build consumidor, `found`) — nenhum pacote `com.whatsapp.w4b` nessas versões exatas estava disponível localmente para checagem. Na `2.26.41.6`, `w:biz_utils` está confirmado ausente (0 ocorrências) no smali **consumidor**, como esperado para um namespace exclusivo do Business — isso não se pronuncia sobre a própria build Business.
 
 ### 7.4 Notas de método (`found in`)
 
 Extração: varredura `grep`/`const-string` por todos os diretórios `smali*` da build (`2.26.38.10`: `smali`..`smali_classes12`; `2.26.41.6`: `smali`..`smali_classes13` — um diretório dex mais que a `2.26.38.10`, totalmente varrido). Passagens de classe de caractere estreita (`[A-Za-z0-9:_]`) e ampliada (`[A-Za-z0-9:._-]`) renderam o mesmo conjunto prefixado de 30 namespaces em cada build — nenhum literal perdido pela escolha de classe de caractere. Namespaces construídos por concatenação dinâmica de string estão fora do escopo da extração literal (**unknown** por construção, não afirmado como ausente).
+
+### 7.5 Re-checagem da 2.27.2.2 (consumidor `2.27.2.2`, checagem pontual do Business)
+
+`found in` (varredura `const-string`/`const-string/jumbo` sobre todos os diretórios smali do consumidor; checagens pontuais, não uma re-análise completa).
+
+| Item | Resultado na 2.27.2.2 |
+|---|---|
+| Conjunto de literais de namespace prefixado | **29** (alterado: 30 → 29). Igual à `2.26.49.6` |
+| Removido vs. lista do §7.1 | `w:biz:p2b_report` (0 ocorrências; causa `unknown`, construção dinâmica não excluída) |
+| Adicionado vs. lista do §7.1 | nenhum |
+| Ainda ausente como literal | `w:biz:merchant_info`, `w:web` (0 ocorrências) |
+| Exclusivo do Business | `w:biz_utils`: 0 ocorrências no consumidor, presente na build Business |
+| Namespaces simples / strings de consentimento | `status`, `encrypt`, `usync`, `md`, `tos`, `privatestats`, `ctwa_consumer_consent`, `trackable`/`20240306` ainda presentes como literais (apenas nomes) |
+
+Vocabulário derivado do Web (§2–§3) verificado apenas quanto à presença de string no Android; os próprios esquemas Web (194 ops, 15 tags raiz, 29 variantes de notificação, árvores, contagens) não podem ser confirmados nem refutados a partir do APK (`unknown`). Presentes como literais smali (`found`): `link_code_companion_reg`, `companion_hello`, `link_code_pairing_wrapped_companion_ephemeral_pub`, `companion_server_auth_key_pub`, tipos de notificação `account_sync`/`companion_reg_refresh`/`digital_commerce_subscription`/`disappearing_mode`/`mediaretry`/`privacy_token`/`psa`/`server_sync`, vocabulário de recibo (`played-self`, `read-self`, `peer_msg`, `server-error`, `inactive`, `enc_rekey_retry`, `participant_pn`, `participant_username`, `is_lid`), atributos de chamada (`call-creator`, `call-id`, `caller_country_code`, `caller_pn`, `sender_lid`) e filhos `offer_notice`/`group_update`/`preaccept`, tags `live_updates` de newsletter, `w:g2` `add_request`/`phash`, tags de stream. Os filhos de chamada `accept_ack`, `flow_control`, `offer_nack`, `relay_election`, `relay_latency`, `video_state_ack` não estão no smali, mas são strings em libs nativas (`libwhatsapp.so`, mais `libwhatsappmerged.so` para `flow_control`, `librust.so` para `relay_latency`; apenas presença). Nenhuma ocorrência em lugar algum para `w:growth`, `peer_participant_pn`, `web_client`: plausivelmente exclusivos do Web, `inferred` (uma string construída dinamicamente não pode ser excluída).
 
 ---
 
@@ -517,13 +536,13 @@ Este tópico neste repositório é a metade de origem Web de um par Web/Android 
 | Etapas de sinalização compartilhadas | `offer`, `accept`, `reject`, `terminate`, `enc_rekey`, metadados de chamada em grupo | `offer`, `accept`, `reject`, `terminate`, `enc_rekey`, `lobby`/chamadas em grupo |
 | Pareamento de companheiro | operação IQ `CompanionHello`, `xmlns="md"` (§2.3) | fluxo de registro QR→`<iq xmlns="md">` (§4.9) |
 
-Os dois schemas são **derivados de forma independente, não validados de forma cruzada entre si** — este report não afirma que são byte-idênticos, apenas que documentam o mesmo subsistema a partir de dois ângulos. Além de `call` e `md`, a extensão da sobreposição 1:1 entre o corpus de operações Web (§2) e o catálogo de namespace Android (§4) é **unknown** — não existe um cruzamento sistemático entre os dois corpora na evidência do brain.
+Os dois schemas são **derivados de forma independente, não validados de forma cruzada entre si** — este report não afirma que são byte-idênticos, apenas que documentam o mesmo subsistema a partir de dois ângulos. Além de `call` e `md`, a extensão da sobreposição 1:1 entre o corpus de operações Web (§2) e o catálogo de namespace Android (§4) é **unknown** — não existe um cruzamento sistemático entre os dois corpora na evidência do research archive.
 
 ---
 
 ## 9. Implicação prática (inferência própria, não uma afirmação da fonte)
 
-**Esta seção é a avaliação da própria fonte do brain, carregada tal como está — não re-derivada independentemente neste report.** `baron-baileys-v2` (um projeto de implementação de cliente, pausado desde 2026-11-01 conforme convenção do repositório) implementa manualmente codificação/decodificação de nó binário estilo XMPP e tem dependido de dumps de captura ad-hoc para checagens cruzadas pontuais da forma da stanza. A própria visão da fonte do brain é que o `index.json`/`index.d.ts` do `wa-spec` (origem de §2–§3) é um ajuste materialmente melhor para essa necessidade — sistemático, versionado, tipado por atributo incluindo conjuntos enum resolvidos, atualizado diariamente — embora observando que isso **não pode** substituir uma captura em tempo real: cardinalidade/opcionalidade são inferidas do fluxo de controle do parser, não de uma distribuição de valor amostrada de tráfego real. Este é o conjunto de stanzas do WhatsApp Web especificamente; a sobreposição com o vocabulário de wire do Android (§8) é *esperada*, não verificada independentemente, já que ambos falam o mesmo protocolo XMPP binário tunelado via Noise ao mesmo backend multi-dispositivo.
+**Esta seção é a avaliação da própria fonte do research archive, carregada tal como está — não re-derivada independentemente neste report.** `baron-baileys-v2` (um projeto de implementação de cliente, pausado desde 2026-11-01 conforme convenção do repositório) implementa manualmente codificação/decodificação de nó binário estilo XMPP e tem dependido de dumps de captura ad-hoc para checagens cruzadas pontuais da forma da stanza. A própria visão da fonte do research archive é que o `index.json`/`index.d.ts` do `wa-spec` (origem de §2–§3) é um ajuste materialmente melhor para essa necessidade — sistemático, versionado, tipado por atributo incluindo conjuntos enum resolvidos, atualizado diariamente — embora observando que isso **não pode** substituir uma captura em tempo real: cardinalidade/opcionalidade são inferidas do fluxo de controle do parser, não de uma distribuição de valor amostrada de tráfego real. Este é o conjunto de stanzas do WhatsApp Web especificamente; a sobreposição com o vocabulário de wire do Android (§8) é *esperada*, não verificada independentemente, já que ambos falam o mesmo protocolo XMPP binário tunelado via Noise ao mesmo backend multi-dispositivo.
 
 ---
 
@@ -546,29 +565,30 @@ Os dois schemas são **derivados de forma independente, não validados de forma 
 | `urn:xmpp:whatsapp:push` | Tokens de notificação push |
 | `urn:xmpp:ping` | Ping de keepalive XMPP |
 
-Todos os 12 ainda estão presentes como literais na `2.26.41.6` (§7.1); nenhum foi resolvido além disso desde o snapshot da `2.26.20.8`.
+Todos os 12 ainda estão presentes como literais na `2.26.41.6` (§7.1); nenhum foi resolvido além disso desde o snapshot da `2.26.20.8`. (alterado na 2.27.2.2: 11 dos 12 continuam como literais; `w:biz:merchant_info` está ausente (0 ocorrências, §7.5), causa `unknown`.)
 
 ---
 
 ## 11. Desconhecidos
 
-Camadas de evidência conforme o próprio contrato `found`/`tested`/`inferred`/`unknown` de cada tópico do brain (`IMPORTANT.md`). Nada neste report é `tested on` — ambos os tópicos de origem são apenas estáticos.
+Camadas de evidência conforme o próprio contrato `found`/`tested`/`inferred`/`unknown` de cada tópico do research archive (`IMPORTANT.md`). Nada neste report é `tested on` — ambos os tópicos de origem são apenas estáticos.
 
 **Found (lido diretamente da fonte, camada mais forte aqui):**
 - Web: corpus estrutural completo de §2–§3 — 194 operações IQ, 15 tags raiz server-push, todas as árvores de nó transcritas, attrs, listas de valor enum, nomes de variante.
-- Android: todas as árvores de nó de namespace de §4–§6, tags/campos de stanza de chamada, nomes de classe de infraestrutura de protocolo, IDs de feature flag (**3843**, **24935**), e o inventário de literal de namespace do §7 em 4 builds.
+- Android: todas as árvores de nó de namespace de §4–§6 (`2.26.20.8`; apenas os itens marcados 2.27.2.2 foram relidos), tags/campos de stanza de chamada, nomes de classe de infraestrutura de protocolo, IDs de feature flag (**3843**, **24935**), e o inventário de literal de namespace do §7 em 5 builds (até a `2.27.2.2`).
 
-**Inferred (a própria leitura do brain ou deste report, não uma afirmação literal da fonte):**
-- O propósito "para reconexões" de `enc_rekey` (§5.4) — o mecanismo é found, o propósito é a própria leitura da fonte Android.
+**Inferred (a própria leitura do research archive ou deste report, não uma afirmação literal da fonte):**
+- O propósito "para reconexões" de `enc_rekey` (§5.4) — o mecanismo é found, o propósito é a própria leitura da fonte Android; o intervalo de retry 0–4 e o vínculo com a flag 3843 (§4.2) também são `inferred` para a 2.27.2.2; as descrições de coleção do SyncD (§4.8), a afirmação de valor de wire de privacidade MEX (§4.10) e a hospedagem nativa por `libwhatsapp.so` (§4.4, §6.2) são `inferred`.
 - A coluna "propósito provável" do §10 para namespaces não resolvidos — a própria rotulagem da fonte, não derivada de uma árvore de nó parseada.
-- A afirmação de sobreposição entre plataformas do §8 e toda a seção de implicação prática do §9 — explicitamente a própria avaliação do brain, não uma afirmação da fonte `wa-spec`/Android.
+- A afirmação de sobreposição entre plataformas do §8 e toda a seção de implicação prática do §9 — explicitamente a própria avaliação do research archive, não uma afirmação da fonte `wa-spec`/Android.
 - Entradas de namespace "novas, ou previamente não listadas" no §7.2 — podem ser pré-existentes e meramente não enumeradas antes; registradas como "observadas", não "comprovadamente novas".
 
 **Unknown (evidência ausente, não presumida falsa ou verdadeira):**
-- Árvore de resposta `Success` completa para `GetGroupInfo` (§2.4) — presente no `index.json` da fonte, não transcrita no arquivo do brain.
-- Layouts de campo protobuf binário para `<wam>` (§4.4), `CallMessage` (§5.3) e `SyncActionMessage` (§4.9) — a existência do payload é found, os números de campo internos não estão na evidência do brain.
-- Valor servido (vs. definido) das feature flags **3843** e **24935** — controlado pelo servidor, não observável estaticamente.
-- Paridade de namespace/árvore de nó do WhatsApp Business nas builds exatas `2.26.38.10` e `2.26.41.6` — nenhum APK Business nessas versões exatas estava disponível para as passagens de extração do brain (§7.3).
-- Se namespaces ausentes como literal (`w:biz:merchant_info`, `w:web`) estão de fato removidos vs. construídos dinamicamente (concatenação de string) — a causa da ausência é explicitamente `unknown` em cada re-checagem (§7.2).
-- Mapeamento sistemático 1:1 entre o corpus Smax RPC Web (§2) e o catálogo de namespace Android (§4) além de `call`/`md` — não existe cruzamento na evidência do brain (§8).
+- Árvore de resposta `Success` completa para `GetGroupInfo` (§2.4) — presente no `index.json` da fonte, não transcrita no arquivo do research archive.
+- Layouts de campo protobuf binário para `<wam>` (§4.4), `CallMessage` (§5.3) e `SyncActionMessage` (§4.9) — a existência do payload é found, os números de campo internos não estão na evidência do research archive.
+- Valor servido (vs. definido) das feature flags **3843** e **24935** — controlado pelo servidor, não observável estaticamente. O ponto de condicionamento pela flag 3843 não foi localizado na 2.27.2.2 (§4.2).
+- O IQ de relatório de bug `fb:thrift_iq` `type="set"` com tag `105` na 2.27.2.2 (§4.7), a árvore `upi-batch` (§4.3) e o uso no wire dos inteiros de coleção do SyncD (§4.8).
+- Paridade de namespace/árvore de nó do WhatsApp Business nas builds exatas `2.26.38.10` e `2.26.41.6` — nenhum APK Business nessas versões exatas estava disponível para as passagens de extração do research archive (§7.3). O Business `2.27.2.2` foi apenas checado pontualmente (`w:biz_utils`, literal `fb:thrift_iq`).
+- Se namespaces ausentes como literal (`w:biz:merchant_info`, `w:web` e, desde a `2.26.49.6`, `w:biz:p2b_report`) estão de fato removidos vs. construídos dinamicamente (concatenação de string) — a causa da ausência é explicitamente `unknown` em cada re-checagem (§7.2).
+- Mapeamento sistemático 1:1 entre o corpus Smax RPC Web (§2) e o catálogo de namespace Android (§4) além de `call`/`md` — não existe cruzamento na evidência do research archive (§8).
 - Se os conjuntos de valor enum do WhatsApp Web `wa-xml` (§2–§3) são catálogos completos ou pisos — a fonte declara explicitamente que apenas valores observados por comparação são capturados, então uma lista `enumValues` resolvida é um piso, não um conjunto garantidamente completo.

@@ -1,4 +1,4 @@
-<!-- src-sha1: b2ac7dbf48489274b14d9be53feb100201882f2a -->
+<!-- src-sha1: 2eedaebb4fd2d9bfa89362d8275d24780bda371d -->
 # WhatsApp روابط المكالمات — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-11-02
 **النطاق:** روابط مكالمات الضيوف (`call.whatsapp.com/{voice|video}/{token}`): تبادل `link_query` / `link_join`، وغرفة الانتظار، ونموذج تخصيص هوية/JID المشارك الضيف، ومادة الـ relay والمفتاح المُسلَّمة للضيف عند القبول. يغطي هذا التقرير طبقة الرابط/غرفة الانتظار/الضيف فقط؛ قواعد غلاف `<call>` العامة، وoffer/accept/terminate، ومفتاح المكالمة، ومنطق اختيار relay، ومسار الوسائط مغطاة في [WA_CALL_SIGNALING.md](WA_CALL_SIGNALING.md) ومُشار إليها هنا، وليست مكررة.
@@ -47,7 +47,7 @@
 | الاستدعاء native | `Voip.createCallLink(isVideo, eventStartTimeSec, waitingRoomEnabled)` | 3 معاملات فقط — لا token، ولا معامل `media`/`guest` صريح في توقيع Java |
 | تجميع stanza | native (`wa_call_link_create_v2`) | يُبنى IQ الخاص بـ `link_create` نفسه تحت حدود JNI، كما كل stanza مكالمة أخرى (§2 من WA_CALL_SIGNALING.md) |
 | النتيجة | `CallLinkInfo` (creatorJid، token، videoEnabled، eventStartTsSec، isGuestEligible، linkState، waitingRoomState، self)، تُعبَّأ من رد نداء native | يُقرأ token مرة أخرى، لا يُمرَّر |
-| الرابط | `AbstractC227619sp.A01(token, isVideo)`: `Uri.Builder().scheme("https").authority("call.whatsapp.com").appendPath(isVideo?"video":"voice").appendPath(token)` | يبني العميل رابط المشاركة حول الرمز الذي استعاده |
+| الرابط | `AbstractC227619sp.A01(token, isVideo)` (2.26.41.6؛ تغيّر معرّف الصنف، وفي 2.27.2.2 المُنشئ نفسه هو `X/Nmf.A01(String, boolean)`): `Uri.Builder().scheme("https").authority("call.whatsapp.com").appendPath(isVideo?"video":"voice").appendPath(token)` | يبني العميل رابط المشاركة حول الرمز الذي استعاده |
 
 لا يوجد كود مولِّد `SecureRandom`/base62 قريبًا من `kCallLinkTokenLength` أو `createCallLink` في Java، ولم يتمكن فك تجميع المكتبة native. **Unknown**: ما إذا كان الرمز المكوَّن من 22 حرفًا يُصاغ على جانب العميل ويُرسَل في `link_create`، أو يُخصِّصه الخادم ويُعاد في الإقرار — موضع الاستدعاء المرئي للعميل لا يحمل معامل token، وهذا يرجّح التخصيص من الخادم، لكن هذا **inferred**، لا مُثبت. `connected-limit` (يظهر في `group_info`، §6) يُعاد من الخادم فقط؛ لم يُعثر على دالة ضبط من جانب العميل. لم يُعثر على حد معدل (rate limit) من جانب العميل لإنشاء الروابط.
 
@@ -346,7 +346,7 @@ WAComms                — top-level connection manager (Smax ping RPCs, retry l
 
 ### 15.1 استجابة `guest_reg` و`ClientPayload` تسجيل الدخول، محسومان بانضمام عميل مباشر (tested)
 
-مصدر ثالث يسدّ تلك الثغرة: velowa (المشروع العميل النشط الذي تُكتَب من أجله أمثلة التقارير في هذا المستودع — انظر "Conventions" في CLAUDE.md) ينفِّذ تدفق الضيف الموصوف في §14-§15 وشُغِّل مباشرةً مقابل رابط مكالمة حقيقي صُنع ذاتيًا — استدعاؤه الخاص لـ `guest_reg`، وتسجيل دخوله الخاص عبر Noise، و`link_query`/`link_join` الخاصين به، مفكوكة التشفير ومفكوكة الترميز من قِبل نفس هذا العميل (نفس معيار "tested" المستخدَم في التقاطات §2: عميل يقرأ جلسته الخاصة، لا اعتراض). حقيقتان لم تستطع التقاطات المتصفح أعلاه إظهارهما:
+مصدر ثالث يسدّ تلك الثغرة: velowa (المشروع العميل النشط الذي تُكتَب من أجله أمثلة التقارير في هذا المستودع) ينفِّذ تدفق الضيف الموصوف في §14-§15 وشُغِّل مباشرةً مقابل رابط مكالمة حقيقي صُنع ذاتيًا — استدعاؤه الخاص لـ `guest_reg`، وتسجيل دخوله الخاص عبر Noise، و`link_query`/`link_join` الخاصين به، مفكوكة التشفير ومفكوكة الترميز من قِبل نفس هذا العميل (نفس معيار "tested" المستخدَم في التقاطات §2: عميل يقرأ جلسته الخاصة، لا اعتراض). حقيقتان لم تستطع التقاطات المتصفح أعلاه إظهارهما:
 
 - **متن استجابة `guest_reg`**، عند `200`، هو JSON: `{ "ent_access_token": "<token>", "ent_canonical_fbid": "<digits>", "lid": "<digits>@lid", "status": "ok" }`. و`lid` هو رقم JID الضيف نفسه — **مُخصَّص وقت `guest_reg`**، لا فقط عند قبول المكالمة كما افترضت §14 (باستخدام التقاط المتصفح وحده، الذي لم يشاهد هذا المتن إطلاقًا). السؤال المفتوح في §16 بشأن هذا محسوم فيما يتعلق بالتوقيت؛ ويبدو `ent_access_token`/`ent_canonical_fbid` على شكل Graph API (قارن `access_token=WA|...` في استدعاء `graphql/` من §2)، لكن ما يُفترَض بعميل الضيف أن يفعله بهما، إن وُجد شيء على الإطلاق، لم يُختبَر.
 - **يحتاج `ClientPayload` تسجيل الدخول أن يكون `username` مضبوطًا على رقم ذلك الـ `lid`.** تسجيل الدخول بـ `accountType = GUEST` / `product = WHATSAPP_LID` فقط (الحرفية المفرَّغة من §15، التي — لكونها كائنًا جزئيًا في المصدر، لا الحمولة الكاملة — تبيَّن أنها ليست القصة كاملة) يُكمِل التراسل التمهيدي Noise بشكل طبيعي، لكن الخادم بعد ذلك يغلق WebSocket تمامًا (دون إطار إغلاق close frame، إغلاق غير طبيعي) فورًا بعدها. إضافة `username = <رقم lid الصادر من guest_reg>` أصلحت ذلك: يبقى الاتصال قائمًا، وينجح `link_query`/`link_join` منه.
@@ -372,6 +372,36 @@ WAComms                — top-level connection manager (Smax ping RPCs, retry l
 | ما إذا كان الضيف يستلم `enc_rekey` أو أي مفتاح مكالمة مُغلَّف بـ Signal في أي وقت | محسوم (§15.1): نعم — يستلمه الضيف، ويفكّ تشفيره، ويُثبَّت المفتاح في محرك الوسائط؛ ويقوم اتصال relay/الوسائط به |
 | ربط `<participant pid jid>` تحت `<relay>` | غير موجود في هذا الالتقاط الثنائي الأطراف؛ غير معروف ما إذا كانت المكالمات الجماعية مع ضيوف تستخدمه |
 | الغرض من الترميز المزدوج بـ base64 على `<key>`/`<hbh_key>` مقابل `<token>`/`<auth_token>` الخام | unknown |
-| `connected-limit` كحد قابل للضبط من العميل مقابل مخصَّص دائمًا من الخادم | لم يُعثر على دالة ضبط من العميل (found: يُعاد من الخادم فقط) |
+| `connected-limit` كحد قابل للضبط من العميل مقابل مخصَّص دائمًا من الخادم | لم يُعثر على دالة ضبط من العميل (found: يُعاد من الخادم فقط)؛ ولا يزال كذلك في 2.27.2.2 (§17) |
 | حدود المعدل / ضوابط سوء الاستخدام على إنشاء الروابط أو انضمامات الضيوف | لم يُعثر على شيء من جانب العميل؛ سلوك الخادم unknown |
 </content>
+
+---
+
+## 17. إعادة التحقق في 2.27.2.2 (ساكن، المستهلك + Business)
+
+جرى التحقق مقابل أشجار apktool لـ 2.27.2.2 و`libwhatsapp.so` المستخرج (وجود السلاسل فقط، دون فك تجميع في native ودون تشغيل). النطاق: ادعاءات جانب APK (**found**) في §1 و§3. أشكال السلك في §4-§15 مأخوذة من التقاطات لإصدارات أقدم وعميل ويب، و**لم** تُختبر من جديد؛ ويبقى الترويسة على 2.26.41.6. لم يُعثر على أي تغيير في مفردات السلك لمسار الرابط في إعادة التحقق من call-signaling الخاصة بـ research archive (تغيّرت معرّفات الأصناف فقط).
+
+| الادعاء | نتيجة 2.27.2.2 | المستوى |
+|---------|----------------|---------|
+| `Voip.createCallLink(isVideo, eventStartTimeSec, waitingRoomEnabled)`، بلا معامل token | دون تغيير: `native createCallLink(ZJZ)V` في `Voip` (المستهلك وBusiness)؛ و`VoipNativeImpl` يمرّره | found |
+| `Voip.kCallLinkTokenLength` = 22 | دون تغيير (`0x16`، المستهلك وBusiness) | found |
+| حقول `CallLinkInfo` (creatorJid, token, videoEnabled, eventStartTsSec, isGuestEligible, linkState, waitingRoomState, self) | دون تغيير، الحقول الثمانية نفسها؛ إضافةً إلى الثابت `DEFAULT_CALL_LINK_CALL_ID` = `"default"` | found |
+| نقاط الدخول `CreateCallLinkBottomSheet`، `EventCallLinkManager.createCallLink`؛ وسم السجل `CallLinkManager/actionCreateCallLink` / `...ForEvent` | موجودة (`CreateCallLinkBottomSheet`، `EventCallLinkManager$createCallLink$3`؛ وسلسلتا السجل في `X/F4Y` و`X/Ofu`) | found |
+| مُنشئ رابط المشاركة | تغيّر إلى `X/Nmf.A01` (صف §3)؛ و`kCallLinkTokenLength` وشكل الرابط دون تغيير | found |
+| native يبني `link_create` (`wa_call_link_create_v2`) | السلسلة لا تزال موجودة في `libwhatsapp.so` (السجل `wa_call_link_create_v2 bad start time %lu`)؛ والشقيقة `wa_call_link_edit` موجودة أيضًا | found |
+| `link_create` / `link_query` / `link_join` وسوم stanza للمكالمة تُوزَّع في Java | `OutgoingSignalingHandler` (انتقل dex من `smali_classes9` إلى `smali_classes8`) لا يزال يحوي const-strings `link_create` و`link_query` و`link_join` | found |
+
+### 17.1 سلاسل native التي تدعم §4-§7 (سلاسل found؛ دلالات السلك كما في تلك الأقسام)
+
+| السلسلة في `libwhatsapp.so` | الصلة |
+|-----------------------------|-------|
+| `serialize_link_query`, `make_and_send_link_query` | native يبني stanza الـ `link_query` (§4.1) |
+| أخطاء `fill_waiting_room` التي تسمّي السمات `call-creator` و`link-token` و`call-id` و`media`، إضافةً إلى `fill_waiting_room_user` (`jid`) | محلّل native لإقرار `<waiting_room>` (§4.2) يقرأ هذه السمات بالضبط |
+| `make_and_send_waiting_room_admit` / `_deny` / `_leave`، وسجل إقرار `waiting_room_toggle` (رمز الرابط، منشئ المكالمة، معرّف المكالمة)، و`waiting_room_timeout`، و`waiting_room_receipt` | توجد إجراءات غرفة انتظار native للمضيف/الضيف إلى جانب نبضة القلب في §5؛ وتبقى أشكال السلك غير مرصودة (**unknown**) |
+| `vp->guest_calling_logging_enabled`, `is_guest_participant`, `call_has_guest`, `num_connected_guest_participants`, `send_update_lid_display_info_event_for_guests` | معالجة الضيف في جانب native؛ واسم معامل voip يطابق مفتاح `fs` في §7 |
+| `Handle MESSAGE CriticalGroupUpdate ... connected_limit: %d, link_token: %s ...`, `wa_call_group_get_connected_limit`, `max connected limit exceeded %d` | يُحلَّل `connected-limit` (§3، §16) من تحديث المجموعة ويُقرأ في native فقط؛ ولا تزال لا توجد دالة ضبط من العميل (**found**: غياب في السلاسل/smali، وليس دليلًا على الغياب) |
+
+واجهة الضيف في العميل: `GuestCallingLinkNuxBottomSheet` مع علم shared-pref باسم `has_seen_guest_calling_nux` (**found**، smali). و`GuestMetaConfigFetchMutation` (جلب إعدادات Meta دون مصادقة، بحسب مسح dev-beta في research archive) موجود في التطبيقين؛ وما إذا كان مسار مكالمة الضيف يستخدمه **unknown**.
+
+تغييرات المكالمات الأخرى في 2.27.2.2 (عروض مكالمات موقّعة بـ Muse عبر WebSocket للإشارات، وسجّل HBH SRTP، وprotos الخاصة بـ Hera للأجهزة القابلة للارتداء) **غير** ظاهرة على مسار الرابط؛ وما إذا كان `link_join` يستطيع استخدام المسار الموقّع بـ Muse **unknown**.

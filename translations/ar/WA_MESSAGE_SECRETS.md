@@ -1,4 +1,4 @@
-<!-- src-sha1: b8f7c5d44373d4a7bc19be29e7bd26af81a86f85 -->
+<!-- src-sha1: c11ff9d5acd8a8c0134ea5ed3570ae7ed920728b -->
 # WhatsApp أسرار الرسائل — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** `messageSecret` لكل رسالة (التوليد، `MessageContextInfo`، المخزن المحلي، مزامنة التاريخ)، استخلاص مفتاح حالة الاستخدام (HKDF)، IV / AAD من نوع AES-GCM، الإضافات المشفَّرة (`encReactionMessage`، `pollUpdateMessage`، `encEventResponseMessage`، `encCommentMessage`، تحريرات `secretEncryptedMessage`)، ربط هوية المُرسِل/الهدف وإعادة محاولة LID/PN، الأيتام والحلول البديلة لغياب السرّ، امتدادات stanza من نوع `<message>` (السمات، سمات `<enc>`، `<meta>`، `<biz>`، `<bot>`، `<hsm>`، `<reporting>`، `<cap>`، الحشو، فحص دعم الرفيق)، أعلام الميزات، مقارنة Baileys
@@ -8,6 +8,8 @@
 ## 1. ما هو (تقنياً)
 
 كل رسالة قابلة لاستقبال متابعة مشفَّرة لاحقاً تحمل سرّاً عشوائياً بطول 32 بايت في حمولتها المشفَّرة من طرف إلى طرف الخاصة بها (`MessageContextInfo.messageSecret`). تُشفَّر المتابعة (تفاعل، تصويت استطلاع، استجابة فعالية، تعليق، تحرير) بمفتاح مُستخلَص من ذلك السرّ، معرّف الرسالة الأصلية، المُرسِل الأصلي والمُعدِّل. يُرحِّل الخادم المتابعة كرسالة E2E عادية لكن لا يستطيع قراءتها أو نقلها إلى هدف أو مستخدم أو حالة استخدام أخرى دون كسر مصادقة GCM. كل العبارات تحليل ساكن للـAPK المفكَّك؛ لم يُلتقط شيء على السلك. المستويات: **found** = مقروء في الكود، **inferred** = مُستنتَج من الكود، **unknown** = غير محسوم. أُعيد حل الأسماء المُشوَّشة في 2.26.41.6 من سلاسل ثابتة (`MessageSecretCryptoHelper/`، `MessageEncUtils/`، سلاسل حالة الاستخدام، `FMessage*Protobuf/`، `SecretEncryptedMessagePreProcessor/`، `CompanionSupportVerifier/`).
+
+**أُعيد التحقق في 2.27.2.2 (فحص عيّنات، ساكن فقط):** المخطط لم يتغير مقارنة بـ2.26.49.6 / 2.26.41.6 (حرفيات حالات الاستخدام، تخطيط `secretEncryptedMessage`، خريطة `SecretEncType`، بنية HKDF / AES-GCM / AAD، IV بطول 12 بايت، سرّ بطول 32 بايت، معرّفات أعلام kill-switch). كل معرّفات الأصناف المُشوَّشة في هذا التقرير هي معرّفات **2.26.41.6** وقد تغيّرت في 2.27.2.2؛ المعرّفات المُعاد حلّها في القسم 3.5. أُبقي إصدار الترويسة عند 2.26.41.6 لأن الأقسام 10-15 (امتدادات stanza) فُحصت كسلاسل فقط ولم تُعَد قراءتها لكل موضع استدعاء (انظر القسم 21).
 
 يُعرِّف نفس الإصدار أيضاً امتدادات stanza من نوع `<message>` (القسم 10 وما بعده): سمات وعناصر فرعية تُصنِّف وتُوجِّه رسالة لكن لا تحمل محتواها. تُجمَّع هنا لأن `<meta polltype>` / `<meta event_type>` يجب أن تتفق مع الحمولة المشفَّرة بالسرّ (7.4).
 
@@ -53,6 +55,14 @@
 | `reportingTokenVersion` | **8** | uint32 | نسخة رمز الإبلاغ لهذه الرسالة |
 | `messageAddOnExpiryType` | **9** | تعداد | انتهاء الإضافة |
 | `messageAssociation` | **10** | رسالة | الارتباط |
+| `capiCreatedGroup` / `supportPayload` | **11** / **12** | bool / string | غير متعلقة بالسرّ (proto الإصدار 2.27.2.2، دون تغيير مقارنة بـ2.26.49.6) |
+| `limitSharing` / `limitSharingV2` | **13** / **14** | رسالة | غير متعلقة بالسرّ (نفسه) |
+| `threadIds` / `weblinkRenderConfig` | **15** / **16** | رسالة متكررة / رسالة | غير متعلقة بالسرّ (نفسه) |
+| `teeBotMetadata` / `accountEncryptionAttestation` | **17** / **18** | bytes / رسالة | سياق البوت / TEE (نفسه) |
+| `associatedPrimaryIdentityKey` / `teeContextAnchorMessageId` | **19** / **20** | bytes / string | غير متعلقة بالسرّ (نفسه) |
+| `acp2Setting` / `chatModeFutureProof` | **21** / **23** | رسالة | غير متعلقة بالسرّ (نفسه)؛ الحقل 22 غائب |
+
+2.27.2.2 (found، proto `C0258DAx`): الحقول 1-10 أعلاه دون تغيير في الاسم والرقم والنوع؛ الحقول 11-21 و23 موجودة (كانت موجودة أصلاً في 2.26.49.6، ولم تُدرَج هنا سابقاً). التغيير الوحيد في 2.27.2.2 ضمن شجرة هذه الرسالة هو `botMetadata.streamPhase` **48** (تعداد جديد `DdE`: `UNSPECIFIED` 0، `FIRST` 1، `INNER` 2، `LAST` 3، `found` في مُهيِّئ التعداد؛ قراءته كطور استجابة بوت متعددة الأجزاء مُبثَّة بجانب `responsePartMetadata.morePartsExpected` **46** هي `inferred`). غير متعلق بـ`messageSecret`.
 
 يحمل ناقل مزامنة التاريخ `WebMessageInfo` (`C30626DTu`) حقل `messageSecret` خاصاً به بالرقم **49** (found)، يُستخدَم عند تصدير الرسائل إلى رفيق جديد (القسم 2.4).
 
@@ -143,6 +153,26 @@ AAD = UTF8(keyId) ‖ 0x00 ‖ UTF8(modifier.raw)                              /
 
 يستدعي `C33364Efs.A06` و`C33421Ego` `JniBridge.WCMMessageSecretAPIUsecaseCreateDerived(secret, stanzaId, sender, receiver, 5)`: يستخلص الكائن الأصلي المفتاح لمعرّف حالة الاستخدام **5**؛ جانب Java يمرِّر فقط سلاسل JID الخام. السلسلة `Report Token` موجودة في المكتبة الأصلية؛ تخطيط المعرّف 5 إلى تلك السلسلة مستنتج. الرمز والرفع: [WA_REPORTING.md](./WA_REPORTING.md).
 
+### 3.5 إعادة الحل في 2.27.2.2 (found؛ المعرّفات تتغير في كل بناء)
+
+حُلَّت بالسلاسل في smali المستهلك لـ2.27.2.2 (`smali_classes8/X`). لا تنقل هذه المعرّفات إلى بناء آخر.
+
+| الدور | معرّف 2.26.41.6 | معرّف 2.27.2.2 | المقبض المستخدَم |
+|------|--------------|-------------|-------------|
+| مساعد فك التشفير (`MessageSecretCryptoHelper`) | `C33285Eeb.A04` | `EPi` | `message secret missing or invalid`، `target message not found`، اختيار AAD لـ`Poll Vote` / `Event Response` |
+| مسار التشفير | `C33285Eeb.A03` | `FB2` | `Encryption using iJniBridge failed`، `encryption values are invalid`، `WASA info jid must be a UserJid (hatch_jid)` |
+| استخلاص المفتاح (بما فيه WASA) | `AbstractC33322EfC.A02` | `EQf` | `Bot Message`، `WASA` |
+| تصويت الاستطلاع | `DUA` | `DCL` | `Poll Vote`، `poll_update_tc_drop`، `poll_update_past_end_time`، `unstamped` |
+| التفاعل | `DU8` | `DCJ` (إرسال)، `Emw` (استقبال) | `Enc Reaction` |
+| استجابة الفعالية | `DU9` | `DCK` (إرسال)، `Emw` (استقبال) | `Event Response`، `event_type`، `response` |
+| التعليق | `F3W` | `EoW` | `Enc Comment` |
+| التحريرات المشفَّرة بالسرّ | `F3Y` | `EoZ` | `Message Edit`، `Poll Edit`، `Poll Add Option`، `Event Edit`، `Message Yourself edit unwrapped` |
+| تعداد `SecretEncType` | `E2Q` | `Ddk` | forNumber 0، 1، 2، 4، 5 |
+| مُتحقِّق دعم الرفيق | `C34757F6a` | `EuR` | `CompanionSupportVerifier/isSupportedMessageOnCompanion: unsupported child node=` / `unsupported message type=`، `received peer broadcast message on companion-mode` |
+| Proto `MessageContextInfo` | `C30624DTs` | `C0258DAx` | خريطة أسماء proto extractor |
+
+معرّفات الأعلام المؤكَّدة كثوابت في مواضع الاستدعاء في 2.27.2.2 (ثابت hex في الصنف المسمّى، `found`): **17811** (`0x4593`، `EoZ`)، **24886** (`0x6136`، `EoZ`)، **25758** (`0x649e`، `EoZ`)، **15791** (`0x3daf`، `EPi`)، **31593** (`0x7b69`، `DCL`). ثوابت **6772**، **37948**، **35457**، **8860**، **24741**، **36091**، **11282**، **16656**، **13537**، **20605**، **20606**، **8311**، **9209**، **3142**-**3146**، **2200**، **11104**، **19303** ما زالت تظهر في أصناف `X` لـ2.27.2.2؛ لم تُتعقَّب مواضع استدعائها من جديد، فدلالاتها هناك منقولة من 2.26.41.6. القيم الافتراضية غير معروفة. `Report Token` ما زالت موجودة فقط في `libwhatsapp.so` الأصلية، لا في smali (`found`؛ دورها كسلسلة info لرمز الإبلاغ يبقى `inferred`).
+
 ---
 
 ## 4. تخطيط AEAD
@@ -174,7 +204,7 @@ AAD = UTF8(keyId) ‖ 0x00 ‖ UTF8(modifier.raw)                              /
 | `reactionMessage` **46** | `DSH` | شكل نص صِرف | تفاعل صِرف |
 | `conditionalRevealMessage` **120** | لا ينطبق | ليس مخطط السرّ الخاص بالرسالة (القسم 14.1) | رسائل مجدولة |
 
-`SecretEncType` (`E2Q`): `UNKNOWN` 0، `EVENT_EDIT` **1**، `MESSAGE_EDIT` **2**، `POLL_EDIT` **4**، `POLL_ADD_OPTION` **5**. القيمة 3 غير موجودة في هذا البناء (`forNumber(3)` تُعيد null، تُعامَل كغير معروفة وتُرفَض).
+`SecretEncType` (`E2Q`): `UNKNOWN` 0، `EVENT_EDIT` **1**، `MESSAGE_EDIT` **2**، `POLL_EDIT` **4**، `POLL_ADD_OPTION` **5**. القيمة 3 غير موجودة في هذا البناء (`forNumber(3)` تُعيد null، تُعامَل كغير معروفة وتُرفَض). (2.27.2.2: دون تغيير؛ التعداد هو `Ddk`، و`forNumber` ما زال يربط 0، 1، 2، 4، 5 فقط؛ الناقل `secretEncryptedMessage` = الحقل **82**، الحقول 1-4 كما أعلاه، الصنف `D84`؛ `encReactionMessage` **56**، `encCommentMessage` **71**، `encEventResponseMessage` **76**، `pollUpdateMessage` **50**، `commentMessage` **77**، `conditionalRevealMessage` **120**، `WebMessageInfo.messageSecret` **49** كلها مؤكَّدة في proto الإصدار 2.27.2.2، `found`.)
 
 `MessageKey` (`BD5`): `remoteJid` **1**، `fromMe` **2**، `id` **3**، `participant` **4**.
 
@@ -549,5 +579,8 @@ plaintext   = AES-GCM-decrypt(key, iv, payload, aad)                       // fa
 | معنى `acp="2"`، علم التسلسل `A09`، حقل stanza ثانٍ لإضافة خيار الاستطلاع | غير محسوم |
 | مُستهلِك `decrypt-fail="hide"` على الغلاف المُحلَّل | العلم محمول في الغلاف، الأثر لم يُتعقَّب |
 | النتيجة الظاهرة للمستخدم لإضافة لا يمكن فك تشفيرها دائماً | لا نص حل بديل مُعثور عليه |
-| `unavailable`، `bypassed` | لم تُعَد التحقق منها في 2.26.41.6 |
+| `unavailable`، `bypassed` | لم يُعَد التحقق منها في 2.26.41.6 أو 2.27.2.2 |
+| ادعاءات كل موضع استدعاء في الأقسام 2.2، 2.3، 6-9، 10-15، 17 على 2.27.2.2 | فُحص وجود السلاسل / الثوابت فقط (مثل `polltype`، `add_option`، `event_type`، `decrypt-fail`، `client_capping_ready`، `tee_routing_token`، `scheduled_message`، `nested_secret_encrypted_message`، `poll_add_option_stanza_invalid`، `wam_message_secret_errors`، `Received enc message for newsletters`، وسلاسل mediatype مثل `genai_sticker`، `1p_sticker`، `user_created_sticker`)؛ لم يُعَد عدّ المنطق وقيم `mediatype` / `<meta>` |
+| بناء Business 2.27.2.2، مقارنة Baileys (القسم 17)، سلوك بايتات GCM الأصلي | لم يُفحَص |
+| استخدام `streamPhase` وقت التشغيل | unknown (الكاتب / القارئ لم يُتعقَّبا) |
 | `deprecated_lid_session` | مؤكَّد غيابها منذ 2.26.45.10 (بحث grep شامل، شجرتا WhatsApp وWA Business)؛ الإزالة مقابل إعادة التسمية `inferred`، غير مُثبَتة |

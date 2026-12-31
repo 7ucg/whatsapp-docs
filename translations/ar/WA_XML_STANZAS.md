@@ -1,4 +1,4 @@
-<!-- src-sha1: 63d0fdfddd50a3be0e2677a48c4b914185cd8cc2 -->
+<!-- src-sha1: 7d4c0a0dd8bcb32b5d03a50e46a21d16f761bb50 -->
 # WhatsApp عقد XML (Stanzas) — Full RE Report
 **الإصدار:** واجهة WhatsApp Web `2.3000.1046183720` (استخراج `wa-spec` لـ `xml-stanzas`) + أشجار عقد WhatsApp Android `2.26.20.8`، وأُعيد التحقق من سلاسل xmlns الحرفية حتى `2.26.41.6` | **التاريخ:** 2026-12-03
 **النطاق:** طبقة سلك XMPP الثنائي (بروتوكول stanza المنقول عبر نفق Noise)، فهرس عمليات Smax RPC IQ الخاص بـ WhatsApp Web، جدول توزيع stanza الذي يدفعه الخادم في WhatsApp Web، كتالوج نطاقات `xmlns` في WhatsApp Android، بروتوكول stanza الخاص بمكالمات VoIP ‏`<call>` على Android، مزامنة حالة التطبيق SyncD، اقتران الجهاز المرافق، نطاقات المدفوعات/WAM/التشفير/شروط الخدمة/تقارير الأخطاء، الفروق بين النطاقات/الإصدارات عبر المنصّتين (الويب مقابل Android)
@@ -7,7 +7,7 @@
 
 ## 1. نظرة عامة
 
-بروتوكول السلك الخاص بـ WhatsApp أسفل نقل Noise هو شجرة "stanza" شبيهة بـ XMPP الثنائي (وسم + سمات + أبناء، الشكل نفسه عبر كل منصّة عميل). يجمع هذا التقرير بين موضوعي brain يوثّقان هذه الطبقة من منصّتَي عميل مختلفتين وخطّي استخراج مستقلّين:
+بروتوكول السلك الخاص بـ WhatsApp أسفل نقل Noise هو شجرة "stanza" شبيهة بـ XMPP الثنائي (وسم + سمات + أبناء، الشكل نفسه عبر كل منصّة عميل). يجمع هذا التقرير بين موضوعي research archive يوثّقان هذه الطبقة من منصّتَي عميل مختلفتين وخطّي استخراج مستقلّين:
 
 | السطح | المنصّة | الاستخراج | فئة الدليل | الإصدار |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ iq[id=<generated stanzaId>, to=<groupJid, arg t>, type="get", xmlns="w:g2"]
     add_request[admin=<userJid>, code=<string>, expiration=<int>]   (OPTIONAL_CHILD, min=0 max=1)
 ```
 
-الردود (3 صيغ): `WASmaxInGroupsGetGroupInfoResponseClientError` / `...ServerError` / `...Success`. شجرة `Success` (بيانات المجموعة الوصفية الكاملة — المشاركون، الموضوع، الإنشاء، الوصف، إعدادات الزوال) موجودة في `index.json` لكنها لم تُستنسَخ في ملف brain (**unknown** التفصيل بعد هذه الإشارة).
+الردود (3 صيغ): `WASmaxInGroupsGetGroupInfoResponseClientError` / `...ServerError` / `...Success`. شجرة `Success` (بيانات المجموعة الوصفية الكاملة — المشاركون، الموضوع، الإنشاء، الوصف، إعدادات الزوال) موجودة في `index.json` لكنها لم تُستنسَخ في ملف research archive (**unknown** التفصيل بعد هذه الإشارة).
 
 ---
 
@@ -226,7 +226,7 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
 
 حقول القائمة المخصّصة `<list type="customlist">` (`found in`): `id` (UUID)، `listname`، `emoji`، `deleted="true"`، `selected="true"`، أبناء `<user jid="..."/>`.
 
-**المهلة:** 32 ثانية؛ تُحكَم إعادة المحاولة بـ feature flag **3843** (`found in` — المعرّف/الوظيفة؛ القيمة المُقدَّمة يتحكّم فيها الخادم، `unknown`).
+**المهلة:** 32 ثانية؛ تُحكَم إعادة المحاولة بـ feature flag **3843** (`found in` — المعرّف/الوظيفة؛ القيمة المُقدَّمة يتحكّم فيها الخادم، `unknown`). (2.27.2.2: مهلة الـ 32 ثانية مؤكَّدة من جديد، `found` — يمرّر `SendStatusPrivacyListJob` الثابت `0x7d00`؛ لم يُعثَر على موضع الحكم بـ flag-3843 في فئة هذا الـ job، فربط الـ flag هو `inferred` في 2.27.2.2. حقول `<list type="customlist">` و`listname` و`emoji` و`isDeleted` لا تزال موجودة؛ أسماء سمات السلك الدقيقة وتعداد 0/1/2/4 لم تُعَد قراءتها.)
 
 ### 4.3 مدفوعات UPI (`xmlns="w:pay"`)
 
@@ -242,7 +242,7 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
     <upi><banks>...</banks></upi>
 ```
 
-قيم `provider-type` / `account-type`: `CREDIT`، `CREDIT_LINE`، `CURRENT`، `DEFAULT`. عمليات الدفع الأخرى (PIX البرازيل، إدارة التفويضات (mandate)، مفاتيح الدفع) تمرّ عبر HTTPS GraphQL، لا عبر هذا النطاق (خارج النطاق هنا، وفقًا للمصدر).
+قيم `provider-type` / `account-type`: `CREDIT`، `CREDIT_LINE`، `CURRENT`، `DEFAULT`. عمليات الدفع الأخرى (PIX البرازيل، إدارة التفويضات (mandate)، مفاتيح الدفع) تمرّ عبر HTTPS GraphQL، لا عبر هذا النطاق (خارج النطاق هنا، وفقًا للمصدر؛ `inferred`). (2.27.2.2: يحمل `w:pay` أيضًا IQ من نوع `type="set"` باسم `upi-batch` (action، الإصدار `"2"`، provider-type، include-banks، popular-banks، account-type؛ `IPS`، `found`؛ الشجرة الكاملة `unknown`)، ولدى `IndiaUpiGetBankListGraphqlManager` مسار GraphQL لقائمة البنوك يستخدم `upi-get-banks`. الوسم `upi-batch` موجود أصلًا في 2.25.20.83، فهو ليس جديدًا في 2.27.2.2. لا يزال كل من منشئ طلب `get` ومحلّل ردّ `upi-get-banks` موجودًا.)
 
 ### 4.4 إحصاءات WAM (`xmlns="w:stats"`)
 
@@ -254,7 +254,7 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
 ← IQ type="result"
 ```
 
-تُعالَج native عبر `libwa.so`، بلا تدخّل على مستوى التطبيق، وفقًا لوصف المصدر. حمولة `<wam>` هي كتلة protobuf ثنائية للقياس عن بعد (تخطيط الحقول: **unknown** هنا). التغطية المجاورة على جانب الويب: موضوع `wam-analytics`.
+تُعالَج native عبر `libwhatsapp.so` (changed في 2.27.2.2: لا يُشحَن `libwa.so`؛ يحتوي `libwhatsapp.so` على سلسلة اسم الصنف `com/whatsapp/wamsys/JniBridge`، والاستضافة native هي `inferred`)، بلا تدخّل على مستوى التطبيق، وفقًا لوصف المصدر. (2.27.2.2: لا يزال `JniBridge` يبني IQ من نوع `type="set"` في `w:stats`، `found`.) حمولة `<wam>` هي كتلة protobuf ثنائية للقياس عن بعد (تخطيط الحقول: **unknown** هنا). التغطية المجاورة على جانب الويب: موضوع `wam-analytics`.
 
 ### 4.5 تبادل مفاتيح التشفير (`xmlns="encrypt"`)
 
@@ -290,6 +290,8 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
 ← IQ type="result"
 ```
 
+(2.27.2.2، `found`: يبني `ConsumerCtwaDisclosureProtocolHelper` هذا الـ IQ بالقيم `smax_id="130"` و`value="true"` و`version="1"` كسلاسل حرفية في هذا البناء. يبني `DisclosureResultSendJob` الزوج `<trackable id result>` من نوع set إلى `s.whatsapp.net`، ولديه أيضًا مسار MEX باسم `TosSetResult`؛ لم تُعَد قراءة القيمتين `105`/`160` أدناه، `unknown`.)
+
 كذلك قبول شروط خدمة interop أثناء التهيئة (زوج `<trackable>` id/result مشترك، موثَّق في تدفق التهيئة لموضوع `interop`):
 
 ```
@@ -299,7 +301,7 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
 
 ### 4.7 تقارير الأخطاء (`xmlns="fb:thrift_iq"`)
 
-`found in`. إرسال تقرير خطأ قديم (legacy) (الوسم `105`):
+`found in` (2.26.20.8). إرسال تقرير خطأ قديم (legacy) (الوسم `105`). (changed في 2.27.2.2: لم يُعثَر على منشئ `type="set"` للوسم 105، فالشجرة أدناه `unknown` في 2.27.2.2؛ غياب المنشئ ليس دليلًا على إزالته. منشئات `xmlns="fb:thrift_iq"` التي عُثر عليها كلها من نوع `type="get"`: ‏`GetCTWAContextIQ` (‏`smax_id` ‏`"4"`؛ ‏`account_number`/`code`/`expected_source_url`/`support_icebreakers`)، ومنشئ بـ `smax_id` ‏`"91"`، وطلب `verify_link` في `DeepLinkActivity`؛ `found`. بناء الأعمال يحتوي أيضًا على السلسلة الحرفية.)
 
 ```
 → IQ xmlns="fb:thrift_iq" type="set" tag="105"
@@ -307,7 +309,7 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
 ← IQ type="result"
 ```
 
-يوجد مسار حديث عبر طفرة (mutation) MEX ‏`RequestPeerLogsUploadForBugMutation` (خارج النطاق هنا؛ موضوع `mex-graphql`).
+يوجد مسار حديث عبر طفرة (mutation) MEX ‏`RequestPeerLogsUploadForBugMutation` (خارج النطاق هنا؛ موضوع `mex-graphql`؛ لا تزال السلسلة الحرفية موجودة في 2.27.2.2 داخل `ReportBugProtocolHelper`، `found`).
 
 ### 4.8 SyncD — مزامنة حالة التطبيق (`xmlns="w:sync:app:state"`)
 
@@ -327,10 +329,11 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
 | المجموعة | ما تُزامنه |
 |---|---|
 | `critical_block` | كتم الدردشات، التثبيت، الأرشفة (حرجة) |
-| `default` | إعدادات الدردشة العامة |
 | `regular_high` | الرسائل، الوسائط |
 | `regular_low` | حالة أقل أهمية |
-| `md_msg_hist` | سجل الرسائل متعدد الأجهزة |
+| `regular`، `critical_unblock_low` | موجودتان في تعداد المجموعات (2.27.2.2)؛ الأدوار `unknown` |
+
+(changed في 2.26.49.6/2.27.2.2: الصفّان السابقان `default` و`md_msg_hist` ليسا سلاسل حرفية لمجموعات (0 نتيجة لـ `md_msg_hist` في smali ‏2.27.2.2) وقد حُذفا. التعداد `smali_classes13/X/P92` (‏`A00()` = الترتيب+1): ‏`regular`=1، ‏`regular_low`=2، ‏`regular_high`=3، ‏`critical_block`=4، ‏`critical_unblock_low`=5؛ و`X/P9K` مجموعة بالأسماء الخمسة نفسها؛ `found`. استخدام هذه الأعداد على السلك `unknown`؛ وأوصاف "ما تُزامنه" أعلاه هي من المصدر و`inferred`.)
 
 مُحفِّز المزامنة القذرة (dirty-sync):
 
@@ -368,17 +371,18 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
 
 `found in`. خصوصية الحالة هي `xmlns="status"` (§4.2). كل إعدادات الخصوصية الأخرى هي استعلامات MEX (موضوع `mex-graphql`)، تُعرَض عبر `MexPrivacySettingsHandler`:
 
-| اسم الميزة | ما تتحكّم فيه |
+(changed في 2.26.49.6، أُعيد فحصه في 2.27.2.2: العمود الأول هو السلسلة الحرفية في القائمة ذات الـ 17 إدخالًا داخل `MexPrivacySettingsHandler`؛ كونه قيمة السلك الدقيقة هو `inferred` (لم يُتتبَّع مستهلك القائمة). الأسماء الطويلة السابقة `LAST_SEEN` و`PROFILE_PHOTO` و`READ_RECEIPTS` و`GROUPS` و`CALLS` ليست ما يحمله APK، كما أن `STATUS` و`SCREENSHOT` و`LIVE_LOCATION` ليست سلاسل حرفية في المعالج (هل يحملها كود آخر: `unknown`).)
+
+| سلسلة السلك | ما تتحكّم فيه (وصف المصدر؛ `inferred` من الاسم) |
 |---|---|
-| `LAST_SEEN` | من يرى آخر ظهور لك |
+| `LAST` | من يرى آخر ظهور لك |
 | `ONLINE` | من يرى متى تكون متصلًا |
-| `PROFILE_PHOTO` | من يرى صورة ملفك الشخصي |
-| `STATUS` | من يرى حالتك |
-| `READ_RECEIPTS` | ظهور إيصالات القراءة |
-| `GROUPS` | من يمكنه إضافتك إلى مجموعات |
-| `CALLS` | من يمكنه الاتصال بك |
-| `SCREENSHOT` | حظر لقطة الشاشة |
-| `LIVE_LOCATION` | مشاركة الموقع المباشر |
+| `PROFILE` | من يرى صورة ملفك الشخصي |
+| `ABOUT` | من يرى نص النبذة (About) |
+| `READRECEIPTS` | ظهور إيصالات القراءة |
+| `GROUPADD` | من يمكنه إضافتك إلى مجموعات |
+| `CALLADD` | من يمكنه الاتصال بك |
+| `STICKERS`، `PIX`، `DEFENSE`، `CHANNELVIEW`، `CHANNELCREATION` | موجودة كسلاسل حرفية؛ الدلالات `unknown` |
 | `MESSAGES` | من يمكنه مراسلتك |
 | `LINKED_PROFILES` | ظهور ربط الملف الشخصي بـ FB/IG |
 | `COVER_PHOTO` | ظهور صورة الغلاف |
@@ -442,11 +446,11 @@ notification[from=<newsletterJid>, id=<stanzaId>, offline=<int?>, t=<int>, type=
 - مكالمة نشطة (`CallState.ACTIVE`) أو متّصلة ← يُرسَل `terminate` **مع إعادة محاولة**.
 - مكالمة بوت، أو حالة اتصال منفردة ← يُرسَل `terminate` **بلا إعادة محاولة**.
 - تُنظِّف `preSendTerminate()` أولًا stanzas العرض (offer) المعلّقة.
-- `enc_rekey`: الآلية `found in`؛ والغرض "لإعادة الاتصال" هو قراءة المصدر نفسه (**inferred**، لم تُستنتَج مستقلًا هنا). يُرسَل عندما يُعيد جهاز الاتصال في منتصف المكالمة — مفتاح E2E مشفَّر جديد إلى الجهاز الذي أعاد الاتصال تحديدًا. تحتوي عقدة `<enc>` على عدّاد إعادة محاولة، بمدى **0–4**.
+- `enc_rekey`: الآلية `found in`؛ والغرض "لإعادة الاتصال" هو قراءة المصدر نفسه (**inferred**، لم تُستنتَج مستقلًا هنا). يُرسَل عندما يُعيد جهاز الاتصال في منتصف المكالمة — مفتاح E2E مشفَّر جديد إلى الجهاز الذي أعاد الاتصال تحديدًا. تحتوي عقدة `<enc>` على عدّاد إعادة محاولة، بمدى **0–4** (`inferred` في 2.27.2.2: القيمة هي السمة `count` المُحلَّلة كبايت في `VoipUtilV2/getRetryCount` ("invalid retry count!")؛ لم يُرَ هناك حدّ 0–4). (2.27.2.2، `found`: لا يزال فرع إعادة المحاولة/بلا إعادة المحاولة لـ `terminate` على `CallState.ACTIVE`/`CONNECTED_LONELY`/`isBotCall` و`preSendTerminate` في `OutgoingSignalingHandler`؛ والوسوم `enc_rekey` و`lobby` و`link_join` و`link_query` و`link_create` لا تزال موجودة، ولم تُعَد مراجعة الاتجاهات.)
 
 ### 5.5 مكالمات البوت (مكالمات مجموعة AI)
 
-`found in`. عندما يكون `callInfo.isBotCall == true`، تحمل حمولة العرض (offer) حقولًا إضافية: `adType` (نوع رد الإعلان الخارجي)، `callEntryPoint` (يُحكَم بـ feature flag **24935**)، `nativeFlowCallButtonPayload`، `deeplinkPayload`.
+`found in`. عندما يكون `callInfo.isBotCall == true`، تحمل حمولة العرض (offer) حقولًا إضافية: `adType` (نوع رد الإعلان الخارجي)، `callEntryPoint` (يُحكَم بـ feature flag **24935**؛ أُعيد تأكيده في 2.27.2.2: يختبر `OutgoingSignalingHandler` القيمة `0x6167`، `found`، والقيمة المُقدَّمة `unknown`)، `nativeFlowCallButtonPayload`، `deeplinkPayload`.
 
 ---
 
@@ -466,11 +470,11 @@ VoipStanzaChildNode node = new VoipStanzaChildNode.Builder("enc")
     .build()
 ```
 
-تحوّل `VoipStanzaChildNode.fromProtocolTreeNode(C12140br)` بين صيغتَي العقدة.
+تحوّل `VoipStanzaChildNode.fromProtocolTreeNode(C12140br)` بين صيغتَي العقدة. (`C12140br` هو معرّف `2.26.20.8`، ولم يُعَد حلّه في 2.27.2.2. لا يزال كل من `VoipStanzaChildNode` + `$Builder` و`ProtocolJniHelper` (‏`createProtocolTreeNode`/`getAttributes`/`getChildren`/`getData`) موجودًا في 2.27.2.2، `found`.)
 
 ### 6.2 `ProtocolJniHelper`
 
-جسر JNI للتعامل native مع شجرة البروتوكول؛ يستخدمه مكدّس المكالمات native (`libwa.so`) لبناء stanzas من نوع IQ من C++ قبل تسليمها إلى طبقة Java/Kotlin.
+جسر JNI للتعامل native مع شجرة البروتوكول؛ يستخدمه مكدّس المكالمات native (`libwhatsapp.so`، `inferred`؛ changed في 2.27.2.2: الاسم القديم `libwa.so` لا يُشحَن) لبناء stanzas من نوع IQ من C++ قبل تسليمها إلى طبقة Java/Kotlin.
 
 ---
 
@@ -478,11 +482,11 @@ VoipStanzaChildNode node = new VoipStanzaChildNode.Builder("enc")
 
 `found in` (استخراج ساكن لسلاسل `xmlns` الحرفية `const-string`/`const-string/jumbo` عبر smali). تظل أشجار العقد في §4–§5 محصورة بنطاق `2.26.20.8`؛ يتتبّع هذا القسم فقط سطح النطاقات الحرفية عبر الإصدارات اللاحقة.
 
-### 7.1 مجموعة النطاقات ذات البادئة (`w:`/`urn:xmpp:`/`fb:`) — مستقرّة عند 30 عبر `2.26.37.6` → `2.26.38.10` → `2.26.41.6`
+### 7.1 مجموعة النطاقات ذات البادئة (`w:`/`urn:xmpp:`/`fb:`) — مستقرّة عند 30 عبر `2.26.37.6` → `2.26.38.10` → `2.26.41.6`؛ و29 منذ `2.26.49.6`/`2.27.2.2` (انظر §7.5)
 
 `fb:graphql`، `fb:multiway`، `fb:thrift_iq`، `fb:update`، `urn:xmpp:ping`، `urn:xmpp:whatsapp:account`، `urn:xmpp:whatsapp:dirty`، `urn:xmpp:whatsapp:push`، `w:account_defence`، `w:auth:backup:token`، `w:auth:key`، `w:b`، `w:biz`، `w:biz:catalog`، `w:biz:directory`، `w:biz:msg_feedback`، `w:biz:p2b_report`، `w:comms`، `w:comms:chat`، `w:g2`، `w:gp2`، `w:interop`، `w:m`، `w:mex`، `w:p`، `w:pay`، `w:profile:picture`، `w:qr`، `w:stats`، `w:sync:app:state`.
 
-لم تُضَف أو تُحذَف أي نطاقات ذات بادئة عبر أي من إعادات الفحص الثلاث (`2.26.37.6`→`2.26.38.10`: لا إضافة ولا حذف؛ `2.26.38.10`→`2.26.41.6`: لا إضافة ولا حذف).
+لم تُضَف أو تُحذَف أي نطاقات ذات بادئة عبر أي من إعادات الفحص الثلاث (القائمة أعلاه هي مجموعة `2.26.41.6` ذات الـ 30 إدخالًا؛ لم يعد `w:biz:p2b_report` سلسلة حرفية في `2.27.2.2`، §7.5) (`2.26.37.6`→`2.26.38.10`: لا إضافة ولا حذف؛ `2.26.38.10`→`2.26.41.6`: لا إضافة ولا حذف).
 
 ### 7.2 الفرق عن جدول الأساس `2.26.20.8`
 
@@ -499,11 +503,26 @@ VoipStanzaChildNode node = new VoipStanzaChildNode.Builder("enc")
 
 ### 7.3 صيغة الأعمال (Business)
 
-`w:biz_utils` خاص بالأعمال (Business) فقط، ولوحظ في بناء الأعمال `2.26.37.6` (`WA-Business_2.26.39.3`، وهو بناء دقيق مختلف عن بناءَي المستهلك `2.26.38.10`/`2.26.41.6`). هل لا يزال يُشحَن في بناء الأعمال `2.26.38.10` أو `2.26.41.6` تحديدًا فهذا **unknown** — لم تكن حزمة `com.whatsapp.w4b` متوفّرة محليًا بهاتين النسختين الدقيقتين للتحقق. في `2.26.41.6`، تأكَّد غياب `w:biz_utils` (0 نتيجة) في smali **المستهلك**، كما هو متوقَّع لنطاق خاص بالأعمال فقط — وهذا لا يخصّ بناء الأعمال نفسه.
+`w:biz_utils` خاص بالأعمال (Business) فقط، ولوحظ في بناء الأعمال `2.26.37.6` (`WA-Business_2.26.39.3`، وهو بناء دقيق مختلف عن بناءَي المستهلك `2.26.38.10`/`2.26.41.6`). هل لا يزال يُشحَن في بناء الأعمال `2.26.38.10` أو `2.26.41.6` تحديدًا فهذا **unknown** (2.27.2.2: موجود في ملف smali واحد من بناء الأعمال `2.27.2.2` وغائب في بناء المستهلك، `found`) — لم تكن حزمة `com.whatsapp.w4b` متوفّرة محليًا بهاتين النسختين الدقيقتين للتحقق. في `2.26.41.6`، تأكَّد غياب `w:biz_utils` (0 نتيجة) في smali **المستهلك**، كما هو متوقَّع لنطاق خاص بالأعمال فقط — وهذا لا يخصّ بناء الأعمال نفسه.
 
 ### 7.4 ملاحظات المنهجية (`found in`)
 
 الاستخراج: فحص `grep`/`const-string` عبر كل مجلدات `smali*` للبناء (`2.26.38.10`: `smali`..`smali_classes12`؛ `2.26.41.6`: `smali`..`smali_classes13` — مجلد dex واحد أكثر من `2.26.38.10`، مُمسوح بالكامل). أعطى كلا تمريري الفئة الضيقة (`[A-Za-z0-9:_]`) والفئة الموسَّعة (`[A-Za-z0-9:._-]`) نفس مجموعة النطاقات ذات البادئة الـ 30 في كل بناء — لم تُفقَد سلسلة حرفية بسبب اختيار فئة المحارف. النطاقات المبنية بتسلسل سلاسل نصية ديناميكي خارج نطاق الاستخراج الحرفي (**unknown** بالبناء، لا تُؤكَّد كغائبة).
+
+### 7.5 إعادة فحص 2.27.2.2 (المستهلك `2.27.2.2`، وفحص عيّنة للأعمال)
+
+`found in` (فحص `const-string`/`const-string/jumbo` عبر كل مجلدات smali للمستهلك؛ فحوص عيّنات، لا إعادة تحليل كاملة).
+
+| البند | نتيجة 2.27.2.2 |
+|---|---|
+| مجموعة النطاقات الحرفية ذات البادئة | **29** (changed: 30 ← 29). مثل `2.26.49.6` |
+| المحذوف مقابل قائمة §7.1 | `w:biz:p2b_report` (0 نتيجة؛ السبب `unknown`، ولا يُستبعَد البناء الديناميكي) |
+| المُضاف مقابل قائمة §7.1 | لا شيء |
+| لا يزال غائبًا كسلسلة حرفية | `w:biz:merchant_info`، `w:web` (0 نتيجة) |
+| خاص بالأعمال فقط | `w:biz_utils`: 0 نتيجة في المستهلك، موجود في بناء الأعمال |
+| نطاقات مجرّدة / سلاسل الموافقة | `status`، `encrypt`، `usync`، `md`، `tos`، `privatestats`، `ctwa_consumer_consent`، `trackable`/`20240306` لا تزال موجودة كسلاسل حرفية (الأسماء فقط) |
+
+المفردات المشتقة من الويب (§2–§3) فُحص وجودها كسلاسل فقط على Android؛ أما مخططات الويب نفسها (194 عملية، 15 وسمًا جذريًا، 29 صيغة إشعار، الأشجار، الأعداد) فلا يمكن تأكيدها أو دحضها من APK (`unknown`). موجودة كسلاسل smali حرفية (`found`): ‏`link_code_companion_reg`، ‏`companion_hello`، ‏`link_code_pairing_wrapped_companion_ephemeral_pub`، ‏`companion_server_auth_key_pub`، وأنواع الإشعارات `account_sync`/`companion_reg_refresh`/`digital_commerce_subscription`/`disappearing_mode`/`mediaretry`/`privacy_token`/`psa`/`server_sync`، ومفردات الإيصالات (`played-self`، `read-self`، `peer_msg`، `server-error`، `inactive`، `enc_rekey_retry`، `participant_pn`، `participant_username`، `is_lid`)، وسمات المكالمات (`call-creator`، `call-id`، `caller_country_code`، `caller_pn`، `sender_lid`) والأبناء `offer_notice`/`group_update`/`preaccept`، ووسوم القنوات `live_updates`، و`add_request`/`phash` في `w:g2`، ووسوم stream. أبناء المكالمات `accept_ack` و`flow_control` و`offer_nack` و`relay_election` و`relay_latency` و`video_state_ack` ليست في smali لكنها سلاسل في المكتبات native (‏`libwhatsapp.so`، إضافةً إلى `libwhatsappmerged.so` لـ `flow_control` و`librust.so` لـ `relay_latency`؛ الوجود فقط). لا نتائج في أي مكان لـ `w:growth` و`peer_participant_pn` و`web_client`: على الأرجح خاصة بالويب فقط، `inferred` (لا يمكن استبعاد سلسلة مبنية ديناميكيًا).
 
 ---
 
@@ -517,13 +536,13 @@ VoipStanzaChildNode node = new VoipStanzaChildNode.Builder("enc")
 | خطوات الإشارات المشتركة | `offer`، `accept`، `reject`، `terminate`، `enc_rekey`، بيانات وصفية لمكالمة المجموعة | `offer`، `accept`، `reject`، `terminate`، `enc_rekey`، `lobby`/مكالمات المجموعة |
 | اقتران الجهاز المرافق | عملية IQ ‏`CompanionHello`، `xmlns="md"` (§2.3) | تدفق تسجيل QR←`<iq xmlns="md">` (§4.9) |
 
-المخططان **مُستخلَصان بشكل مستقل، ولم يُتحقَّق منهما تبادليًا** — لا يُؤكِّد هذا التقرير أنهما مطابقان بايتًا ببايت، فقط أنهما يوثّقان النظام الفرعي نفسه من زاويتين. وبعيدًا عن `call` وَ`md`، مدى التداخل 1:1 بين فهرس عمليات الويب (§2) وكتالوج نطاقات Android (§4) هو **unknown** — لا يوجد في دليل brain أي مطابقة منهجية بين الفهرسين.
+المخططان **مُستخلَصان بشكل مستقل، ولم يُتحقَّق منهما تبادليًا** — لا يُؤكِّد هذا التقرير أنهما مطابقان بايتًا ببايت، فقط أنهما يوثّقان النظام الفرعي نفسه من زاويتين. وبعيدًا عن `call` وَ`md`، مدى التداخل 1:1 بين فهرس عمليات الويب (§2) وكتالوج نطاقات Android (§4) هو **unknown** — لا يوجد في دليل research archive أي مطابقة منهجية بين الفهرسين.
 
 ---
 
 ## 9. الأثر العملي (استنتاج ذاتي، لا ادعاء من المصدر)
 
-**هذا القسم هو تقييم مصدر brain نفسه، منقول كما هو — لم يُستنتَج بشكل مستقل في هذا التقرير.** ينفِّذ `baron-baileys-v2` (مشروع تنفيذ عميل، متوقِّف منذ 2026-11-01 وفقًا لاتفاقية المستودع) ترميز/فك ترميز العقد الثنائية بأسلوب XMPP يدويًا، واعتمد على مُلتَقطات (dumps) مخصَّصة لفحوص عينة متبادلة لشكل stanza. رأي مصدر brain نفسه هو أن `index.json`/`index.d.ts` الخاصَين بـ `wa-spec` (أصل §2–§3) أنسب جوهريًا لتلك الحاجة — منهجي، مُرقَّم بالإصدار، مُنمَّط لكل سمة بما يشمل مجموعات التعداد المُحلَّلة، ويُحدَّث يوميًا — مع الإشارة إلى أنه **لا يمكنه** أن يحلّ محل الالتقاط المباشر (live): يُستنتَج العددية/الاختيارية من تدفّق تحكّم المحلِّل، لا من توزيع قيم مُعاين من حركة حقيقية. هذه مجموعة stanzas خاصّة بـ WhatsApp Web على وجه التحديد؛ والتداخل مع مفردات سلك Android (§8) *مُتوقَّع*، لا مُتحقَّق منه بشكل مستقل، لأن كلاهما يتحدّث نفس بروتوكول XMPP الثنائي عبر نفق Noise إلى نفس الخلفية متعددة الأجهزة.
+**هذا القسم هو تقييم مصدر research archive نفسه، منقول كما هو — لم يُستنتَج بشكل مستقل في هذا التقرير.** ينفِّذ `baron-baileys-v2` (مشروع تنفيذ عميل، متوقِّف منذ 2026-11-01 وفقًا لاتفاقية المستودع) ترميز/فك ترميز العقد الثنائية بأسلوب XMPP يدويًا، واعتمد على مُلتَقطات (dumps) مخصَّصة لفحوص عينة متبادلة لشكل stanza. رأي مصدر research archive نفسه هو أن `index.json`/`index.d.ts` الخاصَين بـ `wa-spec` (أصل §2–§3) أنسب جوهريًا لتلك الحاجة — منهجي، مُرقَّم بالإصدار، مُنمَّط لكل سمة بما يشمل مجموعات التعداد المُحلَّلة، ويُحدَّث يوميًا — مع الإشارة إلى أنه **لا يمكنه** أن يحلّ محل الالتقاط المباشر (live): يُستنتَج العددية/الاختيارية من تدفّق تحكّم المحلِّل، لا من توزيع قيم مُعاين من حركة حقيقية. هذه مجموعة stanzas خاصّة بـ WhatsApp Web على وجه التحديد؛ والتداخل مع مفردات سلك Android (§8) *مُتوقَّع*، لا مُتحقَّق منه بشكل مستقل، لأن كلاهما يتحدّث نفس بروتوكول XMPP الثنائي عبر نفق Noise إلى نفس الخلفية متعددة الأجهزة.
 
 ---
 
@@ -546,29 +565,30 @@ VoipStanzaChildNode node = new VoipStanzaChildNode.Builder("enc")
 | `urn:xmpp:whatsapp:push` | رموز إشعارات الدفع (push) |
 | `urn:xmpp:ping` | ping للحفاظ على الاتصال في XMPP |
 
-كل الـ 12 لا تزال موجودة كسلاسل حرفية في `2.26.41.6` (§7.1)؛ ولم يُحَل أي منها أكثر منذ لقطة `2.26.20.8`.
+كل الـ 12 لا تزال موجودة كسلاسل حرفية في `2.26.41.6` (§7.1)؛ ولم يُحَل أي منها أكثر منذ لقطة `2.26.20.8`. (changed في 2.27.2.2: 11 من 12 لا تزال سلاسل حرفية؛ `w:biz:merchant_info` غائب (0 نتيجة، §7.5)، والسبب `unknown`.)
 
 ---
 
 ## 11. المجهولات
 
-مستويات الدليل وفق عقد `found`/`tested`/`inferred`/`unknown` الخاص بكل موضوع brain (`IMPORTANT.md`). لا شيء في هذا التقرير `tested on` — كلا الموضوعين المصدرَين ساكنان بالكامل.
+مستويات الدليل وفق عقد `found`/`tested`/`inferred`/`unknown` الخاص بكل موضوع research archive (`IMPORTANT.md`). لا شيء في هذا التقرير `tested on` — كلا الموضوعين المصدرَين ساكنان بالكامل.
 
 **Found (مقروء مباشرة من المصدر، أقوى مستوى هنا):**
 - الويب: الفهرس البنيوي الكامل §2–§3 — 194 عملية IQ، 15 وسمًا جذريًا مدفوعًا من الخادم، كل أشجار العقد المُستنسَخة، السمات، قوائم قيم التعداد، أسماء الصيغ.
-- Android: كل أشجار عقد النطاقات في §4–§6، وسوم/حقول stanza المكالمة، أسماء أصناف بنية البروتوكول التحتية، معرّفات feature flags (**3843**، **24935**)، وجرد النطاقات الحرفية في §7 عبر 4 إصدارات بناء.
+- Android: كل أشجار عقد النطاقات في §4–§6 (`2.26.20.8`؛ أُعيدت قراءة البنود الموسومة 2.27.2.2 فقط)، وسوم/حقول stanza المكالمة، أسماء أصناف بنية البروتوكول التحتية، معرّفات feature flags (**3843**، **24935**)، وجرد النطاقات الحرفية في §7 عبر 5 إصدارات بناء (حتى `2.27.2.2`).
 
-**Inferred (قراءة brain أو هذا التقرير نفسه، لا تصريح حرفي من المصدر):**
-- غرض `enc_rekey` "لإعادة الاتصال" (§5.4) — الآلية found، والغرض قراءة مصدر Android نفسه.
+**Inferred (قراءة research archive أو هذا التقرير نفسه، لا تصريح حرفي من المصدر):**
+- غرض `enc_rekey` "لإعادة الاتصال" (§5.4) — الآلية found، والغرض قراءة مصدر Android نفسه؛ ومدى إعادة المحاولة 0–4 وربط flag-3843 (§4.2) هما أيضًا `inferred` في 2.27.2.2؛ وأوصاف مجموعات SyncD (§4.8)، وادعاء قيمة السلك لخصوصية MEX (§4.10)، والاستضافة native عبر `libwhatsapp.so` (§4.4، §6.2) هي `inferred`.
 - عمود "الغرض المحتمَل" في §10 للنطاقات غير المحلولة — وسم المصدر نفسه، لا مُستنتَج من شجرة عقدة مُحلَّلة.
-- ادعاء التداخل بين المنصّتين في §8 وكل قسم الأثر العملي في §9 — صريحًا تقييم brain نفسه، لا ادعاء من `wa-spec`/مصدر Android.
+- ادعاء التداخل بين المنصّتين في §8 وكل قسم الأثر العملي في §9 — صريحًا تقييم research archive نفسه، لا ادعاء من `wa-spec`/مصدر Android.
 - إدخالات النطاقات "الجديدة، أو غير المُدرَجة سابقًا" في §7.2 — قد تكون موجودة مسبقًا ولم تُعدَّد فقط سابقًا؛ تُسجَّل كـ "ملاحظة"، لا "جديدة مُثبَتة".
 
 **Unknown (دليل غائب، لا يُفترَض خاطئًا أو صحيحًا):**
-- شجرة رد `Success` الكاملة لـ `GetGroupInfo` (§2.4) — موجودة في `index.json` المصدر، لم تُستنسَخ في ملف brain.
-- تخطيطات حقول protobuf الثنائية لـ `<wam>` (§4.4)، و`CallMessage` (§5.3)، و`SyncActionMessage` (§4.9) — وجود الحمولة found، وأرقام الحقول الداخلية غير موجودة في دليل brain.
-- القيمة المُقدَّمة (مقابل المُعرَّفة) لـ feature flags **3843** و**24935** — يتحكّم فيها الخادم، غير قابلة للرصد سكونيًا.
-- تكافؤ نطاقات/أشجار عقد WhatsApp Business في بناءَي `2.26.38.10` و`2.26.41.6` الدقيقين — لم يكن APK الأعمال متوفّرًا بهاتين النسختين الدقيقتين لتمريرات استخراج brain (§7.3).
-- هل النطاقات الغائبة حرفيًا (`w:biz:merchant_info`، `w:web`) محذوفة فعليًا مقابل مبنية ديناميكيًا (تسلسل سلاسل نصية) — سبب الغياب `unknown` صريحًا في كل إعادة فحص (§7.2).
-- مطابقة منهجية 1:1 بين فهرس Smax RPC للويب (§2) وكتالوج نطاقات Android (§4) بعيدًا عن `call`/`md` — لا توجد مطابقة متقاطعة في دليل brain (§8).
+- شجرة رد `Success` الكاملة لـ `GetGroupInfo` (§2.4) — موجودة في `index.json` المصدر، لم تُستنسَخ في ملف research archive.
+- تخطيطات حقول protobuf الثنائية لـ `<wam>` (§4.4)، و`CallMessage` (§5.3)، و`SyncActionMessage` (§4.9) — وجود الحمولة found، وأرقام الحقول الداخلية غير موجودة في دليل research archive.
+- القيمة المُقدَّمة (مقابل المُعرَّفة) لـ feature flags **3843** و**24935** — يتحكّم فيها الخادم، غير قابلة للرصد سكونيًا. لم يُعثَر على موضع الحكم بـ flag-3843 في 2.27.2.2 (§4.2).
+- الـ IQ الخاص بتقرير الأخطاء ذي الوسم `105` من نوع `type="set"` في `fb:thrift_iq` في 2.27.2.2 (§4.7)، وشجرة `upi-batch` (§4.3)، واستخدام أعداد مجموعات SyncD على السلك (§4.8).
+- تكافؤ نطاقات/أشجار عقد WhatsApp Business في بناءَي `2.26.38.10` و`2.26.41.6` الدقيقين — لم يكن APK الأعمال متوفّرًا بهاتين النسختين الدقيقتين لتمريرات استخراج research archive (§7.3). بناء الأعمال `2.27.2.2` فُحصت منه عيّنة فقط (`w:biz_utils`، وسلسلة `fb:thrift_iq` الحرفية).
+- هل النطاقات الغائبة حرفيًا (`w:biz:merchant_info`، `w:web`، ومنذ `2.26.49.6` ‏`w:biz:p2b_report`) محذوفة فعليًا مقابل مبنية ديناميكيًا (تسلسل سلاسل نصية) — سبب الغياب `unknown` صريحًا في كل إعادة فحص (§7.2).
+- مطابقة منهجية 1:1 بين فهرس Smax RPC للويب (§2) وكتالوج نطاقات Android (§4) بعيدًا عن `call`/`md` — لا توجد مطابقة متقاطعة في دليل research archive (§8).
 - هل مجموعات قيم التعداد لـ `wa-xml` في WhatsApp Web (§2–§3) كتالوجات كاملة أم حدّ أدنى — يذكر المصدر صريحًا أن فقط القيم المُلاحَظة بالمقارنة مُلتقَطة، فقائمة `enumValues` المُحلَّلة هي حدّ أدنى، لا مجموعة كاملة مضمونة.

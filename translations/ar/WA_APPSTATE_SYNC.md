@@ -1,7 +1,7 @@
-<!-- src-sha1: f9c1d644c604d99d2f1b54082218c3f75d2cf8a7 -->
+<!-- src-sha1: 200e8467d2968cb1a493eaf2d17c6da9f7756364 -->
 # WhatsApp مزامنة حالة التطبيق — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
-**النطاق:** مزامنة حالة التطبيق (syncd) على Android: خمس مجموعات، وطلب IQ ‏`w:sync:app:state`، والتصحيحات (patches) / اللقطات (snapshots) / الكتل الخارجية (blobs)، وتعديلات SET/REMOVE، واشتقاق مفاتيح التعديلات وتشفير السجلات، وMAC للفهرس / للقيمة، وLT-Hash، وMAC للقطة وللتصحيح، ومفاتيح المزامنة (التوليد والمشاركة والطلب والانتهاء)، والتحقق الصادر والوارد، وكتالوج إجراءات المزامنة (96 إجراءً: chat وlabel وcontact وnctSalt …)، ومعالجة الأخطاء القاتلة وإعادة المحاولة، واستعادة اللقطة، وأعلام الميزات، ومقارنة مع Baileys
+**النطاق:** مزامنة حالة التطبيق (syncd) على Android: خمس مجموعات، وطلب IQ ‏`w:sync:app:state`، والتصحيحات (patches) / اللقطات (snapshots) / الكتل الخارجية (blobs)، وتعديلات SET/REMOVE، واشتقاق مفاتيح التعديلات وتشفير السجلات، وMAC للفهرس / للقيمة، وLT-Hash، وMAC للقطة وللتصحيح، ومفاتيح المزامنة (التوليد والمشاركة والطلب والانتهاء)، والتحقق الصادر والوارد، وكتالوج إجراءات المزامنة (96 إجراءً في 2.26.41.6، و102 في 2.27.2.2: chat وlabel وcontact وnctSalt …)، ومعالجة الأخطاء القاتلة وإعادة المحاولة، واستعادة اللقطة، وأعلام الميزات، ومقارنة مع Baileys
 
 ---
 
@@ -15,8 +15,8 @@
 | معالج الطلب / باني IQ / المحلل | `C53148Nnt` / `C46361ux` / `N90` | إرسال IQ، بناء `<sync>`، تحليل النتيجة |
 | معالج الاستجابة القديم | `SyncResponseHandler` (`consumer/companiondevice/p049iq`) | مسار التطبيق القديم، معالجة القاتل `A08` |
 | محرك KMP | `com.whatsapp.kmp.syncd.syncdengine.*` | `OutgoingProcessor` و`IncomingProcessor` و`SyncdResponseHandler` و`SyncdResponseProcessor` و`CollectionHandler` و`crypto/*` |
-| تعداد المجموعات / تعداد الإجراءات | `EnumC24862AnK` / `EnumC24865AnN` | 5 مجموعات / 96 اسم إجراء في السلك |
-| الإجراء إلى المجموعة | `AbstractC24863AnL.A00` | switch على الترتيب (ordinal) |
+| تعداد المجموعات / تعداد الإجراءات | `EnumC24862AnK` / `EnumC24865AnN` | 5 مجموعات / 96 اسم إجراء في السلك (2.27.2.2: ‏`X/P92` / `X/P9L`، **102** اسم في السلك) |
+| الإجراء إلى المجموعة | `AbstractC24863AnL.A00` | switch على الترتيب (ordinal) (2.27.2.2: ‏`X/P93.A00`، 102 مدخل) |
 | أساس التعديل / أساس المعالج | `AbstractC24864AnM` / `AbstractC25077Aqp` | تعديل معلّق / معالج إجراء |
 | مدير المفاتيح / المخزن | `C12800bm` (`SyncdKeyManager`) / `C13620d6` (الجدول `crypto_info`) | توليد المفاتيح ومشاركتها وطلبها وإنهاء صلاحيتها وحفظها |
 | معرّف المفتاح / المفتاح / بيانات المفتاح | `CGH` / `C51259MoT` / `C51361MqC` | معرّف من 6 بايت / المعرّف + البيانات / البيانات، بصمة `C8H`، ts |
@@ -34,19 +34,40 @@
 
 ---
 
+### 1.1 إعادة التحقق من 2.27.2.2 (جزئية، الوسوم داخل النص)
+
+يبقى الرأس 2.26.41.6: أُعيد فحص الأجزاء أدناه فقط مقابل 2.27.2.2 (smali المستهلك، وقسما research archive ‏`Protocols/appstate-sync` ‏"2.27.2.2 re-verification" و"proto deltas"؛ ثابت (static) فقط، ولم يُختبر شيء). كل ما عدا ذلك يبقى على أساس 2.26.41.6؛ والمعرّفات المموّهة أعلاه غير صالحة لـ2.27.2.2 ما لم يُعاد إدراجها هنا.
+
+| الادعاء | نتيجة 2.27.2.2 | المستوى |
+|-------|-----------------|------|
+| أسماء المجموعات الخمس؛ المجموعة الحرجة `{critical_block, critical_unblock_low}`؛ `critical_block` = `setting_securityNotification` و`setting_pushName` و`setting_locale` و`generated_wui`؛ و`contact` / `lid_contact` في `critical_unblock_low` | دون تغيير؛ تعداد المجموعات `X/P92` (الترتيب: regular 0، regular_low 1، regular_high 2، critical_block 3، critical_unblock_low 4)، والسجل `X/P9L`، والتعيين `X/P93.A00` | `found` |
+| عدد الإجراءات | **102** اسم في السلك (96 + 6)، كلها مميّزة، لم يُحذف أو يُنقل أي منها إلى مجموعة أخرى؛ التوزيع regular 36 / regular_low 38 / regular_high 22 / critical_block 4 / critical_unblock_low 2 (10.1) | `found` |
+| حقول `SyncActionValue` ‏1-99 | الأرقام دون تغيير (قورن proto بين 2.26.41.6 و2.27.2.2)؛ جديد **100-105** (10.1)؛ الصنف `PXV` | `found` |
+| HKDF لمفتاح التعديل، ‏"WhatsApp Mutation Keys"، 160 بايت، خمس شرائح من 32 بايت | دون تغيير؛ ‏`X/QRv` (المفاتيح)، `X/1l8` (HKDF، ملح أصفار، HmacSHA256) | `found` |
+| LT-Hash: ‏"WhatsApp Patch Integrity"، 128 بايت، 64 مسارًا u16 بترتيب little-endian، جمع / طرح modulo 2^16 | دون تغيير؛ ‏`X/QCW.A00` (يُختار الجمع أو الطرح بوسيط منطقي؛ أي قيمة تعني SET هو `inferred`) | `found` (تعيين المسارات `inferred`) |
+| MAC القيمة HMAC-SHA512 مقتطع إلى 32 بايت، AES/CBC/PKCS5، تقسيم الكتلة عند 16 وlen-32 | دون تغيير؛ ‏`X/RC9` | `found` |
+| بروتوكولات غلاف syncd (`SyncdPatch` و`SyncdSnapshot` و`SyncdRecord` و`SyncActionData` و`KeyId`) | أرقام الحقول دون تغيير | `found` |
+| مقابض النصوص الثابتة | موجودة في 2.27.2.2: ‏`w:sync:app:state` و`data_namespace` و`return_snapshot` و`has_more_patches` و`delete_all_data` و`md-app-state` و`WhatsApp App State Keys` (‏`X/0m9`) و`syncd-critical-bootstrap-timeout` (‏`X/RR0`) و`app-state-sync-handle-fatal-exception` و`Companion cannot create contact mutations` (‏`X/0kd`) و`one of a peer device is no longer registered` (‏`X/0kv`) و`Only companion devices that are undergoing bootstrap ...` و`applySnapshot keyMap contains null value, retry` | `found` |
+| نقل الأصناف | ‏`SyncResponseHandler` أصبح الآن في `com/whatsapp/consumer/companiondevice/iq/` (كان `p049iq`)؛ حزمة محرك KMP ‏`com.whatsapp.kmp.syncd.syncdengine.*` دون تغيير (تضيف `KmpSyncdMmsHelper` و`KmpSyncdKeyResolveHelper` و`KmpSyncdEncryptionPreprocessor` ضمن أصنافها الـ23؛ لم يُفحص هل هي جديدة) | `found` |
+| حامل نوع الخطأ القاتل | ‏`X/PpM` (يحمل المجموعة `X/P92` ونوعًا صحيحًا ورسالة) موجود الآن؛ جدول أسمائه 68 حالة (3-70) ولم يُطابَق مع الأنواع السبعين في 11.1 | `found` (البنية)؛ التعيين `unknown` |
+
+لم يُعَد التحقق في 2.27.2.2 من: ترتيب ضم MAC اللقطة / التصحيح (research archive: نصوص المدقّق موجودة، والترتيب لم يُفكَّك من جديد)، وتخطيط IQ ورموز الأخطاء (3)، وأنواع الأخطاء القاتلة والرموز القديمة (11)، ومعرّفات الأعلام وقيمها الافتراضية (12)، ودورة حياة المفاتيح (7)، واستعادة اللقطة، وشجرة Business، ومقارنة Baileys (15).
+
+---
+
 ## 2. المجموعات
 
 | الاسم في السلك | ترتيب التعداد | حرجة | بت السجل (`C17530jy.A00`) | الإجراءات |
 |-----------|--------------|----------|--------------------------|---------|
-| `regular` | 0 | لا | 3 | 35 |
-| `regular_low` | 1 | لا | 5 | 36 |
-| `regular_high` | 2 | لا | 4 | 19 |
-| `critical_block` | 3 | نعم | 1 | 4 |
-| `critical_unblock_low` | 4 | نعم | 2 | 2 |
+| `regular` | 0 | لا | 3 | 35 (36 في 2.27.2.2) |
+| `regular_low` | 1 | لا | 5 | 36 (38 في 2.27.2.2) |
+| `regular_high` | 2 | لا | 4 | 19 (22 في 2.27.2.2) |
+| `critical_block` | 3 | نعم | 1 | 4 (دون تغيير في 2.27.2.2) |
+| `critical_unblock_low` | 4 | نعم | 2 | 2 (دون تغيير في 2.27.2.2) |
 
 المجموعة الحرجة = `{critical_block, critical_unblock_low}` (`EnumC24862AnK.A01`). تحوّل `A00()` الترتيب إلى 1..5؛ المستهلك لم يُتتبع.
 
-على Android تحتوي `critical_block` على إجراءات إعدادات الحساب (`setting_pushName` و`setting_locale` و`setting_securityNotification` و`generated_wui`)، **وليس** قائمة حظر؛ أما `contact` و`lid_contact` فتقعان في `critical_unblock_low`. لا يوجد إجراء في تعداد الـ96 مسمّى باسم الحظر (found).
+على Android تحتوي `critical_block` على إجراءات إعدادات الحساب (`setting_pushName` و`setting_locale` و`setting_securityNotification` و`generated_wui`)، **وليس** قائمة حظر؛ أما `contact` و`lid_contact` فتقعان في `critical_unblock_low`. لا يوجد إجراء في تعداد الـ96 مسمّى باسم الحظر (found؛ ولا يزال لا يوجد بين الـ102 في 2.27.2.2).
 
 **الإقلاع (المرافق، جزئيًا inferred).** تعمل `syncd_bootstrap_state` (`C24986ApL`) من 0 إلى 4. Found: اكتمال مزامنة المجموعة الحرجة → الحالة 2 وإشارة "critical blocking complete"؛ اكتمال مزامنة كل المجموعات غير الحرجة → الحالة 4؛ الحالة 3 هي خطوة مزامنة السجل (inferred). أسباب الفشل: `critical_sync_timeout` و`history_sync_failure` و`syncd_failure`؛ سجل المراقب (watchdog) هو `syncd-critical-bootstrap-timeout`. على الأساسي، يشغّل ربط جهاز مرافق `prepareCriticalDataUpload`: مزامنة السجل ثم `shareAllKeys`؛ وإن لم يوجد مفتاح مع العلم **27528** يُولَّد مفتاح أولًا.
 
@@ -130,7 +151,7 @@
 | `SyncDSnapshotFatalRecoveryResponse` | collectionSnapshot **1**, isCompressed **2** |
 | `SyncdSnapshotRecovery` (`C49432Loo`) * / `SyncdPlainTextRecord` (`C49416LoY`) * | version **1**, collectionName **2**, mutationRecords **3**, collectionLthash **4** / value **1** `SyncActionData`, keyId **2**, mac **3** |
 | `KeyExpiration` (`B8Y`) | expiredKeyEpoch **1** |
-| `SyncActionValue` (`BD4`) * | timestamp **1** (int64؛ يفشل SET بدونه), حقل واحد لكل إجراء (10.1) |
+| `SyncActionValue` (`BD4`) * | timestamp **1** (int64؛ يفشل SET بدونه), حقل واحد لكل إجراء (10.1؛ في 2.27.2.2 الصنف `PXV`، وحقول جديدة 100-105) |
 
 الحاملات (found، `*`): ‏`ProtocolMessage` (`BD3`) ‏`appStateSyncKeyShare` الحقل **7** / النوع **6**، و`appStateSyncKeyRequest` الحقل **8** / النوع **7**، و`appStateFatalExceptionNotification` الحقل **10** / النوع **10** (`EnumC26463Bdz`). ‏`PeerDataOperationRequestMessage.syncdCollectionFatalRecoveryRequest` الحقل **7**، ونوع الطلب `COMPANION_SYNCD_SNAPSHOT_FATAL_RECOVERY` = **8** (`EnumC26460Bdv`)؛ والاستجابة `syncdSnapshotFatalRecoveryResponse` الحقل **8** (`C25828BCm`). خصائص العميل للمرافق (`C43107IrI`): ‏`isSyncdPureLidSession` **2**، و`isSyncdSnapshotRecoveryEnabled` **3**. أرقام FMessage الداخلية: مشاركة المفتاح **38**، طلب المفتاح **39**، الإشعار القاتل **50**. تسافر المشاركة والطلب كرسائل peer إلى `DeviceJid` واحد (`SendPeerMessageJob`)، وأولوية المشاركة `high`.
 
@@ -286,19 +307,19 @@ patchMac    = HMAC-SHA256(patchMacKey,   snapshotMac ‖ valueMac₁ ‖ … ‖
 
 ## 10. أنواع إجراءات المزامنة
 
-### 10.1 الكتالوج (found، `EnumC24865AnN` + `AbstractC24863AnL.A00`)
+### 10.1 الكتالوج (found، `EnumC24865AnN` + `AbstractC24863AnL.A00`؛ 2.27.2.2: ‏`X/P9L` + `X/P93.A00`)
 
 الرقم = حقل `SyncActionValue` الخاص بالقيمة؛ ‏`-` = لا ثابت مطابق في `BD4` (حقل القيمة غير معروف). العنصر 0 في الفهرس هو اسم السلك؛ والعناصر التالية خاصة بكل إجراء ولم تُحصَ.
 
 | المجموعة | اسم السلك = الحقل |
 |------------|-------------------|
-| `critical_block` (4) | `setting_securityNotification` -, `setting_pushName` 7, `setting_locale` 16, `generated_wui` 52 |
-| `critical_unblock_low` (2) | `contact` 3, `lid_contact` 61 |
-| `regular_high` (19) | `star` 2, `mute` 4, `deleteMessageForMe` 18, `clearChat` 21, `deleteChat` 22, `userStatusMute` 29, `ugc_bot` 43, `status_privacy` 44, `favorites` 56, `waffle_account_link_state` 58, `ctwaPerCustomerDataSharing` 62, `maiba_ai_features_control` 68, `status_post_opt_in_notification_preferences_action` 71, `private_processing_setting` 74, **`nct_salt_sync` 80**, `biz_ai_settings_nudge` 87, `wasa_root_secret` 89, `shared_device_allowlist` 94, `ai_thread_delete` - |
-| `regular` (35) | `quick_reply` 8, `label_message` -, `label_edit` 14, `label_jid` 15, `primary_feature` 24, `deviceAgent` 27, `subscription` 28, `agentChatAssignment` 35, `agentChatAssignmentOpenedStatus` 36, `pnForLidChat` 37, `marketingMessage` 38, `marketingMessageBroadcast` 39, `external_web_beta` 40, `setting_relayAllCalls` 41, `call_log` 42, `delete_individual_call_log` 46, `label_reordering` 47, `setting_disableLinkPreviews` 53, `usernameChatStartMode` 59, `notificationActivitySetting` 60, `setting_channels_personalised_recommendation_optout` -, `broadcast_jid` -, `detected_outcomes_status_action` 66, `business_broadcast_list` 69, `music_user_id` 70, `avatar_updated_action` 72, `galaxy_flow_action` -, `newsletter_saved_interests` 75, `business_broadcast_campaign` 81, `business_broadcast_insights_sync` 82, `subscriptions_sync_v2` 84, `label_sublist` 91, `ctwa_message_received` 93, `shareOwnPn` -, `broadcast` - |
-| `regular_low` (36) | `pin_v1` 5, `recent_emoji_weights_action` 11, `archive` 17, `sentinel` 19, `markChatAsRead` 20, `setting_unarchiveChats` 23, `android_unsupported_actions` 26, `time_format` 30, `nux` 31, `primary_version` 32, `favoriteSticker` 33, `removeRecentSticker` 34, `bot_welcome_request` 45, `payment_info` 48, `custom_payment_methods` 49, `lock` 50, `setting_chatLock` 51, `device_capabilities` 54, `note_edit` 55, `merchant_payment_partner` 57, `payment_tos` 63, `ai_thread_rename` 76, `interactive_message_action` 77, `settings_sync` 78, `out_contact` 79, `customer_data` 83, `thread_pin` 85, `setting_autoOrganizeBusinessChat` 86, `coexV2Version` 88, `lock_message` 90, `device_capabilities_v2` 92, `contact_manager_metadata` 95, `business_folder_activation` 96, `group_history_toggle` 97, `bb_pro_pending_customer_base_action` 98, `community_nesting_state` 99 |
+| `critical_block` (4، نفسه في 2.27.2.2) | `setting_securityNotification` -, `setting_pushName` 7, `setting_locale` 16, `generated_wui` 52 |
+| `critical_unblock_low` (2، نفسه في 2.27.2.2) | `contact` 3, `lid_contact` 61 |
+| `regular_high` (19؛ 22 في 2.27.2.2) | `star` 2, `mute` 4, `deleteMessageForMe` 18, `clearChat` 21, `deleteChat` 22, `userStatusMute` 29, `ugc_bot` 43, `status_privacy` 44, `favorites` 56, `waffle_account_link_state` 58, `ctwaPerCustomerDataSharing` 62, `maiba_ai_features_control` 68, `status_post_opt_in_notification_preferences_action` 71, `private_processing_setting` 74, **`nct_salt_sync` 80**, `biz_ai_settings_nudge` 87, `wasa_root_secret` 89, `shared_device_allowlist` 94, `ai_thread_delete` -, `shared_device_secret` 100, `hatch_cvm_secret` 101, `tee_cluster_assignment` 103 (جديد في 2.27.2.2) |
+| `regular` (35؛ 36 في 2.27.2.2) | `quick_reply` 8, `label_message` -, `label_edit` 14, `label_jid` 15, `primary_feature` 24, `deviceAgent` 27, `subscription` 28, `agentChatAssignment` 35, `agentChatAssignmentOpenedStatus` 36, `pnForLidChat` 37, `marketingMessage` 38, `marketingMessageBroadcast` 39, `external_web_beta` 40, `setting_relayAllCalls` 41, `call_log` 42, `delete_individual_call_log` 46, `label_reordering` 47, `setting_disableLinkPreviews` 53, `usernameChatStartMode` 59, `notificationActivitySetting` 60, `setting_channels_personalised_recommendation_optout` 64 (بمطابقة الاسم في proto، `inferred`؛ كان `-`), `broadcast_jid` -, `detected_outcomes_status_action` 66, `business_broadcast_list` 69, `music_user_id` 70, `avatar_updated_action` 72, `galaxy_flow_action` -, `newsletter_saved_interests` 75, `business_broadcast_campaign` 81, `business_broadcast_insights_sync` 82, `subscriptions_sync_v2` 84, `label_sublist` 91, `ctwa_message_received` 93, `shareOwnPn` -, `broadcast` -, `label_schedule` 105 (جديد في 2.27.2.2) |
+| `regular_low` (36؛ 38 في 2.27.2.2) | `pin_v1` 5, `recent_emoji_weights_action` 11, `archive` 17, `sentinel` 19, `markChatAsRead` 20, `setting_unarchiveChats` 23, `android_unsupported_actions` 26, `time_format` 30, `nux` 31, `primary_version` 32, `favoriteSticker` 33, `removeRecentSticker` 34, `bot_welcome_request` 45, `payment_info` 48, `custom_payment_methods` 49, `lock` 50, `setting_chatLock` 51, `device_capabilities` 54, `note_edit` 55, `merchant_payment_partner` 57, `payment_tos` 63, `ai_thread_rename` 76, `interactive_message_action` 77, `settings_sync` 78, `out_contact` 79, `customer_data` 83, `thread_pin` 85, `setting_autoOrganizeBusinessChat` 86, `coexV2Version` 88, `lock_message` 90, `device_capabilities_v2` 92, `contact_manager_metadata` 95, `business_folder_activation` 96, `group_history_toggle` 97, `bb_pro_pending_customer_base_action` 98, `community_nesting_state` 99, `business_folder_chat_preference` 102, `channels_folder_chat_preference` 104 (جديد في 2.27.2.2) |
 
-لا يملك `BD4` ثابتًا لأرقام الحقول 6 و9 و10 و12 و13 و25 و65 و67 و73. مجموعات الغرض (inferred من الأسماء): حالة الدردشة (`mute` و`pin_v1` و`thread_pin` و`archive` و`markChatAsRead` و`clearChat` و`deleteChat` و`deleteMessageForMe` و`star` و`lock*`)؛ التصنيفات (`label_*`)؛ جهات الاتصال (`contact` و`lid_contact` و`out_contact` و`pnForLidChat` و`shareOwnPn`)؛ إعدادات الحساب (`setting_*` و`time_format` و`status_privacy`)؛ المفاتيح والرموز (`sentinel` و`nct_salt_sync` و`wasa_root_secret` و`generated_wui` و`shared_device_allowlist`)؛ الأعمال والذكاء الاصطناعي والمكالمات والمدفوعات (الباقي).
+لا يملك `BD4` ثابتًا لأرقام الحقول 6 و9 و10 و12 و13 و25 و65 و67 و73 (كما أن `PXV` في 2.27.2.2 لا يعلن أيًا من 65 و67 و73؛ ولا يعلن 6 و9 و10 و12 و13 و25 أيضًا). الإضافات الست في 2.27.2.2 (100-105) `found` في proto ‏`PXV`؛ أما ربط كل اسم سلك بحقله بالاسم فهو `inferred`، والثلاثة المضافة في 2.27.2.2 تتوافق أيضًا مع ترتيبات السجل 0x60-0x62. مجموعات الغرض (inferred من الأسماء): حالة الدردشة (`mute` و`pin_v1` و`thread_pin` و`archive` و`markChatAsRead` و`clearChat` و`deleteChat` و`deleteMessageForMe` و`star` و`lock*`)؛ التصنيفات (`label_*`)؛ جهات الاتصال (`contact` و`lid_contact` و`out_contact` و`pnForLidChat` و`shareOwnPn`)؛ إعدادات الحساب (`setting_*` و`time_format` و`status_privacy`)؛ المفاتيح والرموز (`sentinel` و`nct_salt_sync` و`wasa_root_secret` و`generated_wui` و`shared_device_allowlist`)؛ الأعمال والذكاء الاصطناعي والمكالمات والمدفوعات (الباقي).
 
 ### 10.2 قيم مختارة (found)
 
@@ -308,6 +329,9 @@ patchMac    = HMAC-SHA256(patchMacKey,   snapshotMac ‖ valueMac₁ ‖ … ‖
 | `contact` (`ContactAction`) | fullName 1, firstName 2, lidJid 3, saveOnPrimaryAddressbook 4, pnJid 5, username 6, birthday 7؛ ينشئه الأساسي فقط، فيحصل المرافق الذي يُقلع على دفتر عناوينه قبل أي مجموعة `regular*` |
 | `mute` (`MuteAction`) | muted 1, muteEndTimestamp 2, autoMuted 3, muteEveryoneMentionEndTimestamp 4 |
 | `sentinel` | `KeyExpiration{expiredKeyEpoch}` (7.1) |
+| `tee_cluster_assignment` (103، `regular_high`، جديد في 2.27.2.2) | ‏`TeeClusterAssignmentAction` ‏`PWE`: ‏clusterId **1** bytes (8 عند الاستلام)، membershipPublicKey **2** bytes (32 عند الاستلام)، tier **3** string (حقل جديد، الفارغ مرفوض؛ التعداد المحلي `ClusterTier` = `DEBUG` و`RC`). يطبّقه `X/R2H` في `com.whatsapp.infra.tee.cluster.AssignmentBinding`. الحقول والأطوال `found`؛ والغرض (يخبر الأساسي المرافقين بعنقود TEE الخاص به) `inferred`؛ واستخدام المفتاح `unknown` |
+| `channels_folder_chat_preference` (104، `regular_low`، جديد في 2.27.2.2) | ‏`PV2`: ‏preference **1** تعداد `UNKNOWN` 0 / `FOLDER_ONLY` 1 / `ALL_CHATS` 2؛ الفهرس `[wire name, chat JID]`؛ شقيق `business_folder_chat_preference` (102). `found`؛ والمعنى `inferred` |
+| `label_schedule` (105، `regular`، جديد في 2.27.2.2) | ‏`D9D`: ‏notificationScheduleEnabled 1، windows 2 (مكرر `{days 1, startMinutes 2, endMinutes 3}`)، muteOutside 3، hideOutside 4، unmutedUntilMs 5، unhiddenUntilMs 6. مسجَّل، وتوجد جداول تصنيف-جدولة محلية، لكن لم يُعثر على باني أو معالج تطبيق (سلبي ثابت). `found`؛ والغرض `inferred` |
 | `android_unsupported_actions` (26)، العلم **14490** (الافتراضي false) | مسار "Android unsupported mutation"؛ الدلالة غير معروفة |
 
 ---
@@ -404,7 +428,7 @@ patchMac    = HMAC-SHA256(patchMacKey,   snapshotMac ‖ valueMac₁ ‖ … ‖
 | حقل طلب peer data رقم 7 | حقل استجابة peer data رقم 8 |
 | معرّفات أنواع KMP (`Lx6`) | أعداد `errorCode` القديمة |
 | `sentinel` (علامة انتهاء المفتاح في المجموعات الخمس كلها) | `primary_version` و`android_unsupported_actions` |
-| جداول إجراءات / مجموعات WhatsApp Web | جدول Android هنا (96 إجراءً، توزيع مختلف) |
+| جداول إجراءات / مجموعات WhatsApp Web | جدول Android هنا (96 إجراءً في 2.26.41.6، و102 في 2.27.2.2؛ ‏66 مشتركة مع WA-Web، والمجموعة نفسها للـ66 كلها؛ وتضيف Android أعضاء إلى `critical_block`) |
 
 ---
 

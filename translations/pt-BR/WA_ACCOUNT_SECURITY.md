@@ -1,4 +1,4 @@
-<!-- src-sha1: fb9152e4bff950c8049931bade8201eea2a37799 -->
+<!-- src-sha1: 2946b5c6110653ad155c895f737a90cae696d99c -->
 # WhatsApp Segurança da Conta — Full RE Report
 **Versão:** 2.26.41.6 | **Data:** 2026-10-22
 **Escopo:** verificação de número de telefone em uma conta existente (`/v2/*` registration HTTP), métodos de segundo fator, PIN de verificação em duas etapas e e-mail de recuperação, senha da conta (envelope `#PWD_WA`, dependência de canonical-user), código nativo OPAQUE / VOPRF e o que ele realmente serve, login e gerenciamento de passkey, dispositivos confiáveis, recuperação de conta (troca de nonce do canonical user), soft logout / login-back, operações w:mex (doc_ids, variáveis, raízes de resposta), feature flags, notas sobre Baileys
@@ -7,7 +7,7 @@
 
 ## 1. O que é (tecnicamente)
 
-"Segurança da conta" no cliente Android não é um único subsistema. São cinco mecanismos independentes sobrepostos ao fluxo de registro por número de telefone. Todas as afirmações são de análise estática do APK decompilado; nada foi capturado no tráfego. Nível: **found** = lido no código ou nos assets, **inferred** = deduzido do código, **unknown** = não resolvido. Nomes obfuscados são por build e foram re-resolvidos na 2.26.41.6.
+"Segurança da conta" no cliente Android não é um único subsistema. São cinco mecanismos independentes sobrepostos ao fluxo de registro por número de telefone. Todas as afirmações são de análise estática do APK decompilado; nada foi capturado no tráfego. Nível: **found** = lido no código ou nos assets, **inferred** = deduzido do código, **unknown** = não resolvido. Nomes obfuscados são por build e foram re-resolvidos na 2.26.41.6; a re-verificação da 2.27.2.2 (seção 1.1) marca inline toda afirmação tocada.
 
 | Mecanismo | Onde é aplicado | Credencial | Principais classes do cliente (2.26.41.6) |
 |-----------|---------------------|------------|-------------------------------|
@@ -24,6 +24,19 @@ Dois pontos que definem todo o relatório:
 
 - A máquina de estados OPAQUE em `libwhatsapp.so` está conectada à senha do **backup criptografado de ponta a ponta** (handlers `encb/*`), não à senha da conta (seção 6).
 - A senha da conta, nesta build, é criada e alterada através de `XfbWaCreatePasswordMutation` / `XfbWaChangePasswordMutation` com um envelope RSA/AES (`#PWD_WA:11`), e somente se o app possuir credenciais de canonical-user da Meta (seção 5).
+
+### 1.1 Re-verificação da 2.27.2.2 (estática, nada testado)
+
+Cabeçalho mantido em 2.26.41.6: somente as afirmações abaixo foram re-verificadas contra o consumer 2.27.2.2 (árvore apktool, assets de persisted-id, deltas do research archive); todo o resto está sem marcação e não foi re-verificado. Os ids de classe neste relatório (`K49`, `C1DP`, `HOZ`, ...) são da 2.26.41.6 e rotacionam por build; as classes nomeadas (não obfuscadas) da tabela acima ainda existem na 2.27.2.2 (found).
+
+| Item | Resultado na 2.27.2.2 | Nível |
+|------|-----------------|------|
+| Cinco doc_ids de query diferem dos valores abaixo (`HasPassword`, `GetTwofa`, `GetTrustedDevices`, `PasskeyListExistResponse`, `PasskeyExistResponse`); `GetRegistrationUpsells` / `GetDynamicRegistrationUpsells` também diferem | corrigidos no lugar em 2.3 / 2.4. Todos os outros ids em 2.3 / 2.4 / 6.4 estão inalterados na 2.27.2.2 (comparados com `whatsapp-android-{mex,www,facebook-schema}_client_persist_ids.json`) | found |
+| Novas ops `GetAccountEmailStateQuery`, `GetAccountEmailsOptInQuery` | seção 2.5 | found (ids, shape); finalidade inferred |
+| O caminho de build `#PWD_WA:11` ainda existe; `#PWD_WAFFLE` carrega a versão `12` | seções 3.6, 5.3 | found |
+| `libvoprf-*.so` não têm chamador Java do WhatsApp; os tokens ACS passam por `libohai.so`; o OPAQUE tem uma segunda pilha de cliente (Vesta) | seções 6.3-6.5 corrigidas | found; vivacidade do Vesta unknown |
+| Os ids de flag 26215, 25565, 20409, 16591, 21638, 10452 / 10453 / 10461, 28809 ainda controlam as mesmas classes por constante; 28755 e 30530 não re-resolvidos | seção 11 | found / não re-verificado |
+| Mensagens protobuf de segurança da conta | nenhuma entrada no diff de proto 2.26.49.6 -> 2.27.2.2 (apenas busca por nome) | found (ausência por nome) |
 
 ---
 
@@ -42,7 +55,7 @@ Dois pontos que definem todo o relatório:
 
 Variáveis são enviadas como JSON. Quase toda mutation envolve seus campos em um único objeto: o helper `AbstractC197058a0.A17(obj, vars)` armazena o objeto sob a chave `input` (found). Exceções: as duas mutations de senha `Xfb*` colocam `encrypted_password` sob `data` (found); `PasskeyDeleteMutation` também usa `input` (via `c16770ig.A00(obj, "input")`).
 
-doc_ids não são literais no código. O cliente envia o nome da operação mais um nome de config (`whatsapp-android-mex`, `whatsapp-android-www`, `whatsapp-android-facebook-schema`); o id numérico é lido de `assets/whatsapp-android-{mex,www,facebook-schema}_client_persist_ids.json` (found). Todo doc_id abaixo foi lido desses assets na 2.26.41.6 e o nome da operação foi verificado contra um call site. Nenhum é `tested`.
+doc_ids não são literais no código. O cliente envia o nome da operação mais um nome de config (`whatsapp-android-mex`, `whatsapp-android-www`, `whatsapp-android-facebook-schema`); o id numérico é lido de `assets/whatsapp-android-{mex,www,facebook-schema}_client_persist_ids.json` (found). Todo doc_id abaixo foi lido desses assets na 2.26.41.6 e o nome da operação foi verificado contra um call site. Nenhum é `tested`. Re-comparado com os assets da 2.27.2.2: os ids marcados "2.27.2.2" nas tabelas mudaram, todos os outros são idênticos (found).
 
 ### 2.3 Catálogo de operações (call sites presentes)
 
@@ -50,9 +63,9 @@ Variáveis estão dentro de `input`, salvo indicação contrária. "Root" é o n
 
 | Operação | doc_id | Config | Variáveis | Root e campos lidos |
 |-----------|--------|--------|-----------|----------------------|
-| `HasPasswordQuery` | `25379221318423478` | mex | nenhuma | `xwa2_has_password`: `has_password`, `upgrade_needed` |
+| `HasPasswordQuery` | `25379221318423478` (2.27.2.2: `25386132944400003`) | mex | nenhuma | `xwa2_has_password`: `has_password`, `upgrade_needed` |
 | `DeletePasswordMutation` | `27247058691550586` | mex | nenhuma | `xwa2_delete_password`: `success`, `twofa_auto_disabled`; erro 409 significa "precisa de email" |
-| `GetTwofaQuery` | `27608881388708005` | mex | `device_id` | `xwa2_get_twofa`: `twofa_enabled`, `twofa_methods[]{method,value,state}`, `is_device_trusted`, `latitude`, `longitude` |
+| `GetTwofaQuery` | `27608881388708005` (2.27.2.2: `27607098285573573`) | mex | `device_id` | `xwa2_get_twofa`: `twofa_enabled`, `twofa_methods[]{method,value,state}`, `is_device_trusted`, `latitude`, `longitude` (alterado na leitura da 2.27.2.2: o asset de wire-type Argo lista `twofa_methods{method}` e `is_device_trusted` para esta op; `twofa_enabled` pertence a `GetRegMethodsInfoQuery`, então trate-o como não parte desta resposta) |
 | `SetTwofaMutation` | `28092515560345874` | mex | `twofa_enabled` (bool), `device_id` | `xwa2_set_twofa`: `success`, `twofa_already_enabled`, `is_device_trusted` |
 | `WaPasswordEncryptionKeyQuery` | `27318258844468227` | www | nenhuma | `wa_password_encryption_key`: `public_key` (PEM), `key_id` |
 | `XfbWaCreatePasswordMutation` | `36595298760118580` | www | `data.encrypted_password` (não sob `input`) | `xfb_wa_create_password` (campos de sucesso / erro não resolvidos) |
@@ -60,14 +73,14 @@ Variáveis estão dentro de `input`, salvo indicação contrária. "Root" é o n
 | `AddTrustedDeviceMutation` | `24522952587403287` | mex | `device_id`, `device_name` | `xwa2_add_trusted_device.list_of_trusted_device[]` |
 | `UntrustTrustedDeviceMutation` | `26574930682133620` | mex | `device_id`, `reason` (`"REREG"` na única chamada) | root não resolvido |
 | `DeleteTrustedDeviceMutation` | `33867503889559538` | mex | `device_id` | `xwa2_delete_trusted_device` (bool) |
-| `GetTrustedDevicesQuery` | `27391232653862770` | mex | `device_id` | `xwa2_get_trusted_devices.list_of_trusted_device[]`: `device_id`, `device_name`, `latitude`, `longitude`, `last_ts` |
+| `GetTrustedDevicesQuery` | `27391232653862770` (2.27.2.2: `27153479274308570`) | mex | `device_id` | `xwa2_get_trusted_devices.list_of_trusted_device[]`: `device_id`, `device_name`, `latitude`, `longitude`, `last_ts` |
 | `WhatsappTrustedDeviceRegistration` | `27335489319457030` | facebook-schema | `client_mutation_id`, `payment_type="TRUST_BINDING"`, `platform_trust_token`, `actor_id` / `logging_id` / `product_id` nulos | trust binding de pagamentos (`RunnableC53437NtS`), não o dispositivo confiável de login |
 | `RegistrationPasskeyStartRegisterMutation` | `25415371271434748` | mex | nenhuma | `xwa2_passkey_start_register.credential_create` (string) |
 | `RegistrationPasskeyFinishRegisterMutation` | `24611221275218156` | mex | `credential`, `key_attestation` | `xwa2_passkey_finish_register` (bool) |
 | `RegistrationPasskeyEnableMutation` | `25147880151540247` | mex | `credential` | `xwa2_passkey_enable` (bool) |
 | `RegistrationPasskeyClear` | `25111972538494859` | mex | nenhuma | `xwa2_passkey_clear` (bool) |
 | `RegistrationPasskeyUpdateClientEncryptionStatusMutation` | `24866837389649930` | mex | `credential`, `status` (true) | `xwa2_passkey_update_client_encryption_status` (bool) |
-| `PasskeyListExistResponseQuery` | `26930537423220681` | mex | nenhuma | `xwa2_passkey_exist_v2`: `result`, `uuid`, `passkeys[]{credential,create_ts_s,used_ts_s,password_manager,aaguid,usecases,is_disabled}` |
+| `PasskeyListExistResponseQuery` | `26930537423220681` (2.27.2.2: `29302342196118997`) | mex | nenhuma | `xwa2_passkey_exist_v2`: `result`, `uuid`, `passkeys[]{credential,create_ts_s,used_ts_s,password_manager,aaguid,usecases,is_disabled}` |
 | `PasskeyDeleteMutation` | `25225683640428243` | mex | `credential_ids` (lista) | `xwa2_passkey_delete.credential_ids` |
 | `AccountLoginMutation` | `27298465499757127` | mex | `phone_number` (string JID bruta) | não lido |
 | `AccountLogoutMutation` | `26863447609979194` | mex | `enabled_biometric` (bool), `phone_number` | não lido; timeout do cliente de 5 s |
@@ -76,7 +89,7 @@ Variáveis estão dentro de `input`, salvo indicação contrária. "Root" é o n
 | `WWWGetNonceForCompanionDevice` | `24635485196143064` | mex | `fbid`, `nonce_encryption_key`, `encrypted_password`, `request_id`, `registration_trace_id` | canonical user do companion |
 | `RegAccountTransferVerifyTokenMutation` | `7580940708621318` | mex | `token` | verificação de OTP de transferência de conta, timeout de 60 s |
 | `ValidateVerifierConfidence` | `25879669248324812` | mex | `authResponse` (base64) | ping de confiança do autoconf |
-| `GetRegistrationUpsells` / `GetDynamicRegistrationUpsells` / `RegistrationDynamicUpsellShown` | `24265038133175291` / `32273353145641323` / `25435755019399064` | mex | exibido: `input="PASSKEYS"` (string) | agendamento do upsell de registro |
+| `GetRegistrationUpsells` / `GetDynamicRegistrationUpsells` / `RegistrationDynamicUpsellShown` | `24265038133175291` / `32273353145641323` / `25435755019399064` (alterados desde a 2.26.41.6, rotacionados na 2.26.45.10 e inalterados na 2.27.2.2: `7568663459923361` / `28809288025418238`; `RegistrationDynamicUpsellShown` inalterado) | mex | exibido: `input="PASSKEYS"` (string) | agendamento do upsell de registro |
 
 ### 2.4 Operações nos assets sem call site nesta build
 
@@ -86,12 +99,23 @@ Buscadas em `java_src` e smali por nome; nenhuma referência (found). Suas vari�
 |-----------|--------|
 | `SetPasswordMutation` | `33855141324134176` |
 | `CheckPasswordMutation` | `26881928138061632` |
-| `PasskeyExistResponseQuery` | `25188064727509430` |
+| `PasskeyExistResponseQuery` | `25188064727509430` (2.27.2.2: `29959071793682838`) |
 | `PasskeyRequestChallengeMutation` | `26311497405176139` |
 | `PasskeyVerifyChallengeMutation` | `26876394218624479` |
 | `RegistrationPasskeyDisableMutation` | `27775237998742831` |
 
+Re-verificado na 2.27.2.2: nenhum desses seis nomes (nem `WaAcsGetConfig` / `WaAcsIssueCredentials`, seção 6.4) aparece na árvore smali, então o status sem call site se mantém (found; uso reflexivo ou dirigido por Argo não pode ser excluído).
+
 Na 2.26.41.6, um login por passkey não usa as mutations de request / verify; usa `/v2/passkey_auth` (seção 7.1). As operações de passkey de Pagamentos (`PaymentsPasskey*`) e do Brasil (`BrPasskey*`) são superfícies separadas e não são cobertas.
+
+### 2.5 Novo na 2.27.2.2
+
+| Operação | doc_id | Config | Shape (asset de wire-type Argo) | Notas |
+|-----------|--------|--------|------------------------------|-------|
+| `GetAccountEmailStateQuery` | `40577184611896434` | mex | root `xwa2_get_reg_methods_info` -> `email` -> `has_email`; enum `XWA2EmailVerificationState` | não está no catálogo da 2.26.49.6 (found). O chamador é o badge de configurações de email da conta (fetch de "precisa de atenção", `AccountEmailBadgeManager`, classe de call site `X/5OF`, específica da build); a finalidade "status do email de recuperação" é inferred; resposta real unknown |
+| `GetAccountEmailsOptInQuery` | `39843909978589355` | mex | root `xwa2_get_account_emails_opt_in` -> `opted_in` | mesmo bloco Argo; string presente em `X/Cdg` (específica da build); variáveis e gatilho não rastreados |
+
+A relação com o email de recuperação do PIN (seção 4) não está estabelecida: estas são leituras w:mex, o email do PIN usa o IQ `<2fa>`.
 
 ---
 
@@ -178,7 +202,7 @@ A bottom sheet de solicitação de código controlada pelo servidor (`RequestSer
 |-----------|------|
 | flag 26215 desativada | legado: `/v2/security` com `code` (e `reset`, `wipe_token` ao resetar) |
 | flag 26215 ativada, método diferente de `password` | `/v2/register` com `security_code` = segredo em claro no map da requisição, `method` |
-| flag 26215 ativada, método `password` | a senha é primeiro criptografada por `HOZ.A08` em `#PWD_WA:11:<epoch>:<blob>` (seção 5.3); o blob é enviado na posição `code` de `/v2/register`; se a criptografia falhar, o QPL reporta `PASSWORD_ENCRYPT_FAILED` |
+| flag 26215 ativada, método `password` | a senha é primeiro criptografada por `HOZ.A08` em `#PWD_WA:11:<epoch>:<blob>` (seção 5.3; 2.27.2.2: mesmo caminho de build, classes renomeadas para `X/H33` / `X/HE6` / `X/Ogr`, gate 26215 = `0x6667` testado no repositório de registro `X/O52`); o blob é enviado na posição `code` de `/v2/register`; se a criptografia falhar, o QPL reporta `PASSWORD_ENCRYPT_FAILED` |
 
 A chave do envelope vem de `WaPasswordEncryptionKeyQuery` via `CanonicalPasswordService.A04(..., true)` (chamado a partir de `C47204KjV`, found). Qual campo da requisição exatamente carrega o blob no wire foi lido a partir da ordem dos argumentos do construtor, não de uma requisição capturada (inferred).
 
@@ -261,7 +285,7 @@ out     = "#PWD_WA:11:" + epoch + ":" + base64(blob, URL_SAFE | NO_WRAP | NO_PAD
 
 `key_id` deve estar entre 1 e 255 (`CanonicalPasswordService.A01`). A chave RSA é parseada a partir do PEM como um X.509 SPKI; o caminho PKCS1 não verifica o tamanho do módulo (o teste de ≥ 4096 bits existe apenas em `HOZ.A06`, uma variante OAEP diferente). O mesmo envelope é usado em três lugares (found): segundo fator de registro (3.6), create / change canonical (5.2), e recuperação (`exchangeNonce`, seção 9, envolto em JSON `{version:1,timestamp,password}`).
 
-Outras variantes em `HOZ` (não `#PWD_WA:11`): `A03` e `A06` usam RSA-OAEP-SHA-256 com IV zero e AAD (o caminho do Waffle SSO grava `#PWD_WAFFLE` em `C40069Hd8` / `C40090HdT`).
+Outras variantes em `HOZ` (não `#PWD_WA:11`): `A03` e `A06` usam RSA-OAEP-SHA-256 com IV zero e AAD (o caminho do Waffle SSO grava `#PWD_WAFFLE` em `C40069Hd8` / `C40090HdT`). (2.27.2.2: a string Waffle é `#PWD_WAFFLE` com versão `12` (`#PWD_WAFFLE:12:<ts>:...`, em `X/A4l` e `X/ZcH`) e `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` está em `X/H33`; found como strings, semântica não decompilada, "blob de senha vinculado ao WAFFLE" é inferred.)
 
 ---
 
@@ -275,8 +299,11 @@ Outras variantes em `HOZ` (não `#PWD_WA:11`): `A03` e `A06` usam RSA-OAEP-SHA-2
 | `OPAQUE_PBKDF2_SALT` (`0x17e129`), `VOPRF06-HashToGroup-` (`0x19465a`), `VOPRF06-Finalize-` (`0x19466f`) | strings de `libwhatsapp.so` | found |
 | `org/whispersystems/curve25519/NativeVOPRFExtension` | mesma lib; a classe Java tem `nativeBlind`, `nativeUnBlind`, `nativePcdBlind` | found |
 | `libvoprf-ed25519.so`, `libvoprf-ristretto.so` | libs separadas, exportam apenas `JNI_OnLoad`; wrappers Java `com.facebook.privacy.acs.VoprfEd25519` / `VoprfRistretto` | found |
+| (2.27.2.2) tudo acima re-confirmado: `strings` no `libwhatsapp.so` da 2.27.2.2 (bytes diferem da 2.26.41.6) lista os seis tipos `WESOpaque*`, ambas as tags `VOPRF06-*` e `OPAQUE_PBKDF2_SALT`; `librust.so` também traz strings opaque; `libvoprf-*.so` são byte-idênticos aos da 2.26.49.6, exceto a nota build-id (17280 / 16632 B), e não contêm strings `VOPRF06` / `WESOpaque`. Existe uma segunda pilha de cliente OPAQUE: `com/facebook/vesta/VestaClient` -> `libvesta_client_jni.so` -> `opaque-ke` vendorizado em `librust.so` | found; qual pilha atende um login por senha real é unknown |
 
 ### 6.2 Funções que referenciam as strings (arm64, vaddr)
+
+Os endereços e nomes de função abaixo são do `libwhatsapp.so` da 2.26.41.6; essa biblioteca mudou na 2.27.2.2 e as funções não foram re-localizadas (não re-verificado). A checagem cruzada do decompile da 2.26.49.6 coloca o cliente OPAQUE dentro do `libwhatsapp.so` com seu próprio hash-to-group / finalize VOPRF-06 e um KSF PBKDF2-HMAC-SHA512 usando o literal `OPAQUE_PBKDF2_SALT` (found); layout de KE1/KE2/KE3, id da ciphersuite e variante de AKE continuam unknown (não re-decompilados para a 2.27.2.2).
 
 | Função | Tamanho | Conteúdo | Nível |
 |----------|------|---------|------|
@@ -305,9 +332,11 @@ A entrada Java para a máquina de estados é o protocolo de backup criptografado
 
 ### 6.4 O outro VOPRF: tokens ACS da Meta
 
-`NativeVOPRFExtension` e `libvoprf-ed25519.so` têm consumidores Java `C1N9` (`ACSTokenProviderImpl`, prefixo de log `ACSToken/`) e `KYL`: blinding factor, token blinded assinado, prova DLEQ, unblind, shared secret (strings found `blinding_factor_string`, `shared_secret_string`, `ACSToken/processSignedBlindedToken`). As operações correspondentes nos assets são `WaAcsGetConfig` (`27388182297440754`) e `WaAcsIssueCredentials` (`26645395115100537`); nenhum dos dois nomes aparece no código, então o transporte da requisição do token não é rastreado. Isso é um token de credencial anônima, não um login por senha.
+`NativeVOPRFExtension` e `libvoprf-ed25519.so` têm consumidores Java `C1N9` (`ACSTokenProviderImpl`, prefixo de log `ACSToken/`) e `KYL` (alterado na 2.26.49.6 / 2.27.2.2: `libvoprf-ed25519.so` / `libvoprf-ristretto.so` não têm chamador do WhatsApp; as únicas classes que os carregam são seus próprios wrappers `com.facebook.privacy.acs.Voprf*`, que nada referencia. O código `ACSToken/` agora fica em `X/Z7B`, `X/ZlY`, `X/ZmM` e usa `com.whatsapp.infra.acs.VoprfEd25519`, que carrega `libohai`; o `NativeVOPRFExtension` do libsignal (`libcurve25519.so`, sem strings `VOPRF06`) faz o blind / unblind do ACS. Uso reflexivo das libs voprf não excluído; found): blinding factor, token blinded assinado, prova DLEQ, unblind, shared secret (strings found `blinding_factor_string`, `shared_secret_string`, `ACSToken/processSignedBlindedToken`). As operações correspondentes nos assets são `WaAcsGetConfig` (`27388182297440754`) e `WaAcsIssueCredentials` (`26645395115100537`); nenhum dos dois nomes aparece no código, então o transporte da requisição do token não é rastreado. Isso é um token de credencial anônima, não um login por senha.
 
 #### 6.4a Álgebra nativa de `libvoprf-ed25519.so`: VOPRF com blinding aditivo sobre Ed25519 (decompile nativo: 2.26.36.1, found)
+
+(2.27.2.2: a biblioteca é byte-idêntica à build 2.26.49.6, exceto a nota build-id de 20 bytes, então tudo abaixo vale por identidade de bytes; found. Os endereços `FUN_` são da execução Ghidra da 2.26.36.1; o dump da 2.26.49.6 nomeia os entry points JNI `FUN_00102004` (blind), `FUN_00102184` (unblind), `FUN_00102388` (computeSharedSecret), `FUN_001024e8` (unblindBatched), `FUN_00102714` (verify).)
 
 O §6.4 acima nomeia a biblioteca apenas pelas suas strings de export JNI e pelo wrapper Java. A decompilação com Ghidra do `.so` ARM64 (vinculado através da ponte JNI `libfbandroid_java_com_facebook_privacy_acs_jni_jni-bridge-helpers.so`, que exporta `initVoprfBuffer`, `blind`/`cleanUpBlind`, `unblind`/`cleanUpUnblind`, `unblindBatched`, `computeSharedSecret`/`cleanUpComputeSharedSecret`, `verifyEd25519`) revela o grupo e a aritmética que ela de fato executa:
 
@@ -326,17 +355,17 @@ O §6.4 acima nomeia a biblioteca apenas pelas suas strings de export JNI e pelo
 
 Isso é blinding **aditivo** (`H + r·G`), não o `r·HashToPoint(msg)` multiplicativo que as ciphersuites VOPRF estilo RFC 9497 usam. Verificações de tamanho de 32 bytes protegem o escalar/ponto; as strings de falha "Blinded message doesn't represent a point on Ed25519 curve" e "Failed to add hashedMessagePoint to blindingFactor" confirmam a etapa de soma de pontos.
 
-`computeSharedSecret(...)` — `FUN_0010689c` (found, parcial): recebe a resposta avaliada do servidor mais o escalar de blinding/material de chave armazenado, aloca um buffer de saída de 0x40 (64 bytes) e deriva o shared secret com SHA-512 após remover o termo de blinding `r·G`. O shared secret de 64 bytes baseado em SHA-512 é found; a álgebra exata de unblind e qualquer label de KDF/domain-separation na sua etapa de finalize não foram totalmente transcritas a partir do decompile (unknown).
+`computeSharedSecret(...)` — `FUN_0010689c` (found, parcial): recebe a resposta avaliada do servidor mais o escalar de blinding/material de chave armazenado, aloca um buffer de saída de 0x40 (64 bytes) e deriva o shared secret com SHA-512 após remover o termo de blinding `r·G`. O shared secret de 64 bytes baseado em SHA-512 é found; a álgebra exata de unblind e qualquer label de KDF/domain-separation na sua etapa de finalize não foram totalmente transcritas a partir do decompile (unknown). (Corrigido pela re-derivação da 2.26.49.6, inalterado na 2.27.2.2: `computeSharedSecret` = `SHA-512(message || unblindedSignature)` escrito em um buffer de 64 bytes fornecido pelo chamador, não alocado com malloc; unblind é `Z - bf*Y`; o desafio DLEQ de prova única é `SHA-512(G||Y||M||Z||t2||t3)` sem labels; o contexto DLEQ em lote é `"OPRFV1-" 0x01 "-ed25519-SHA512"`; `verify` = `crypto_sign_verify_detached`; found.)
 
-Isso aprofunda apenas a descrição do ACS no §6.4, não a questão do OPAQUE na senha da conta: a biblioteca irmã `libvoprf-ristretto.so` não foi decompilada, então se ela executa a mesma construção Ed25519 aditiva ou uma suite diferente (ex.: a multiplicativa padrão) é unknown; qual biblioteca VOPRF a máquina de estados OPAQUE do §6.1-§6.3 de fato chama — este caminho Ed25519 do ACS vs. o caminho VOPRF06 do libsignal sugerido pelas tags de string `VOPRF06-*` no §6.2 — permanece não resolvido, como já afirmam o §6.5 e o §16. Nada aqui vem de captura de tráfego ou Frida; é decompilação estática apenas do `.so` distribuído.
+Isso aprofunda apenas a descrição do ACS no §6.4, não a questão do OPAQUE na senha da conta: a biblioteca irmã `libvoprf-ristretto.so` não foi decompilada na 2.26.36.1, então se ela executa a mesma construção Ed25519 aditiva ou uma suite diferente (ex.: a multiplicativa padrão) era unknown (alterado na 2.26.49.6, byte-idêntico na 2.27.2.2: `blind = ristretto255_from_hash(SHA-512(msg)) + r*B`, também aditivo, com ctx `"OPRFV1-" 0x01 "-ristretto255-SHA512"`; found); qual biblioteca VOPRF a máquina de estados OPAQUE do §6.1-§6.3 de fato chama — este caminho Ed25519 do ACS vs. o caminho VOPRF06 do libsignal sugerido pelas tags de string `VOPRF06-*` no §6.2 — permanece não resolvido, como já afirmam o §6.5 e o §16. Nada aqui vem de captura de tráfego ou Frida; é decompilação estática apenas do `.so` distribuído.
 
 ### 6.5 O que isso significa para o "login por senha"
 
-| Afirmação | Status na 2.26.41.6 |
+| Afirmação | Status na 2.26.41.6 (re-verificação da 2.27.2.2 anotada inline) |
 |-------|---------------------|
 | Login por senha da conta usa OPAQUE | não suportado pelo código: a senha é enviada como um envelope RSA/AES (`#PWD_WA:11`), nenhuma mensagem OPAQUE é construída nos caminhos lidos; `SetPasswordMutation` e `CheckPasswordMutation` não têm call site |
-| Existe um cliente OPAQUE nativo | found |
-| Ele serve a senha do backup criptografado | found (chamador Java), vínculo com os símbolos nativos inferred |
+| Existe um cliente OPAQUE nativo | found (ainda presente na 2.27.2.2; mais a pilha Vesta / `opaque-ke`, seção 6.1) |
+| Ele serve a senha do backup criptografado | found (chamador Java), vínculo com os símbolos nativos inferred. 2.27.2.2: os handlers `encb/` (`EncBackupViewModel`, `sendBeginRegIq`) e os chamadores `jvidispatchOOO` ainda existem (ids de classe rotacionados: ex. `X/Hrs`, `X/IZ2`, `X/Zez`); vínculo inalterado pelo formato dos argumentos |
 | O servidor armazena um verifier em vez da senha, para a senha da conta | unknown |
 
 Strings Java que parecem evidência de OPAQUE mas não têm relação (found): `opaqueChallenge_` (proto de bootstrap de backup acima), `opaquePayload_` (`C61318RfY`, frame de migração tethered), `OpaqueConfig` / `prefersOpaqueConfig` (config de bitmap em `EnumC167127Ba`), `OpaqueKey(` (`C44715Jfl`, um wrapper de string), `KE1` (`X.KE1` é uma classe do Android Compose), `opaque_client_data` (coluna de history-sync).
@@ -427,6 +456,8 @@ A grafia `Acount` é do próprio WhatsApp. Qual é o algoritmo da chave de cript
 
 IDs em negrito. Tipos: B = AB prop booleana, C = config. Os nomes não estão no cliente; o papel é o que o código faz com a flag.
 
+Re-verificação da 2.27.2.2 (found, por constante hex no smali): 26215 (`0x6667`, `X/O52`), 25565 (`0x63dd`, `X/O52` e `PasskeyUseCase`), 20409 (`0x4fb9`) e 16591 (`0x40cf`) em `VerifyTwoFactorAuth`, 21638 (`0x5486`) em `PasskeyAndroidApi`, 10452 / 10453 / 10461 (`0x28d4` / `0x28d5` / `0x28dd`) e 28809 (`0x7089`) em `PasskeyServerApiImpl`. Não re-resolvidos: 28755 (`0x7053` não está mais em `VerifyTwoFactorAuth`; a string `twofac_dynamic` e um bottom sheet de 2FA dinâmico ainda existem), 30530 (`0x7742` aparece em `X/NL3`, classe do gate não confirmada), 24762 / 24763, 5156, 5711, 8877, 31281, 16017, 28385.
+
 | ID | Onde | Controla |
 |----|-------|----------|
 | **24762** (C) / **24763** (B) | `K49.A0b` | pilha de registro Kotlin em vez da `wamsys` nativa |
@@ -489,7 +520,7 @@ Comparado contra `src/Socket/privacy.js` e `src/Socket/registration.js`.
 
 | Item | APK 2.26.41.6 | Baileys | Resultado |
 |------|---------------|---------|--------|
-| doc_ids de dispositivos confiáveis, login, logout, senhas, passkeys | assets | mesmos números | match |
+| doc_ids de dispositivos confiáveis, login, logout, senhas, passkeys | assets | mesmos números | match na 2.26.41.6; na 2.27.2.2 os assets diferem para `HasPassword`, `GetTwofa`, `GetTrustedDevices`, `PasskeyListExistResponse`, `PasskeyExistResponse` (seção 2.3), Baileys não re-comparado |
 | `accountLogin` / `accountLogout` | `input{phone_number}` / `input{phone_number, enabled_biometric}` | igual | match |
 | `getTrustedDevices` | `input{device_id}` sempre enviado | `{}` | difere; comportamento do servidor sem `device_id` unknown |
 | reason padrão de `untrustTrustedDevice` | `"REREG"` na única chamada | `'USER_INITIATED'` | difere, outros reasons unknown |
@@ -554,8 +585,8 @@ Por que um cliente standalone falha nesses caminhos (inferred, nada tested): os 
 | Tópico | Motivo |
 |-------|--------|
 | Ciphersuite OPAQUE (grupo, id após `VOPRF06-`), layouts de KE1 / KE2 / KE3 e do envelope, variante AKE | nativo, lido apenas como disassembly de 4 funções |
-| Se `libvoprf-ristretto.so` executa a mesma construção Ed25519 aditiva de `libvoprf-ed25519.so` (§6.4a) | não decompilado |
-| A álgebra exata de unblind de `computeSharedSecret` e qualquer label de KDF/domain-separation na sua etapa de finalize (§6.4a) | não totalmente transcrito a partir do decompile de `FUN_0010689c` |
+| Se `libvoprf-ristretto.so` executa a mesma construção Ed25519 aditiva de `libvoprf-ed25519.so` (§6.4a) | não decompilado na 2.26.36.1; resolvido como aditivo no decompile da 2.26.49.6 (byte-idêntico na 2.27.2.2), ver §6.4a |
+| A álgebra exata de unblind de `computeSharedSecret` e qualquer label de KDF/domain-separation na sua etapa de finalize (§6.4a) | não totalmente transcrito a partir do decompile de `FUN_0010689c`; depois resolvido como `SHA-512(message \|\| unblindedSignature)` (2.26.49.6, inalterado na 2.27.2.2) |
 | Vínculo dos índices `jvidispatch` do backup criptografado com o código `WESOpaque*` | pelo formato dos argumentos, não por símbolo |
 | Contagem de iterações do PBKDF2 para o KSF do OPAQUE | passada como parâmetro; `100000` é o literal passado pelos chamadores Java |
 | Se algum caminho envia uma senha via OPAQUE para a senha da conta | nenhum caminho assim encontrado; wrappers escondidos atrás de dispatch numérico não podem ser excluídos |
@@ -567,5 +598,7 @@ Por que um cliente standalone falha nesses caminhos (inferred, nada tested): os 
 | Se um dispositivo confiável pula o segundo fator | lado do servidor; sem lógica de skip no cliente |
 | Algoritmo do par de chaves de recuperação (`N6T.A02`) | não lido |
 | Papéis das flags 8877, 31281, 28385 | apenas gates |
+| Qual pilha OPAQUE (`libwhatsapp.so` vs Vesta / `opaque-ke`) atende um login por senha real (2.27.2.2) | ambas presentes no código estático |
+| Finalidade e resposta real de `GetAccountEmailStateQuery` / `GetAccountEmailsOptInQuery` (2.27.2.2) | apenas o shape Argo |
 | Tráfego real | apenas análise estática |
 </content>

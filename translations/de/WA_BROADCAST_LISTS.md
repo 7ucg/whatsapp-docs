@@ -1,4 +1,4 @@
-<!-- src-sha1: e4fe5d62fca781d0449295a5d549413929d95191 -->
+<!-- src-sha1: e44f3e1a318cec4da8b586a3394a9acc5e358428 -->
 # WhatsApp Broadcast Lists — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-10-23
 **Umfang:** klassische Broadcast-Listen und Status-Broadcasts auf Android: `@broadcast`-JID-Modell (list / status / location), Listenerstellung, Mitgliedschaftslimits und Empfängerregeln, `w:b`-IQs (Listen abrufen, Liste löschen, Quota), App-State `business_broadcast_list`, LID-Migration, lokale Speicherung, Clone-on-insert pro Empfänger, Send-Stanza (Sender-Key-Fan-out, `phash`, `bucketing`, `<cap>`, ephemere Einstellungen pro Empfänger), Ack- und Receipt-Aggregation, monatliche Broadcast-Quota, Spam-Warnungs-Bans, GAP, `status@broadcast`-Posting (`SendE2eStatusJob`, Parts, manuelle Buckets), Status-Datenschutzmodi, Close Friends und Custom Audiences, Status-Reply / Reaction / Mention / Notify, Status-Tabellen, Feature-Flags, Baileys-Vergleich
@@ -17,6 +17,24 @@ Es existieren drei serverseitige `broadcast`-JIDs. Alle sind "Multi-Participant"
 | Eigener Status-Pseudo-User | `status_me` (lokal) | 11 | `C0Dh` | rein lokaler Alias, keine Wire-JID (Rolle inferred) |
 
 Außerhalb des Umfangs: Newsletter (`SendNewsletterStatusJob` ist ein separater Job), Business-Kampagnen und Insights, Android-OS-Broadcasts.
+
+### 1.1 Re-Verifikation 2.27.2.2 (found, statisch; Kopfzeile bleibt bei 2.26.41.6)
+
+Geprüft gegen den apktool-Baum der Consumer-App 2.27.2.2 und die Proto-Dateien 2.27.2.2; Research archive: `Protocols/broadcast-lists/info.md` "2.27.2.2 re-verification (2026-12-30)". Ergebnis: keine Verhaltensänderung für klassische Listen oder `status@broadcast` in allem Geprüften; Klassen-IDs wurden rotiert, daher ist jede Klassen-ID in diesem Report ein Name aus 2.26.41.6, sofern sie nicht ein 2.27.2.2-Tag trägt. Nichts auf einem Live-Server getestet.
+
+| Aussage | 2.27.2.2 | Neu aufgelöstes Handle (2.27.2.2) |
+|---------|----------|-----------------------------------|
+| Id-Vergabe (2.2), 1..20 Ziffern, erste `1`..`9`, Server `broadcast`, Typ 3 | bestätigt | Allocator `X.0iX`, JID-Klasse `X.2MX` (war `C0YJ.A0E` / `C99P`) |
+| `w:b`-IQs Get-Lists / Delete (3.3) | bestätigt | `BroadcastXmppMethods` = `X.0oX` (war `C18240lQ`), Get-Result-Handler `X.3ZO` (war `AKU`); Strings `sendGetBroadcastLists`, `sendDeleteBroadcastList` unverändert |
+| Quota-IQ `w:b`, `smax_id` 143, `type="get"` (5.1) | bestätigt | Request-Builder `X.DQd`; `BroadcastListQuotaProtocol` liest `limits` / `is_heavy_sender` / `messages_left` / `total_limit` / `timeframe` (`start_ts_s`, `end_ts_s`, `reset_ts_s`), Obergrenze von `messages_left` 300 (`0x12c`), Fehlercodes 400 / 401 / 403 / 500 wie in 5.1 zugeordnet |
+| App-State `business_broadcast_list`, Ordinal 62, Collection `regular`, apiVersion 7, `SyncActionValue`-Feld **69** (3.4) | bestätigt | Enum `X.P9L` (war `EnumC24865AnN`), Mutation `X.DKw` (war `C26057BNq`); Proto `BusinessBroadcastListAction` Felder 1..6 und `BroadcastListParticipant` 1..2 identisch, kein Proto-Diff-Eintrag |
+| `status_privacy`-Feld **44**, `StatusPrivacyAction` 1..6, Custom-List-Felder 1..5, `statusNotificationMessage` 98 (`responseMessageKey` 1, `originalMessageKey` 2, `type` 3), `statusMentionMessage` 87, `groupStatusMentionMessage` 92, `groupStatusMessage` 96, `groupStatusMessageV2` 103, `statusQuestionAnswerMessage` 105, `statusQuotedMessage` 109, `statusStickerInteractionMessage` 110 (6.3, 6.5) | bestätigt | Proto 2.27.2.2; die Custom-List-Message heißt im deobfuskierten Proto jetzt `CustomList` (war `StatusCustomList`), dieselben fünf Felder |
+| `status_setting`-Werte `allowlist` / `closefriends` / `contacts` / `customlist` / `denylist` (6.1) | bestätigt | Wertemenge in `X.DQY` (war `C9E2`); Job-Typ-Enum `X.DZw`: `STATUS` 0, `STATUS_ADD_ON` 1, `STATUS_NOTIFY` 2 |
+| Spam-Warning-Codes **101**..**106** (5.2) | bestätigt | der Switch in `SpamWarningActivity` deckt 0x65..0x6a ab |
+| Strings in 3.2, 3.5, 4.4, 5.1, 6.1, 6.4 (`missing_pn_lid_mapping_for_broadcast`, `lid-broadcast-filtered-participants`, `broadcast_would_be_cleared`, `received peer broadcast message on companion-mode`, `refresh_broadcast_lists`, `message_broadcast_ephemeral`, `buildBroadcastListEphemeralSettings`, `BroadcastCloneOnInsertProcessor`, `broadcast-statusdowngrade`, `nosuchmessage for broadcast`, `message-table-scan`, `no ack within 300000ms`, `Unknown manual SKB audience name`, `manual_user_group_bucket`, `status_send_part`, `status_receipt_device`, `StatusEmptyAudienceGuard`, `threebuckets`, `primcomp`) | vorhanden | unveränderte Strings |
+| Config **20278**-Default-String, Flag-IDs **13537 16585 16656 13818 15515 19790 26867 30111 16731 28183 28184 28185 28199 34545 28731 27031 29113 23463 23639 23874 14837** (7) | IDs weiterhin als Konstanten in Aufrufstellen und in den Default-Tabellen `X.0E0` / `X.07U` vorhanden; Default-Werte nicht erneut gelesen | der `20278`-String `{"max_messages": 10000, "farthest_time_days": 30}` steht weiterhin in zwei Default-Tabellen (`X.07U`, `X.08k`) ohne `farthest_time_days`-Leser (5.3 unverändert) |
+
+Neu in 2.27.2.2 (found): `StatusStanzaBuildFailureReason` hat drei weitere Konstanten, `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION`, zusätzlich zu den acht in 6.1 aufgelisteten. Sie sind nur im Enum definiert (keine weitere Verwendungsstelle gefunden); dass "ORG" ein organisationsartiges Ziel meint, ist aus den Namen inferred.
 
 | Komponente | Name in 2.26.41.6 | Rolle |
 |-----------|----------------|-------|
@@ -270,7 +288,7 @@ Der Limit-Wert kommt vom Server; im Client existiert nur die Bereichsprüfung. B
 | Ack-Timeout | 300000 ms (`no ack within 300000ms`) |
 | Parts | große Zielgruppen werden aufgeteilt: `status_send_part` (`status_row_id`, `part_code`, `is_first_part`, `device_count`, `state`, `sent_timestamp`, `ack_timestamp`, `error_code`, `stanza_devices_hash`); Geräte-Tracking in `status_receipt_device` (`uuid`, `receipt_device_jid`, `receipt_device_timestamp`, `primary_device_version`, `part_code`) |
 | Gruppenstatus | `buildGroupStatus called with non-PermanentGroupJid`; `is_group_status`; Message-Felder 92 / 96 / 103 |
-| Build-Fehler | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN` |
+| Build-Fehler | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN`; 2.27.2.2 ergänzt `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION` (1.1) |
 | Job-Fehler | `encryption_limit`, `out_of_memory`, `payload_too_large`, `stanza_error`, `stanza_too_large` (behandelt, wenn Flag **29113** an ist), `unrecoverable_error` |
 
 ### 6.2 Zielgruppe: Datenschutzmodi (found)

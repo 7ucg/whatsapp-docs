@@ -1,4 +1,4 @@
-<!-- src-sha1: 8651b8d090e77403eb4a371175327e71510f2e61 -->
+<!-- src-sha1: 9865dab2523160b58f205ef7cc654e9d61ad6b40 -->
 # WhatsApp نظام الحظر — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-17
 **النطاق:** مسار الحظر، دورة حياة WFAC، جمع إشارات السبام، بروتوكول GraphQL، نظام الاستئناف، وسم الحساب كمشبوه، الوقاية
@@ -41,6 +41,8 @@ XMPP login <failure reason=…>                   MEX GraphQL (pull-based)
   SMB soft-enforcement banner                 ◄── XMPP business notification `biz_integrity_warning_notification` (see 7.4)
 ```
 
+(2.27.2.2: كل معرّف مُشوَّش في هذا المخطط دُوِّر مجددًا؛ المعرّفات الحالية في 12.2. `Main.A5W()` هي `Main.A4k()`؛ ارتباط `xwa2_fetch_wa_users` بجلب حالة الحظر غير مؤكَّد، انظر 2.3.)
+
 **نتيجة حاسمة (صُحّحت في 2.26.41.6):** مزامنة حالة الحظر (WFAC) تعتمد على **السحب (pull) عبر MEX GraphQL**، أما *أحداث* الحظر والتحذير عند الاتصال فتصل عبر XMPP في عقدة `<failure>` الخاصة بتسجيل الدخول (reason 402/403/416/406، القسم 8.1). تحذير SMB soft-enforcement هو إشعار أعمال عبر XMPP. لم يُعثر على أي إشارة حظر عبر `<stream:error>` (هذا المعالج يتعامل فقط مع `code` 515/516 و`conflict type="device_removed"` وطرد `ack`).
 
 ---
@@ -52,7 +54,7 @@ XMPP login <failure reason=…>                   MEX GraphQL (pull-based)
 | State | Value | Meaning |
 |-------|-------|---------|
 | `UNKNOWN_IN_CLIENT` | 0 | لا يوجد تخزين محلي (وهي أيضًا الحالة البديلة لأي سلسلة غير معروفة) |
-| `CHECKPOINTED` | 1 | تقييد مخفف، قد يتطلب تحققًا. السلسلة `NO_APPEAL_OPENED` القادمة من الخادم تُحوَّل إلى `CHECKPOINTED` بواسطة `AbstractC38371GmM.A00` (جديد) |
+| `CHECKPOINTED` | 1 | تقييد مخفف، قد يتطلب تحققًا. السلسلة `NO_APPEAL_OPENED` القادمة من الخادم تُحوَّل إلى `CHECKPOINTED` بواسطة `AbstractC38371GmM.A00` (جديد؛ 2.27.2.2: سلسلة النصوص `UNBANNED` / `NO_APPEAL_OPENED` / `BANNED` في `X/Ipd`، ومُحوِّل الحالة `CHECKPOINTED=1` و`UNBANNED=2` و`BANNED=3` في `X/Hy9`؛ هدف التحويل `NO_APPEAL_OPENED` -> `CHECKPOINTED` لم يُعَد قراءته) |
 | `BANNED` | 3 | حظر صارم، الحساب مقيّد، الاستئناف ممكن |
 | `UNBANNED` | 2 | يعمل بالكامل |
 
@@ -67,7 +69,7 @@ wfac_ban_violation_source   → INT (intent extra 0/1/2 kept, anything else -1; 
 wfac_last_ban_status_fetch_timestamp_ms → LONG (throttle, new)
 ```
 
-غلاف التفضيلات: `HLK` (أداة قراءة الحالة تحلّل القيمة عبر `C36188FnW.A00`: سلسلة غير صالحة تُطلق "Invalid BanState"). ViewModel: `C36188FnW` (WfacBanViewModel).
+غلاف التفضيلات: `HLK` (أداة قراءة الحالة تحلّل القيمة عبر `C36188FnW.A00`: سلسلة غير صالحة تُطلق "Invalid BanState"). ViewModel: `C36188FnW` (WfacBanViewModel). (2.27.2.2: غلاف التفضيلات ومُحلِّل "Invalid BanState: " هما `X/Hy9`، found؛ حدّ `wfac_ban_violation_source` (0/1/2، وإلا -1) هو `Hy9.A1d()`، found.)
 
 ### 2.3 تسلسل انتقال الحالة
 
@@ -82,6 +84,7 @@ Registration state == 21? (fully registered)
     │ YES
     ▼
 GraphQL: xwa2_fetch_wa_users (with token) (still present, `AWS`, `C46770Kc0`)
+(changed in 2.27.2.2: the token fetch is found (`WfacBanRepository/fetchBanStatus` reads `wfac_ban_status_token`, `X/JyQ`, request `X/Myy` with query id `4276154569100535`, body `app_id` + `request_token`); the name `xwa2_fetch_wa_users` occurs only in the MEX argo/pando assets, no link from `X/Myy` to it was found: unknown. Registration-state-21 gate: found in `Main.A4k()`, not in the fetch path)
     │
     ▼
 Throttle: skip if last fetch < 5000 ms ago (refreshInterval) or a fetch is in flight (generation counter); 60 s timeout runnable (new)
@@ -101,6 +104,8 @@ Response parsed by handler `C40191HfD` (obfuscated name 2.26.41.6; response clas
 2. يسجّل خروج المستخدم (finishAffinity)
 3. يعيد التوجيه إلى شاشة تسجيل الدخول
 
+تغيّر في 2.27.2.2 (found): جسم إعادة الضبط هو `Hy9.A1e(Activity)` في `X/Hy9` (وسم السجلّ `WfacBanViewModel/resetRegistration`)؛ `WfacBanActivity` نفسها لا تستدعي `finishAffinity`. وجهة إعادة التوجيه هي نشاط EULA الخاص بالتسجيل (`com.whatsapp.registration.app.EULA`، يبنيه `X/ML3.A01`، الأعلام `0x10008000`)، وليس شاشة تسجيل دخول. المشغّل هو نقرة المستخدم على زر في `WfacBanDecisionFragment` (`X/H8n`، الوسوم `reg_new_number_started` / `account_verification_started`)؛ لم يُعثر على أي استدعاء عند نجاح الاستئناف يستدعيها، لذا "عند نجاح الاستئناف أو تحرير الحساب" غير مُثبَت (الشرط المسبق من جهة الخادم unknown).
+
 ---
 
 ## 3. BizIntegrityQuery — بروتوكول GraphQL
@@ -110,7 +115,7 @@ Response parsed by handler `C40191HfD` (obfuscated name 2.26.41.6; response clas
 | Parameter | Value |
 |-----------|-------|
 | Query name | `BizIntegrityQuery` |
-| doc_id | `28596420510007620` (changed; was `25975613018777537`, rotated in 2.26.38.10, confirmed in 2.26.41.6 persist-id catalog; client_doc_id `14769534217004148908396994706`) |
+| doc_id | `40370505212564418` (changed in 2.27.2.2 vs this report's 2.26.41.6 value; history: `25975613018777537` in 2.26.26.4, `28596420510007620` from 2.26.38.10 (2.26.41.6), `28832448019783479` in 2.26.45.10, `40370505212564418` from 2.26.48.10, unchanged in 2.26.49.6 and 2.27.2.2; found in `assets/whatsapp-android-mex_client_persist_ids.json`; client_doc_id `14769534218110973381527379263` (2.27.2.2; was `14769534217004148908396994706` in 2.26.41.6)) |
 | Schema | `whatsapp-android-mex` |
 | Transport | MEX HTTP/2 POST → `/mex/query` |
 | JID format | `<shortNum>@lid` (e.g. `1910@lid`) |
@@ -141,7 +146,7 @@ query BizIntegrityQuery($userJids: [ID!]!) {
 }
 ```
 
-### 3.3 DTO الاستجابة — `BizIntegritySignals` (`C51530MtC`؛ كانت C39833Hhl في 2.26.26.4)
+### 3.3 DTO الاستجابة — `BizIntegritySignals` (`C51530MtC`؛ كانت C39833Hhl في 2.26.26.4؛ معرّف الصنف دُوِّر مجددًا في 2.27.2.2 ولم يُعَد تحديده؛ الحقول الـ 17 المخزَّنة بلا تغيير، انظر 5.1)
 
 ```
 BizIntegritySignals(
@@ -219,7 +224,9 @@ IntegrityTagInfo {
 | 27269 | تقسيم عدّاد الرسائل الواردة/الصادرة (موجود) |
 | 34166 | معرّف حقن (injection id)، وليس علم ميزة (انظر WA_AB_PROPS.md)؛ تستخدمه الجهة الكاتبة لـ `start_chat_trust_signals` (`ContactInfoActivity`) |
 
-ذاكرة تخزين مؤقت في الذاكرة داخل `BizIntegritySignalsManager.A02`: المدخلات صالحة لمدة 60000 ms (found).
+ذاكرة تخزين مؤقت في الذاكرة داخل `BizIntegritySignalsManager.A02`: المدخلات صالحة لمدة 60000 ms (found؛ 2.27.2.2: القيمة الحرفية `0xea60` ما زالت في `com.whatsapp.bizintegritysignals.BizIntegritySignalsManager`، وهو الآن في `smali_classes13`).
+
+إعادة فحص الأعلام في 2.27.2.2 (found ما لم يُذكر خلاف ذلك): معرّفات الأعلام هي مفاتيح جداول القيم الافتراضية للإعدادات في `X/07U` / `X/0E0` (في 2.26.41.6: `C08J`). المؤكَّد هناك: 11061، 11064، 11065، 12709، 16349، 19793، 26697، 27269، 12840 (القيمة هي JSON الخاص بـ `automation_bulk_messaging` بـ `max_dismiss_count` 7 / `max_display_days` 7)، 20278 (القيمة هي JSON بـ `max_messages` 10000 / `farthest_time_days` 30). المستهلكون المؤكَّدون بالقيمة الحرفية: 11061 (`0x2b35`) و16349 (`0x3fdd`) في `BizIntegritySignalsManager`؛ 31535 / 31536 في `integrityai.impl.InputFeatureProviderImpl` (وفي `IntegrityAiGroupInputFeatureProvider`)؛ 19893 في `FMXSafetyTipsBottomSheetFragment` وفي `X/Aqs` و`X/C8a` المسجَّلين في research archive؛ القيمة الحرفية 25631 في `GapEnforcementTrigger` (smali_classes3)؛ القيمة الحرفية 14837 لم تعد في ذلك الصنف (ترد في `X/0wt` و`X/ORl` و`X/ZmI` و`X/3LU`؛ لم يُعَد اشتقاق الدور). القيم الافتراضية وأدوار مواضع الاستدعاء للأعلام 11064 و12709 و19793 و26697 و34166 لم يُعَد اشتقاقها (المعرّف موجود في جدول القيم الافتراضية فقط: inferred للوظيفة).
 
 ---
 
@@ -246,7 +253,7 @@ Local inputs on the device (found):             Server response (found, 3.3):
 
 ### 4.2 تدرُّج مستوى الثقة (مُحدَّد من الخادم)
 
-مُوجَد في APK واتساب كـ enum مُجمَّع (`M5B` في 2.26.41.6؛ القيم بلا تغيير):
+مُوجَد في APK واتساب كـ enum مُجمَّع (`M5B` في 2.26.41.6؛ القيم بلا تغيير؛ 2.27.2.2: السلاسل `SUSPICIOUS` و`TIER_0` إلى `TIER_3` في `X/RRu`، و`UNTIERED` في `X/Q0f` / `X/R0d`، أما جسم الـ enum و`UNSET_OR_UNRECOGNIZED_ENUM_VALUE` فلم يُعَد قراءتهما):
 
 | Tier | Meaning | Effect |
 |------|---------|--------|
@@ -352,20 +359,22 @@ if (current_time - lastSyncTs > timeout_ms) {   // C51855N0t.A00
 
 ### 4.8 فئات SpamFlow ذات الصلة بوسم الاشتباه
 
-97 فئة في APK (found: `C9E2`، مصفوفة من 96 عنصرًا بالإضافة إلى `1_1_spam_banner_report` المُلحَقة في النهاية، فهارس من 0 إلى 96؛ العدد السابق 92 والفهارس في الجدول تجاوزهما هذا). القائمة تُسلسَل بالاسم داخل عقدة SMAX `spam_list` (سمة `spam_flow` لكل مُدخَل، `wi_trace_id` اختياري من 24 حرفًا)، فالفهرس هو فقط موضع العنصر في مصفوفة العميل، وليس قيمة سلكية. جديد: `odml_scam_alert_blocked_composer_block`، `odml_scam_alert_suspicious_banner_block/_trust`، `odml_scam_alert_fmx_card_block/_trust`، `biz_spam_banner_block`، `1_1_spam_banner_block`، `chat_fmx_card_block`، `group_spam_banner_report`، `left_group_spam_banner_report`. العناصر المرتبطة مباشرة بحالة الاشتباه:
+97 فئة في APK في 2.26.41.6 (found: `C9E2`، مصفوفة من 96 عنصرًا بالإضافة إلى `1_1_spam_banner_report` المُلحَقة في النهاية، فهارس من 0 إلى 96؛ العدد السابق 92 والفهارس في الجدول تجاوزهما هذا). **تغيّر في 2.27.2.2 (found):** المصفوفة (`X/BHh`، `new-array` في المُنشئ بحجم `0x6d`) تحوي **109** عناصر، فهارس من 0 إلى 108، و`1_1_spam_banner_report` ما زالت الأخيرة (108). مُضاف مقارنةً بالأسماء المذكورة في هذا التقرير: `account_info`، `account_info_block`، `chat_fmx_card_v2_block(_suspicious)`، `community_home_suspicious_banner_exit_dialog`، `group_fmx_card_leave(_non_suspicious)`، ومتغيرات المجموعات `odml_scam_alert_group_*` (`banner_exit/_trust`، `blocker_exit`، `card_exit/_trust`) وغيرها؛ أيٌّ منها جديد بعد 2.26.41.6 غير معروف (لا قائمة أسماء محفوظة لـ 2.26.41.6). يعطي العمود الجديد أدناه فهرس 2.27.2.2؛ بناء عقدة SMAX `spam_list` ما زال في الصنف نفسه (لم يُعَد قراءته). القائمة تُسلسَل بالاسم داخل عقدة SMAX `spam_list` (سمة `spam_flow` لكل مُدخَل، `wi_trace_id` اختياري من 24 حرفًا)، فالفهرس هو فقط موضع العنصر في مصفوفة العميل، وليس قيمة سلكية. جديد: `odml_scam_alert_blocked_composer_block`، `odml_scam_alert_suspicious_banner_block/_trust`، `odml_scam_alert_fmx_card_block/_trust`، `biz_spam_banner_block`، `1_1_spam_banner_block`، `chat_fmx_card_block`، `group_spam_banner_report`، `left_group_spam_banner_report`. العناصر المرتبطة مباشرة بحالة الاشتباه:
 
-| Index | Category | Meaning |
-|-------|----------|---------|
-| 23 | `chat_fmx_card_block_server_flagged_suspicious` | مُعلَّم من الخادم كمشبوه ← حجب FMX |
-| 24 | `chat_fmx_card_block_suspicious` | محادثة محجوبة بسبب علم الاشتباه |
-| 27 | `chat_fmx_card_safety_tools_block_suspicious` | أدوات أمان تُعرَض عند الاشتباه |
-| 70 | `odml_scam_alert_bottom_sheet_block` | تعلم آلي على الجهاز للاحتيال ← حجب |
-| 71 | `odml_scam_alert_bottom_sheet_trust` | تعلم آلي على الجهاز للاحتيال ← ثقة |
-| 76 | `one_to_one_spam_banner_block_server_flagged_suspicious` | لافتة سبام ثنائية (مُعلَّم من الخادم) |
-| 85 | `trust_question_bottomsheet_block_server_flagged_suspicious` | سؤال ثقة (مُعلَّم من الخادم) |
-| 89 | `user_initiated_chat_suspicious_banner_block` | لافتة اشتباه عند بدء محادثة |
-| 94 | `1_1_old_spam_banner_block` | لافتة سبام قديمة |
-| 96 | `1_1_spam_banner_report` | بلاغ سبام ثنائي |
+| Index (2.26.41.6) | Index (2.27.2.2) | Category | Meaning |
+|-------|-------|----------|---------|
+| 23 | 25 | `chat_fmx_card_block_server_flagged_suspicious` | مُعلَّم من الخادم كمشبوه ← حجب FMX |
+| 24 | 26 | `chat_fmx_card_block_suspicious` | محادثة محجوبة بسبب علم الاشتباه |
+| 27 | 29 | `chat_fmx_card_safety_tools_block_suspicious` | أدوات أمان تُعرَض عند الاشتباه |
+| 70 | 75 | `odml_scam_alert_bottom_sheet_block` | تعلم آلي على الجهاز للاحتيال ← حجب |
+| 71 | 76 | `odml_scam_alert_bottom_sheet_trust` | تعلم آلي على الجهاز للاحتيال ← ثقة |
+| 76 | 86 | `one_to_one_spam_banner_block_server_flagged_suspicious` | لافتة سبام ثنائية (مُعلَّم من الخادم) |
+| 85 | 97 | `trust_question_bottomsheet_block_server_flagged_suspicious` | سؤال ثقة (مُعلَّم من الخادم) |
+| 89 | 101 | `user_initiated_chat_suspicious_banner_block` | لافتة اشتباه عند بدء محادثة |
+| 94 | 106 | `1_1_old_spam_banner_block` | لافتة سبام قديمة |
+| 96 | 108 | `1_1_spam_banner_report` | بلاغ سبام ثنائي |
+
+كل الأسماء العشرة موجودة في 2.27.2.2 (found، `X/BHh`؛ وأيضًا في `X/Bd3` و`X/Cdl`).
 
 ### 4.9 آليات الحماية — ما تعرضه الواجهة
 
@@ -417,7 +426,7 @@ if (current_time - lastSyncTs > timeout_ms) {   // C51855N0t.A00
 
 ### 5.1 `wa.db` — `wa_biz_integrity_signals`
 
-2.26.41.6 (found، `C53116Nmn`، 17 عمودًا شاملة `_id`): تُضيف `is_meta_verified` و`fmx_business_holdout_group`؛ `fb_linked_page_number_of_likes`، `ig_linked_page_number_of_followers`، `join_date_ms`، `last_sync_ts` من نوع REAL، `mv_friction_eligibility` و`is_meta_verified` بلا افتراضي مُحدَّد. فهارس فريدة `biz_integrity_signals_jid_index`، `biz_integrity_signals_chat_row_id_index`؛ محفِّز `contact_bd_for_business_integrity_signals` (BEFORE DELETE ON wa_contacts). المتجر: `LwI` (تسميات `QUERY_BIZ_INTEGRITY_SIGNALS_BY_JID` / `_BY_ROW_ID`، `BizIntegritySignalsStore/saveBusinessIntegritySignals`). المخطط أدناه هو إصدار 2.26.26.4.
+2.26.41.6 (found، `C53116Nmn`، 17 عمودًا شاملة `_id`): تُضيف `is_meta_verified` و`fmx_business_holdout_group`؛ `fb_linked_page_number_of_likes`، `ig_linked_page_number_of_followers`، `join_date_ms`، `last_sync_ts` من نوع REAL، `mv_friction_eligibility` و`is_meta_verified` بلا افتراضي مُحدَّد. فهارس فريدة `biz_integrity_signals_jid_index`، `biz_integrity_signals_chat_row_id_index`؛ محفِّز `contact_bd_for_business_integrity_signals` (BEFORE DELETE ON wa_contacts). المتجر: `LwI` (تسميات `QUERY_BIZ_INTEGRITY_SIGNALS_BY_JID` / `_BY_ROW_ID`، `BizIntegritySignalsStore/saveBusinessIntegritySignals`). المخطط أدناه هو إصدار 2.26.26.4. 2.27.2.2 (found): المخطط الآن في `X/CNR` (`smali_classes7`)، كل أعمدة البيانات الـ 16 مع `_id` بما فيها `is_meta_verified` و`fmx_business_holdout_group`، والفهرسان الفريدان والمحفِّز `contact_bd_for_business_integrity_signals` بلا تغيير؛ إسقاط القراءة ومعالجة `hide_safety_tools_for_business` / `join_date_ms` في `X/Pmd` (`smali_classes13`، مطابقة شكلية، لم يُتتبَّع بالكامل). ما زالت `start_chat_trust_signals` و`integrity_chat_info` و`wa_biz_integrity_chat_settings` موجودة (`X/CUv` / `X/COH`، `X/0SW` / `X/4tz`، `X/CNQ`).
 
 ```sql
 CREATE TABLE wa_biz_integrity_signals (
@@ -582,7 +591,7 @@ CREATE TABLE integrity_chat_info (
 | `WfacBanDecisionFragment` | إجراء المستخدم (تم تقديم الاستئناف) |
 | `WfacUnbanDecisionFragment` | تأكيد ما بعد الاستئناف |
 
-المشغّل (تغيّر): `Main.A5D()` لم يعد موجودًا؛ ما يُعادله هو `Main.A5W()`، الذي يقرأ `wfac_ban_state` عند البدء (تبديل على "UNBANNED" / "BANNED" / "CHECKPOINTED"، حالة تسجيل 21، سجلّ "main/me/wfac ban") ويبدأ `WfacBanActivity` عبر `HBC`. لم يُعثر على أي مستمع لتغيّر SharedPreferences. `wfac_ban_state` تُكتَب من معالج جلب حالة الحظر ومن `WfacBanActivity.onCreate` (2.3). مسار فشل تسجيل الدخول (403) يفتح الشاشة الأقدم `com.whatsapp.userban.ui.BanAppealActivity` (`HBB`) بدلًا من ذلك. 2.26.41.6: الأصناف الآن في `com.whatsapp.waffle.wfac.ui` (أيضًا `WfacBanBaseFragment`)؛ النشاط يُفتَح عبر مساعد Intent `HBC` وانتقال شاشة `I1T` (`transitionToScreen`).
+المشغّل (تغيّر): `Main.A5D()` لم يعد موجودًا؛ ما يُعادله هو `Main.A5W()`، الذي يقرأ `wfac_ban_state` عند البدء (تبديل على "UNBANNED" / "BANNED" / "CHECKPOINTED"، حالة تسجيل 21، سجلّ "main/me/wfac ban") ويبدأ `WfacBanActivity` عبر `HBC`. لم يُعثر على أي مستمع لتغيّر SharedPreferences. `wfac_ban_state` تُكتَب من معالج جلب حالة الحظر ومن `WfacBanActivity.onCreate` (2.3). مسار فشل تسجيل الدخول (403) يفتح الشاشة الأقدم `com.whatsapp.userban.ui.BanAppealActivity` (`HBB`) بدلًا من ذلك. 2.26.41.6: الأصناف الآن في `com.whatsapp.waffle.wfac.ui` (أيضًا `WfacBanBaseFragment`)؛ النشاط يُفتَح عبر مساعد Intent `HBC` وانتقال شاشة `I1T` (`transitionToScreen`). 2.27.2.2 (found): `WfacBanActivity` الآن في `smali_classes10` (`com.whatsapp.waffle.wfac.ui`)، و`Main.A5W()` هي `Main.A4k()` (حالة التسجيل `0x15` = 21، سجلّ "main/me/wfac ban"، الـ Intent يبنيه `X/JDy.A00`؛ `HBC` اختفى)، والنشاط يحتفظ بـ `X/Hy9` كمساعد تفضيلاته؛ `SpamWarningActivity` الآن في `smali_classes7`؛ معالج فشل تسجيل الدخول `C0ZH` هو `X/0dw`. `X/H8n` (`WfacBanDecisionFragment`) يتولى تسليم الاستئناف إلى تطبيقات Meta (`fb://feed/`، `m.facebook.com`، `redirect_to_source_app`).
 
 #### 7.3a تسخين مُسبَق لتوثيق Play Integrity في استئناف الحظر (جديد في 2.26.45.10، found)
 
@@ -597,6 +606,8 @@ CREATE TABLE integrity_chat_info (
 `BanAppealActivity` تُنشئ `BanAppealPlayIntegrityPrewarmer$prewarm$1` مباشرة داخل طريقتها لمسار الاستئناف (المُعاد تسميتها في smali `A44`) وتُشغِّلها على نطاق coroutine — أي أن التسخين المُسبَق يبدأ بمجرد فتح شاشة الاستئناف، لا عند لحظة التقديم، بحيث يكون الرمز جاهزًا مسبقًا بحلول وقت نشر `BanAppealExistRequester` للاستئناف. المُسخِّن المسبق يُسجِّل أربع نتائج فشل مُسمَّاة كسلاسل نصية صريحة: `"BanAppealPlayIntegrityPrewarmer/prewarm nonpositive_timeout"`، `"...prepare_failed"`، `"...api_error"`، `"...unavailable"` — وهي الدليل البنيوي الوحيد على أنماط فشلها؛ لم يُعثر على سلسلة نصية مقابلة لمسار النجاح (الأرجح أنه مجرد كائن رمز مُخزَّن مؤقتًا بلا سجلّ).
 
 **غير قابلة للوصول بشكل مستقل**: Play Integrity يُصدِر رمزًا مُوثَّقًا من Google، خاصًّا بكل جهاز/تطبيق، لا يمكن لعميل خارجي تزييفه أو إعادة استخدامه لجهاز آخر — هذا يرفع عتبة أتمتة الاستئناف، ولا يفتح سطحًا جديدًا للاستئناف. حالات الحظر `unbanReasonData`/`IN_REVIEW` وبقية مسار الاستئناف (7.3، جدول 7.3) بلا تغيير في طبيعتها؛ فقط مسار التقديم اكتسب خطوة التوثيق هذه.
+
+**إعادة فحص 2.27.2.2 (found):** الأصناف الثلاثة ما زالت موجودة بمعرّفات جديدة في `smali_classes12`: المُسخِّن المسبق `X/Ouh` (السلاسل الأربع للفشل أعلاه ما زالت حرفية: `nonpositive_timeout` و`prepare_failed` و`api_error` و`unavailable`)، و`BanAppealExistRequester` (سلسلة الاسم في `X/MJe` و`X/Ooy` و`X/Ov0` و`X/OvB`؛ و`no_appeal_token` في `X/OvB` و`X/N4W`). الـ enum الخاص بخطوات الاستئناف `X/N5R` يسمّي أربع مراحل: `fetchBanAppealStatus` (`STATUS_FETCH`)، `submitBanAppealRequest` (`SUBMIT`)، `generateBanAppealSignal` (`SIGNAL_GENERATION`)، `submitBanAppealExist` (`EXIST_SUBMIT`). الإشارات المُجمَّعة تنتهي في حمولة الاستئناف المشفَّرة، انظر 10.
 
 ### 7.4 التطبيق المخفَّف لـ SMB
 
@@ -626,7 +637,7 @@ CREATE TABLE integrity_chat_info (
 }]
 ```
 
-JSON التقرير السابق (`notification_type: soft_enforcement`، `violation_type`، `education_url`، `action_required`) غير موجود في العميل. الواجهة: `SMBSoftEnforcementEducationFragment`، `WABIEnforcementEducationFragment` في `com.whatsapp.banner.softenforcementsmb`.
+JSON التقرير السابق (`notification_type: soft_enforcement`، `violation_type`، `education_url`، `action_required`) غير موجود في العميل. الواجهة: `SMBSoftEnforcementEducationFragment`، `WABIEnforcementEducationFragment` في `com.whatsapp.banner.softenforcementsmb`. 2.27.2.2 (found): كلا الـ fragment موجود في `smali_classes10` (`WABIEnforcementEducationFragment` يشير إلى `automation_bulk_messaging` و`severe`؛ و`SMBSoftEnforcementEducationFragment` يسجّل "Error deserializing SMBSoftEnforcementNotification:")؛ معالج الإشعار هو `X/1Dw` (العنصر الفرعي `biz_integrity_warning_notification`، معرّف الإشعار `0xca` = 202 كما كان)، ومخزن التفضيلات `X/JNl` (بادئتا `smb_soft_enforcement_banner-` و`smb_soft_enforcement_banner-all-json-`، والعدّادات `total_days` و`click_count` و`dismiss_count`). تحليل مستوى السمات لم يُعَد قراءته.
 
 ---
 
@@ -638,7 +649,7 @@ JSON التقرير السابق (`notification_type: soft_enforcement`، `viola
 
 ### 7.6 تنبيه ODML للاحتيال (تعلم آلي على الجهاز)
 
-نموذج تعلم آلي قابل للتنزيل عبر رمز ACS `"WA_ODML"` (found في `OdmlModelDownloadClient`، `ODML_MODEL_DOWNLOAD`، معرّف `27301080136160169`، مدة البقاء 345600 ثانية = 4 أيام؛ حجم التخزين المؤقت 64 غير مُحدَّد). قابل للتبديل من قبل المستخدم عبر `ScamDetectionSettingsActivity`. القُمع (funnel) يُتبَّع عبر معرّف الجلسة / المصدر / امتدادات Intent لنقطة الدخول.
+نموذج تعلم آلي قابل للتنزيل عبر رمز ACS `"WA_ODML"` (found في `OdmlModelDownloadClient`، `ODML_MODEL_DOWNLOAD`، معرّف `27301080136160169`، مدة البقاء 345600 ثانية = 4 أيام؛ حجم التخزين المؤقت 64 غير مُحدَّد؛ 2.27.2.2: المعرّف `27301080136160169` و`WA_ODML` ما زالا حرفيين في `com.whatsapp.integrityai.modeldownload.OdmlModelDownloadClient`، ويوجد شقيق `OdmlSignedKeyFetcher`، ولم يُعَد اشتقاق مدة البقاء). قابل للتبديل من قبل المستخدم عبر `ScamDetectionSettingsActivity`. القُمع (funnel) يُتبَّع عبر معرّف الجلسة / المصدر / امتدادات Intent لنقطة الدخول.
 
 ---
 
@@ -661,6 +672,8 @@ JSON التقرير السابق (`notification_type: soft_enforcement`، `viola
 | 406 | 5 | `code` | التفضيل `underage_account_banned` |
 | 416 | 11 | `vt`، `violation_reason`، `source_acct`، `appeal_token` | `WfacManager.startUnderageBanFlow`؛ `violation_reason == "u13_checkpoint"` يضبط `support_ban_appeal_user_banned_from_chat_disconnect` |
 | other | 0 | - | تسجيل خروج (مسار "exception-password") |
+
+2.27.2.2 (found): المُحلِّل هو `smali/X/0fh` (سجلّ "ConnectionThread/login/failure/reason="، القيم الحرفية `0x193` = 403 و`0x195` = 405 و`0x1a0` = 416؛ `vt` و`appeal_token` و`violation_reason` و`source_acct` و`is_eu` موجودة)، ورد فعل العميل في `X/0dw.handleMessage` (القيمتان الحرفيتان `0x192` = 402 و`0x196` = 406 في `0fh`؛ والقيم الحرفية `spam_warning_reason_key` و`software_forced_expiration` و`underage_account_banned` و`u13_checkpoint` و`ContextualAgeCollectionActivity` كلها في `0dw`)، وDTO الفشل `X/1pO` (25 حقلًا: حقول الحظر/المخالفة الـ 13 بالإضافة إلى `ageCollection` و`ageSource` و`ageTimelockJurisdiction` و`logout*`؛ كونه خليفة `1wZ` مُستنتَج من الشكل). أرقام `type` (2، 13، 14، 15، 7، 3، 5، 11) لم يُعَد اشتقاقها.
 
 كل أنواع الفشل تقرأ أيضًا سمات واجهة تسجيل الخروج الاختيارية: `logout_message_header`، `logout_message_subtext`، `logout_message_locale`، `logout_main_button_text`، `logout_main_button_url`، `logout_secondary_button_text`، `logout_secondary_button_url`. `location` تُقرَأ من العقدة للتوجيه.
 
@@ -691,7 +704,7 @@ JSON التقرير السابق (`notification_type: soft_enforcement`، `viola
 
 ## 9. تدفق البيانات الكامل (من البداية إلى النهاية)
 
-(أُعيد فحصه في 2.26.41.6: doc_id `28596420510007620`، شكل المدخلات `query_input`، أسماء الأصناف أعلاه. أسهم `isBanned` ← `wfac_ban_state` ← `Main.A5D()` من مخطط 2.26.26.4 أُزيلت لأن هذا الربط غير موجود في الكود؛ انظر القسمين 1 و2.3.)
+(أُعيد فحصه في 2.26.41.6: doc_id `28596420510007620` (تغيّر في 2.27.2.2: `40370505212564418`، انظر 3.1)، شكل المدخلات `query_input`، أسماء الأصناف أعلاه (دُوِّرت في 2.27.2.2، انظر 12.2). أسهم `isBanned` ← `wfac_ban_state` ← `Main.A5D()` من مخطط 2.26.26.4 أُزيلت لأن هذا الربط غير موجود في الكود؛ انظر القسمين 1 و2.3.)
 
 ```
 [Open chat / send message]
@@ -711,7 +724,7 @@ JSON التقرير السابق (`notification_type: soft_enforcement`، `viola
   BizIntegritySignalsGraphQLFetcher
     → HTTP/2 POST /mex/query
     → Variables: input{query_input:[{jid, privacy_token?}], telemetry{context:"INTERACTIVE"}}
-    → doc_id: 28596420510007620
+    → doc_id: 40370505212564418   (2.27.2.2; 28596420510007620 in 2.26.41.6)
            │
            ▼
   Response → BizIntegritySignals DTO
@@ -745,9 +758,15 @@ JSON التقرير السابق (`notification_type: soft_enforcement`، `viola
 
 ---
 
-## 10. طلب الاستئناف (2.26.41.6)
+## 10. طلب الاستئناف (2.26.41.6؛ تغييرات 2.27.2.2 في الفقرة الأخيرة)
 
 مُوجَد في `C37414GLt`: `variables` الطلب بصيغة JSON تحمل `user_request{client_ephemeral_pub_key_base64, ciphertext_base64, encryption_nonce_base64}` و`app_id` (`"dev.app.id"`)؛ النص الصريح قبل التشفير هو `{token, debug_info, description}`؛ تسمية السياق `"WA_INAPP_BAN_APPEALS"` (معلومات اشتقاق المفتاح). النقل (found، `AbstractC40195HfH`): طلب Facebook Graph POST عادي إلى `https://<host>.facebook.com/graphql` بـ `doc_id` وحقل `access_token`، وليس MEX. `C37414GLt` يُمرِّر `doc_id` **38509456535312323** عندما يكون `hg3.A04.A00()` صحيحًا، وإلا **5473316762755318**. اسم العملية `submitBanAppeal` لا يظهر كسلسلة نصية في java_src أو smali أو assets أو res لـ 2.26.41.6، ولا doc_id موجود في كتالوج استعلامات المشروع، فالاسم غير مُتحقَّق منه. قبل التقديم، `C40191HfD` تُحلِّل استجابة أولى بـ `data.purpose_public_keys{purpose_public_ek, purpose_public_ik, purpose_public_ik_sig, purpose_dummy_ciphertext, purpose_dummy_nonce}` التي تُوفِّر مادة المفتاح للتشفير.
+
+**تغيّر في 2.27.2.2 (found، `X/Msl` في `smali_classes12`؛ `C37414GLt` هو `X/Msl`، تُطابَق عبر `WA_INAPP_BAN_APPEALS` والقيم الحرفية `user_request{client_ephemeral_pub_key_base64, ciphertext_base64, encryption_nonce_base64}` و`app_id` `"dev.app.id"`):**
+- يحمل الطلب قيمة `doc_id` حرفية واحدة، `38509456535312323` (`0x88d0258d47d7c3`، تُمرَّر إلى مُنشئ طلب الرسم البياني `X/HKH`). البديل `5473316762755318` ومفتاح التبديل `hg3.A04.A00()` لم يُعثر عليهما: لا توجد قيمة عشرية أو سداسية عشرية له في smali أو الأصول في 2.27.2.2. ولا إحدى القيمتين في كتالوج persist-id الخاص بـ MEX، فاسم العملية يبقى غير مُتحقَّق منه.
+- JSON النموذج الصريح هو `{token, debug_info, description}` بالإضافة، عند وجود كائن إشارات، إلى `signals{version: 1, <key>: <value>...}`؛ المدخلات تأتي من map يبنيه مُجمِّع الإشارات (7.3a، مرحلة `generateBanAppealSignal`). وجود مفتاح `signals` في 2.26.41.6 unknown (قراءة 2.26.41.6 سجّلت المفاتيح الثلاثة فقط). أسماء مفاتيح الإشارات ومصادر قيمها لم تُتتبَّع.
+- النقل: `X/Pzc` يحوي جدولًا بعناوين مضيفي Facebook Graph (`graph-www.facebook.com/graphql` و`b-graph.facebook.com/graphql` و`payments-graph` و`genai-graph` وغيرها)؛ أيّ مدخل يستخدمه الاستئناف لم يُتتبَّع، فتبقى الصيغة العامة `https://<host>.facebook.com/graphql`.
+- ما زال `purpose_public_keys` يُحلَّل (`X/NAc` و`X/OXt` و`com.whatsapp.userban.data.BanAppealRepository` و`X/Fn3`).
 
 ---
 
@@ -787,3 +806,45 @@ JSON التقرير السابق (`notification_type: soft_enforcement`، `viola
 | رموز خطأ XMPP | رموز `policy-violation`، `403` | غير موجودة في القاموس؛ `forbidden`/`service-unavailable` ونصوص 8.3 غائبة |
 
 لا يزال مفتوحًا في 2.26.41.6: أسماء الفئات خلف `wfac_ban_violation_source` 0/1/2؛ مستهلك العلم 20278 والعلم 12840؛ دلالات المساعد `N5r.A01`؛ محتوى تقارير WaFA؛ معالجة أخطاء IQ لكل استعلام للحسابات المُقيَّدة (8.3)؛ عرض عمر الحساب على بطاقة FMX؛ العلم خلف `C1P2.A01()`.
+
+---
+
+## 12. إعادة التحقق في 2.27.2.2 (ساكن، المستهلك `com.whatsapp` 2.27.2.2؛ لم يُختبَر شيء مباشرةً)
+
+يبقى الإصدار/التاريخ في الترويسة 2.26.41.6: الأقسام 4.6 / 4.10 (جداول inferred)، وعقود الـ Intent في 7.1 / 7.2 / 7.5، وقاموس الرموز 8.2 و8.3 لم تُعَد فحصها. كل ادعاء مُسَّ أعلاه يحمل وسم 2.27.2.2 مضمَّنًا. المعرّفات المُشوَّشة تُدوَّر مع كل بناء؛ والمذكورة أدناه أُعيد تحديدها بالسلسلة / الشكل في `WA-APK-BETA/2.27.2.2/apktool-base` (smali + assets).
+
+### 12.1 ما الذي تغيّر (found ما لم يُذكر خلاف ذلك)
+
+| Item | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| `BizIntegrityQuery` doc_id | `28596420510007620` | `40370505212564418` (دُوِّر في 2.26.45.10 إلى `28832448019783479`، وفي 2.26.48.10 إلى `40370505212564418`؛ أصل persist-id)؛ client_doc_id `14769534218110973381527379263` |
+| فئات SpamFlow | 97 (0 إلى 96) | 109 (0 إلى 108، `X/BHh`)؛ أُعيد فهرسة عشرة أسماء مُتتبَّعة (4.8) |
+| إعادة ضبط الحظر | "عند نجاح الاستئناف / التحرير"، إعادة توجيه إلى تسجيل الدخول، في `WfacBanActivity` | `X/Hy9.A1e`؛ نقرة المستخدم على زر في `WfacBanDecisionFragment`؛ الوجهة نشاط EULA للتسجيل؛ لم يُعثر على مستدعٍ عند نجاح الاستئناف |
+| جلب حالة الحظر | `xwa2_fetch_wa_users` مع الرمز | جلب الرمز مؤكَّد؛ الطلب `X/Myy` بمعرّف استعلام `4276154569100535`؛ الرابط بـ `xwa2_fetch_wa_users` unknown |
+| `doc_id` الاستئناف | `38509456535312323` أو `5473316762755318` (تبديل) | وُجدت القيمة الحرفية `38509456535312323` فقط؛ `5473316762755318` غائبة |
+| النص الصريح للاستئناف | `{token, debug_info, description}` | + `signals{version:1, ...}` اختياري (جديد مقارنةً بقراءة 2.26.41.6: unknown) |
+| مراحل الاستئناف | غير مُسجَّلة | `X/N5R`: `fetchBanAppealStatus` و`submitBanAppealRequest` و`generateBanAppealSignal` و`submitBanAppealExist` |
+| التسخين المسبق (7.3a) | `BanAppealPlayIntegrityPrewarmer` بأربع سلاسل فشل | السلاسل الأربع نفسها في `X/Ouh` |
+| `wa_biz_integrity_signals` والأعلام وSMB soft-enforcement وSpam-warning 101 إلى 106 ومعرّف ODML وأسباب XMPP `<failure>` | كما هو موثَّق | موجودة، بلا تغيير دلالي |
+
+الحكم الدلالي: لا تغيير في منطق خط أنابيب الاشتباه / الحظر نفسه (العميل ما زال يعرض أعلام الخادم فقط، و`is_banned` ما زال بلا قارئ مُكتشَف)؛ ولا دوران لـ `doc_id` الخاص بـ `BizIntegrityQuery` منذ 2.26.48.10.
+
+### 12.2 خريطة المعرّفات 2.26.41.6 -> 2.27.2.2
+
+| Role | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| التسجيل الرئيسي / إرسال WFAC | `Main.A5W()`، الـ Intent `HBC` | `Main.A4k()` (حالة تسجيل 21، "main/me/wfac ban")، الـ Intent `X/JDy.A00` |
+| مساعد تفضيلات WFAC / ViewModel | `HLK` / `C36188FnW` | `X/Hy9` |
+| مُحلِّل / معالج `<failure>` تسجيل الدخول | `HandlerThreadC12340b0.A13` / `C0ZH` | `X/0fh` / `X/0dw.handleMessage` |
+| DTO الفشل | `C45351tB` | `X/1pO` (مُستنتَج من الشكل) |
+| مخطط جدول الإشارات | `C53116Nmn` | `X/CNR` |
+| مصفوفة SpamFlow | `C9E2` | `X/BHh` |
+| سلاسل مستوى الثقة | `M5B` | `X/RRu` (السلاسل فقط) |
+| جداول الإعدادات الافتراضية | `C08J` / `C09W` | `X/07U` / `X/0E0` |
+| معالج / تفضيلات SMB soft-enforcement | `AnonymousClass142` / `C35894FgV` | `X/1Dw` / `X/JNl` |
+| بانٍ لطلب الاستئناف | `C37414GLt` | `X/Msl` |
+| `WfacBanActivity` / `SpamWarningActivity` | `waffle.wfac.ui` / `userban.spamwarning` | `smali_classes10` / `smali_classes7` (الحزم نفسها) |
+
+### 12.3 ما لم يُعَد التحقق منه في 2.27.2.2
+
+دلالات الحظر / الاشتباه من جهة الخادم (غير قابلة للرصد ساكنًا)، وجداول 4.6 و4.10 (inferred)، وعقود الواجهة 7.1 و7.2 و7.5، ورموز القاموس الثنائي 8.2 و8.3، وأرقام `type` في 8.1، وتحليل سمات SMB في 7.4، ومعرّف مُحلِّل الاستجابة `C51015Mjl` ومعرّف DTO الخاص بـ `BizIntegritySignals`، وعدّادات 6.x من جهة العميل (`N54`، دفعة 975)، وWaFA (6.5)، وأدوار الأعلام 11064 / 12709 / 19793 / 26697 / 34166 / 14837، ومشاركة المكتبات الأصلية في منطق الحظر.

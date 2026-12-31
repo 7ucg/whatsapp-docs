@@ -1,4 +1,4 @@
-<!-- src-sha1: fc8a72cc6a0b2175778aea2e6a4ee1fbf38be47c -->
+<!-- src-sha1: d4fa0213e5fe9e344fa5319eb75f8e8d1db3b6df -->
 ---
 hide:
   - navigation
@@ -75,6 +75,14 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-account-plus-outline: **[التسجيل](WA_REGISTRATION.md)**
+
+    ---
+
+    تسجيل رقم الهاتف على أندرويد عبر واجهة HTTPS /v2/*‎: جدول نقاط النهاية في 2.27.2.2، وطرق OTP واختيارها، وحقول الطلب/الاستجابة لكل نقطة نهاية، و46 سبب خطأ، وحقول الانتظار، وفحوصات الجهاز، وحزمة المفاتيح، والتسليم عبر push، و`doc_id`ات mex.
+
+    `APK 2.27.2.2`
+
 -   :material-sync: **[مزامنة حالة التطبيق](WA_APPSTATE_SYNC.md)**
 
     ---
@@ -90,6 +98,22 @@ hide:
     chatd عبر TCP، مصافحة Noise XX، ClientPayload، ترميز العُقد الثنائية، التراجع عند إعادة الاتصال، Tigon.
 
     `APK 2.26.41.6`
+
+-   :material-lan-connect: **[نقل Tigon](WA_TIGON_TRANSPORT.md)**
+
+    ---
+
+    حزمة Meta Tigon HTTP/MNS وبوابة DistribGW في واتساب: عائلات الأصناف، `TigonHttpClientConfig`، و`DGWTigonService` الجديد و`libdgw-tigon-service.so`، وقناة Tigon Noise، ومرحّلات OHTTP، و`libtigon-ue-reporter`، والتوجيه مقابل chatd.
+
+    `APK 2.27.2.2`
+
+-   :material-bell-ring-outline: **[إشعارات Push وAmazon Device Messaging](WA_PUSH_ADM.md)**
+
+    ---
+
+    تسجيل push عبر FCM وMeta FBNS، ومعالجة الرمز ومفاتيح الحمولة، وIQs إعدادات `urn:xmpp:whatsapp:push`، وأنواع push الواردة، وOTP التسجيل المُسلَّم عبر push، وإزالة Amazon ADM في 2.27.2.2.
+
+    `APK 2.27.2.2`
 
 -   :material-phone-in-talk: **[تنسيق المكالمات](WA_CALL_SIGNALING.md)**
 
@@ -107,7 +131,7 @@ hide:
 
     `APK 2.26.41.6`
 
--   :material-sync-multiple: **[USync](WA_USYNC.md)**
+-   :material-sync: **[USync](WA_USYNC.md)**
 
     ---
 
@@ -155,6 +179,38 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-folder-open-outline: **[جذر بيانات تطبيق واتساب](WA_APP_DATA_ROOT.md)**
+
+    ---
+
+    خريطة ملف بملف لدليل البيانات الخاص بالتطبيق: تخطيط الحسابات المتعددة، وعائلات `shared_prefs`، وجميع قواعد البيانات الـ19، و`files/` و`cache/` والأدلة الصغيرة مع الكاتب ودورة الحياة والحساسية، البنية فقط.
+
+    `APK 2.26.49.6`
+
+-   :material-tune-variant: **[التخزين المحلي: التفضيلات المشتركة](WA_LOCAL_STORAGE_PREFS.md)**
+
+    ---
+
+    فهرس `shared_prefs` الكامل: آلية المصنع، والملفات حسب المجال مع المالك/المصدر، وعائلات المفاتيح وأنواعها، وتفضيلات بيانات الاعتماد (الأسماء فقط)، وأعلام شروط خدمة الذكاء الاصطناعي، والانجراف من 2.26.34.4 إلى 2.27.2.2.
+
+    `APK 2.27.2.2`
+
+-   :material-database-clock-outline: **[التخزين المحلي: الذاكرات المؤقتة والقياس عن بُعد](WA_LOCAL_STORAGE_CACHE_TELEMETRY.md)**
+
+    ---
+
+    الذاكرات المؤقتة على الجهاز (تتبعات QPL، ومقاييس VoIP، وTigon/watls/Bloks/Flows، والوسائط، وWebView) ومخازن القياس عن بُعد Falco/Lacrima: المواقع والتنسيقات والاحتفاظ وفئات البيانات المحلية، ساكن فقط.
+
+    `APK 2.27.2.2`
+
+-   :material-import: **[استيراد جلسة أندرويد](WA_ANDROID_SESSION_IMPORT.md)**
+
+    ---
+
+    تخزين مفتاح Noise في `keystore.xml` وفك التشفير بـ PBKDF2+AES-OFB، وربط حقول `axolotl.db` بحالة مصادقة الجهاز الأساسي، وإعادة التحقق من معرّفات الأصناف في 2.27.2.2.
+
+    `APK 2.27.2.2`
+
 -   :material-key-chain-variant: **[أسرار الرسائل](WA_MESSAGE_SECRETS.md)**
 
     ---
@@ -162,6 +218,14 @@ hide:
     messageSecret، مفاتيح حالات الاستخدام عبر HKDF، التفاعلات المشفَّرة، الاستفتاءات والأحداث، امتدادات الـ stanza.
 
     `APK 2.26.41.6`
+
+-   :material-lock-outline: **[فهرس البنى التشفيرية](WA_CRYPTO_SCHEMES.md)**
+
+    ---
+
+    فهرس البنى التشفيرية الموثّقة في واتساب (#PWD_WA:11، وHKDF لسر الرسالة، ومفاتيح الوسائط، وNoise، وADV، وShortcake، وOPAQUE/VOPRF، وWAFFLE، وsyncd، ومفاتيح المكالمات، وcrypt15) مع معاملات KDF/التشفير، وتغطية wa-decrypt، ومستويات الأدلة.
+
+    `APK 2.27.2.2`
 
 -   :material-swap-horizontal: **[التشغيل المتبادل](WA_INTEROP.md)**
 
@@ -195,6 +259,22 @@ hide:
 
     `APK 2.26.41.6`
 
+-   :material-link-box-variant-outline: **[الروابط العميقة وIntents](WA_DEEP_LINKS.md)**
+
+    ---
+
+    الاسم المستعار `DeepLinkActivity`، والمحلل والموزّع، والمخططات والمضيفات للمستهلك وBusiness، وبوابات أسباب الرفض، وروابط bugbash وoverride-abprops، وإجراءات intent للمكونات المُصدَّرة.
+
+    `APK 2.27.2.2`
+
+-   :material-web: **[سكربتات المتصفح داخل التطبيق](WA_IN_APP_BROWSER.md)**
+
+    ---
+
+    سكربتات `iabjs_*` الـ16 المحقونة في WebView داخل تطبيق واتساب: جسر JS الموحّد المحمي بـ nonce، وخطافات الملء التلقائي لتسجيل الدخول/الدفع/OTP، والقياس عن بُعد، وأصناف الحقن الأصلية، وخصائص الأمان والأسئلة المفتوحة.
+
+    `APK 2.27.2.2`
+
 -   :material-credit-card-outline: **[الدفعات](WA_PAYMENTS.md)**
 
     ---
@@ -202,6 +282,14 @@ hide:
     أنواع رسائل الدفع، طبقة بيانات اعتماد UPI/NPCI CL الهندية، معرّفات GraphQL doc_id، معالجة الرفض/الخطأ.
 
     `APK 2.26.41.6`
+
+-   :material-bank-outline: **[الدفعات: UPI وقواعد OTP من NPCI والمكتبة المشتركة](WA_PAYMENTS_UPI_NPCI.md)**
+
+    ---
+
+    مجموعة أصول NPCI Common Library (قوالب الإصدارات، والتحقق، ورموز أخطاء CL، وقيم `credType`)، وتنسيقات كتل بيانات الاعتماد/التحدي، ومجموعة قواعد القراءة التلقائية لـ OTP السبع بجيلَي CL، من 2.26.34.4 إلى 2.27.2.2.
+
+    `APK 2.27.2.2`
 
 -   :material-account-child-outline: **[الحساب المُدار](WA_MANAGED_ACCOUNT.md)**
 
@@ -226,6 +314,30 @@ hide:
     سطح اكتشاف التعديل/العبث، مسبار ACRA العام للتعديلات، سطح هجوم WaEnhancer.
 
     `APK 2.26.41.6`
+
+-   :material-certificate-outline: **[شفافية الشيفرة](WA_CODE_TRANSPARENCY.md)**
+
+    ---
+
+    رموز JWT لشفافية شيفرة APK (RS256، وشهادة Meta، وبيانات digest لكل إصدار) إضافةً إلى مدقّق القطع Ed25519 المنفصل `libtransparency.so`: المخططات والملفات التعريفية والمفاتيح حسب المعرّف ورموز النتائج.
+
+    `APK 2.27.2.2`
+
+-   :material-signature-freehand: **[توقيع APK وقناة الإصدار](WA_APK_SIGNING.md)**
+
+    ---
+
+    مخططات توقيع APK من v1 إلى v3.1، وسلسلة موقّع واحد WhatsApp LLC/Brian Acton مع البصمات العامة، وطابع مصدر Google Play، والتكافؤ بين المستهلك وBusiness، وثوابت قناة إصدار البيتا، وآليات انتهاء صلاحية البناء المُجمَّعة لمدة 47 يومًا.
+
+    `APK 2.27.2.2`
+
+-   :material-puzzle-outline: **[العملاء والتعديلات من طرف ثالث](WA_THIRD_PARTY_CLIENTS_AND_MODS.md)**
+
+    ---
+
+    يقارن zapo-js (عميل بروتوكول) وWAEnhancer (وحدة خطافات Xposed) وFaWhatsApp (إعادة تغليف من عائلة GB): ما يغيّره كل منها، وما يرصده كشف 2.27.2.2 الأصلي، وما يبقى مجهولًا.
+
+    `APK 2.27.2.2`
 
 -   :material-bullhorn-variant-outline: **[القنوات والنشرات الإخبارية](WA_CHANNELS_NEWSLETTERS.md)**
 
@@ -307,7 +419,7 @@ hide:
 
     `APK 2.26.45.10`
 
--   :material-binary: **[ترميز العُقد الثنائية](WA_BINARY_NODE_ENCODING.md)**
+-   :material-numeric: **[ترميز العُقد الثنائية](WA_BINARY_NODE_ENCODING.md)**
 
     ---
 
@@ -323,6 +435,14 @@ hide:
 
     `WhatsApp Web 2.3000.1046183720 + Android 2.26.20.8`
 
+-   :material-tag-multiple-outline: **[فضاءات أسماء XMPP (أندرويد)](WA_XMPP_NAMESPACES.md)**
+
+    ---
+
+    فهرس كامل لفضاءات xmlns/IQ في أندرويد مجمّعة حسب الميزة، مع الاتجاه والأفعال والسمات ورموز الإشعارات وفروق الإصدارات حتى 2.27.2.2 (29 للمستهلك و30 لـ Business مسبوقة بالبادئة) ومستويات الأدلة.
+
+    `APK 2.27.2.2`
+
 -   :material-message-text-outline: **[امتدادات stanza الرسائل](WA_MESSAGE_STANZA_EXTENSIONS.md)**
 
     ---
@@ -331,21 +451,53 @@ hide:
 
     `APK 2.26.35.8 (re-verified through 2.26.47.6)`
 
+-   :material-bug-outline: **[ميزات بيتا والتصحيح والتطوير](WA_DEV_BETA_FEATURES.md)**
+
+    ---
+
+    كل ميزة تجريبية (beta) أو تصحيح (debug) أو تطوير أو داخلية أو غير مفعّلة بعد في إصداري المستهلك وBusiness: ما تفعله، وما يتحكم بها (AB props، التفضيلات، intents، build flags)، وقيمتها الافتراضية المشحونة، وآليات قناة البيتا وانتهاء الصلاحية.
+
+    `APK 2.27.2.2`
+
+-   :material-code-braces: **[استرجاع مخطط Protobuf](WA_PROTO_SCHEMA.md)**
+
+    ---
+
+    كيف يُعاد بناء مخطط protobuf من RawMessageInfo في protobuf-lite (2.27.2.2: 1102 رسالة للمستهلك / 971 لـ Business)، ومقارنة مستقلة عن الأسماء مع 2.26.49.6، والفروق حسب الموضوع، واستخدام `name_map`، وملفات `.proto` القابلة للتنزيل.
+
+    `APK 2.27.2.2`
+
+-   :material-format-list-bulleted: **[فهرس رسائل السلك](WA_MESSAGE_CATALOG.md)**
+
+    ---
+
+    فهرس مُولَّد للرسائل السلكية الـ114 المفهرسة: أرقام حقول Message وأنواع proto المعاد قراءتها من proto الإصدار 2.27.2.2، والحقول الأساسية، والمجموعة، ومستوى الدليل، وأعداد الاستخدام، وروابط الوثائق، و8 حقول غير مفهرسة.
+
+    `APK 2.27.2.2`
+
+-   :material-source-branch: **[التغييرات بين الإصدارات](WA_VERSION_CHANGES.md)**
+
+    ---
+
+    سجل التغييرات لكل بناء من 2.26.41.6 عبر 2.26.45.10 إلى 2.27.2.2: الحزم والميزات وفروق proto وتغييرات `doc_id` والمكتبات الأصلية والتوقيع وحقائق قناة البيتا وتصحيح الادعاءات.
+
+    `APK 2.27.2.2`
+
 -   :material-graphql: **[مرجع معرّفات استعلام GraphQL/Mex](WA_GRAPHQL_MEX_IDS.md)**
 
     ---
 
     كل `doc_id` معروف عبر أنظمة معرّفات الاستعلام الست الأصلية (`mex`، `www`، `facebook-schema`، `wamo`، `whatsapp-schema`، `whatsapp-client-persist`)، بالإضافة إلى تباين المعرّفات بين أندرويد والويب.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 -   :material-cube-outline: **[مرجع المكتبات الأصلية](WA_NATIVE_LIBS.md)**
 
     ---
 
-    جميع مكتبات `.so` الأصلية الـ79: الحجم، التصديرات، المصدر، تغطية فك التصريف، الغرض found/inferred — كل واحدة مع ملف `.zip` قابل للتنزيل للمصدر المُعاد بناؤه.
+    جميع مكتبات `.so` الأصلية الـ89: الحجم، التصديرات، المصدر، تغطية فك التصريف، الغرض found/inferred — كل واحدة مع ملف `.zip` قابل للتنزيل للمصدر المُعاد بناؤه.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 -   :material-wrench-cog-outline: **[منهجية وأدوات الهندسة العكسية](WA_RE_METHODOLOGY.md)**
 
@@ -353,7 +505,7 @@ hide:
 
     خط أنابيب التحليل الساكن وراء كل تقرير: استخراج مكتبات Superpack الأصلية دون جهاز، استرجاع الأسماء المُعتَّمة، إعادة بناء مخطط بروتوبف، فك التصريف الأصلي بالجملة.
 
-    `APK 2.26.49.6`
+    `APK 2.27.2.2`
 
 </div>
 

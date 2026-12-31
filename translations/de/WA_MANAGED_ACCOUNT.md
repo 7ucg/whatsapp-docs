@@ -1,4 +1,4 @@
-<!-- src-sha1: 3f456309f1ce11a70a08dd912d84e40193c760ad -->
+<!-- src-sha1: 994329149ac9e500b3e5bd5ecf8360f6c6befd6b -->
 # WhatsApp Managed Account — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-11-01
 **Umfang:** das client-sichtbare „Managed Account"-System der elterlichen Aufsicht (Sponsor/Dependent-Linking, Rollen, Age Experience, PIN, Privatsphäre-Einstellungen, Unlink, w:mex-Operationen, lokaler Speicher, Feature-Flags); das separate, unabhängige Signal-Set für Geschäftsnummern, die von einem Business Solution Provider über die Cloud API betrieben werden (Verified-Name-Zertifikat-Issuer, host_storage/actual_actors-Felder, Coexistence-UI, Hosted-Multi-Device-Accounttyp); wie man beide unterscheidet
@@ -31,7 +31,7 @@ Die String-Ressourcen `str2fc9`/`str3139` ("Managed account"), `str30ae`, `str31
 | `SPONSOR` | "Sponsor" | das Eltern-/Erziehungsberechtigten-Konto |
 | `SPONSOR_ADMIN` | "Sponsor Admin" | ein Sponsor mit erweiterten Rechten (genaue zusätzliche Rechte nicht nachvollzogen) |
 
-Die Rolle des aktuellen Geräts wird aus dem lokalen Zustand von `SharedPreferencesOnSharedPreferenceChangeListenerC08490Nb.A04()` gelesen und von `C08530Nf` gecacht („ManagedAccountStartupPreferences", Name aus dessen Log-Tag `ManagedAccountStartupPreferences/...` abgeleitet).
+(2.27.2.2: das Rollen-Enum ist jetzt `X/0XO`, dieselben vier Konstanten und Debug-Labels, found.) Die Rolle des aktuellen Geräts wird aus dem lokalen Zustand von `SharedPreferencesOnSharedPreferenceChangeListenerC08490Nb.A04()` gelesen und von `C08530Nf` gecacht („ManagedAccountStartupPreferences", Name aus dessen Log-Tag `ManagedAccountStartupPreferences/...` abgeleitet).
 
 ### 2.2 Die Beziehung ist Konto-zu-Konto, nicht Gerät-zu-Gerät
 
@@ -47,7 +47,7 @@ ManagedAccountConnection(
   ageExperience)        // EnumC96934Gf, section 2.3
 ```
 
-(`AnonymousClass586`, found; Felder durch dessen `toString` bestätigt.) Es gibt nirgendwo in diesem Package einen Pairing-QR-Code, keine ADV-Signatur, keinen Companion-Key-Exchange — vergleiche das tatsächliche Companion-Device-Protokoll in `WA_LINKED_DEVICE_PAIRING.md` Abschnitt 5, das damit nichts zu tun hat. Der Onboarding-Einstiegspunkt ist ein Deep Link, behandelt von `ManagedAccountSponsorOnboardingViewModel` (Package `managedaccount.deeplink`, found), kein QR-Scan-Flow.
+(`AnonymousClass586`, found; Felder durch dessen `toString` bestätigt.) (geändert in 2.27.2.2: die Record-Klasse ist `X/NvC` und ihr `toString` hat ein siebtes Feld `snoozeStatus`, in der Connections-Tabelle als Spalte `snooze_status` persistiert, found; Bedeutung des Werts nicht nachvollzogen. Das Graduation-State-Enum ist `X/N2G`, das Age-Experience-Enum `X/14J`, mit denselben Konstanten wie in 2.3 aufgeführt.) Es gibt nirgendwo in diesem Package einen Pairing-QR-Code, keine ADV-Signatur, keinen Companion-Key-Exchange — vergleiche das tatsächliche Companion-Device-Protokoll in `WA_LINKED_DEVICE_PAIRING.md` Abschnitt 5, das damit nichts zu tun hat. Der Onboarding-Einstiegspunkt ist ein Deep Link, behandelt von `ManagedAccountSponsorOnboardingViewModel` (Package `managedaccount.deeplink`, found), kein QR-Scan-Flow.
 
 ### 2.3 Age Experience und Graduation
 
@@ -67,23 +67,26 @@ Alle neun Operationsnamen und `doc_id`-Werte unten wurden direkt aus `assets/wha
 
 | Operation | doc_id | Call Site gefunden | Variablen (dieser Build) |
 |---|---|---|---|
-| `ManagedAccountInitiateLinkingQuery` | `26671873552498548` | `MexManagedAccountInitiateLinkingApi.A00` | `input:{"dummy": null}` — **es wird keine `phone_number`** gesendet; eine frühere Annahme, dieser Call trage die Nummer des Dependent, trifft für diese Call-Site nicht zu |
-| `ManagedAccountQuery` | `27232244463035262` | `ManagedAccountStateSynchronizer.A01` | `input:{"unused": null}` — **keine `jid`**; die Query ist sitzungsgebunden, an dieser Call-Site nicht über JID parametrisiert |
-| `ManagedAccountValidateLinkingQuery` | `35449808311284430` | referenziert (Namensübereinstimmung in Assets); Variablen keiner Call-Site in diesem Build zugeordnet | unknown |
-| `ManagedAccountAcceptLinkingMutation` | `26708926155457677` | referenziert; Variablen nicht nachvollzogen | unknown |
-| `ManagedAccountCompleteLinkingMutation` | `26866501363013203` | referenziert; Variablen nicht nachvollzogen | unknown |
-| `ManagedAccountRevokeLinkingMutation` | `27435058196100677` | referenziert; Variablen nicht nachvollzogen | unknown |
-| `ManagedAccountSyncActivities` | `26594352680227840` | referenziert; Variablen nicht nachvollzogen | unknown |
-| `ManagedAccountUpdatePinMutation` | `27653949584193082` | referenziert; Variablen nicht nachvollzogen | unknown |
-| `ManagedAccountGetSponsorAgeVerificationInfoQuery` | `26433623289634522` | referenziert; Variablen nicht nachvollzogen | unknown |
+| `ManagedAccountInitiateLinkingQuery` | `26671873552498548` (geändert in 2.27.2.2: `28264032386609618`) | `MexManagedAccountInitiateLinkingApi.A00` | `input:{"dummy": null}` (2.27.2.2: der Call übergibt weiterhin ein einzelnes `input`-Objekt; das Member `dummy` wurde nicht erneut gelesen) — **es wird keine `phone_number`** gesendet; eine frühere Annahme, dieser Call trage die Nummer des Dependent, trifft für diese Call-Site nicht zu |
+| `ManagedAccountQuery` | `27232244463035262` (geändert in 2.27.2.2: `29121455097488792`; die 2.27.2.2-Call-Site ist `ManagedAccountMonoApi` `paaQuery`) | `ManagedAccountStateSynchronizer.A01` | `input:{"unused": null}` — **keine `jid`**; die Query ist sitzungsgebunden, an dieser Call-Site nicht über JID parametrisiert |
+| `ManagedAccountValidateLinkingQuery` | `35449808311284430` (geändert in 2.27.2.2: `28035190062820424`) | referenziert (Namensübereinstimmung in Assets); Variablen keiner Call-Site in diesem Build zugeordnet (2.27.2.2: `MexSponsorValidateLinkingApi`) | unknown (2.27.2.2, found: `linking_token`, `pairing_material`) |
+| `ManagedAccountAcceptLinkingMutation` | `26708926155457677` (in 2.27.2.2 unverändert) | referenziert; Variablen nicht nachvollzogen (2.27.2.2: `MexSponsorAcceptLinkingApi`) | unknown (2.27.2.2, found: `linking_token`, `pairing_material`, `sponsor_pin`) |
+| `ManagedAccountCompleteLinkingMutation` | `26866501363013203` (in 2.27.2.2 unverändert) | referenziert; Variablen nicht nachvollzogen (2.27.2.2: `MexManagedAccountCompleteLinkingApi`) | unknown (2.27.2.2, found: `sponsor_jid`, `sponsor_pin`) |
+| `ManagedAccountRevokeLinkingMutation` | `27435058196100677` (geändert in 2.27.2.2: `30074286548926705`, Hash des Operationstexts ebenfalls geändert; Consumer und Business) | referenziert; Variablen nicht nachvollzogen (2.27.2.2: `ManagedAccountRevokeLinkingApi`) | unknown (2.27.2.2, found: Input `jid`; Response-Key `revoked_connections`) |
+| `ManagedAccountSyncActivities` | `26594352680227840` (in 2.27.2.2 unverändert) | referenziert; Variablen nicht nachvollzogen (2.27.2.2: `MexSyncActivitiesApi`) | unknown (2.27.2.2, found als Input-Builder-Keys: `jid`, `pn_jid`, `username`, `notify_name`, `common_groups_count`, `common_group_names`; die Datenflussrichtung ist inferred) |
+| `ManagedAccountUpdatePinMutation` | `27653949584193082` (in 2.27.2.2 unverändert) | referenziert; Variablen nicht nachvollzogen (2.27.2.2: `ManagedAccountUpdatePinApi`) | unknown (2.27.2.2, found: `dependent_jid`, `sponsor_pin` = Base64 eines Byte-Arrays) |
+| `ManagedAccountGetSponsorAgeVerificationInfoQuery` | `26433623289634522` (geändert in 2.27.2.2: `29104233315860238`) | referenziert; Variablen nicht nachvollzogen (2.27.2.2: `MexSponsorAgeVerificationApi`, keine String-Konstanten) | unknown |
+| `ManagedAccountGraduationLinkingQuery` (2.27.2.2) | `30706865882246449` | Familie `GraduationLinkingRefresher` / `GraduationLinkingRecord` | unknown |
+| `ManagedAccountGraduationSetAgeExperienceMutation` (2.27.2.2) | `40426055237041295` | `ManagedAccountGraduationCommitApi` (Input `age_experience`: `STANDARD`/`U18`/`U18_BR`/`U16_BR`/`U13`) | `age_experience` (found) |
+| `ManagedAccountAcknowledgeTransitionMutation` (2.27.2.2) | `29732909109637030` | `ManagedAccountAcknowledgeTransitionApi` | `dependent_jid` (found) |
 
-Response-Bodies über generische Success-/Error-Wrapper hinaus wurden für keine der neun gelesen; das Success-Ergebnis von `ManagedAccountInitiateLinkingQuery` (`C135065o7`, `toString()` wörtlich `"PAA Initiate Linking Success"`, found) trägt zwei Strings und einen Int, deren Feldnamen nicht aufgelöst sind — fast sicher ein Linking-Token/Deep-Link-URL und ein Expiry, das ist aber inferred, nicht aus einem benannten Feld gelesen.
+Die drei mit 2.27.2.2 markierten Zeilen stehen im 2.27.2.2-Katalog (das Research archive verzeichnet 12 `ManagedAccount*`-Ops, identisch zu 2.26.49.6 außer Revoke); ob sie in 2.26.41.6 existierten, wurde nicht geprüft. Das argo-Wire-Type-Asset von 2.27.2.2 nennt die Response-Roots `xwa2_paa_*` (z. B. `xwa2_paa_initiate_linking {pairing_material, base_url, linking_token, expiration_time}`, `xwa2_paa_validate_linking {dependent_user, lid_jid}`, `xwa2_paa_revoke_linking {ended_graduation_window}`; found), nicht `xwa2_managed_account_*`. Response-Bodies über generische Success-/Error-Wrapper hinaus wurden für keine der neun gelesen; das Success-Ergebnis von `ManagedAccountInitiateLinkingQuery` (`C135065o7`, `toString()` wörtlich `"PAA Initiate Linking Success"`, found) trägt zwei Strings und einen Int, deren Feldnamen nicht aufgelöst sind — fast sicher ein Linking-Token/Deep-Link-URL und ein Expiry, das ist aber inferred, nicht aus einem benannten Feld gelesen. (2.27.2.2: die argo-Root listet `pairing_material`, `base_url`, `linking_token`, `expiration_time`, als Namen found; die Zuordnung der zwei Strings und des Int zu diesen Namen ist inferred.)
 
 Es existiert ein separater, Nicht-mex-Pfad: `C14E.java` (`PaaAcceptLinkingIBHandler`) parst eine eingehende Stanza/Notification mit einem `sponsor_jid`-Attribut (found) — das ist ein Server-Push, der die UI anstößt, nicht der eigene Request der `AcceptLinkingMutation`.
 
 ### 3.2 Retry bei Delivery-Failure
 
-`MexManagedAccountInitiateLinkingApi.A01` wiederholt den Initiate-Call bis zu einer vom Aufrufer vorgegebenen Anzahl bei Fehlercode **471** ("delivery failure"), mit Log `MexManagedAccountInitiateLinkingApi/requestSponsorLinkingMaterial delivery failure, retrying` (found).
+`MexManagedAccountInitiateLinkingApi.A01` wiederholt den Initiate-Call bis zu einer vom Aufrufer vorgegebenen Anzahl bei Fehlercode **471** ("delivery failure"), mit Log `MexManagedAccountInitiateLinkingApi/requestSponsorLinkingMaterial delivery failure, retrying` (found; Log-String und die Konstante 0x1d7 = 471 in 2.27.2.2 erneut gefunden).
 
 ---
 
@@ -127,7 +130,7 @@ Der Bildschirm verlinkt über den String `str2fc8` zu „parental controls": *"Y
 
 ### 5.6 Debug-Oberflächen
 
-`ManagedAccountDebugConnectionActivity` und `ManagedAccountDebugPinAuthActivity` existieren in diesem Build (found). Dieser Durchgang klärt nicht, ob sie aus der Release-UI erreichbar sind oder nur aus einem internen/Debug-Build-Flag (inferred: Debug-only, aufgrund der Namenskonvention und da kein Launch-Pfad aus Produktions-Bildschirmen gefunden wurde).
+`ManagedAccountDebugConnectionActivity` und `ManagedAccountDebugPinAuthActivity` existieren in diesem Build (found). Dieser Durchgang klärt nicht, ob sie aus der Release-UI erreichbar sind oder nur aus einem internen/Debug-Build-Flag (inferred: Debug-only, aufgrund der Namenskonvention und da kein Launch-Pfad aus Produktions-Bildschirmen gefunden wurde). (2.27.2.2, aus dem Dev-Beta-Sweep des Research archive: beide sind im Manifest ohne `exported` und ohne Intent-Filter deklariert, Consumer und Business, und es wurde kein `startActivity`/`const-class` gefunden, das auf sie zielt, found. Der Connection-Screen hat die Buttons „Add Connection", „Change Pin", „Clear Pushname", „Delete All", „Generate Alerts", „Refresh", und seine Add-Aktion schreibt einen Fake-Link über `ManagedAccountLinkingRepository.A05(lid, phoneJid, role, timestamp)`; der PIN-Screen hat „Set PIN", „Authenticate", „Clear Stored PIN" und „Succeed"/„Fail"-Buttons, found. Rein lokale Wirkung und „staged but not wired" sind inferred; Default-Zustand: soweit gefunden aus ausgelieferter UI nicht erreichbar.)
 
 ---
 
@@ -161,6 +164,8 @@ Alle Keys wörtlich gefunden in `C08530Nf`, `ManagedAccountBannerManager`, `C085
 
 ## 8. Feature-Flags
 
+(2.27.2.2: alle fünf IDs unten sind weiterhin vorhanden, jetzt in `X/0od` statt `C08520Ne`, mit rotierten Methodenbuchstaben: **34268** `A04`, **30174** `A05`, **16763** `A07`, **33355** `A08` und `A0C`; der `privacy_dependent_account_messages`-Int, Default `1`, wird in `A09` gelesen. **30174** wurde zusätzlich in `ManagedAccountSponsorUpsellActivity` und **31562** in `ManagedAccountAlertInfoActivity` erneut gefunden. found.)
+
 | ID | Wo | Steuert |
 |---|---|---|
 | **30174** | `C08520Ne.A02`, `ManagedAccountSponsorUpsellActivity` | Sponsor-Upsell-Eligibility |
@@ -192,7 +197,7 @@ public boolean A02() { return this.A07 != null && this.A07.startsWith("ent:"); }
 public boolean A03() { return this.A07 != null && this.A07.startsWith("smb:"); }
 ```
 
-`"ent:"` und `"smb:"` sind die beiden Issuer-Prefixe, die dieser Client unterscheidet (found, literale Strings). `smb:` passt zu einem Zertifikat, das für die reguläre, selbstbetriebene WhatsApp-Business-App ausgestellt wurde; `ent:` passt zu einem Zertifikat, das für einen Enterprise-/API-integrierten Pfad ausgestellt wurde — das ist das nächstliegende First-Party-Code-Äquivalent zu „self-managed business account" vs. „BSP/Cloud-API-managed business account" (das Mapping der Prefixe auf diese zwei realen Kategorien ist **inferred**, aus den Prefixen selbst und daraus, wie sie in `AbstractC198638cc.A00` konsumiert werden — nicht aus einem In-Client-Dokumentationsstring).
+`"ent:"` und `"smb:"` sind die beiden Issuer-Prefixe, die dieser Client unterscheidet (found, literale Strings). (2.27.2.2: beide Literale bleiben bestehen; der Wrapper ist `X/1Fo` mit benannten Feldern `hostStorage`, `actualActors`, `privacyModeTs` an der `PrivacyMode`-Klasse `X/1Fn`; dort ist `A02()` gleich `hostStorage == 2`, `A03()` der `ent:`-Check, `A04()` der `smb:`-Check, found. Die Methodenbuchstaben weichen vom untenstehenden Listing ab, das den in 2.26.41.6 gesehenen Stand behält.) `smb:` passt zu einem Zertifikat, das für die reguläre, selbstbetriebene WhatsApp-Business-App ausgestellt wurde; `ent:` passt zu einem Zertifikat, das für einen Enterprise-/API-integrierten Pfad ausgestellt wurde — das ist das nächstliegende First-Party-Code-Äquivalent zu „self-managed business account" vs. „BSP/Cloud-API-managed business account" (das Mapping der Prefixe auf diese zwei realen Kategorien ist **inferred**, aus den Prefixen selbst und daraus, wie sie in `AbstractC198638cc.A00` konsumiert werden — nicht aus einem In-Client-Dokumentationsstring).
 
 `AbstractC198638cc.A00` faltet die Issuer-Prüfung und einen separaten Boolean (`A09`, Bedeutung unresolved — möglicherweise „Zertifikat fehlt/widerrufen", konsistent mit dem nutzersichtbaren Text "no longer an official business account" in Abschnitt 9.2) in einen 4-wertigen „client"-Code (found):
 
@@ -213,7 +218,7 @@ public static final int A00(AnonymousClass119 c) {
 
 - ID **15** wird immer erreicht, wenn der „client"-Code gleich 4 ist (Zertifikat fehlt/widerrufen), unabhängig von den anderen Feldern.
 - IDs **5, 6, 9, 10** sind die einzigen IDs, die erreichbar sind, wenn eine Side-Gate-Methode `A05()` (eine unabhängige Block-/Mute-artige Prüfung auf dem Chat) true ist, und sind auch über den normalen Pfad erreichbar, wenn `hostStorage == 2` — diese steuern durchgängig die einfachen *"This business uses a secure service from Meta to manage this chat/call"*-Strings (`str080d`/`str080f`/`str0c9c`/`str0f5a`, found, Resource-ID-verifizierte Call-Sites in `C23324A5w`/`ContactInfoActivity`).
-- IDs **16** und **17** sind die Restfälle (weder ein bekanntes Tupel noch ID 15) und steuern die Stringfamilie „multiple tools" / „no longer an official business account" (`str38ef`-`str38fb`, `str08b3`-`str08c7`): *"This business has chosen to use multiple tools to chat with its customers... Chats between only you and this business are managed by a secure service from Meta... this business is using the WhatsApp Business app"* — also der **Coexistence**-Zustand, in dem die Nummer gleichzeitig über die Business-App auf einem Gerät und über einen API-hosted Pfad erreichbar ist, gegated durch Flags **12729**, **18047**, **23933**, **7131**, **29343** (found, in `PrivacyInfoBottomSheet`/`ContactInfoActivity`, jeweils auswählend zwischen einem älteren und einem neueren Stringpaar für denselben Zustand).
+- IDs **16** und **17** sind die Restfälle (weder ein bekanntes Tupel noch ID 15) und steuern die Stringfamilie „multiple tools" / „no longer an official business account" (`str38ef`-`str38fb`, `str08b3`-`str08c7`): *"This business has chosen to use multiple tools to chat with its customers... Chats between only you and this business are managed by a secure service from Meta... this business is using the WhatsApp Business app"* — also der **Coexistence**-Zustand, in dem die Nummer gleichzeitig über die Business-App auf einem Gerät und über einen API-hosted Pfad erreichbar ist, gegated durch Flags **12729**, **18047**, **23933**, **7131**, **29343** (found, in `PrivacyInfoBottomSheet`/`ContactInfoActivity`, jeweils auswählend zwischen einem älteren und einem neueren Stringpaar für denselben Zustand). (2.27.2.2: **12729**, **18047**, **23933** erneut in `PrivacyInfoBottomSheet` gefunden, **18047** zusätzlich in `EncryptionChangeDialogFragment`; **7131** und **29343** wurden in diesen beiden Klassen bzw. `ContactInfoActivity` nicht wiedergefunden, ihre Platzierung ist für 2.27.2.2 unverifiziert. `business_state_id` wird weiterhin in `EncryptionChangeDialogFragment` und `PrivacyInfoBottomSheet` gesetzt.)
 
 Das `remove-companion-device`-IQ-Ergebnis im unabhängigen Multi-Device-Flow kann ein `coex_token`-Kind-Element tragen (`WA_LINKED_DEVICE_PAIRING.md` §7.1) — dasselbe „Coexistence"-Konzept, der Consumer wurde auch von dieser Seite nicht nachvollzogen.
 
@@ -229,7 +234,7 @@ Für die BSP/Cloud-API-Beziehung selbst wurde nirgendwo in dieser APK ein Pairin
 
 ### 9.4 Telemetrie
 
-Das Logging-Event `wam_ts_navigation` (`C1EO`, found) trägt pro geloggter Navigation drei unabhängige Business-Kontext-Booleans: `is_cloudapi`, `is_onpremises`, `is_smb`, plus `is_canonical_ent_present` und `is_meta_ai_thread`. `ChatDescription` (`com.whatsapp.gapenforcement.dto`) trägt separat `isEnterpriseBusiness`. Keine der beiden Klassen legt offen, wie diese Booleans berechnet werden, über das in Abschnitt 9.1/9.2 bereits Beschriebene hinaus; sie sind reporting-only und gaten in den gelesenen Dateien kein nutzersichtbares Verhalten.
+Das Logging-Event `wam_ts_navigation` (`C1EO`, found) trägt pro geloggter Navigation drei unabhängige Business-Kontext-Booleans: `is_cloudapi`, `is_onpremises`, `is_smb`, plus `is_canonical_ent_present` und `is_meta_ai_thread`. `ChatDescription` (`com.whatsapp.gapenforcement.dto`) trägt separat `isEnterpriseBusiness`. Keine der beiden Klassen legt offen, wie diese Booleans berechnet werden, über das in Abschnitt 9.1/9.2 bereits Beschriebene hinaus; sie sind reporting-only und gaten in den gelesenen Dateien kein nutzersichtbares Verhalten. (2.27.2.2: die String-Konstanten `is_cloudapi`, `is_onpremises`, `is_canonical_ent_present`, `is_meta_ai_thread`, `isEnterpriseBusiness` erneut gefunden; die Event-Klassen-ID hat rotiert.)
 
 ---
 
@@ -259,10 +264,10 @@ ManagedAccountInitiateLinkingQuery (no vars) ──►│
    │  share with dependent (deep link / code)   │
    │                                            │                                 │
    │                                            │◄── dependent opens link ───────│
-   │                                            │   ManagedAccountValidateLinkingQuery {linking_token, sponsor_jid} (assets; call site not traced)
-   │                                            │   ManagedAccountAcceptLinkingMutation {linking_token} (assets; call site not traced)
+   │                                            │   ManagedAccountValidateLinkingQuery {linking_token, pairing_material} (2.27.2.2 MexSponsorValidateLinkingApi)
+   │                                            │   ManagedAccountAcceptLinkingMutation {linking_token, pairing_material, sponsor_pin} (2.27.2.2 MexSponsorAcceptLinkingApi)
    │◄── notification: sponsor_jid (PaaAcceptLinkingIBHandler) ────────────────────│
-   │                                            │   ManagedAccountCompleteLinkingMutation {linking_token} (assets; call site not traced)
+   │                                            │   ManagedAccountCompleteLinkingMutation {sponsor_jid, sponsor_pin} (2.27.2.2 MexManagedAccountCompleteLinkingApi)
    ▼                                            │                                 ▼
 local ManagedAccountConnection row created on both sides (role=SPONSOR / DEPENDENT, connectionLid, connectionPnJid, linkTs)
    │                                            │                                 │
@@ -294,11 +299,26 @@ C198628cb.A02() → business_state_id (0-17)
 |---|---|
 | Vollständige Tupel→`business_state_id`-Tabelle (alle 18 Werte) | Decompiler-Region-Overflow bei `C198628cb.A02()`; mehrere Zweige zusammengeführt |
 | Genaue numerische Bedeutung von `hostStorage`/`actualActors` über den `smb:`/`ent:`-Issuer-Prefix-Proxy hinaus | keine benannten Konstanten in diesem Client; das Mapping auf die Begriffe On-Premises/Cloud-API/BSP ist aus der öffentlichen Business-Platform-Terminologie inferred, nicht aus dem Code gelesen |
-| Variablen/Response-Felder von `ManagedAccountValidateLinkingQuery`, `AcceptLinkingMutation`, `CompleteLinkingMutation`, `RevokeLinkingMutation`, `SyncActivities`, `UpdatePinMutation`, `GetSponsorAgeVerificationInfoQuery` | doc_ids in Assets bestätigt; keine Call-Site mit Variablennamen in diesem Build gefunden |
+| Variablen/Response-Felder von `ManagedAccountValidateLinkingQuery`, `AcceptLinkingMutation`, `CompleteLinkingMutation`, `RevokeLinkingMutation`, `SyncActivities`, `UpdatePinMutation`, `GetSponsorAgeVerificationInfoQuery` | doc_ids in Assets bestätigt; keine Call-Site mit Variablennamen im 2.26.41.6-Build gefunden. 2.27.2.2: Request-Keys aus den `Mex*Api`-Klassen gelesen (Abschnitt 3.1), außer bei `GetSponsorAgeVerificationInfoQuery` (keine); Response-Felder über argo-Namen hinaus weiterhin ungelesen |
 | Bedeutung des Booleans `A09`, der in „client"-Code 4 einfließt | wird nur als Gate konsumiert; kein Name oder Kommentar |
 | Zusätzliche Rechte von `SPONSOR_ADMIN` vs. `SPONSOR` | Rolle existiert; unterschiedliches Verhalten nicht nachvollzogen |
 | Ausschreibung der Codenamen PAA / PMA / PMTA | nie in Strings oder Kommentaren ausgeschrieben; nur Nutzungskontext |
-| Erreichbarkeit von `ManagedAccountDebugConnectionActivity`/`DebugPinAuthActivity` aus Release-Builds | Namensgebung legt Debug-only nahe; kein Launch-Pfad in beide Richtungen gefunden |
+| Erreichbarkeit von `ManagedAccountDebugConnectionActivity`/`DebugPinAuthActivity` aus Release-Builds | Namensgebung legt Debug-only nahe; kein Launch-Pfad in beide Richtungen gefunden (2.27.2.2: nicht exportiert, weder Launcher noch `startActivity`/`const-class` gefunden; Auslöser weiterhin unbekannt) |
 | Serverseitiges Provisioning einer Cloud-API-gehosteten Nummer (Abschnitt 9.3) | vollständig serverseitig; dieser Client initiiert es nie und beobachtet nur die resultierenden Marker |
 | Ob irgendein Client-Code zwischen "operated by Meta directly" und "operated by a third-party BSP via Meta's Cloud API" unterscheiden kann | beide scheinen auf dieselben `hostStorage`/`actualActors`/Platform-Type-Signale zu kollabieren; es wurde kein separates BSP-Identifier-Feld gefunden |
 | Tatsächlicher Traffic | nur statische Analyse |
+
+
+---
+
+## 13. Re-Verifikationsnotiz 2.27.2.2 (2026-12-31)
+
+Stichprobe von Consumer 2.27.2.2 (apktool-Baum) plus die `2.27.2.2`-Deltas des Research archive; der Header bleibt bei 2.26.41.6, weil nicht der gesamte Report neu geprüft wurde. Nur statisch, nichts gegen einen Live-Server getestet.
+
+| Claim-Gruppe | Ergebnis in 2.27.2.2 | Tier |
+|---|---|---|
+| Parental-Supervision-Klassenmenge, role/age/graduation enum constants, PIN/log/pref strings (`triggerTeenGraduationEagerly`, `paa_*`, `privacy_dependent_account_messages`, `is_pmta`, `is_teen_dependent`, `extra_auth_entry_point`) | unverändert; obfuskierte IDs rotiert (siehe Tags in 2.1/2.2/8) | found |
+| doc_ids | 5 von 9 gegenüber diesem Report rotiert: Query, InitiateLinking, ValidateLinking, GetSponsorAgeVerificationInfo, RevokeLinking (Tags in 3.1); 4 unverändert | found |
+| Neu im 2.27.2.2-Katalog gegenüber der Liste dieses Reports | 3 Graduation-/Transition-Ops, Feld `snoozeStatus`, Graduation-Klassen (`GraduationCommitter`, `PmaGraduationChoiceActivity`, `ManagedAccountMigrationTaskExecutor`); ob sie vor 2.27.2.2 existierten, wurde nicht geprüft | found (Vorhandensein) |
+| Request-Keys der bisher nicht nachvollzogenen Ops | aus den `Mex*Api`-Klassen aufgelöst (3.1) | found; Flussrichtung inferred |
+| Business-Zertifikat-Abschnitt 9 | `ent:`/`smb:`, `hostStorage`/`actualActors`/`privacyModeTs` erneut gefunden; `business_state_id`-Tabelle (IDs 0-17) und die `str...`-Resource-IDs nicht erneut verifiziert | found / unverified |

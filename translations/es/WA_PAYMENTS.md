@@ -1,13 +1,13 @@
-<!-- src-sha1: 1fe6d8278b8f0a0adfe50041466f968ec368a2e2 -->
+<!-- src-sha1: 28ce99ebdfd4c7dcb54bf597f6162eb118944777 -->
 # WhatsApp Pagos — Full RE Report
-**Versión:** 2.26.41.6 | **Fecha:** 2026-11-01
+**Versión:** 2.27.2.2 | **Fecha:** 2026-12-31
 **Alcance:** tipos de mensajes de pago dentro del chat (`sendPaymentMessage`, `requestPaymentMessage`, `declinePaymentRequestMessage`, `cancelPaymentRequestMessage`, pagos divididos, invitación/recordatorio de pago) y sus campos proto, arquitectura multi-rail del cliente (UPI de India, Pix de Brasil, México, Indonesia, rail genérico "UPR"), vinculación de VPA/cuenta bancaria y flujo de onboarding UPI, la capa embebida de credencial/PIN/vinculación de dispositivo "Common Library" (CL) de NPCI, sincronización de estado de transacción, capas de cifrado (E2E del chat vs. blob de credencial NPCI), operaciones GraphQL/MEX de pagos (doc_ids), reglas de lectura automática de OTP de NPCI, flags de funcionalidad, manejo de códigos de rechazo/error
 
 ---
 
 ## 1. Qué es (resumen)
 
-WhatsApp Android incluye un protocolo de pago dentro del chat compartido (tipos de mensaje proto incluidos dentro del `Message` E2E normal) más varios *rails* de pago específicos de cada país, cada uno con su propia UI de onboarding, operaciones GraphQL y (para India) una biblioteca de credenciales de terceros embebida. Todos los hallazgos son análisis estático del APK descompilado; nada fue capturado en el cable. Niveles: **found** = leído directamente en código/assets, **inferred** = deducido del código, **unknown** = no resuelto. Los nombres obfuscados son por build y se resolvieron en 2.26.41.6 a partir de strings estables (constantes `FIELD_NUMBER`, nombres de interfaz AIDL, catálogos de operaciones GraphQL, nombres de archivos de assets).
+WhatsApp Android incluye un protocolo de pago dentro del chat compartido (tipos de mensaje proto incluidos dentro del `Message` E2E normal) más varios *rails* de pago específicos de cada país, cada uno con su propia UI de onboarding, operaciones GraphQL y (para India) una biblioteca de credenciales de terceros embebida. Todos los hallazgos son análisis estático del APK descompilado; nada fue capturado en el cable. Niveles: **found** = leído directamente en código/assets, **inferred** = deducido del código, **unknown** = no resuelto. Los nombres obfuscados son por build y se resolvieron en 2.26.41.6 a partir de strings estables (constantes `FIELD_NUMBER`, nombres de interfaz AIDL, catálogos de operaciones GraphQL, nombres de archivos de assets). **(2.27.2.2)** Todo id obfuscado en el cuerpo de abajo es el id de 2.26.41.6 salvo que se etiquete de otro modo; los ids de 2.27.2.2 que se re-resolvieron están en la sección 1.1. Los hechos de wire (números de campo, doc_ids, ids de flag, tipos de notificación, claves de string) se re-verificaron contra 2.27.2.2 y se etiquetan donde cambiaron.
 
 | Capa | Nombre/ruta en 2.26.41.6 | Rol |
 |-------|------------------------|------|
@@ -20,6 +20,31 @@ WhatsApp Android incluye un protocolo de pago dentro del chat compartido (tipos 
 | Objeto de transacción | `F7F` (fila de transacción local), `DTS` (PaymentInfo de wire/history-sync), construido por `EKY.A00` | sección 8 |
 
 Rails identificados a partir de nombres de paquetes/clases (found): **UPI de India** (`indiaupi`), **Pix de Brasil** (`brazilpay`), **México** (`mexico`), **Indonesia** (`indonesia`), más un paquete agnóstico de rail "**UPR**" (`upr` — onboarding, gestión de cuenta, UI de burbuja) y una referencia heredada a Meta Pay/Novi que aún está presente en el código de enum/notificación (`FBPAY`, `NOVI`) aunque esos servicios están descontinuados hace tiempo — se mantienen aquí solo porque los strings literales todavía existen en 2.26.41.6. La evidencia abajo está etiquetada **específica de India/UPI** o **general** por sección; no asumir que los hallazgos de UPI aplican a Pix/México/Indonesia.
+
+### 1.1 Mapa de ids 2.26.41.6 → 2.27.2.2 (2.27.2.2, found)
+
+Todos los ids rotaron. Los ids de 2.27.2.2 provienen de la extracción proto (`Tools/proto-extractor/research/2.27.2.2`, coincidencia de firma de campos independiente del nombre) y de `rg` sobre el árbol smali de 2.27.2.2; los nombres son los nombres proto legibles, los ids son específicos de cada build.
+
+| Entidad | 2.26.41.6 | 2.27.2.2 |
+|---|---|---|
+| SendPaymentMessage | `DSJ` | `C0192D8g` |
+| RequestPaymentMessage | `C30605DSz` | `D9T` |
+| DeclinePaymentRequestMessage | `C30502DPa` | `C0033D2a` |
+| CancelPaymentRequestMessage | `DPZ` | `D2Z` |
+| PaymentInviteMessage | `C30586DSg` | `C0189D8d` |
+| PaymentReminderMessage | `C43112IrN` | `IBb` |
+| SplitPaymentMessage / SplitPaymentUpdateMessage / SplitPaymentParticipant | `DT0` / `C30535DQh` / `C30558DRe` | `D9U` / `D5E` / `D75` |
+| PaymentInfo | `DTS` | `DA9` |
+| Money / MessageKey / PaymentBackground / MediaData | `C30561DRh` / `BD5` / `DTJ` / `C30588DSi` | `D77` / `D8D` / `C0232D9u` / `C0194D8i` |
+| Message / WebMessageInfo / ContextInfo | `C30628DTw` / `C30626DTu` / `C30617DTl` | `C0260DAz` / `DAr` / `C0242DAe` |
+| PaymentsMessageHandler | `C24410wL` | `X.15C` (`smali/X/15C.smali`, strings de log `onPaymentTransactionStatusUpdate`, `onPaymentConsumerStatusUpdate`) |
+| Accessor de prefs de pagos (`com.whatsapp_payment_preferences`) | n/a | `X.15R.A03()` (research archive g18) |
+| Gestor del mapa de errores | unknown | `X.IFM` + callback `X.Jfi` (sección 12.3) |
+| Consumidor NPCI CL (OTP) | `C0315u` | `o000O0O0` (sección 10) |
+| Binder AIDL de CL, espejo cl18 | `BinderC48420LDc` | `X.UbX` (sección 6.4) |
+| `PaymentsMexGraphQlClient$ApiEventCallBuilder` | mismo nombre | mismo nombre (la clase sigue presente, `com.whatsapp.payments.indiaupi.common.graphql`) |
+
+`F7F` (fila de transacción local), `EKY.A00` (constructor de PaymentInfo), `D8X.A00`/`C13G`, los ids de enum USync de la sección 8.2 y los callers compartidos `C42325Iq9`/`C42327IqB`/`RunnableC42211IoJ` de la sección 9.2 **no** se re-resolvieron en 2.27.2.2; permanecen como ids de 2.26.41.6.
 
 ---
 
@@ -36,11 +61,11 @@ Todos los tipos de mensaje de pago son campos directos del proto `Message` de ni
 | `declinePaymentRequestMessage` | **23** | `DeclinePaymentRequestMessage` (`C30502DPa`) |
 | `cancelPaymentRequestMessage` | **24** | `CancelPaymentRequestMessage` (`DPZ`) |
 | `paymentInviteMessage` | **44** | `PaymentInviteMessage` (`C30586DSg`) |
-| `splitPaymentMessage` | no decodificado en esta pasada | `SplitPaymentMessage` (`DT0`), `unknown` |
-| `splitPaymentUpdateMessage` | no decodificado en esta pasada | `SplitPaymentUpdateMessage` (`C30535DQh`), `unknown` |
-| `paymentReminderMessage` | no decodificado en esta pasada | `PaymentReminderMessage` (`C43112IrN`), `unknown` |
+| `splitPaymentMessage` | **125** (2.27.2.2; mismo número en la extracción de 2.26.41.6) | `SplitPaymentMessage` (`DT0`; 2.27.2.2 `D9U`) |
+| `splitPaymentUpdateMessage` | **128** (2.27.2.2; igual en 2.26.41.6) | `SplitPaymentUpdateMessage` (`C30535DQh`; 2.27.2.2 `D5E`) |
+| `paymentReminderMessage` | **124** (2.27.2.2; igual en 2.26.41.6) | `PaymentReminderMessage` (`C43112IrN`; 2.27.2.2 `IBb`) |
 
-El clasificador a nivel de stanza `<message type="pay">` (compartido con otros tipos add-on) está documentado en `WA_MESSAGE_SECRETS.md` en la sección sobre el selector de tipo (`AbstractC30999De0.A02`); no se re-derivó aquí.
+Números 16/22/23/24/44 re-confirmados en la extracción proto de 2.27.2.2 (found). El clasificador a nivel de stanza `<message type="pay">` (compartido con otros tipos add-on) está documentado en `WA_MESSAGE_SECRETS.md` en la sección sobre el selector de tipo (`AbstractC30999De0.A02`); no se re-derivó aquí.
 
 ### 2.2 SendPaymentMessage (`DSJ`, found)
 
@@ -50,6 +75,7 @@ El clasificador a nivel de stanza `<message type="pay">` (compartido con otros t
 | `requestMessageKey` | **3** | `MessageKey` (`BD5`) | presente cuando este envío es una respuesta a un `requestPaymentMessage` previo |
 | `background` | **4** | `PaymentBackground` (`DTJ`) | sección 2.7 |
 | `transactionData` | **5** | string | opaco; el valor por defecto en el código fuente descompilado es una constante de string vacío compartida, no un default real |
+| `gift` | **6** | `Gift` (2.27.2.2 `C0195D8j`) | **(añadido después de 2.26.41.6; visto por primera vez en la extracción de 2.26.48.10, presente en 2.27.2.2, found)** subcampos `version` **1** uint32, `look` **2** string, `design` **3** uint32, `seed` **4** int64, `occasion` **5** enum (`DdP`, etiquetas eliminadas). Se vincula con la UI de regalos de UPI de India `com.whatsapp.payments.indiaupi.gifting.*` (`IndiaUpiGiftActivity`, `GiftRevealActivity`, `GiftBubbleArtView`; solo consumidor según el research archive, found); el vínculo del campo con la UI es `inferred` a partir de los nombres |
 
 El número de campo 1 no se usa/está reservado (no hay constante `FIELD_NUMBER` para él).
 
@@ -58,7 +84,7 @@ El número de campo 1 no se usa/está reservado (no hay constante `FIELD_NUMBER`
 | Campo | Número | Tipo | Uso |
 |---|---|---|---|
 | `currencyCodeIso4217` | **1** | string | código ISO 4217 |
-| `amount1000` | **2** | int64 | monto × 1000 (punto fijo, sin decimales en el valor del wire) |
+| `amount1000` | **2** | uint64 (corregido: estaba escrito int64; la extracción muestra `uint64` en 2.26.41.6 y 2.27.2.2) | monto × 1000 (punto fijo, sin decimales en el valor del wire) |
 | `requestFrom` | **3** | string | identificador del solicitante (string JID observado en los call sites) |
 | `noteMessage` | **4** | `Message` | mismo patrón que 2.2 |
 | `expiryTimestamp` | **5** | int64 | segundos unix |
@@ -88,7 +114,9 @@ Ambos mensajes son mínimos — un único campo que referencia la solicitud orig
 | `requesterJid` | **4** | string |
 | `participants` | **5** | repeated `SplitPaymentParticipant` (`C30558DRe`) |
 | `createdAtMs` | **6** | int64 |
-| `contextInfo` | **17** | tipo similar a `MessageContextInfo` (`C30617DTl`) |
+| `contextInfo` | **17** | tipo similar a `MessageContextInfo` (`C30617DTl`; en 2.27.2.2 el campo 17 es `C0242DAe`, cuyos primeros campos `stanzaId` 1 / `participant` 2 coinciden con `ContextInfo`, por lo que "similar a MessageContextInfo" se lee mejor como `ContextInfo`) |
+
+`SplitPaymentParticipant` (`C30558DRe`; 2.27.2.2 `D75`): `jid` (**1**, string), `amount` (**2**, `Money`), `status` (**3**, enum `Dc9`, etiquetas eliminadas) (found en la extracción de 2.27.2.2).
 
 `SplitPaymentUpdateMessage` (`C30535DQh`): `splitId` (**1**, string), `participantJid` (**2**, string) — un ping de estado por participante, sin payload de monto/estado propio.
 
@@ -116,9 +144,9 @@ Ambos mensajes son mínimos — un único campo que referencia la solicitud orig
 
 | Tipo | Clase | Campos |
 |---|---|---|
-| `Money` | `C30561DRh` | `value` (**1**, int64), `offset` (**2**, int32 — desplazamiento del punto decimal), `currencyCode` (**3**, string) |
+| `Money` | `C30561DRh` | `value` (**1**, int64), `offset` (**2**, uint32 — desplazamiento del punto decimal; corregido desde int32, la extracción muestra `uint32` en ambas versiones), `currencyCode` (**3**, string) |
 | `MessageKey` | `BD5` | `remoteJid` (**1**, string), `fromMe` (**2**, bool), `id` (**3**, string), `participant` (**4**, string) |
-| `PaymentBackground` | `DTJ` | `id` (**1**, string), `fileLength` (**2**, int64), `width` (**3**, int32), `height` (**4**, int32), `mimetype` (**5**, string), `placeholderArgb` (**6**, int32), `textArgb` (**7**, int32), `subtextArgb` (**8**, int32), `mediaData` (**9**, `MediaData` `C30588DSi`), `type` (**10**, enum) |
+| `PaymentBackground` | `DTJ` | `id` (**1**, string), `fileLength` (**2**, uint64), `width` (**3**, uint32), `height` (**4**, uint32), `mimetype` (**5**, string), `placeholderArgb` (**6**, fixed32), `textArgb` (**7**, fixed32), `subtextArgb` (**8**, fixed32) (tipos corregidos según la extracción en 2.26.41.6/2.27.2.2; el reporte antes decía int64/int32), `mediaData` (**9**, `MediaData` `C30588DSi`), `type` (**10**, enum) |
 
 ### 2.8 PaymentInfo — objeto de estado de transacción (found)
 
@@ -127,12 +155,12 @@ Ambos mensajes son mínimos — un único campo que referencia la solicitud orig
 | Campo | Número | Tipo | Nota |
 |---|---|---|---|
 | `currencyDeprecated` | **1** | enum | heredado |
-| `amount1000` | **2** | int64 | |
+| `amount1000` | **2** | uint64 | (tipo corregido desde int64) |
 | `receiverJid` | **3** | string | |
 | `status` | **4** | enum | estado grueso |
-| `transactionTimestamp` | **5** | int64 | |
+| `transactionTimestamp` | **5** | uint64 | (tipo corregido desde int64) |
 | `requestMessageKey` | **6** | `MessageKey` | |
-| `expiryTimestamp` | **7** | int64 | |
+| `expiryTimestamp` | **7** | uint64 | (tipo corregido desde int64) |
 | `futureproofed` | **8** | bool | se establece cuando el objeto de transacción local del remitente no tiene moneda/monto resolubles (válvula de escape por evolución de esquema) |
 | `currency` | **9** | string | |
 | `txnStatus` | **10** | enum | estado más fino (a nivel NPCI), enum separado de `status` |
@@ -155,11 +183,12 @@ El código de pagos está organizado como un paquete de UI/infraestructura compa
 | `brazilpay` | Pix de Brasil | gestión de claves Pix, enrolamiento biométrico/passkey, CPF |
 | `mexico`, `indonesia` | rails locales | presentes como paquetes; no explorados más allá de su existencia en esta pasada (detalle `unknown`) |
 | `upr` | agnóstico de rail | `nux` (onboarding), `accountmanagement`, `bubble` (hoja de opciones de pago en el chat), `shared` (selectores de institución/tipo de cuenta) — se mapea a las operaciones GraphQL `GenUprPaymentConfig`/`GenUprPaymentConfigForViewer` (sección 9); la expansión de "UPR" no está explicitada en ningún string encontrado (`inferred`: "Universal/Unified Payment Rail") |
-| `globalorder`, `remittances`, `split`, `paymentkey`, `productinfra`, `integrity`, `dcp`, `phoenix` | mixto | presentes como paquetes; `integrity` contiene una hoja inferior de "fricción" de pago (UI de riesgo/step-up), `dcp` y `phoenix` no tuvieron archivos resueltos bajo sus dos primeros niveles de directorio en esta pasada (`unknown`) |
+| `mpwwallet`, `alerts` | mixto | **(2.27.2.2, found)** presentes como paquetes bajo `com.whatsapp.payments`: `mpwwallet` = `MpwWalletActivity`/`MpwWalletSectionView` (documentado por primera vez por el research archive en 2.26.45.10, se vincula con las ops `WaWallet*`), `alerts` = `AlertCardListActivity`/`AlertCardListFragment`; no estaban en la lista de paquetes de 2.26.41.6 de arriba |
+| `globalorder`, `remittances`, `split`, `paymentkey`, `productinfra`, `integrity`, `dcp`, `phoenix` | mixto | presentes como paquetes (todos siguen presentes en el consumidor 2.27.2.2); `integrity` contiene una hoja inferior de "fricción" de pago (UI de riesgo/step-up), `dcp` y `phoenix` no tuvieron archivos resueltos bajo sus dos primeros niveles de directorio en esta pasada (`unknown`) |
 
-El transporte GraphQL entre rails está envuelto por `PaymentsMexGraphQlClient$ApiEventCallBuilder` (`com.whatsapp.payments.indiaupi.common.graphql`, a pesar del nombre del paquete es el wrapper compartido de llamadas MEX, found) — decora cada llamada MEX de pago con callbacks de inicio/éxito/fallo de logging QPL/eventos (`FDA.BYz`) antes de delegar al transporte subyacente `InterfaceC17070jD`. Esto es lo más cercano en este build a una "biblioteca de pagos común" a nivel de **cliente**: una clase obfuscada de envoltura de llamada, reutilizada por los gestores GraphQL de UPI de India (`IndiaUpiChangeMpinGraphqlManager`, `IndiaUpiCheckBalanceGraphqlManager`, `IndiaUpiEnrollIncentiveGraphqlManager`, etc. — found, mismo paquete).
+El transporte GraphQL entre rails está envuelto por `PaymentsMexGraphQlClient$ApiEventCallBuilder` (`com.whatsapp.payments.indiaupi.common.graphql`, a pesar del nombre del paquete es el wrapper compartido de llamadas MEX, found) — decora cada llamada MEX de pago con callbacks de inicio/éxito/fallo de logging QPL/eventos (`FDA.BYz`) antes de delegar al transporte subyacente `InterfaceC17070jD`. Esto es lo más cercano en este build a una "biblioteca de pagos común" a nivel de **cliente**: una clase obfuscada de envoltura de llamada, reutilizada por los gestores GraphQL de UPI de India (`IndiaUpiChangeMpinGraphqlManager`, `IndiaUpiCheckBalanceGraphqlManager`, `IndiaUpiEnrollIncentiveGraphqlManager`, etc. — found, mismo paquete). **(2.27.2.2)** `PaymentsMexGraphQlClient$ApiEventCallBuilder`, `IndiaUpiChangeMpinGraphqlManager` e `IndiaUpiEnrollIncentiveGraphqlManager` siguen existiendo en `indiaupi.common.graphql`; una clase llamada `IndiaUpiCheckBalanceGraphqlManager` **no** se encontró (el string `CheckUpiBalance` ahora está en la obfuscada `X.K3A`; `IndiaUpiCheckBalanceActivity` existe en `indiaupi.ui`). El mismo paquete también contiene `IndiaUpiGetAccountsGraphqlManager`, `IndiaUpiGetBankListGraphqlManager`, `IndiaUpiGetPaymentLinkMetadataGraphqlManager`, `IndiaUpiCheckDeviceRegistrationGraphqlManager`, `IndiaUpiGraphqlQueryExecutor`, `IndiaUpiGraphqlRequestRunner` (found).
 
-Por separado, India incluye una biblioteca de **terceros** embebida bajo el paquete propiedad de NPCI `org.npci.upi.security.*` (no `com.whatsapp.*`) — esta es la "CL" ("Common Library") referenciada por los propios assets `.properties` de NPCI (`version.properties`, `validation.properties`, `cl-*.properties`) y se cubre en la sección 6. El propio vocabulario de los assets de NPCI (`salt`, `payInfo`, `controls`, `configuration`, `trust`, `keyXmlPayload`, `keyCode`) coincide exactamente con las claves de string del bundle encontradas en las implementaciones `CLRemoteService.Acc`/`Acf` de este build (sección 6) — corroboración directa, en este build, de un análisis previo basado solo en assets. La expansión literal "Common Library" aún no está explicitada en ningún string (`inferred`, ahora corroborada por los propios nombres de clase `CLRemoteService`/`CLResultReceiver`/`CLRemoteServiceImpl`, lo cual es evidencia nueva en esta pasada).
+Por separado, India incluye una biblioteca de **terceros** embebida bajo el paquete propiedad de NPCI `org.npci.upi.security.*` (no `com.whatsapp.*`) — esta es la "CL" ("Common Library") referenciada por los propios assets `.properties` de NPCI (`version.properties`, `validation.properties`, `cl-*.properties`) y se cubre en la sección 6. **(2.27.2.2)** Business `com.whatsapp.w4b` incluye su propio código `payments.indiaupi.smb.*` / `brazilpay.smb.*` (research archive, found) y, de los assets CL, solo `version_cl_1.5.properties`; no se encontró ninguna referencia smali a `org/npci` en Business (re-verificación del research archive, found). Todos los hallazgos CL de abajo son solo del consumidor. El propio vocabulario de los assets de NPCI (`salt`, `payInfo`, `controls`, `configuration`, `trust`, `keyXmlPayload`, `keyCode`) coincide exactamente con las claves de string del bundle encontradas en las implementaciones `CLRemoteService.Acc`/`Acf` de este build (sección 6) — corroboración directa, en este build, de un análisis previo basado solo en assets. La expansión literal "Common Library" aún no está explicitada en ningún string (`inferred`, ahora corroborada por los propios nombres de clase `CLRemoteService`/`CLResultReceiver`/`CLRemoteServiceImpl`, lo cual es evidencia nueva en esta pasada).
 
 ---
 
@@ -174,20 +203,20 @@ Nombres de actividad recuperados de `com.whatsapp.payments.indiaupi.*` (found, s
 | Selección de banco | `IndiaUpiBankPickerActivity` (paquete `onboarding`), `IndiaUpiBankAccountPickerActivity` |
 | Verificación de identidad/tarjeta | `IndiaUpiDebitCardVerificationActivity`, `IndiaUpiAadhaarCardVerificationActivity`, `IndiaUpiDobPickerActivity` |
 | Vinculación de dispositivo | `IndiaUpiDeviceBindStepActivity` (ver sección 6 para la criptografía detrás de este paso) |
-| Configuración de PIN | `IndiaUpiPinPrimerDialogFragment` / `...FullSheetActivity`, `IndiaUpiPinHandlerActivity`, `IndiaUpiPinSetUpCompletedActivity`, `IndiaUpiChangePinActivity`, `IndiaUpiForgotPinDialogFragment` |
+| Configuración de PIN | `IndiaUpiPinPrimerDialogFragment` / `...FullSheetActivity`, `IndiaUpiPinHandlerActivity`, `IndiaUpiPinSetUpCompletedActivity`, `IndiaUpiChangePinActivity`, `IndiaUpiForgotPinDialogFragment` (**2.27.2.2: este único nombre de clase no se encontró en el árbol smali; los demás nombres de esta tabla se encontraron todos**) |
 | Finalización | `IndiaUpiBankAccountAddedLandingActivity`, `IndiaUpiPaymentsAccountSetupActivity` |
 | Mapeador número-a-VPA | `IndiaUpiMapperValuePropsActivity` → `IndiaUpiMapperLinkActivity` → `IndiaUpiMapperPendingActivity` → `IndiaUpiMapperConfirmationActivity`; `IndiaUpiCreateCustomNumberActivity` para un número móvil no predeterminado |
 | Resolución de contacto VPA | `IndiaUpiVpaContactInfoActivity`, `IndiaUpiSendPaymentToVpaFragment` |
 
 "Mapper" es el término propio de NPCI para el servicio de directorio número de teléfono↔VPA; las cuatro actividades `mapper.register.*` implementan ese sub-flujo de registro específico (found: ruta de paquete `indiaupi.p148ui.mapper.register`).
 
-Operaciones GraphQL relevantes para la vinculación con variables verificadas en call-site (found, de `com.whatsapp.payments.indiaupi.common.graphql.*` y clases `X/*` relacionadas; ver sección 9 para el catálogo completo):
+Operaciones GraphQL relevantes para la vinculación con variables verificadas en call-site (found en 2.26.41.6; doc_ids re-verificados contra el asset de 2.27.2.2, de `com.whatsapp.payments.indiaupi.common.graphql.*` y clases `X/*` relacionadas; ver sección 9 para el catálogo completo):
 
 | Operación | doc_id | Variables (found) |
 |---|---|---|
 | `GetUpiBankList` | `27764018976534565` | `account_type`, `provider_type`, `request` |
 | `GetUpiAccounts` | `25691302307224710` | `bank_code`, `device_id`, `provider_type`, `account_type` |
-| `GetUpiToken` | `25639185495767704` | `challenge`, `device_id`, `token_type`, `provider_type` |
+| `GetUpiToken` | `37628063080114238` (**cambió desde 2.26.41.6, releído en 2.27.2.2**: rotó en 2.26.47.6, era `25639185495767704`) | `challenge`, `device_id`, `token_type`, `provider_type` |
 | `GenCreatePaymentKey` | `24662763616751127` | `add_bank`, `account_holder_name`, `display_name`, `payment_method_type`, `payment_account`, … (superconjunto ruidoso, caller compartido entre varias ops — ver advertencia en sección 9) |
 | `SetUpiChangeMpin` | `27149786891388216` | `credential_fbid`, `device_id`, `new_mpin`, `old_mpin`, `seq_no`, `upi_bank_info`, `vpa` |
 
@@ -197,7 +226,7 @@ Operaciones GraphQL relevantes para la vinculación con variables verificadas en
 
 El paquete `upr` implementa una capa de onboarding agnóstica de rail: `UprOnboardingActivity` → `UprOnboardingFragment` → `UprAccountTypePickerBottomSheet` → `AddPaymentMethodFragment` / `UprInstitutionPickerBottomSheet` (found, solo nombres de clase; orden del flujo `inferred`). La gestión de cuenta después de la configuración pasa por `UprAccountManagementActivity`/`UprAccountManagementListFragment`, y el disparador de pago dentro del chat aparece vía `UprPaymentOptionsBottomSheet`/`UprPaymentAccountDetailBottomSheet` (paquete "bubble" — la hoja flotante de opciones de pago abierta desde un chat).
 
-La configuración del lado del servidor para esta capa se obtiene vía `GenUprPaymentConfig` (doc_id `26905963415743456`) y `GenUprPaymentConfigForViewer` (doc_id `37307071662269517`) — found en el catálogo de doc_ids, no verificado independientemente por call-site en esta pasada (variables `unknown`).
+La configuración del lado del servidor para esta capa se obtiene vía `GenUprPaymentConfig` (doc_id `26905963415743456`) y `GenUprPaymentConfigForViewer` (doc_id `37307071662269517`) — found en el catálogo de doc_ids, no verificado independientemente por call-site en esta pasada (variables `unknown`). **(2.27.2.2)** ambos doc_ids sin cambios (found en el asset www de 2.27.2.2).
 
 ---
 
@@ -238,6 +267,21 @@ Métodos de `CLRemoteService` (found, firmas de interfaz): `AQR(otpResultJson)`,
 
 El MPIN de UPI en sí nunca aparece en un mensaje de chat ni en los campos proto de la sección 2 de este reporte — se maneja completamente dentro de la activity `GetCredential` y se intercambia con el banco emisor/switch de NPCI a través de la capa RSA/AES anterior, produciendo un *blob de credencial* opaco que es lo que finalmente llega a variables GraphQL como `new_mpin`/`old_mpin`/`mpin` en `SetUpiChangeMpin`/`CheckUpiBalance` (sección 9). Que el string que una variable GraphQL realmente lleva ya esté cifrado por NPCI (en lugar de texto plano del cliente protegido solo por TLS) es **inferred** a partir del propósito del flujo CL que la precede, no confirmado independientemente leyendo el contenido en bytes del call site de GraphQL.
 
+### 6.4 Disposición en 2.27.2.2: dos generaciones de CL lado a lado (found salvo que se etiquete)
+
+Los nombres de clase de 6.1/6.2 son de 2.26.41.6. En 2.27.2.2 los mismos conceptos CL se distribuyen dos veces en la app de consumidor (Business: sin código CL, sección 3):
+
+| Aspecto | Espejo heredado `com.whatsapp.npci.cl18.org.npci.upi.security.*` | `org.npci.upi.security.*` de nivel superior |
+|---|---|---|
+| Manifest | servicio `CLRemoteServiceImpl` (action `com.whatsapp.npci.cl18.org.npci.upi.security.services.CLRemoteService`), `GetCredential`, `UserAuthInfoActivity` | `GetCredential`, `UserAuthInfoActivity` con `android:process=":npci"`, más el servicio host `com.whatsapp.security.npci.NpciClHostService` en `:npci` |
+| Binder AIDL | `X.UbX` implementa el `CLRemoteService` de cl18; métodos de interfaz `AjX`, `AjY`, `BIi`, `Bb2`, `Bb3`, `Ci5`, `Ci6`, `execute`, `getChallenge`, `registerApp` | `CLRemoteService` con nombres legibles: `execute`, `getBalance`, `getChallenge`, `getClVersion`, `getConsentData`, `getCredential`, `getCredentialIntent`, `isBound`, `isOfflineSupported`, `offlineTxnFlow`, `registerApp`, `registerState`, `registerVaultOnboarding`, `removeBioAuthData`, `unBindData`, `unBindDevice`; fachada `org.npci.upi.security.services.CLServices` con tipos de servicio `UPI` y `ERUPEE` |
+| Claves de bundle | `keyCode`, `keyXmlPayload`, `controls`, `configuration`, `salt`, `payInfo`, `trust`, `languagePref` en `AjX`/`AjY` (también `org.npci.upi.language.pref`) | las mismas claves en `o0000O00` / `OooOo` |
+| Etiqueta `2.3-v1.8\|` | `X.UbX.getChallenge` (también `X.VMx`) | `o000000O`, `Oooo000` |
+
+El mapeo de los nombres de método de 6.1 a la interfaz cl18 es **inferred** a partir de literales de string compartidos, no rastreado método por método: `Acc`/`Acf` → `AjX`/`AjY` (construcción del bundle), `AZO` → `getChallenge` (modo `initial`, unión con `\|`, `AES/GCM/NoPadding`, `2.3-v1.8\|`), `BW1` → `Bb3` (`test-keys`, rutas de `su`, `which su`, AndroidKeyStore, RSA, `demo_key`), `CRh`/`CRi` → `Ci5`/`Ci6` (`STATE`/`DEVICE-CERT`, `ACSTATUS`/`DA`), `BBj` → `BIi` (`BAL`, `PendingTxn`, `ServerRiskParams`), `AQR` → `execute` (`TRIGGERED_OTP_RESPONSE`, `TRIGGERED_AADHAAR_OTP_RESPONSE`). Qué generación selecciona el flujo de pago en tiempo de ejecución es `unknown` (también unknown en el research archive).
+
+Material de claves (2.27.2.2): `CN=NPCI_CERT` se establece en el helper estático compartido `X.UZJ.A0l`; los callers son `X.Vsk` (RSA-2048, padding de cifrado OAEP, propósitos encrypt+decrypt), `o0ooOOo` de nivel superior y `X.WGu` heredado (RSA con digest SHA-512 y padding de firma PSS, requiere autenticación de usuario; `isInsideSecureHardware` se lee en ambos). **Nuevo respecto a 6.2:** `o0ooOOo` de nivel superior y `Oooo0` establecen `setAttestationChallenge` (attestation de claves por hardware); `X.WGu` no lo hace (found). Por lo tanto, la afirmación de 6.2 "RSA-2048, SHA-512/PSS, hardware seguro" queda confirmada para la ruta heredada y sigue sin verificarse el tamaño de clave de la clave PSS en la ruta de nivel superior.
+
 ---
 
 ## 7. Capas de cifrado: E2E del chat vs. blob de credencial NPCI
@@ -259,9 +303,9 @@ La segunda capa es **específica de India/UPI** y corre por debajo/antes de la l
 
 `F7F` es el objeto de transacción de pago local/en memoria (obtenido vía `D8X.A00(c13g)` desde la fila de mensaje genérica `C13G`). `EKY.A00` lo convierte en el `PaymentInfo` de nivel de wire (`DTS`, sección 2.8) adjunto a `WebMessageInfo.paymentInfo_`/`quotedPaymentInfo_` para exportación por history-sync/companion.
 
-### 8.2 Actualizaciones de estado enviadas por el servidor (found, `C24410wL` "PaymentsMessageHandler")
+### 8.2 Actualizaciones de estado enviadas por el servidor (found, `C24410wL` "PaymentsMessageHandler"; **2.27.2.2: `X.15C`**)
 
-El canal de push de cara al cliente es una stanza `<notification>` con un atributo `type` despachado por `PaymentsMessageHandler.A0A`. Valores `type` observados y su manejo:
+El canal de push de cara al cliente es una stanza `<notification>` con un atributo `type` despachado por `PaymentsMessageHandler.A0A`. Valores `type` observados y su manejo. **(2.27.2.2)** Re-confirmado en `X.15C`: literales `pay` (+ `hash`), `upi`, `fbpay`, `transaction`, `account-recovery`, `alert`, `step_up`, `merchant_status`, `merchant-update`, `kyc-state`, `alias`, `invite`, `document_verification_status`, `age_verification_update`, y strings de log `onPaymentTransactionStatusUpdate` / `onPaymentConsumerStatusUpdate` todos presentes; literales adicionales vistos allí: `account-info`, `account-status`, `card-update`, `onPaymentMerchantStatusUpdate`, `remittance`, `pix_underage_restricted`, `payment_status_update_action_pix_native`, `youth_age_notification` (found, manejo no rastreado):
 
 | `type` | Manejo |
 |---|---|
@@ -274,7 +318,7 @@ El canal de push de cara al cliente es una stanza `<notification>` con un atribu
 
 ### 8.3 Contabilidad de sincronización (found, claves de preferencia en string)
 
-`payments_all_transactions_last_sync_time`, `payments_block_list_last_sync_time`, `payments_error_map_last_sync_time_millis` — existen sincronizaciones periódicas de lista completa y de mapa de errores (clases consumidoras no rastreadas completamente en esta pasada; cadencia `unknown`).
+`payments_all_transactions_last_sync_time`, `payments_block_list_last_sync_time`, `payments_error_map_last_sync_time_millis` — existen sincronizaciones periódicas de lista completa y de mapa de errores (clases consumidoras no rastreadas completamente en esta pasada; cadencia `unknown`). **(2.27.2.2)** las tres claves encontradas: transacciones en `PaymentSettingsFragment`, `X.Jxj`, `X.15R`; lista de bloqueo en `X.15E`, `X.JOM`, `X.IPt`; mapa de errores en `X.IFM` / `X.Jfi` (sección 12.3). Cadencia sigue `unknown`.
 
 ---
 
@@ -284,10 +328,10 @@ El canal de push de cara al cliente es una stanza `<notification>` con un atribu
 
 | Esquema | Transporte | Cantidad (este build) |
 |---|---|---|
-| `whatsapp` (catálogo `www`) | POST GraphQL de doc_id persistido, mecanismo de transporte en sí `inferred` (no rastreado hasta un call site HTTP/IQ en esta pasada) | 81 operaciones etiquetadas como de pago |
-| `whatsapp_mex` (catálogo `mex`) | IQ `w:mex` sobre la conexión de stanza existente (`xmlns="w:mex"`) | 1 operación etiquetada como de pago: `PaymentsIsAccountRecoverable` (doc_id `27351347491148282`) |
+| `whatsapp` (catálogo `www`) | POST GraphQL de doc_id persistido, mecanismo de transporte en sí `inferred` (no rastreado hasta un call site HTTP/IQ en esta pasada) | 81 operaciones etiquetadas como de pago (conteo de 2.26.41.6). **(2.27.2.2)** el asset www tiene 288 ops en total (278 en 2.26.49.6); la categoría `payment` del research archive ahora lista 119, una agrupación más amplia (incluye Caravan, suscripciones Hatch, Wamo, wallet/autofill), por lo que 81 vs 119 no es una cifra de crecimiento comparable; no recontué con el límite anterior |
+| `whatsapp_mex` (catálogo `mex`) | IQ `w:mex` sobre la conexión de stanza existente (`xmlns="w:mex"`) | 1 operación etiquetada como de pago: `PaymentsIsAccountRecoverable` (doc_id `28800417202900855`; **cambió desde 2.26.41.6**, rotó en 2.26.45.10, era `27351347491148282`); catálogo mex de 260 ops en 2.27.2.2 (found) |
 
-Fuente: `assets/whatsapp-android-www_client_persist_ids.json` y `assets/whatsapp-android-mex_client_persist_ids.json`, ambos assets declarativos propios leídos en tiempo de ejecución (found, el nivel más fuerte salvo una captura de tráfico — los valores de doc_id en sí no están "tested", solo confirmados presentes en el asset distribuido).
+Fuente: `assets/whatsapp-android-www_client_persist_ids.json` y `assets/whatsapp-android-mex_client_persist_ids.json`, ambos assets declarativos propios leídos en tiempo de ejecución (found también en 2.27.2.2, el nivel más fuerte salvo una captura de tráfico — los valores de doc_id en sí no están "tested", solo confirmados presentes en el asset distribuido).
 
 ### 9.2 Operaciones representativas con variables verificadas por call-site (found)
 
@@ -297,31 +341,42 @@ Fuente: `assets/whatsapp-android-www_client_persist_ids.json` y `assets/whatsapp
 | `CheckUpiBalance` | `37205951525662520` | Query | `credential_fbid`, `device_id`, `mpin`, `seq_no`, `upi_bank_info`, `vpa`, `cl_version`, `device_ssid`, `request` |
 | `SetUpiChangeMpin` | `27149786891388216` | Mutation | `credential_fbid`, `device_id`, `new_mpin`, `old_mpin`, `seq_no`, `upi_bank_info`, `vpa` |
 | `GetUpiBankList` | `27764018976534565` | Query | `account_type`, `provider_type`, `request` |
-| `GetUpiToken` | `25639185495767704` | Query | `challenge`, `device_id`, `token_type`, `provider_type` |
+| `GetUpiToken` | `37628063080114238` (**cambió desde 2.26.41.6, releído en 2.27.2.2**: rotó en 2.26.47.6, era `25639185495767704`) | Query | `challenge`, `device_id`, `token_type`, `provider_type` |
 | `UpiCreateMandate` / `UpiAcceptMandate` | `26775212245448044` / `26786867597629452` | Mutation | caller compartido (`C42562IuV`): `frequency_rule`, `mandate_no`, `purpose_code`, `recurrence_day`, `recurring_rule`, `ref_id`, `device_id`, `top_up_amount`, `provider_type`, `upi_banks`, `is_revocable`, … |
-| `CreateEnrollment` | `34570903025891763` | Mutation | `participant_id`, `device_id` |
+| `CreateEnrollment` | `27165641776466176` (**cambió desde 2.26.41.6, releído en 2.27.2.2**: rotó en 2.26.48.10, era `34570903025891763`) | Mutation | `participant_id`, `device_id` |
 | `GenRaisePaymentComplaint` | `27569318002686860` | Query | `complaint_type`, `reason`, `transaction_ref_id`, `user_description` |
-| `PaymentsIsAccountRecoverable` (MEX) | `27351347491148282` | Query | ninguna encontrada (probablemente `{}`) |
+| `PaymentsIsAccountRecoverable` (MEX) | `28800417202900855` (**cambió desde 2.26.41.6, releído en 2.27.2.2**; era `27351347491148282`) | Query | ninguna encontrada (probablemente `{}`) |
+
+**(2.27.2.2)** Los doc_ids de `GetUpiAccounts`, `GetUpiBankList`, `GenCreatePaymentKey`, `SetUpiChangeMpin`, `CheckUpiBalance`, `UpiCreateMandate`, `UpiAcceptMandate`, `GenRaisePaymentComplaint` se releyeron del asset de 2.27.2.2 y no cambiaron. El string caller de `CheckUpiBalance` ahora está en `X.K3A`, que construye `credential_fbid`, `device_id`, `mpin`, `vpa`, `request`; `seq_no`, `upi_bank_info`, `cl_version`, `device_ssid` aparecen en otras clases (`X.Hrr`, `X.IIV`, `X.HwT`, `X.IIR`), por lo que la lista completa de variables de 2.26.41.6 no se re-verificó en un único call site.
 
 La presencia de una variable `mpin` en `CheckUpiBalance`, leída junto a `cl_version`, es consistente con la sección 6.3: el nombre de la variable por sí solo no prueba que el contenido esté pre-cifrado, pero viaja junto a un string explícito de versión de protocolo CL, lo cual solo tiene sentido si el valor se originó en el intercambio CL.
 
 **Advertencia (found como limitación, no como hallazgo sobre WhatsApp):** `GenCreatePaymentKey`, `RevokeEnrollment` y `BrSaveCPF` resuelven todas a las *mismas* clases caller compartidas (`C42325Iq9`/`C42327IqB`, `RunnableC42211IoJ`) en el catálogo fuente, lo cual devuelve cada literal de string cercano a ese caller como "variables" para las tres ops — esto sobre-recolecta (p. ej., campos específicos de Pix como `pix_key` aparecen bajo una op con nombre de UPI). Tratar las listas de variables largas para esas tres operaciones específicas como un superconjunto ruidoso, no un esquema confirmado por operación.
 
-El resto de las operaciones en el catálogo de 81 entradas (lista completa: `UpiPauseMandate`, `UpiResumeMandate`, `UpiRevokeMandate`, `UpiRejectMandate`, `UpiExecuteMandate`, `GetUpiLiteDetails`, `GetUpiP2mConfig`, `GetUpiPurposeLimitingKey`, `GetUpiSmsContentAndVmn`, `PaymentReminderCreate/Get/Cancel/Stop`, `GetBillReceipt`, `GetBillerPlans`, Pix de Brasil (`GetPixInfo`, `GetPixBankList`, `GetMerchantPixInfo`, `CompletePixTransaction`, `GenPayWithPixPrecheck`), biométrico/passkey (`Br*Passkey*`, `BrAuthorizeBiometricPayment`), y las ops de suscripción/promo `Wamo*`) están catalogadas con sus doc_ids pero no fueron re-verificadas individualmente contra un call site en esta pasada — tratar su presencia como `found` (son entradas literales en el asset de 2.26.41.6) y su forma de solicitud exacta como `unknown` salvo que se liste arriba.
+El resto de las operaciones en el catálogo de 81 entradas (2.26.41.6; nombres re-verificados: todos los nombres listados siguen existiendo en el asset de 2.27.2.2, incluidos `RevokeEnrollment` y `BrSaveCPF`) (lista completa: `UpiPauseMandate`, `UpiResumeMandate`, `UpiRevokeMandate`, `UpiRejectMandate`, `UpiExecuteMandate`, `GetUpiLiteDetails`, `GetUpiP2mConfig`, `GetUpiPurposeLimitingKey`, `GetUpiSmsContentAndVmn`, `PaymentReminderCreate/Get/Cancel/Stop`, `GetBillReceipt`, `GetBillerPlans`, Pix de Brasil (`GetPixInfo`, `GetPixBankList`, `GetMerchantPixInfo`, `CompletePixTransaction`, `GenPayWithPixPrecheck`), biométrico/passkey (`Br*Passkey*`, `BrAuthorizeBiometricPayment`), y las ops de suscripción/promo `Wamo*`) están catalogadas con sus doc_ids pero no fueron re-verificadas individualmente contra un call site en esta pasada — tratar su presencia como `found` (son entradas literales en el asset de 2.26.41.6) y su forma de solicitud exacta como `unknown` salvo que se liste arriba.
+
+### 9.3 Delta del catálogo 2.27.2.2 para ops de pago (found en el diff de assets 2.26.49.6 → 2.27.2.2)
+
+| Operación | Cambio | Detalle |
+|---|---|---|
+| `CreateUpiBillCheckoutSession` | añadida, doc_id `29495333573459090` | `BillCheckoutGraphqlFlow` (pagos de facturas UPI de India, research archive); `input` lleva `amount`, `bill_reference_id`, `biller_payment_account_id`, `payment_type`, `request_id`, `success_url` (una URL `wa.me/bill_payments`), `device_id`, `external_app_name`, `transaction_referral`, `client_tags`; tipo de flujo `HPP_PAYMENT_LINK` (enlace de pago alojado). No se encontró la AB prop que lo condiciona (`unknown`), el research archive lo lista como funcionalidad dark |
+| `GetUpiRecoveryConfiguration` | rotada | `40357066317210847` → `29133187799715030` |
+
+Ninguna op de pago fue eliminada en ese diff. Las rotaciones anteriores de ops citadas en este reporte (`GetUpiToken` 2.26.47.6, `CreateEnrollment` 2.26.48.10, `PaymentsIsAccountRecoverable` 2.26.45.10) están incorporadas en las filas de arriba.
 
 ---
 
 ## 10. Reglas de lectura automática de OTP de NPCI (específico de India/UPI)
 
-`assets/npci/npci_otp_rules.json` (found, 5 reglas) es consumido por `org.npci.upi.security.pinactivitycomponent.C0315u` para extraer automáticamente un OTP de 6 dígitos de un SMS entrante del banco/NPCI durante un flujo UPI, puramente como conveniencia de tipeo — no genera, valida ni transmite el OTP. Las 5 reglas comparten `sender: ["[a-zA-Z]+"]` (código corto alfabético) y `otp: "\d{6}"`; solo la frase disparadora difiere (`"is your OTP"`, `"OTP is"`, `"one time password is"`, `"is your one time password"`, `".*OTP for Aadhaar.*"`). El caller puede sobrescribir en tiempo de ejecución la regex de cantidad de dígitos del OTP (`\d{` + `i` + `}`) cuando pasa una longitud distinta de cero. Un cuerpo que contiene `"Aadhaar"`/`"AADHAAR"` se cachea bajo la clave de SharedPreferences `otp_type_aadhaar`, de lo contrario `otp_type_bank`.
+`assets/npci/npci_otp_rules.json` (found; **cambió desde 2.26.41.6, sin cambios 2.26.49.6 → 2.27.2.2 (re-verificación del research archive): 636 B, 7 reglas**, eran 5 reglas en 2.26.34.4/2.26.41.6) se consume para extraer automáticamente un OTP de un SMS entrante del banco/NPCI durante un flujo UPI, puramente como conveniencia de tipeo — no genera, valida ni transmite el OTP. Todas las reglas comparten `sender: ["[a-zA-Z]+"]` (código corto alfabético) y `otp: "\d{6}"`; solo la frase disparadora difiere. Disparadores en orden de archivo (2.27.2.2, found): `".*OTP for Aadhaar.*"`, `"is your OTP"`, `"OTP is"`, `"OTP for UPI"`, `"UPI PIN"`, `"one time password is"`, `"is your one time password"` (los dos disparadores nuevos `OTP for UPI` y `UPI PIN` aparecieron en 2.26.49.6; la regla de Aadhaar pasó a la primera posición). Un cuerpo que contiene `"Aadhaar"`/`"AADHAAR"` se cachea bajo la clave de SharedPreferences `otp_type_aadhaar`, de lo contrario `otp_type_bank` (found, ambos consumidores).
 
-Este asset y su clase consumidora no cambiaron en tipo respecto a un análisis previo de `2.26.34.4`; no re-diferenciado byte a byte independientemente contra 2.26.41.6 en esta pasada (continuidad `inferred`, no re-verificada).
+En 2.27.2.2 se distribuyen dos copias y dos consumidores (found): el archivo heredado de 5 reglas `assets/cl18/npci/npci_otp_rules.json` (490 B, los cinco disparadores originales) con el consumidor heredado `com.whatsapp.npci.cl18.org.npci.upi.security.pinactivitycomponent.u` (+ `s`), y el archivo activo de 7 reglas con el nuevo consumidor `org.npci.upi.security.pinactivitycomponent.o000O0O0` (reemplaza a `C0315u`; ambos en `smali_classes15`, la división de dex se mueve entre builds). **Cambio de comportamiento en el nuevo consumidor:** lee el `sender` y el `message` de cada regla pero nunca la clave `otp` de la regla; extrae con una regex fija `\b(\d{4}|\d{6}|\d{8}|\d{10}|\d{12})\b` (`Pattern.compile`, `Matcher.find()`, `group(0)`), por lo que el `\d{6}` de la regla no se aplica allí. El consumidor heredado todavía construye la regex de cantidad de dígitos como `\d{` + longitud del caller + `}` con el `otp` de la regla como valor por defecto. La coincidencia de sender y message es `find()` insensible a mayúsculas (`Pattern.compile(regex, 2)`). El manifest declara `RECEIVE_SMS` y no `READ_SMS`; si ese permiso alimenta este flujo es `unknown`, al igual que cuál de los dos bundles se elige en tiempo de ejecución (research archive, found/unknown).
 
 ---
 
 ## 11. Flags de funcionalidad
 
-IDs de AB-prop leídos directamente en `PaymentsMessageHandler` (`C24410wL`, call sites found) salvo que se indique lo contrario. No se encontraron IDs de flag numéricos que condicionen los campos proto de la sección 2 en sí (esos son incondicionales en el wire); todos los flags encontrados en esta pasada condicionan el *manejo* de pushes del servidor o empujones de UI.
+IDs de AB-prop leídos directamente en `PaymentsMessageHandler` (`C24410wL`; **2.27.2.2: `X.15C`, los diez ids de abajo re-encontrados como literales `const/16` que alimentan `X.07T.A1J`/`A0v` en los mismos roles de call site, found**) salvo que se indique lo contrario. No se encontraron IDs de flag numéricos que condicionen los campos proto de la sección 2 en sí (esos son incondicionales en el wire); todos los flags encontrados en esta pasada condicionan el *manejo* de pushes del servidor o empujones de UI.
 
 | Flag | Controla |
 |---|---|
@@ -334,7 +389,15 @@ IDs de AB-prop leídos directamente en `PaymentsMessageHandler` (`C24410wL`, cal
 | **544** | seguimiento de uso de invitación de pagos, ruta adicional (verificado junto con 423 vía OR) |
 | **20869** | verificación de lista de PSP permitidos durante el manejo de notificación de recuperación de cuenta; pref de string emparejada `32353` (lista de PSP opt-in separada por comas, leída vía una AB prop con valor de string, no un flag numérico) |
 
-No se encontraron IDs de feature flag que condicionen específicamente la secuencia de activities de onboarding de UPI de India (sección 4) o la ruta de vinculación de dispositivo CL de NPCI (sección 6) en esta pasada — `unknown`, no rastreado más allá de la clase manejadora arriba.
+No se encontraron IDs de feature flag que condicionen específicamente la secuencia de activities de onboarding de UPI de India (sección 4) o la ruta de vinculación de dispositivo CL de NPCI (sección 6) en esta pasada — `unknown`, no rastreado más allá de la clase manejadora arriba. **(2.27.2.2, research archive g18/g20/g26, verificado puntualmente en smali)** AB props y prefs adicionales relacionados con pagos, todos found, defaults según el research archive:
+
+| Flag / pref | Controla |
+|---|---|
+| **1774** `PAYMENT_SKIP_DEVICE_BINDING_PRECHECKS` | `IndiaUpiSimVerificationActivity` (dos sitios): si el número de WA no coincide con el número de la SIM y la prop es true, registra `Cannot read sim number, allow device binding` y continúa con `allow_undetermined_number_device_binding`; default del research archive true |
+| **17034** (`0x428a`) `PAYMENTS_INDIA_BILL_PAY_UAT_ENV_ENABLED` | elige el string de entorno del backend de pago de facturas `dev` vs `prod` (leído en `X.K0L` y otros); no es una UI de debug; default off |
+| **2945** (`0xb81`) `IS_INTERNAL_TESTER` | la inicialización de pagos (`X.Jv5`, dos lecturas) puede llamar al IQ del servidor `get-country-override`; default off |
+| pref `psp_test_tool_enabled` | leída en `X.JMY` (gestor de almacenamiento de claves CL): si es true se omite la configuración del Android KeyStore; solo lector, no se encontró escritor; la clase `IndiaUpiPspTestToolActivity` a la que apunta el manejador de menú no se distribuye |
+| prefs `pref_dogfooding_enabled`, `pref_mocking_enabled` (`X.15o`), `payments_sandbox` (`X.15R`/`X.15I`) | override de soporte de país de pagos y un modo sandbox que añade `payment_dev_cycle=dev` (string presente en `X.IEJ`, `X.A9S`); no se encontró escritor, off. Son hooks de prueba, no funcionalidades de usuario |
 
 ---
 
@@ -348,13 +411,13 @@ Como se estableció en la sección 2.4, `declinePaymentRequestMessage`/`cancelPa
 
 `DTS.status_` (campo 4) y `DTS.txnStatus_` (campo 10) son campos de tipo enum separados (sección 2.8). Su mapeo ordinal→etiqueta no pudo recuperarse solo a partir del bytecode javalite (los nombres de constante de enum fueron eliminados por la obfuscación del build de las clases `Internal.EnumVerifier`) — `unknown`. `futureproofed` (campo 8, bool) es una válvula de escape deliberada que se establece cuando el objeto local del remitente no tiene monto/moneda resolubles, permitiendo que un receptor en un cliente más nuevo renderice un estado que de otro modo no podría analizar.
 
-### 12.3 Mapa de errores enviado por el servidor (claves de pref found, consumidor no rastreado completamente)
+### 12.3 Mapa de errores enviado por el servidor (claves de pref found; consumidor resuelto en 2.27.2.2)
 
-Las claves de preferencia `payments_error_code`, `payments_error_text`, `payments_error_title`, `payments_error_map_tag`, `payments_error_map_last_sync_time_millis` indican que los códigos de error se resuelven contra un **mapa sincronizado con el servidor** (código → título/texto), no un enum o tabla de strings fijo del lado del cliente. Esto significa que el *texto* de rechazo/error mostrado a un usuario puede cambiar con el tiempo/región sin una actualización de la app. La clase que realiza esta sincronización no fue identificada en esta pasada (`unknown`).
+Las claves de preferencia `payments_error_code`, `payments_error_text`, `payments_error_title`, `payments_error_map_tag`, `payments_error_map_last_sync_time_millis` indican que los códigos de error se resuelven contra un **mapa sincronizado con el servidor** (código → título/texto), no un enum o tabla de strings fijo del lado del cliente. Esto significa que el *texto* de rechazo/error mostrado a un usuario puede cambiar con el tiempo/región sin una actualización de la app. La clase que realiza esta sincronización no fue identificada en 2.26.41.6 (`unknown`). **(2.27.2.2, found)** es `X.IFM` (log tag `PAY:ErrorMapAssetManager`, callback de fetch `X.Jfi`, `PAY:PaymentErrorMapAssetManager/triggerBackgroundFetch`): descarga `https://static.whatsapp.net/payments/error_map?product_type=payments_p2p_fbpay&country=<c>&lg=<lang>&platform=android&app_type=CONSUMER&api_version=1`, guarda el archivo como `payments_error_map.json`, y registra `payments_error_map_tag`, `payments_error_map_last_sync_time_millis` y `error_map_key` (estilo `<country>_<lang>_1`) en prefs. El transporte es un fetch plano de asset estático, no una llamada GraphQL/IQ; el contenido de la respuesta y la búsqueda código→texto no se leyeron (`unknown`). No se verificó si esa URL ya se usaba en 2.26.41.6.
 
 ### 12.4 Fallos de la capa CL de NPCI (found, sin código estructurado)
 
-`BinderC48420LDc.BW1()` (verificación de integridad del dispositivo), `CRH`/`CRh`/`CRi` (validación de certificado de dispositivo/estado) fallan todos **silenciosamente** — devuelven `false`/lanzan excepción, sin código de error expuesto a través del límite AIDL más allá del booleano. Cualquier mensaje visible para el usuario ante un fallo de la capa CL se construye entonces enteramente del lado de WhatsApp a partir del resultado booleano, no a partir de un código suministrado por NPCI (`inferred`, consistente con que la forma de la interfaz AIDL de la sección 6.1 no tiene métodos de retorno de código de error).
+`BinderC48420LDc.BW1()` (verificación de integridad del dispositivo), `CRH`/`CRh`/`CRi` (validación de certificado de dispositivo/estado) (equivalentes cl18 de 2.27.2.2 inferidos en 6.4: `X.UbX.Bb3`/`Ci5`/`Ci6`; la superficie de error de la generación de nivel superior no se re-rastreó) fallan todos **silenciosamente** — devuelven `false`/lanzan excepción, sin código de error expuesto a través del límite AIDL más allá del booleano. Cualquier mensaje visible para el usuario ante un fallo de la capa CL se construye entonces enteramente del lado de WhatsApp a partir del resultado booleano, no a partir de un código suministrado por NPCI (`inferred`, consistente con que la forma de la interfaz AIDL de la sección 6.1 no tiene métodos de retorno de código de error).
 
 ---
 
@@ -398,12 +461,15 @@ Clientes estilo Baileys pueden construir y analizar los tipos de mensaje de la s
 | `DTS` PaymentInfo vs. los cuatro tipos de mensaje de pago del chat | `DTS` es un objeto de history-sync/estado (`WebMessageInfo.paymentInfo_`), nunca un mensaje de chat enviable de forma independiente |
 | `status` vs. `txnStatus` en `DTS` | dos enums independientes, granularidad diferente, ambos opacos a nivel de ordinal en este build |
 | Esquema `www`/`whatsapp` vs. esquema `mex`/`whatsapp_mex` de doc_ids | transporte diferente (POST GraphQL de doc_id persistido vs. IQ `w:mex`); casi todas las ops de pago están del lado `www`/`whatsapp` en este build |
-| Onboarding agnóstico de rail "UPR" vs. onboarding de UPI de India | UPR (`com.whatsapp.payments.upr`) es una capa genérica más nueva; las activities de onboarding específicas de `indiaupi` (sección 4) son un flujo separado, más antiguo y mucho más grande, aún presente lado a lado en 2.26.41.6 |
+| Onboarding agnóstico de rail "UPR" vs. onboarding de UPI de India | UPR (`com.whatsapp.payments.upr`) es una capa genérica más nueva; las activities de onboarding específicas de `indiaupi` (sección 4) son un flujo separado, más antiguo y mucho más grande, aún presente lado a lado en 2.26.41.6 y 2.27.2.2 (ambos paquetes encontrados en 2.27.2.2) |
+| `org.npci.upi.security.*` vs. `com.whatsapp.npci.cl18.org.npci.upi.security.*` (2.27.2.2, sección 6.4) | dos generaciones CL paralelas en el APK de consumidor; el espejo cl18 es el más antiguo y tiene su propio servicio de manifest, assets (`assets/cl18/*`) y reglas de OTP; no fusionar sus ids de clase |
 | "Common Library" de NPCI (`org.npci.upi.*`) vs. el propio código `com.whatsapp.payments.*` de WhatsApp | el primero es un componente de terceros embebido con su propia superficie AIDL; el código de WhatsApp solo lo lanza y lee de vuelta un string/bundle opaco |
 
 ---
 
 ## 17. Flujo completo (UPI de India, caso de envío de dinero)
+
+(2.27.2.2: los ids de clase y los nombres de método CL del diagrama son los de 2.26.41.6, ver secciones 1.1 y 6.4; la secuencia en sí no se re-rastreó y el flujo es en parte `inferred`.)
 
 ```
 [Payer chat]                 [WhatsApp client]                    [NPCI CL component]            [NPCI / Issuer bank]
@@ -442,13 +508,31 @@ Clientes estilo Baileys pueden construir y analizar los tipos de mensaje de la s
 
 | Tema | Razón |
 |---|---|
-| Números de campo de `Message` de nivel superior para `splitPaymentMessage`, `splitPaymentUpdateMessage`, `paymentReminderMessage` | la decodificación del string de información no se llevó lo suficientemente lejos en esta pasada; los propios campos del submensaje (sección 2.5/2.6) no se ven afectados |
+| ~~Números de campo de `Message` de nivel superior para `splitPaymentMessage`, `splitPaymentUpdateMessage`, `paymentReminderMessage`~~ | **resuelto (2.27.2.2)**: 125 / 128 / 124 (sección 2.1, de la extracción proto; mismos números en la extracción de 2.26.41.6) |
 | Mapeo de etiquetas de enum `DTS.status_`/`txnStatus_` | `EnumVerifier` obfuscado, nombres de constante eliminados |
 | Mecanismo de transporte exacto para las llamadas GraphQL de doc_id persistido del esquema `whatsapp` (`www`) | no rastreado hasta un call site HTTP/IQ en esta pasada; marcado `inferred` en todo el reporte |
-| Clase(s) consumidora(s) para el mapa de errores sincronizado con el servidor `payments_error_map_*` | claves de pref encontradas, clase de lectura/escritura no identificada |
+| ~~Clase(s) consumidora(s) para el mapa de errores sincronizado con el servidor `payments_error_map_*`~~ | **resuelto (2.27.2.2)**: `X.IFM` / `X.Jfi`, sección 12.3; el contenido del mapa y el código de búsqueda siguen `unknown` |
 | Contenido de los paquetes `mexico`/`indonesia`/`dcp`/`phoenix` | existencia del paquete confirmada, contenido no explorado |
 | Si las variables GraphQL `mpin`/`new_mpin`/`old_mpin` llevan un blob ya cifrado por NPCI o si se aplica protección adicional solo a nivel TLS | inferred a partir del propósito del flujo CL, no confirmado inspeccionando el contenido real en bytes en tiempo de ejecución |
-| IDs de feature flag (si los hay) que condicionen la secuencia de onboarding de UPI de India o la propia ruta de vinculación de dispositivo CL | ninguno encontrado en las clases exploradas |
-| Continuidad byte a byte de `npci_otp_rules.json` y los assets `.properties` de CL entre `2.26.34.4` (un análisis previo) y `2.26.41.6` | no re-diferenciado; las clases consumidoras y el vocabulario de claves de bundle en tiempo de ejecución se re-confirmaron independientemente en 2.26.41.6, los bytes del asset en sí no |
+| IDs de feature flag (si los hay) que condicionen la secuencia de onboarding de UPI de India o la propia ruta de vinculación de dispositivo CL | ninguno encontrado en las clases exploradas; **(2.27.2.2)** solo se conoce la relajación de la pre-verificación de vinculación de dispositivo `1774` (sección 11) |
+| Continuidad byte a byte de `npci_otp_rules.json` y los assets `.properties` de CL entre `2.26.34.4` y `2.26.41.6` | no re-diferenciado. **(2.27.2.2)** superado: el asset de OTP activo ya no es el archivo de 5 reglas (sección 10) y los assets CL existen como un conjunto heredado `cl18/` más un conjunto de nivel superior ampliado (research archive: `version.properties` 14 claves de fragmento, `cl-messages` `l30` lista 15 valores `credType`); las copias de 34.4 se conservan como `cl18/*` |
+| Qué generación CL (nivel superior vs `cl18`) vincula el flujo de pago en tiempo de ejecución; los tamaños de clave/la superficie de error del nivel superior | no rastreado en 2.27.2.2 (sección 6.4) |
+| Etiquetas de enum `status`/`txnStatus`/`Split participant status`/`occasion` en 2.27.2.2 | siguen eliminadas (`Dc9`, `DeS`, `DeY`, `DdP` solo llevan el valor cero sintetizado) |
 | Comportamiento real de tráfico/transacción en vivo | solo análisis estático, sin captura de tráfico, sin transacción en vivo realizada |
 </content>
+
+---
+
+## 19. Resumen de re-verificación 2.27.2.2
+
+Verificación estática puntual contra el árbol apktool del consumidor 2.27.2.2, la extracción proto de 2.27.2.2 y los assets persist-id; nada probado en un servidor en vivo ni capturado en el wire. Business 2.27.2.2 se verificó solo en cuanto a los assets CL y la lista de paquetes.
+
+| Área | Resultado | Nivel |
+|---|---|---|
+| Números y nombres de campo proto, secciones 2.1-2.8 (16/22/23/24/44, 124/125/128, todos los campos de submensajes) | sin cambios; `gift` (6) en `SendPaymentMessage` añadido desde 2.26.41.6; tipos de wire corregidos (uint64/uint32/fixed32); todos los ids obfuscados rotaron (1.1) | found |
+| doc_ids en las secciones 4, 5, 9 | 13 de 13 releídos; 3 difieren de los valores de 2.26.41.6 (`GetUpiToken`, `CreateEnrollment`, `PaymentsIsAccountRecoverable`), 10 sin cambios; `CreateUpiBillCheckoutSession` añadida, `GetUpiRecoveryConfiguration` rotada | found |
+| Tipos del manejador de push e ids AB 1458/1644/2000/1746/5049/12214/423/544/20869/32353 | todos presentes con los mismos roles en `X.15C` | found |
+| Capa NPCI CL | reorganizada estructuralmente: espejo heredado `cl18` más generación de nivel superior en `:npci` (6.4); `2.3-v1.8`, claves de bundle, `CN=NPCI_CERT` siguen presentes | found; mapeo de clases inferred |
+| Reglas de OTP | 7 reglas, nuevo consumidor con regex fija de múltiples longitudes (sección 10) | found |
+| Consumidor del mapa de errores | resuelto (`X.IFM`) | found |
+| No re-verificado | `F7F`/`EKY.A00` e ids USync (8.1, 8.2), ids de callers compartidos en 9.2, orden de navegación de activities en la sección 4, contenido de Mexico/Indonesia/dcp/phoenix, etiquetas `status`/`txnStatus`, secuencia de la sección 17 | n/a |

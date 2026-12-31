@@ -1,4 +1,4 @@
-<!-- src-sha1: 3f456309f1ce11a70a08dd912d84e40193c760ad -->
+<!-- src-sha1: 994329149ac9e500b3e5bd5ecf8360f6c6befd6b -->
 # WhatsApp الحساب المُدار — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-11-01
 **النطاق:** نظام الإشراف الأبوي ("الحساب المُدار") الظاهر للعميل (ربط الراعي/التابع، الأدوار، تجربة العمر، رمز PIN، إعدادات الخصوصية، فكّ الربط، عمليات w:mex، التخزين المحلي، أعلام الميزات)؛ مجموعة الإشارات المنفصلة وغير المرتبطة الخاصة بأرقام الأعمال التي يديرها مزوّد حل أعمال (Business Solution Provider) عبر Cloud API (جهة إصدار شهادة الاسم الموثّق، حقول host-storage/actual-actors، واجهة التعايش (coexistence)، نوع حساب الاستضافة متعدد الأجهزة)؛ كيفية التمييز بين الاثنين
@@ -31,7 +31,7 @@
 | `SPONSOR` | "Sponsor" | حساب الولي/الوصي |
 | `SPONSOR_ADMIN` | "Sponsor Admin" | راعٍ بصلاحيات مرفوعة (الصلاحيات الإضافية الدقيقة لم تُتَتبَّع) |
 
-دور الجهاز الحالي يُقرأ من الحالة المحلية بواسطة `SharedPreferencesOnSharedPreferenceChangeListenerC08490Nb.A04()` ويُخزَّن مؤقتًا بواسطة `C08530Nf` ("ManagedAccountStartupPreferences"، الاسم مُستنتَج من وسم السجل `ManagedAccountStartupPreferences/...`).
+(2.27.2.2: تعداد الدور أصبح الآن `X/0XO`، بالثوابت الأربعة نفسها وتسميات التصحيح نفسها، found.) دور الجهاز الحالي يُقرأ من الحالة المحلية بواسطة `SharedPreferencesOnSharedPreferenceChangeListenerC08490Nb.A04()` ويُخزَّن مؤقتًا بواسطة `C08530Nf` ("ManagedAccountStartupPreferences"، الاسم مُستنتَج من وسم السجل `ManagedAccountStartupPreferences/...`).
 
 ### 2.2 العلاقة بين حسابين، لا بين جهازين
 
@@ -47,7 +47,7 @@ ManagedAccountConnection(
   ageExperience)        // EnumC96934Gf, section 2.3
 ```
 
-(`AnonymousClass586`، found؛ الحقول مؤكَّدة من `toString` الخاصة به.) لا يوجد رمز QR إقران، ولا توقيع ADV، ولا تبادل مفاتيح جهاز مرافق في أي مكان من هذه الحزمة — قارن بروتوكول الجهاز المرافق الفعلي في `WA_LINKED_DEVICE_PAIRING.md` القسم 5، وهو غير ذي صلة. نقطة دخول الإعداد الأولي هي رابط عميق (deep link) تُعالجه `ManagedAccountSponsorOnboardingViewModel` (الحزمة `managedaccount.deeplink`، found)، وليست تدفقًا يعتمد على المسح.
+(`AnonymousClass586`، found؛ الحقول مؤكَّدة من `toString` الخاصة به.) (تغيّر في 2.27.2.2: صنف السجل هو `X/NvC` ولدى `toString` الخاصة به حقل سابع `snoozeStatus`، يُحفَظ في جدول الاتصالات كعمود `snooze_status`، found؛ معنى القيمة لم يُتَتبَّع. تعداد حالة التخرُّج هو `X/N2G`، وتعداد تجربة العمر `X/14J`، بالثوابت نفسها المذكورة في 2.3.) لا يوجد رمز QR إقران، ولا توقيع ADV، ولا تبادل مفاتيح جهاز مرافق في أي مكان من هذه الحزمة — قارن بروتوكول الجهاز المرافق الفعلي في `WA_LINKED_DEVICE_PAIRING.md` القسم 5، وهو غير ذي صلة. نقطة دخول الإعداد الأولي هي رابط عميق (deep link) تُعالجه `ManagedAccountSponsorOnboardingViewModel` (الحزمة `managedaccount.deeplink`، found)، وليست تدفقًا يعتمد على المسح.
 
 ### 2.3 تجربة العمر والتخرُّج
 
@@ -67,23 +67,26 @@ ManagedAccountConnection(
 
 | العملية | doc_id | موقع الاستدعاء الموجود | المتغيرات (في هذا البناء) |
 |---|---|---|---|
-| `ManagedAccountInitiateLinkingQuery` | `26671873552498548` | `MexManagedAccountInitiateLinkingApi.A00` | `input:{"dummy": null}` — **لا يُرسَل `phone_number`**؛ أي افتراض سابق بأن هذا الاستدعاء يحمل رقم التابع لا ينطبق على موقع الاستدعاء هذا |
-| `ManagedAccountQuery` | `27232244463035262` | `ManagedAccountStateSynchronizer.A01` | `input:{"unused": null}` — **لا يوجد `jid`**؛ الاستعلام مرتبط بالجلسة، وليس مُعامَلًا بـ JID في موقع الاستدعاء هذا |
-| `ManagedAccountValidateLinkingQuery` | `35449808311284430` | مُشار إليه (تطابق اسم في الأصول)؛ المتغيرات لم تُتَتبَّع إلى موقع استدعاء في هذا البناء | unknown |
-| `ManagedAccountAcceptLinkingMutation` | `26708926155457677` | مُشار إليه؛ المتغيرات لم تُتَتبَّع | unknown |
-| `ManagedAccountCompleteLinkingMutation` | `26866501363013203` | مُشار إليه؛ المتغيرات لم تُتَتبَّع | unknown |
-| `ManagedAccountRevokeLinkingMutation` | `27435058196100677` | مُشار إليه؛ المتغيرات لم تُتَتبَّع | unknown |
-| `ManagedAccountSyncActivities` | `26594352680227840` | مُشار إليه؛ المتغيرات لم تُتَتبَّع | unknown |
-| `ManagedAccountUpdatePinMutation` | `27653949584193082` | مُشار إليه؛ المتغيرات لم تُتَتبَّع | unknown |
-| `ManagedAccountGetSponsorAgeVerificationInfoQuery` | `26433623289634522` | مُشار إليه؛ المتغيرات لم تُتَتبَّع | unknown |
+| `ManagedAccountInitiateLinkingQuery` | `26671873552498548` (تغيّر في 2.27.2.2: `28264032386609618`) | `MexManagedAccountInitiateLinkingApi.A00` | `input:{"dummy": null}` (2.27.2.2: لا يزال الاستدعاء يمرّر كائن `input` واحدًا؛ لم يُعَد قراءة العضو `dummy`) — **لا يُرسَل `phone_number`**؛ أي افتراض سابق بأن هذا الاستدعاء يحمل رقم التابع لا ينطبق على موقع الاستدعاء هذا |
+| `ManagedAccountQuery` | `27232244463035262` (تغيّر في 2.27.2.2: `29121455097488792`؛ موقع الاستدعاء في 2.27.2.2 هو `paaQuery` في `ManagedAccountMonoApi`) | `ManagedAccountStateSynchronizer.A01` | `input:{"unused": null}` — **لا يوجد `jid`**؛ الاستعلام مرتبط بالجلسة، وليس مُعامَلًا بـ JID في موقع الاستدعاء هذا |
+| `ManagedAccountValidateLinkingQuery` | `35449808311284430` (تغيّر في 2.27.2.2: `28035190062820424`) | مُشار إليه (تطابق اسم في الأصول)؛ المتغيرات لم تُتَتبَّع إلى موقع استدعاء في هذا البناء (2.27.2.2: `MexSponsorValidateLinkingApi`) | unknown (2.27.2.2، found: ‏`linking_token`، `pairing_material`) |
+| `ManagedAccountAcceptLinkingMutation` | `26708926155457677` (دون تغيير في 2.27.2.2) | مُشار إليه؛ المتغيرات لم تُتَتبَّع (2.27.2.2: `MexSponsorAcceptLinkingApi`) | unknown (2.27.2.2، found: ‏`linking_token`، `pairing_material`، `sponsor_pin`) |
+| `ManagedAccountCompleteLinkingMutation` | `26866501363013203` (دون تغيير في 2.27.2.2) | مُشار إليه؛ المتغيرات لم تُتَتبَّع (2.27.2.2: `MexManagedAccountCompleteLinkingApi`) | unknown (2.27.2.2، found: ‏`sponsor_jid`، `sponsor_pin`) |
+| `ManagedAccountRevokeLinkingMutation` | `27435058196100677` (تغيّر في 2.27.2.2: `30074286548926705`، وتغيّر أيضًا تجزئة نص العملية؛ المستهلك وBusiness) | مُشار إليه؛ المتغيرات لم تُتَتبَّع (2.27.2.2: `ManagedAccountRevokeLinkingApi`) | unknown (2.27.2.2، found: المُدخَل `jid`؛ مفتاح الاستجابة `revoked_connections`) |
+| `ManagedAccountSyncActivities` | `26594352680227840` (دون تغيير في 2.27.2.2) | مُشار إليه؛ المتغيرات لم تُتَتبَّع (2.27.2.2: `MexSyncActivitiesApi`) | unknown (2.27.2.2، found كمفاتيح مُنشئ المُدخَل: ‏`jid`، `pn_jid`، `username`، `notify_name`، `common_groups_count`، `common_group_names`؛ اتجاه تدفق البيانات مُستنتَج) |
+| `ManagedAccountUpdatePinMutation` | `27653949584193082` (دون تغيير في 2.27.2.2) | مُشار إليه؛ المتغيرات لم تُتَتبَّع (2.27.2.2: `ManagedAccountUpdatePinApi`) | unknown (2.27.2.2، found: ‏`dependent_jid`، `sponsor_pin` = Base64 لمصفوفة بايتات) |
+| `ManagedAccountGetSponsorAgeVerificationInfoQuery` | `26433623289634522` (تغيّر في 2.27.2.2: `29104233315860238`) | مُشار إليه؛ المتغيرات لم تُتَتبَّع (2.27.2.2: `MexSponsorAgeVerificationApi`، بلا ثوابت نصية) | unknown |
+| `ManagedAccountGraduationLinkingQuery` (2.27.2.2) | `30706865882246449` | عائلة `GraduationLinkingRefresher` / `GraduationLinkingRecord` | unknown |
+| `ManagedAccountGraduationSetAgeExperienceMutation` (2.27.2.2) | `40426055237041295` | `ManagedAccountGraduationCommitApi` (المُدخَل `age_experience`: ‏`STANDARD`/`U18`/`U18_BR`/`U16_BR`/`U13`) | `age_experience` (found) |
+| `ManagedAccountAcknowledgeTransitionMutation` (2.27.2.2) | `29732909109637030` | `ManagedAccountAcknowledgeTransitionApi` | `dependent_jid` (found) |
 
-نصوص الاستجابة خارج أغلفة النجاح/الخطأ العامة لم تُقرأ لأي من العمليات التسع؛ نتيجة نجاح `ManagedAccountInitiateLinkingQuery` (`C135065o7`، ونصّ `toString()` حرفيًا "PAA Initiate Linking Success"، found) تحمل سلسلتين نصيتين وعددًا صحيحًا لم تُحسم أسماء حقولها — على الأرجح رمز/رابط ربط عميق ومدة انتهاء صلاحية، لكن هذا استنتاج وليس قراءة من حقل مُسمّى.
+الصفوف الثلاثة الموسومة 2.27.2.2 موجودة في فهرس 2.27.2.2 (يسجّل research archive ‏12 عملية `ManagedAccount*` مطابقة لـ 2.26.49.6 عدا Revoke)؛ ولم يُفحَص ما إن كانت موجودة في 2.26.41.6. يسمّي أصل argo wire-type في 2.27.2.2 جذور الاستجابة `xwa2_paa_*` (مثل `xwa2_paa_initiate_linking {pairing_material, base_url, linking_token, expiration_time}`، و`xwa2_paa_validate_linking {dependent_user, lid_jid}`، و`xwa2_paa_revoke_linking {ended_graduation_window}`؛ found)، وليس `xwa2_managed_account_*`. نصوص الاستجابة خارج أغلفة النجاح/الخطأ العامة لم تُقرأ لأي من العمليات التسع؛ نتيجة نجاح `ManagedAccountInitiateLinkingQuery` (`C135065o7`، ونصّ `toString()` حرفيًا "PAA Initiate Linking Success"، found) تحمل سلسلتين نصيتين وعددًا صحيحًا لم تُحسم أسماء حقولها — على الأرجح رمز/رابط ربط عميق ومدة انتهاء صلاحية، لكن هذا استنتاج وليس قراءة من حقل مُسمّى (2.27.2.2: يسرد جذر argo ‏`pairing_material`، `base_url`، `linking_token`، `expiration_time`، found كأسماء؛ ربط السلسلتين والعدد الصحيح بهذه الأسماء مُستنتَج).
 
 يوجد مسار منفصل غير مرتبط بـ mex: يُحلِّل `C14E.java` (`PaaAcceptLinkingIBHandler`) stanza/إشعارًا واردًا يحمل خاصية `sponsor_jid` (found) — وهذا دفع من الخادم يُظهِر الواجهة، وليس طلب `AcceptLinkingMutation` نفسه.
 
 ### 3.2 إعادة المحاولة عند فشل التسليم
 
-تُعيد `MexManagedAccountInitiateLinkingApi.A01` محاولة استدعاء initiate حتى عدد مرات يحدده المستدعي عند رمز الخطأ **471** ("delivery failure")، وتسجّل `MexManagedAccountInitiateLinkingApi/requestSponsorLinkingMaterial delivery failure, retrying` (found).
+تُعيد `MexManagedAccountInitiateLinkingApi.A01` محاولة استدعاء initiate حتى عدد مرات يحدده المستدعي عند رمز الخطأ **471** ("delivery failure")، وتسجّل `MexManagedAccountInitiateLinkingApi/requestSponsorLinkingMaterial delivery failure, retrying` (found؛ سلسلة السجل وثابت 0x1d7 = 471 أُعيد العثور عليهما في 2.27.2.2).
 
 ---
 
@@ -127,7 +130,7 @@ ManagedAccountConnection(
 
 ### 5.6 واجهات تصحيح
 
-توجد `ManagedAccountDebugConnectionActivity` و`ManagedAccountDebugPinAuthActivity` في هذا البناء (found). لا شيء في هذه الجولة يحدد ما إن كانت قابلة للوصول من واجهة الإصدار أو من علم بناء داخلي/تصحيح فقط (inferred: تصحيح فقط، حسب اصطلاح التسمية وعدم وجود أي مسار تشغيل مُكتشَف من شاشات الإصدار).
+توجد `ManagedAccountDebugConnectionActivity` و`ManagedAccountDebugPinAuthActivity` في هذا البناء (found). لا شيء في هذه الجولة يحدد ما إن كانت قابلة للوصول من واجهة الإصدار أو من علم بناء داخلي/تصحيح فقط (inferred: تصحيح فقط، حسب اصطلاح التسمية وعدم وجود أي مسار تشغيل مُكتشَف من شاشات الإصدار). (2.27.2.2، من مسح dev-beta في research archive: كلتاهما مُعلَنتان في manifest بلا `exported` وبلا intent filter، في المستهلك وBusiness، ولم يُعثَر على `startActivity`/`const-class` يستهدفهما، found. تحتوي شاشة الاتصال على أزرار "Add Connection" و"Change Pin" و"Clear Pushname" و"Delete All" و"Generate Alerts" و"Refresh"، ويكتب إجراء الإضافة فيها ربطًا وهميًا عبر `ManagedAccountLinkingRepository.A05(lid, phoneJid, role, timestamp)`؛ وتحتوي شاشة PIN على أزرار "Set PIN" و"Authenticate" و"Clear Stored PIN" و"Succeed"/"Fail"، found. الأثر المحلي فقط و"مُجهَّزة لكن غير موصولة" مُستنتَجان؛ الحالة الافتراضية: غير قابلة للوصول من واجهة مُسلَّمة بقدر ما عُثِر عليه.)
 
 ---
 
@@ -161,6 +164,8 @@ ManagedAccountConnection(
 
 ## 8. أعلام الميزات
 
+(2.27.2.2: المعرّفات الخمسة أدناه كلها لا تزال موجودة، الآن في `X/0od` بدلًا من `C08520Ne`، مع تغيّر حروف الدوال: **34268** ‏`A04`، **30174** ‏`A05`، **16763** ‏`A07`، **33355** ‏`A08` و`A0C`؛ ويُقرأ العدد الصحيح `privacy_dependent_account_messages`، الافتراضي `1`، في `A09`. أُعيد العثور على **30174** أيضًا في `ManagedAccountSponsorUpsellActivity` وعلى **31562** في `ManagedAccountAlertInfoActivity`. found.)
+
 | المعرّف | أين | يتحكَّم بـ |
 |---|---|---|
 | **30174** | `C08520Ne.A02`، `ManagedAccountSponsorUpsellActivity` | أهلية ترقية الراعي (sponsor-upsell) |
@@ -192,7 +197,7 @@ public boolean A02() { return this.A07 != null && this.A07.startsWith("ent:"); }
 public boolean A03() { return this.A07 != null && this.A07.startsWith("smb:"); }
 ```
 
-‏`"ent:"` و`"smb:"` هما بادئتا الجهة المُصدِرة الوحيدتان اللتان يميّز بينهما هذا العميل (found، سلاسل حرفية). تطابق `smb:` شهادة صادرة لتطبيق WhatsApp Business العادي ذاتي التشغيل؛ وتطابق `ent:` شهادة صادرة لمسار مؤسسي متكامل مع API — وهذا أقرب مكافئ من الدرجة الأولى، على مستوى الشيفرة، لـ "حساب أعمال مُدار ذاتيًا" مقابل "حساب أعمال مُدار من BSP/Cloud API" (ربط البادئتين بهاتين الفئتين الحقيقيتين **مُستنتَج** من البادئتين نفسهما ومن كيفية استهلاكهما في `AbstractC198638cc.A00`، لا من أي سلسلة توثيق داخل العميل).
+‏`"ent:"` و`"smb:"` هما بادئتا الجهة المُصدِرة الوحيدتان اللتان يميّز بينهما هذا العميل (found، سلاسل حرفية). (2.27.2.2: كلتا السلسلتين الحرفيتين باقيتان؛ الغلاف هو `X/1Fo` بحقول مُسمّاة `hostStorage`، `actualActors`، `privacyModeTs` على صنف `PrivacyMode` ‏`X/1Fn`؛ وفيه `A02()` هي `hostStorage == 2`، و`A03()` فحص `ent:`، و`A04()` فحص `smb:`، found. تختلف حروف الدوال عن القائمة أدناه، التي تبقى كما شوهدت في 2.26.41.6.) تطابق `smb:` شهادة صادرة لتطبيق WhatsApp Business العادي ذاتي التشغيل؛ وتطابق `ent:` شهادة صادرة لمسار مؤسسي متكامل مع API — وهذا أقرب مكافئ من الدرجة الأولى، على مستوى الشيفرة، لـ "حساب أعمال مُدار ذاتيًا" مقابل "حساب أعمال مُدار من BSP/Cloud API" (ربط البادئتين بهاتين الفئتين الحقيقيتين **مُستنتَج** من البادئتين نفسهما ومن كيفية استهلاكهما في `AbstractC198638cc.A00`، لا من أي سلسلة توثيق داخل العميل).
 
 تُدمِج `AbstractC198638cc.A00` فحص الجهة المُصدِرة وقيمة بوليانية منفصلة (`A09`، معناها غير محسوم — ربما "الشهادة مفقودة/مُلغاة"، بما يتوافق مع نص "no longer an official business account" الظاهر للمستخدم في القسم 9.2) في رمز "client" بأربع قيم (found):
 
@@ -213,7 +218,7 @@ public static final int A00(AnonymousClass119 c) {
 
 - المعرّف **15** يُبلَغ إليه دائمًا عندما يساوي رمز "client" القيمة 4 (الشهادة مفقودة/مُلغاة)، بصرف النظر عن الحقول الأخرى.
 - المعرّفات **5، 6، 9، 10** هي المعرّفات الوحيدة القابلة للوصول عندما تكون دالة بوابة جانبية `A05()` (فحص على طراز حظر/إسكات غير مرتبط بالمحادثة) صحيحة، وهي قابلة للوصول أيضًا عبر المسار العادي عندما تكون `hostStorage == 2` — وتُشغِّل باستمرار نصوص *"This business uses a secure service from Meta to manage this chat/call"* البسيطة (`str080d`/`str080f`/`str0c9c`/`str0f5a`، found، مواقع استدعاء مؤكَّدة بمعرّف المورد في `C23324A5w`/`ContactInfoActivity`).
-- المعرّفان **16** و**17** هما الحالتان المتبقيتان (لا تطابقان مجموعة معروفة ولا المعرّف 15) وتُشغِّلان عائلة نصوص "multiple tools" / "no longer an official business account" (`str38ef`-`str38fb`، `str08b3`-`str08c7`): *"This business has chosen to use multiple tools to chat with its customers... Chats between only you and this business are managed by a secure service from Meta... this business is using the WhatsApp Business app"* — أي حالة **التعايش (coexistence)**، حيث يمكن الوصول إلى الرقم عبر تطبيق Business على جهاز وعبر مسار مُستضاف بـ API في الوقت نفسه، محكومة بالأعلام **12729**، **18047**، **23933**، **7131**، **29343** (found، في `PrivacyInfoBottomSheet`/`ContactInfoActivity`، يختار كل منها بين زوج نص أقدم وأحدث للحالة نفسها).
+- المعرّفان **16** و**17** هما الحالتان المتبقيتان (لا تطابقان مجموعة معروفة ولا المعرّف 15) وتُشغِّلان عائلة نصوص "multiple tools" / "no longer an official business account" (`str38ef`-`str38fb`، `str08b3`-`str08c7`): *"This business has chosen to use multiple tools to chat with its customers... Chats between only you and this business are managed by a secure service from Meta... this business is using the WhatsApp Business app"* — أي حالة **التعايش (coexistence)**، حيث يمكن الوصول إلى الرقم عبر تطبيق Business على جهاز وعبر مسار مُستضاف بـ API في الوقت نفسه، محكومة بالأعلام **12729**، **18047**، **23933**، **7131**، **29343** (found، في `PrivacyInfoBottomSheet`/`ContactInfoActivity`، يختار كل منها بين زوج نص أقدم وأحدث للحالة نفسها). (2.27.2.2: أُعيد العثور على **12729** و**18047** و**23933** في `PrivacyInfoBottomSheet`، وعلى **18047** أيضًا في `EncryptionChangeDialogFragment`؛ أما **7131** و**29343** فلم يُعثَر عليهما مجددًا في هذين الصنفين ولا في `ContactInfoActivity`، فموضعهما غير مُتحقَّق منه في 2.27.2.2. لا يزال `business_state_id` يُضبط في `EncryptionChangeDialogFragment` و`PrivacyInfoBottomSheet`.)
 
 يمكن لنتيجة IQ الخاصة بـ `remove-companion-device` في تدفق تعدد الأجهزة غير المرتبط أن تحمل عنصرًا ابنًا `coex_token` (`WA_LINKED_DEVICE_PAIRING.md` §7.1) — نفس مفهوم "التعايش"، ولم يُتَتبَّع المستهلِك من ذلك الجانب أيضًا.
 
@@ -229,7 +234,7 @@ public static final int A00(AnonymousClass119 c) {
 
 ### 9.4 التيليمتري
 
-تحمل مناسبة التسجيل `wam_ts_navigation` (‏`C1EO`، found) ثلاث قيم بوليانية مستقلة لسياق الأعمال لكل عملية تنقُّل مُسجَّلة: `is_cloudapi`، `is_onpremises`، `is_smb`، إضافةً إلى `is_canonical_ent_present` و`is_meta_ai_thread`. تحمل `ChatDescription` (‏`com.whatsapp.gapenforcement.dto`) بشكل منفصل `isEnterpriseBusiness`. لا يُظهِر أي من الصنفين كيف تُحسَب هذه القيم البوليانية خارج ما يصفه القسم 9.1/9.2 أصلًا؛ وهي للتقرير فقط ولا تحكم أي سلوك ظاهر للمستخدم في الملفات المقروءة.
+تحمل مناسبة التسجيل `wam_ts_navigation` (‏`C1EO`، found) ثلاث قيم بوليانية مستقلة لسياق الأعمال لكل عملية تنقُّل مُسجَّلة: `is_cloudapi`، `is_onpremises`، `is_smb`، إضافةً إلى `is_canonical_ent_present` و`is_meta_ai_thread`. تحمل `ChatDescription` (‏`com.whatsapp.gapenforcement.dto`) بشكل منفصل `isEnterpriseBusiness`. لا يُظهِر أي من الصنفين كيف تُحسَب هذه القيم البوليانية خارج ما يصفه القسم 9.1/9.2 أصلًا؛ وهي للتقرير فقط ولا تحكم أي سلوك ظاهر للمستخدم في الملفات المقروءة. (2.27.2.2: أُعيد العثور على الثوابت النصية `is_cloudapi`، `is_onpremises`، `is_canonical_ent_present`، `is_meta_ai_thread`، `isEnterpriseBusiness`؛ وتغيّر معرّف صنف المناسبة.)
 
 ---
 
@@ -259,10 +264,10 @@ ManagedAccountInitiateLinkingQuery (no vars) ──►│
    │  share with dependent (deep link / code)   │
    │                                            │                                 │
    │                                            │◄── dependent opens link ───────│
-   │                                            │   ManagedAccountValidateLinkingQuery {linking_token, sponsor_jid} (assets; call site not traced)
-   │                                            │   ManagedAccountAcceptLinkingMutation {linking_token} (assets; call site not traced)
+   │                                            │   ManagedAccountValidateLinkingQuery {linking_token, pairing_material} (2.27.2.2 MexSponsorValidateLinkingApi)
+   │                                            │   ManagedAccountAcceptLinkingMutation {linking_token, pairing_material, sponsor_pin} (2.27.2.2 MexSponsorAcceptLinkingApi)
    │◄── notification: sponsor_jid (PaaAcceptLinkingIBHandler) ────────────────────│
-   │                                            │   ManagedAccountCompleteLinkingMutation {linking_token} (assets; call site not traced)
+   │                                            │   ManagedAccountCompleteLinkingMutation {sponsor_jid, sponsor_pin} (2.27.2.2 MexManagedAccountCompleteLinkingApi)
    ▼                                            │                                 ▼
 local ManagedAccountConnection row created on both sides (role=SPONSOR / DEPENDENT, connectionLid, connectionPnJid, linkTs)
    │                                            │                                 │
@@ -294,11 +299,25 @@ C198628cb.A02() → business_state_id (0-17)
 |---|---|
 | جدول `business_state_id`←tuple الكامل (جميع القيم 18) | خطأ تجاوز منطقة من المُفكِّك على `C198628cb.A02()`؛ عدة فروع مُدمَجة |
 | المعنى العددي الدقيق لـ `hostStorage`/`actualActors` خارج بديل بادئة الجهة المُصدِرة `smb:`/`ent:` | لا توجد ثوابت مُسمّاة في هذا العميل؛ الربط بمصطلحات on-premises/Cloud-API/BSP مُستنتَج من مصطلحات WhatsApp Business Platform العامة، لا من الشيفرة |
-| متغيرات/حقول استجابة `ManagedAccountValidateLinkingQuery`، `AcceptLinkingMutation`، `CompleteLinkingMutation`، `RevokeLinkingMutation`، `SyncActivities`، `UpdatePinMutation`، `GetSponsorAgeVerificationInfoQuery` | معرّفات doc_id مؤكَّدة في الأصول؛ لم يُعثَر على موقع استدعاء بأسماء متغيرات في هذا البناء |
+| متغيرات/حقول استجابة `ManagedAccountValidateLinkingQuery`، `AcceptLinkingMutation`، `CompleteLinkingMutation`، `RevokeLinkingMutation`، `SyncActivities`، `UpdatePinMutation`، `GetSponsorAgeVerificationInfoQuery` | معرّفات doc_id مؤكَّدة في الأصول؛ لم يُعثَر على موقع استدعاء بأسماء متغيرات في بناء 2.26.41.6. 2.27.2.2: مفاتيح الطلب قُرئت من أصناف `Mex*Api` (القسم 3.1)، عدا `GetSponsorAgeVerificationInfoQuery` (لا شيء)؛ وحقول الاستجابة لا تزال غير مقروءة خارج أسماء argo |
 | معنى القيمة البوليانية `A09` المُغذِّية لرمز "client" رقم 4 | تُستهلَك كبوابة فقط؛ لا اسم ولا تعليق |
 | الصلاحيات الإضافية لـ `SPONSOR_ADMIN` مقابل `SPONSOR` | الدور موجود؛ السلوك المُفرِّق لم يُتَتبَّع |
 | توسيع الأسماء الرمزية PAA / PMA / PMTA | لم تُشرح قط في سلاسل نصية أو تعليقات؛ سياق الاستخدام فقط |
-| إمكانية الوصول إلى `ManagedAccountDebugConnectionActivity`/`DebugPinAuthActivity` من بناءات الإصدار | التسمية تشير إلى تصحيح فقط؛ لم يُعثَر على مسار تشغيل في أي اتجاه |
+| إمكانية الوصول إلى `ManagedAccountDebugConnectionActivity`/`DebugPinAuthActivity` من بناءات الإصدار | التسمية تشير إلى تصحيح فقط؛ لم يُعثَر على مسار تشغيل في أي اتجاه (2.27.2.2: غير مُصدَّرة، ولا launcher ولا `startActivity`/`const-class`؛ المُشغِّل لا يزال مجهولًا) |
 | التوفير من جانب الخادم لرقم مُستضاف عبر Cloud API (القسم 9.3) | يحدث بالكامل من جانب الخادم؛ هذا العميل لا يبدؤه مطلقًا ويرصد فقط المؤشرات الناتجة |
 | ما إن كانت أي شيفرة في العميل قادرة على تمييز "تُشغِّله Meta مباشرةً" عن "يُشغِّله مزوّد BSP خارجي عبر Cloud API من Meta" | كلتا الحالتين تنهاران على ما يبدو في إشارات `hostStorage`/`actualActors`/نوع المنصة نفسها؛ لم يُعثَر على حقل مُعرِّف BSP منفصل |
 | حركة المرور الفعلية | تحليل ساكن فقط |
+
+---
+
+## 13. ملاحظة إعادة التحقق في 2.27.2.2 (2026-12-31)
+
+فحص عيّنة للمستهلك 2.27.2.2 (شجرة apktool) إضافةً إلى فروق `2.27.2.2` في research archive؛ يبقى الترويس عند 2.26.41.6 لأن التقرير كله لم يُعَد فحصه. ساكن فقط، ولم يُختبَر شيء على خادم حي.
+
+| مجموعة الادعاءات | النتيجة في 2.27.2.2 | المستوى |
+|---|---|---|
+| مجموعة أصناف الإشراف الأبوي، وثوابت تعداد الدور/العمر/التخرُّج، وسلاسل PIN/السجل/التفضيلات (`triggerTeenGraduationEagerly`، `paa_*`، `privacy_dependent_account_messages`، `is_pmta`، `is_teen_dependent`، `extra_auth_entry_point`) | دون تغيير؛ المعرّفات المُشوَّشة تغيّرت (انظر الوسوم في 2.1/2.2/8) | found |
+| doc_ids | 5 من 9 تغيّرت مقارنةً بهذا التقرير: Query، InitiateLinking، ValidateLinking، GetSponsorAgeVerificationInfo، RevokeLinking (الوسوم في 3.1)؛ و4 دون تغيير | found |
+| جديد في فهرس 2.27.2.2 مقارنةً بقائمة هذا التقرير | 3 عمليات تخرُّج/انتقال، وحقل `snoozeStatus`، وأصناف التخرُّج (`GraduationCommitter`، `PmaGraduationChoiceActivity`، `ManagedAccountMigrationTaskExecutor`)؛ ولم يُفحَص ما إن كانت سابقة لـ 2.27.2.2 | found (الوجود) |
+| مفاتيح الطلب للعمليات التي لم تُتَتبَّع سابقًا | حُسمت من أصناف `Mex*Api` (3.1) | found؛ اتجاه التدفق مُستنتَج |
+| القسم 9 (شهادة الأعمال) | أُعيد العثور على `ent:`/`smb:` و`hostStorage`/`actualActors`/`privacyModeTs`؛ أما جدول `business_state_id` (المعرّفات 0-17) ومعرّفات موارد `str...` فلم يُعَد التحقق منها | found / unverified |

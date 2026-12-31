@@ -1,4 +1,4 @@
-<!-- src-sha1: 8b221d390fe20be09f2e70b73a1577e94418343c -->
+<!-- src-sha1: 9ac0aeae0f85e804ff5ab7d0438508b5e39e4fbd -->
 # WhatsApp Привязка связанных устройств — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-17
 **Область:** сторона основного устройства при привязке компаньона, QR-поток, поток номер телефона / код привязки, станзы `pair-device` и `pair-success`, ключевой материал, подписанная идентичность устройства ADV и список индексов ключей, список устройств и лимиты, отвязка, ошибки, сравнение с Baileys
@@ -9,7 +9,7 @@
 
 Связанное устройство (компаньон) — это второй endpoint того же аккаунта. Основной телефон авторизует его, создавая ADV (account device verification) подпись над ключом идентичности компаньона. Все утверждения — результат статического анализа декомпилированного APK; ничего не перехватывалось на проводе. Уровень достоверности: **found** = прочитано в коде, **inferred** = выведено из кода, **unknown** = не выяснено.
 
-Обфусцированные имена привязаны к конкретной сборке и были заново определены по устойчивым строкам в 2.26.41.6.
+Обфусцированные имена привязаны к конкретной сборке и были заново определены по устойчивым строкам в 2.26.41.6. Тело отчёта относится к 2.26.41.6; частичная повторная проверка 2.27.2.2 (consumer, статически, 2026-12-31) помечена прямо в тексте и сведена в 1.1; заголовок версии не обновлён, потому что 5.2, 6.2, 8.x и 9.5-9.6 не перечитывались.
 
 | Сущность | Имя в 2.26.41.6 | Роль |
 |--------|----------------|------|
@@ -34,9 +34,33 @@
 | Client props | `C43107IrI` | дочерний узел `client-props` |
 | Тип аккаунта/шифрования | `EnumC32116E1o` | `E2EE` 0, `HOSTED` 1, `NON_E2EE` 2 |
 
-В основном UI существуют три режима входа (`EnumC26221BZl`): `QR_CODE`, `PHONE_NUMBER_AND_CODE`, `EXTERNAL_DEEPLINK_QR_CODE` (found).
+В основном UI существуют три режима входа (`EnumC26221BZl`): `QR_CODE`, `PHONE_NUMBER_AND_CODE`, `EXTERNAL_DEEPLINK_QR_CODE` (found; 2.27.2.2: все три имени по-прежнему присутствуют в `X/Pv4`).
 
 Тот же APK содержит и код регистрации в роли компаньона (конечный автомат `C0YS`, логи `companion/registration/*`). Он вне области этого отчёта; описаны только те части, которые нужны, чтобы объяснить, что получает основное устройство (раздел 9.6).
+
+### 1.1 Карта имён для 2.27.2.2 (consumer, заново определена по строкам; found)
+
+Каждый обфусцированный id в этом отчёте является id из 2.26.41.6, если не указано иное; id меняются от сборки к сборке, и несколько id из 2.26.41.6 теперь обозначают несвязанные классы в 2.27.2.2 (например, `LX/R9f`, `LX/RAN`, `LX/RA1`, `LX/RUe` существуют, но это не сообщения silent-linking). Заново определённые id, сопоставленные по процитированной строке, а не по позиции:
+
+| Роль (id в 2.26.41.6) | id в 2.27.2.2 | Сопоставлено по |
+|---------------------|-------------|------------|
+| QR/pair-оркестратор (`C45850K0w`) | `X/R1N` | `CompanionDeviceQrHandler/handleQrCode/invalid qr code, missing companion identity key or adv secret`, `Hosted pairing is not supported`, `startPairDevice invalid local ts`, таймаут 32000 мс (`0x7d00`) |
+| Строитель IQ `pair-device` (`RunnableC46606KYf`) | `X/RRi` | `defense mode friction triggered`, `pairing for hosted device is not supported on the consumer build`; здесь читаются флаги **29500** (`0x733c`), **18193** (`0x4711`), **28161** (`0x6e01`) |
+| Хелпер запроса/результата `pair-device` (`KRI`) | `X/RIx` | `retry-after-challenges`, `retry-with-method`, `shortcake-with-passkeys`, `companion_qr_origin_source`, `retry-ts`, `encryption-metadata`, `client-props`; код результата 219 (`0xdb`), `ttl` 432000 с (`0x69780`), задержка повтора 3000 мс x 3.0 |
+| Парсер строки QR (`C45741Jxy`) | `X/QxU` | `linked_devices#`, `invalid ref` |
+| Утилита ADV / обновлятель списка индексов ключей / верификатор (`C24270w6` / `C24250w4` / `C24230w2`) | `X/14v` / `X/14u` / `X/14s` | `CompanionDeviceAdvUtil`, `getTimestampSec invalid ts` / флаг **477** (`0x1dd`), `key index list update fails for more than 5 times` / `fail to verify account signature`, `advTimestampMismatch`, `incoming key-index not matching local state` |
+| Обработчик уведомлений о списке устройств (анонимный класс в `C1S0`) | `X/14r` (`unknown type of device notification`), `SyncDeviceNotificationRunnable` = `X/F6x` | строки |
+| Обработчик уведомления о коде привязки (`C10J`) / сторона hello и `primary_hello` (`KZ3`) / обработка `companion_finish` (`KYB`) / утилита кода привязки (`K1T`) | `X/17f` / `X/RRw` / `X/RQr` / `X/QzP` | `LinkCodeCompanionRegNotificationHandler`, `companion_finish`; `companion hello is null or expired`; `primary identity doesn't match`, `invalid linkCodePairingWrappedKeyBundleDecrypted`; `CompanionRegWithLinkCodeUtil`, PBKDF2 в `QzP.A02` |
+| Хелпер удаления (`C28905Ch6`) | `X/JgR` | `DeviceRemoveRequestProtocolHelper`, `remove-companion-device`, 32000 мс |
+| Маршрутизатор ошибок (`C44661Jem`) | `X/RMO` / `X/RMN` (callback'и `onCompanionPlatformRestricted`, `onCompanionTooOld`) | `receive 465 error`; сам метод маршрутизации повторно не прослеживался |
+| DDL таблицы устройств (`C1h8`) | `X/29D` | `history_sync_config_protobuf` |
+| DeviceProps / PlatformType (`C43105IrG` / `EnumC25120ArW`) | `X/28X` / `X/Q47` | константы `*_FIELD_NUMBER`; ординалы `0x0`..`0x1e` |
+| Client props (`C43107IrI`) | `X/PXB` | поля протобуфа (3.6) |
+| Тип аккаунта/шифрования (`EnumC32116E1o`) / режимы входа (`EnumC26221BZl`) / символы платформы QR (`EnumC26332BbY`) | `X/DcO` (`A02` = HOSTED) / `X/Pv4` / `X/Pzi` | проверка hosted `(accountType == HOSTED) == (platform == 0x14)` в `R1N`; строковые таблицы enum |
+
+Не определены заново в 2.27.2.2 (остаются с id из 2.26.41.6): менеджер устройств `C0XQ`, обёртка кривой `C38851hm` (стоковый класс `org.whispersystems.curve25519.NativeCurve25519Provider` по-прежнему существует), протобуф-классы ADV `C25815BBy` / `C25792BBb` / `C25785BAt` / `C25786BAu` / `BCB` (раскладки полей повторно проверены в 5.1), константы префиксов `AbstractC051108f`.
+
+Повторно проверено в 2.27.2.2 (статически, `found`): строки парсинга QR, `Canonical Ent Companion Nonce Encrypt` (`QzP`), `shortcake-passkey-handoff-v1` (`X/Qn0`), строки локальных проверок из 3.2, лимит в 5 сбоев и таймауты из 5.3/7.1 (32000 мс), константы задержки повтора `pair-device` (3000 мс, коэффициент 3.0; число повторов 3 не перечитывалось), `ttl` 432000, флаги 477 / 3816 (`0xee8`, `X/17f`) / 15550 (`0x3cbe`) / 18193 / 28161 / 29500, `md_linked_devices_max_devices_limit`, `at_device_limit`, строки лога верификации ADV из 5.5, `device_id should be 99 for hosted device`, алфавит link-code, `invalid-primary-adv-key-length`, `pairing_handoff_proof`. Найденные изменения помечены прямо в тексте (2.27.2.2) в 3.1, 3.6, 3.7, 5.2a, 6.3, 7.2, 9.3, 9.3a, 9.3b и 9.3c.
 
 ---
 
@@ -66,7 +90,7 @@
 | 4 | код платформы (опционально) | один символ | маппится на тип платформы; `j` = hosted-устройство |
 
 - Меньше 3 частей: `qrData/processQR/error/invalid_code parts`. Отсутствует ключ идентичности или adv secret (старый 3-полевой QR): `invalid qr code, missing companion identity key or adv secret` → локальный код **-9**.
-- Таблица символов платформы (независима от `EnumC26221BZl`, `EnumC26332BbY`): `0` UNKNOWN, `1` CHROME, `2` EDGE, `3` FIREFOX, `4` IE, `5` OPERA, `6` SAFARI, `7` DESKTOP, `8` UWP, `9` OTHER_WEB, `a` IOS_TABLET, `b` IOS_PHONE, `c` IOS_CATALYST, `d` ANDROID_TABLET, `e` ANDROID_PHONE, `f` ANDROID_AMBIGUOUS, `g` WEAR_OS, `i` AR_DEVICE, `j` HOSTED_DEVICE, `k` VR, `l` SMARTGLASSES, `n` WAIL_WAI, `o` WAIL_ALEXA (found). Используется только для проверки hosted-статуса и логирования (3.2).
+- Таблица символов платформы (независима от `EnumC26221BZl`, `EnumC26332BbY`): `0` UNKNOWN, `1` CHROME, `2` EDGE, `3` FIREFOX, `4` IE, `5` OPERA, `6` SAFARI, `7` DESKTOP, `8` UWP, `9` OTHER_WEB, `a` IOS_TABLET, `b` IOS_PHONE, `c` IOS_CATALYST, `d` ANDROID_TABLET, `e` ANDROID_PHONE, `f` ANDROID_AMBIGUOUS, `g` WEAR_OS, `i` AR_DEVICE, `j` HOSTED_DEVICE, `k` VR, `l` SMARTGLASSES, `n` WAIL_WAI, `o` WAIL_ALEXA (found). (2.27.2.2: таблица в `X/Pzi` содержит также `h` AR_WRIST (между `g` и `i`; отсутствует в списке выше) и `p` AUTOMOTIVE после `o`; `m` не используется; список 2.26.41.6 выше в остальном не изменился, found.) Используется только для проверки hosted-статуса и логирования (3.2).
 
 ### 3.2 Локальные проверки перед отправкой чего-либо
 
@@ -138,6 +162,9 @@ Found: все имена дочерних узлов, значение атри�
 | `isHsThumbnailSyncEnabled` | **4** | bool | флаг синхронизации миниатюр истории |
 | `subscriptionSyncPayload` | **5** | bytes | строится, когда включена md-синхронизация (`buildSubscriptionSyncPayload`) |
 | `isBotJidDbMigrated` | **6** | bool | JID бота мигрирован в БД |
+| `companionAddPeerPayload` | **7** | bytes | (2.27.2.2, found: поле в `X/PXB`; присутствует в протобуфе 2.26.45.10, отсутствует в 2.26.41.6; что его заполняет, не прослежено) |
+| `isCompanionRegistrationFgsEnabled` | **8** | bool | (2.27.2.2, found: поле существует, начиная с 2.26.45.10; имя наводит на флаг foreground-сервиса для регистрации компаньона, inferred) |
+| `isCompanionPairingProgressUiEnabled` | **10** | bool | (2.27.2.2, found: поле существует, начиная с 2.26.47.6; имя наводит на флаг UI прогресса привязки, inferred; поле 9 не определено) |
 
 ### 3.7 Обработка результата (`KRI.CFS`)
 
@@ -146,10 +173,10 @@ Found: все имена дочерних узлов, значение атри�
 | Дочерний узел | Использование |
 |-------|-----|
 | `device`, атрибут `jid` | новый `DeviceJid` компаньона; id устройства **99** маппится на hosted-запись платформы |
-| `companion-props` | протобуф `DeviceProps` (`C43105IrG`): `os` **1** (строка), `version` **2** (сообщение), `platformType` **3** (enum), `requireFullSync` **4** (bool), `historySyncConfig` **5** (сообщение) |
+| `companion-props` | протобуф `DeviceProps` (`C43105IrG`): `os` **1** (строка), `version` **2** (сообщение), `platformType` **3** (enum), `requireFullSync` **4** (bool), `historySyncConfig` **5** (сообщение); (2.27.2.2: также `deviceName` **6**, строка; поля 1-6 повторно проверены в `X/28X`, found) |
 | `retry-ts`, атрибут `ts` | сервер просит более новый timestamp; приложение повторяет (`RunnableC46585KXj`) |
 | `retry-after-challenges` | дочерние узлы `friction` (атрибут `variant`, должен быть `1`, опционально `location` "lat,lon") или `passkey-create` (атрибут `created`) |
-| `retry-with-method` | дочерние узлы `qr-code` или `shortcake-with-passkeys`; если присутствует второй, 32-байтовый ключ передачи (HKDF от adv secret, info `shortcake-passkey-handoff-v1`) сохраняется (`PairingHandoffKeyHolder`), под контролем abprop |
+| `retry-with-method` | дочерние узлы `qr-code` или `shortcake-with-passkeys`; если присутствует второй, 32-байтовый ключ передачи (HKDF от adv secret, info `shortcake-passkey-handoff-v1`) сохраняется (`PairingHandoffKeyHolder`), под контролем abprop (2.27.2.2: строка и держатель ключа повторно проверены; ключ позже управляет флагом `handoffSkip`, 9.3c) |
 
 При успехе приложение сохраняет запись устройства `CJY` (случайная 24-байтовая base64-строка, `adv_key_index` = текущий индекс, `requireFullSync`), сохраняет timestamp списка индексов ключей как `adv_timestamp_sec` (`C24270w6.A05`) и запускает состояние синхронизации истории (`C8N`).
 
@@ -278,6 +305,8 @@ WhatsApp поставляет вторую, ранее недокументир�
 | `xplat/whatsapp/security/oxidized-curve25519/src/elligator.rs` | Отображение точек Elligator2 |
 | `third-party/rust/vendor/curve25519-dalek-4.1.3/src/{edwards,scalar}.rs` | Базовая арифметика поля/точек: **curve25519-dalek 4.1.3** |
 
+(Изменено с 2.26.36.1, дельта нативных библиотек, found по `nm -D`/strings, без декомпиляции: в 2.26.49.6 экспорт `OxidizedCurve25519_nativeRegister` исчез из `libwhatsapp.so`, а крейт `oxidized-curve25519` (`xeddsa_sign`/`xeddsa_verify`, `curve25519-dalek 4.1.3`) находится в `librust.so` и `libwhatsappmerged.so`; `librust.so` в 2.27.2.2 по-прежнему содержит `liboxidized_curve25519_jni.so` и `VEdDSA_25519_SHA512_Elligator2`, а `ed25519-dalek 2.2.0` убран. Адрес `@0x001124fd` выше относится только к 2.26.36.1. Связка sign/verify в 2.27.2.2 не перепроверялась.)
+
 Плюс строковое свидетельство пути верификации (`VerifySignature: …`, `verifySignature`). Итак: подписи account/device ADV (`06 00`/`06 01`/`06 05`/`06 06`) и подпись списка индексов ключей (`06 02`) работают на **XEdDSA над Curve25519**, построенной на `oxidized-curve25519` / `curve25519-dalek 4.1.3` — found, а не выведено из соглашения.
 
 **Всё ещё неизвестно** (не выяснено этим нативным проходом): точные места вызова, связывающие эту нативную библиотеку с кодом подписи/верификации ADV (`C24270w6`/`C24230w2`), не прослежены. Остаётся `inferred`, а не `found`, что цепочка ADV именно вызывает `oxidized-curve25519`, а не какой-то другой путь кода Curve25519/XEdDSA в том же бинаре — `oxidized-curve25519` — просто единственная библиотека в `libwhatsapp.so`, чьи строки называют XEdDSA. Разрешается ли выбор провайдера "best" во время выполнения из §5.2 (`C38851hm`, native vs Java) именно в эту библиотеку, или это несвязанный путь кода, также не прослежено. Вывод IKM из link-code (какой секрет питает HKDF в §4.3) остаётся неизвестным и не связан с этой находкой.
@@ -339,7 +368,7 @@ WhatsApp поставляет вторую, ранее недокументир�
 | **18193** | добавляет `friction` (variant 1) к анонсированным `challenges/supported` | found (использование); эффект на сервере неизвестен |
 | **28161** | добавляет второй анонсируемый challenge (`passkey-create`) | выведенный маппинг (декомпилятор потерял ветвление) |
 | **29500** | условие hosted-привязки, используемое в проверке режима защиты | found (чтение), смысл inferred |
-| **31019** | добавляет атрибут `exclude_hosted_companion=true` к удалению всех устройств для некоторых причин | found |
+| **31019** | добавляет атрибут `exclude_hosted_companion=true` к удалению всех устройств для некоторых причин | found (2.26.41.6); изменено в 2.27.2.2: строка `exclude_hosted_companion` отсутствует во всём дереве 2.27.2.2, а построитель удаления всех (`X/JgR`) выдаёт только `all` и `reason` (found). Проп `0x792b` (31019) по-прежнему читается в других местах (`X/0E0`, `X/07U`); его текущее назначение неизвестно |
 
 Неизвестно, применяет ли сервер лимит независимо от проверки на клиенте. У основного устройства нет клиентского таймаута неактивности для компаньонов в прочитанном здесь коде; серверный таймаут истечения срока для неактивных компаньонов неизвестен.
 
@@ -365,7 +394,9 @@ WhatsApp поставляет вторую, ранее недокументир�
 <remove-companion-device all="true" reason="…" [exclude_hosted_companion="true"]/>
 ```
 
-Пустой локальный список сразу вызывает callback успеха. Строки причин, встреченные в коде: `user_initiated`, `unknown_companion`, `invalid_adv_status`, `lid_migration_peer_sync_limit_exceeded`, `lid_migration_peer_sync_message_failed`, `lid_migration_missing_mappings_in_peer_sync_message` (found; список может быть длиннее, исходное выражение обрезано).
+(Изменено в 2.27.2.2: атрибут `exclude_hosted_companion` убран, IQ имеет вид `<remove-companion-device all="true" reason="…"/>`, found в `X/JgR`.)
+
+Пустой локальный список сразу вызывает callback успеха. Строки причин, встреченные в коде: `user_initiated`, `unknown_companion`, `invalid_adv_status`, `lid_migration_peer_sync_limit_exceeded`, `lid_migration_peer_sync_message_failed`, `lid_migration_missing_mappings_in_peer_sync_message` (found; список может быть длиннее, исходное выражение обрезано). (2.27.2.2: `user_initiated`, `unknown_companion`, `invalid_adv_status` найдены повторно; трёх строк `lid_migration_*` нет в дереве 2.27.2.2, found через rg по smali, assets и res.)
 
 ### 7.3 Автоматические триггеры отвязки (found)
 
@@ -440,17 +471,17 @@ Id устройства JID **99** (`device_id should be 99 for hosted device`),
 
 ### 9.3 Shortcake
 
-`retry-with-method` может содержать `shortcake-with-passkeys`; затем приложение сохраняет ключ передачи и переключает UI. `ShortcakeJni` экспортирует `nativeMlkem768GenerateKeypair/Encapsulate/Decapsulate` и `nativeResponderStart/Finish` (found). Транскрипт хендшейка нативный и здесь не декомпилировался: неизвестно.
+`retry-with-method` может содержать `shortcake-with-passkeys`; затем приложение сохраняет ключ передачи и переключает UI. `ShortcakeJni` экспортирует `nativeMlkem768GenerateKeypair/Encapsulate/Decapsulate` и `nativeResponderStart/Finish` (found). Транскрипт хендшейка нативный и здесь не декомпилировался: неизвестно. (2.27.2.2: константы `ShortcakeJni` повторно проверены, `MLKEM768_PUBLIC_KEY_SIZE=0x4a0`, `CIPHERTEXT=0x440`, `SHARED_SECRET=0x20`, `PRIVATE_KEY=0x40`, `SAS_SIZE=0x20`, `SESSION_KEY_SIZE=0x20`, `MESSAGE_TWO_SIZE=0x482`, `RESPONDER_STATE_SIZE=0x985`; второй класс `ShortcakePqJni` несёт PQ-поток CRSC v3, см. 9.3c; натив-методы вынесены из `libwhatsapp.so`, см. 9.3b.)
 
 #### 9.3a Тихая привязка — привязка tethered/periферийного компаньона + миграция эпох (новое в 2.26.45.10, found)
 
 **Четвёртый** механизм привязки, более узкий, чем три вышеперечисленных (классический ADV/QR, pair-code/CRSC, hosted-устройство): тихая привязка **tethered/периферийных компаньонов** — носимых устройств и смарт-очков, `DeviceProps.platformType` `WEAR_OS` / `AR_WRIST` / `AR_DEVICE` / `SMARTGLASSES`. Пакет `com.whatsapp.instrumentation.product.silentlinking` (`SilentLinkingNativeRegistration`, `SilentLinkingSessionManager$Session`).
 
-**"Тихая" означает отсутствие сканирования QR, а не отсутствие взаимодействия с пользователем.** Строки телеметрии (found) показывают поток подтверждения коротким кодом: `"code displayed to user"` → `"user confirmed code on primary"` → `"companion registration start"`. Периферийное устройство показывает короткий код, и пользователь подтверждает его на телефоне — та же модель присутствия пользователя, что и в потоке pair-code (§4), просто без изображения QR. Точка входа — UI апселла носимого устройства после звонка (`PostCallWearableUpsellBottomSheet`, `com.whatsapp.calling.wearableupsell`), ведущая к `SilentLinkingVerificationActivity` (`android:exported="false"`, только внутренняя, без deep link). Триггер исключительно клиентский/UI: ни в одном из этих классов не найдено точки входа через `AlarmManager`/`WorkManager`/серверный push, и ни в одном из них не встречается логики `unlink`/`unpair`/"существующее устройство" — это устанавливает привязку, а не тихо удаляет её.
+**"Тихая" означает отсутствие сканирования QR, а не отсутствие взаимодействия с пользователем.** Строки телеметрии (found) показывают поток подтверждения коротким кодом: `"code displayed to user"` → `"user confirmed code on primary"` → `"companion registration start"`. Периферийное устройство показывает короткий код, и пользователь подтверждает его на телефоне — та же модель присутствия пользователя, что и в потоке pair-code (§4), просто без изображения QR. Точка входа — UI апселла носимого устройства после звонка (`PostCallWearableUpsellBottomSheet`, `com.whatsapp.calling.wearableupsell`), ведущая к `SilentLinkingVerificationActivity` (`android:exported="false"`, только внутренняя, без deep link). (Изменено в 2.27.2.2: в consumer-дереве нет ни класса, ни записи манифеста с именем `SilentLinkingVerificationActivity`, found через rg; пакет `silentlinking` по-прежнему содержит `SilentLinkingNativeRegistration` и `SilentLinkingSessionManager$Session`, лист апселла по-прежнему ссылается на сессию, а строки телеметрии теперь `LinkingFlowTelemetryLogger/code displayed to user`, `…/user confirmed code on primary`, `…/companion registration start` в `X/R2G`. Что заменило activity, неизвестно. Отдельно: `InstrumentationAuthActivity` имеет `exported="true"` с проверкой доверенного вызывающего и обрабатывает режимы `PERIPHERAL`, `VERIFICATION_CODE` и `REVERSE_QR_CODE`, а более старый режим `SILENT_QR_CODE` отклоняется как выведенный из употребления; research archive `Etc/dev-beta-features-2.27.2.2` g13, found.) Триггер исключительно клиентский/UI: ни в одном из этих классов не найдено точки входа через `AlarmManager`/`WorkManager`/серверный push, и ни в одном из них не встречается логики `unlink`/`unpair`/"существующее устройство" — это устанавливает привязку, а не тихо удаляет её.
 
-`SilentLinkingNativeRegistration` арендует слот регистрации у существующего побочного канала CRSC v2/v3 (`CompanionRegOverSideChannelV2Manager`/`V3Manager`, та же инфраструктура, что в §4) для передачи итоговой регистрации идентичности. Собственно обмен ключами компаньона — отдельное, ранее не документированное семейство протобуфов:
+`SilentLinkingNativeRegistration` арендует слот регистрации у существующего побочного канала CRSC v2/v3 (`CompanionRegOverSideChannelV2Manager`/`V3Manager`, та же инфраструктура, что в §4; 2.27.2.2: существуют только классы `CompanionRegOverSideChannelV3Manager` и `CRSCManager`, класс `V2Manager` отсутствует, а в `X/1z5` остались лишь строки-маркеры `CRSCV2_SET_ENCRYPTED_PAIRING_REQUEST`/`CRSCV2_GET_REF`; удалён ли он в этой сборке, неизвестно) для передачи итоговой регистрации идентичности. Собственно обмен ключами компаньона — отдельное, ранее не документированное семейство протобуфов:
 
-**Семейство RPC-конвертов Shortcake** (found, имена/номера полей из smali, не декомпилировано самостоятельно в Java):
+**Семейство RPC-конвертов Shortcake** (found, имена/номера полей из smali, не декомпилировано самостоятельно в Java). Ниже приведены id классов из 2.26.45.10. 2.27.2.2: id изменились, старые id обозначают несвязанные классы; заново определены по раскладке полей в извлечённом proto: `LX/RAN` теперь `X/Xvo` (поля 1-11 идентичны, found), `LX/RA1` теперь `X/PWk` (поля 1-6 идентичны, found), `LX/RUe` теперь `X/Q3h` (`PERIPHERAL_PROPS_PLATFORM_UNKNOWN`/`_IOS`; `_ANDROID` не перечитывался), метки HKDF `LX/SdB` теперь `X/ZBi` (все семь меток найдены повторно), ошибки миграции `LX/TIR` теперь `X/ZnE`/`X/ZnT` (`Migration epoch mismatch`, `Migration shadow serial mismatch`, `Invalid migration frame version`). Два `oneof`-конверта `LX/R9f` и `LX/RAW` повторно определить не удалось (извлечение не называет их поля; их списки полей ниже относятся только к 2.26.45.10, для 2.27.2.2 не проверены).
 
 | Класс | Роль |
 |-------|------|
@@ -460,7 +491,7 @@ Id устройства JID **99** (`device_id should be 99 for hosted device`),
 | `LX/RAW` | Второй конверт `oneof`, сторона миграции эпох: `rpcRequest`(1), `rpcResponse`(2), `primaryReady`(3), `peripheralAck`(4), `rotationControl`(5), `requestStatus`(6), `migrationPostCommitProof`(7), `migrationStatusRequest`(8), `migrationStatusResponse`(9), `migrationProbeRequest`(10), `migrationProbeResponse`(11) |
 | `LX/RUe` | Enum `PERIPHERAL_PROPS_PLATFORM_{UNKNOWN,IOS,ANDROID}` — собственная ОС периферийного устройства |
 
-`RAN.hnEpoch1EphPub` (классический) наряду с `RAN.hnMlkemPub` (ML-KEM-768) подтверждает **гибридный обмен ключами: классический ECDH + постквантовый**, а не только PQ. Это **первый постквантовый криптографический механизм, документированный в этом отчёте**: ML-KEM-768 (FIPS 203 / Kyber-768), работающий через нативный `ShortcakeJni` (liboqs `OQS_KEM_ml_kem_768`, обёрнутый классами libsignal `KEMPublicKey`/`KEMSecretKey` — найдено нативной декомпиляцией в отдельном проходе, см. в brain `research/2.26.36.1/shortcake-kem-native.md`). Эта схема на стороне Java — разметка транскрипта, которую один только нативный анализ оставил неизвестной; сам побайтовый хендшейк Responder-Start/Finish остаётся только нативным и неизвестным.
+`RAN.hnEpoch1EphPub` (классический) наряду с `RAN.hnMlkemPub` (ML-KEM-768) подтверждает **гибридный обмен ключами: классический ECDH + постквантовый**, а не только PQ. Это **первый постквантовый криптографический механизм, документированный в этом отчёте**: ML-KEM-768 (FIPS 203 / Kyber-768), работающий через нативный `ShortcakeJni` (liboqs `OQS_KEM_ml_kem_768`, обёрнутый классами libsignal `KEMPublicKey`/`KEMSecretKey` — найдено нативной декомпиляцией в отдельном проходе, см. в research archive `research/2.26.36.1/shortcake-kem-native.md`). Эта схема на стороне Java — разметка транскрипта, которую один только нативный анализ оставил неизвестной; сам побайтовый хендшейк Responder-Start/Finish остаётся только нативным и неизвестным.
 
 **Контекстные метки HKDF** (found, буквальные строки в `LX/SdB`, KDF = HMAC-SHA256 / HKDF-SHA256, тот же примитив, что у KDF обёртки link-code в §4.3): `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_V1`, `WA_TETHERED_EPOCH1_HN_KEY_POP_V1`, `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_HASH_V1`, `WA_TETHERED_EPOCH1_PRIMARY_FINISH_V1`, `WA_TETHERED_EPOCH1_WA_KEY_POP_V1`, `WA_TETHERED_EPOCH1_HYBRID_KX_V1`, `WA_TETHERED_LINK_IDENTITY_CONTEXT_V1`. ("HN" = сторона основного устройства/телефона; не раскрыто где-либо в дереве, вероятно "Host/Home Network".)
 
@@ -471,6 +502,8 @@ Id устройства JID **99** (`device_id should be 99 for hosted device`),
 #### 9.3b Нативная реализация ShortcakeJni — таблица регистрации, диспетчеризация ML-KEM и повторное использование KEM PQXDH из libsignal (нативная декомпиляция, сборка 2.26.36.1, found)
 
 Дополняет список методов JNI из §9.3 находками на нативной стороне, полученными декомпиляцией `libwhatsapp.so` (2.26.36.1, Ghidra; found, не протестировано во время выполнения).
+
+**Изменено с 2.26.36.1 (дельта нативных библиотек, found по strings/`nm -D`, без декомпиляции):** всё нижеследующее привязано к 2.26.36.1. В 2.26.49.6 в `libwhatsapp.so` нет строки `ShortcakeJni`/`nativeResponder`; нативные методы Shortcake находятся в `librust.so` (крейт `shortcake-tethered-jni`, вендорный `shortcake 0.1.0-pre.4`, X-Wing, чисто Rust `ml-kem 0.3.4`, ноль строк `OQS_`). В 2.27.2.2 крейт называется `shortcake-jni`, библиотека `libshortcake_jni.so` (была `libshortcake_tethered.so`), `shortcake 0.1.0-pre.5`. Поэтому утверждения для 36.1 о том, что бэкенд ML-KEM — liboqs и вызывается через `KEMPublicKey.encapsulateNative` из libsignal, недействительны для 2.26.49.6 и более поздних (путь KEM PQXDH в libsignal по-прежнему использует liboqs, но Shortcake — уже нет; его роль выведена по вендорным путям). Адреса Ghidra (`FUN_0060c2d4`, `FUN_0060c698`, `FUN_0060a3c4`, `@0x0076c660`, `@0x0076c39c`) относятся только к 2.26.36.1. Размеры ML-KEM-768 (ek 1184 / ct 1088 / ss 32) и константы `ShortcakeJni` повторно проверены в smali 2.27.2.2 (9.3).
 
 **Таблица регистрации и диспетчеризация:**
 
@@ -496,6 +529,21 @@ Id устройства JID **99** (`device_id should be 99 for hosted device`),
 **Нет собственного кода KEM для Shortcake.** Бэкенд ML-KEM — это **liboqs** (присутствуют символы `OQS_KEM_ml_kem_{512,768,1024}_{encaps,decaps,keypair,keypair_derand}` — эталонная реализация FIPS 203 от Open Quantum Safe), и функция, в которую вызывает `ShortcakeJni.nativeMlkem768Encapsulate/Decapsulate`, — не Shortcake-специфичная обёртка: это **собственный стек JNI PQ-KEM libsignal** — `Java_org_whispersystems_libsignal_kem_KEMPublicKey_encapsulateNative` (`@0x0076c660`) и `Java_org_whispersystems_libsignal_kem_KEMSecretKey_decapsulateNative` (`@0x0076c39c`), тот же класс KEM, что libsignal использует для собственного **PQXDH** (постквантового расширения X3DH). Хендшейк KEM для tethered-привязки в Shortcake целиком повторно использует существующий PQ-KEM примитив libsignal, а не отдельную привязку ML-KEM, написанную WhatsApp.
 
 **Всё ещё неизвестно** (требуется Frida; не выяснено этим нативным проходом): побайтовый транскрипт хендшейка — как `ResponderStart`/`ResponderFinish` формируют сообщения на проводе и смешивают общий секрет ML-KEM в сессию, а также используемый AEAD/транспорт — это Rust-код по адресу `FUN_0060a3c4` и ниже, мономорфизированный и непрактичный для статической расшифровки; для закрытия этого вопроса нужен живой хук `ShortcakeJni.nativeResponderStart/Finish`, чтобы снять реальные байты `byte[]` с провода. Был ли хендшейк гибридным классический+PQ, не определено на этом чисто нативном уровне; более позднее нахождение схемы на стороне Java в §9.3a (`RAN.hnEpoch1EphPub` наряду с `RAN.hnMlkemPub`) отвечает на это на уровне разметки протокола — сам побайтовый транскрипт внутри `ResponderStart`/`Finish` остаётся открытым.
+
+#### 9.3c Согласование постквантового набора CRSC v3 и пропуск передачи (2.27.2.2, found, если не отмечено иное)
+
+Статическая проверка consumer-дерева (`WA-APK-BETA/2.27.2.2`) и извлечённого proto 2.27.2.2 относительно 2.26.49.6; вживую ничего не тестировалось. Приведены id классов из 2.27.2.2.
+
+| Элемент | Детали | Уровень |
+|------|--------|------|
+| `CompanionEphemeralIdentity` (`X/D7k`) | `publicKey` **1**, `deviceType` **2**, `ref` **3**, **`offeredSuite` 4** (enum `X/Q32`, единственное значение `XWING=1`); поле 4 новое по сравнению с proto 2.26.49.6 (изменено в 2.27.2.2) | found |
+| Эфемерная идентичность основного устройства (`X/PWQ`) | `publicKey` **1**, `nonce` **2**, `selectedSuite` **3** (`Q32`), **`handoffSkip` 4** (bool, новое в 2.27.2.2). Основное устройство всегда записывает `XWING` в `selectedSuite`; читателя `selectedSuite` в этом APK не найдено, поэтому использование на стороне компаньона неизвестно | found (поля, запись); назначение inferred |
+| Выбор набора на основном устройстве | `CompanionRegOverSideChannelV3Manager` идёт по постквантовому пути, когда `offeredSuite == XWING` и присутствует обработчик `ShortcakePqJni`; отсутствующее или неизвестное значение после `forNumber` откатывается к `XWING`. "Гибридный KEM X-Wing" как смысл метки — inferred | found (ветвление); трактовка inferred |
+| Первое сообщение (`X/D6Y`) | `companionEphemeralIdentity` **1**, `commitment` **2**, `shortcakeMessage1` **3** (проверка размера `0x4e2` = 1250 Б, передаётся в `ShortcakePqJni.checkMessageOne`; PQ-контекст создаётся только если возвращено 0). Ответ основного устройства несёт `primaryEphemeralIdentity` **16** и `shortcakeMessage2` **17** в отдельном сообщении (`MESSAGE_TWO_SIZE=0x482` = 1154 Б) | found |
+| `ShortcakePqJni` | пакет `crsc/crscv3/crypto`; натив-методы `nativeInitiatorStart/Finish`, `nativeResponderStart/Finish`, `nativeCheckMessageOne/Two`, `nativeFree`; коды статуса `OK=0`, -1 сбой декодирования, -2 неверная длина, -3 пустой AAD, -4 сбой старта, -5 несовпадение commitment, -6 неверный handle, -7 сбой завершения; загружает `shortcake_jni`. Новизна относительно 2.26.49.6 неизвестна; разметка транскрипта неизвестна | found (API); новизна неизвестна |
+| Запись `handoffSkip` | устанавливается в `true` только когда принято доказательство передачи привязки (`validateHandoffProof` в `CompanionRegOverSideChannelV3Manager.A02`): включён feature flag, приложение не в фоне, 32-байтовый ключ HMAC хранится в `PairingHandoffKeyHolder` (ключ из 3.7 / 4.4 шаг 7), доказательство присутствует как `pairing_handoff_proof` в уведомлении passkey-пролога (`X/17n`); `completeRegistration` прерывается при "companion keys differ from the handoff attempt"; activity сканера и ввода кода сохраняют `muse_handoff_pairing_ref`. Что именно пропускает компаньон (сравнение SAS или подтверждение пользователя), не показано; потребляющая сторона неизвестна | found (запись, условие); назначение inferred |
+
+Не относится к привязке: ответ phone-API/носимого устройства `PXH.phoneOffline` **12** и список контактов `PW4.sortOrder` **3** также изменились в 2.27.2.2; они принадлежат каналу phone-API носимых устройств (`PXH.phoneMessageType` содержит `PAIRING_DATA`, `UNPAIR`, ...), приложение их никогда не читает (found).
 
 ### 9.4 Friction / режим защиты
 

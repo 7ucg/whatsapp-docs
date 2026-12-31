@@ -1,4 +1,4 @@
-<!-- src-sha1: 8b221d390fe20be09f2e70b73a1577e94418343c -->
+<!-- src-sha1: 9ac0aeae0f85e804ff5ab7d0438508b5e39e4fbd -->
 # WhatsApp Bağlı Cihaz Eşleştirme — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-17
 **Kapsam:** companion eşleştirmede primary-device tarafı, QR akışı, telefon numarası / pair-code akışı, `pair-device` ve `pair-success` stanza'ları, anahtar malzemesi, ADV signed device identity ve key-index listesi, cihaz listesi ve limitler, unlink, hatalar, Baileys karşılaştırması
@@ -9,7 +9,7 @@
 
 Bağlı cihaz (companion), aynı hesabın ikinci bir uç noktasıdır. Primary telefon, companion'ın identity key'i üzerinde bir ADV (account device verification) signed identity üreterek onu yetkilendirir. Tüm ifadeler decompile edilmiş APK'nın statik analizine dayanır; hattan hiçbir şey yakalanmamıştır. Seviye: **found** = kodda okundu, **inferred** = koddan çıkarıldı, **unknown** = çözülmedi.
 
-Obfuscated isimler build'e özgüdür ve 2.26.41.6'da kararlı string'lerden yeniden çözülmüştür.
+Obfuscated isimler build'e özgüdür ve 2.26.41.6'da kararlı string'lerden yeniden çözülmüştür. Rapor gövdesi 2.26.41.6'dır; kısmi bir 2.27.2.2 yeniden doğrulaması (consumer, statik, 2026-12-31) satır içinde etiketlenmiş ve 1.1'de özetlenmiştir; başlık güncellenmemiştir çünkü 5.2, 6.2, 8.x ve 9.5-9.6 yeniden okunmamıştır.
 
 | Entity | 2.26.41.6 ismi | Rol |
 |--------|----------------|-----|
@@ -34,9 +34,33 @@ Obfuscated isimler build'e özgüdür ve 2.26.41.6'da kararlı string'lerden yen
 | Client props | `C43107IrI` | `client-props` alt öğesi |
 | Account/encryption type | `EnumC32116E1o` | `E2EE` 0, `HOSTED` 1, `NON_E2EE` 2 |
 
-Primary UI'de üç giriş modu bulunur (`EnumC26221BZl`): `QR_CODE`, `PHONE_NUMBER_AND_CODE`, `EXTERNAL_DEEPLINK_QR_CODE` (found).
+Primary UI'de üç giriş modu bulunur (`EnumC26221BZl`): `QR_CODE`, `PHONE_NUMBER_AND_CODE`, `EXTERNAL_DEEPLINK_QR_CODE` (found; 2.27.2.2: üç isim de `X/Pv4` içinde hâlâ mevcut).
 
 Aynı APK, companion-role kayıt kodunu da içerir (state machine `C0YS`, `companion/registration/*` logları). Bu kapsam dışıdır; sadece primary'nin aldıklarını açıklamak için gereken kısımlar anlatılır (bölüm 9.6).
+
+### 1.1 2.27.2.2 için isim haritası (consumer, string'lerle yeniden çözüldü; found)
+
+Bu raporda etiketlenmemiş her obfuscated id bir 2.26.41.6 id'sidir; id'ler build başına döner ve birkaç 2.26.41.6 id'si 2.27.2.2'de ilgisiz sınıfları adlandırır (ör. `LX/R9f`, `LX/RAN`, `LX/RA1`, `LX/RUe` mevcuttur ama sessiz bağlama mesajları değildir). Yeniden çözülen id'ler, konuma göre değil alıntılanan string'e göre eşleştirilmiştir:
+
+| Rol (2.26.41.6 id) | 2.27.2.2 id | Eşleştirme |
+|---------------------|-------------|------------|
+| QR/pair orchestrator (`C45850K0w`) | `X/R1N` | `CompanionDeviceQrHandler/handleQrCode/invalid qr code, missing companion identity key or adv secret`, `Hosted pairing is not supported`, `startPairDevice invalid local ts`, 32000 ms timeout (`0x7d00`) |
+| `pair-device` IQ builder (`RunnableC46606KYf`) | `X/RRi` | `defense mode friction triggered`, `pairing for hosted device is not supported on the consumer build`; burada okunan bayraklar **29500** (`0x733c`), **18193** (`0x4711`), **28161** (`0x6e01`) |
+| `pair-device` request/result helper (`KRI`) | `X/RIx` | `retry-after-challenges`, `retry-with-method`, `shortcake-with-passkeys`, `companion_qr_origin_source`, `retry-ts`, `encryption-metadata`, `client-props`; sonuç kodu 219 (`0xdb`), `ttl` 432000 s (`0x69780`), retry gecikmesi 3000 ms x 3.0 |
+| QR string parser (`C45741Jxy`) | `X/QxU` | `linked_devices#`, `invalid ref` |
+| ADV util / key-index-list güncelleyici / verifier (`C24270w6` / `C24250w4` / `C24230w2`) | `X/14v` / `X/14u` / `X/14s` | `CompanionDeviceAdvUtil`, `getTimestampSec invalid ts` / bayrak **477** (`0x1dd`), `key index list update fails for more than 5 times` / `fail to verify account signature`, `advTimestampMismatch`, `incoming key-index not matching local state` |
+| Cihaz listesi bildirim handler'ı (`C1S0` içindeki anonim sınıf) | `X/14r` (`unknown type of device notification`), `SyncDeviceNotificationRunnable` = `X/F6x` | string'ler |
+| Link-code bildirim handler'ı (`C10J`) / hello ve `primary_hello` tarafı (`KZ3`) / `companion_finish` işleme (`KYB`) / link-code util (`K1T`) | `X/17f` / `X/RRw` / `X/RQr` / `X/QzP` | `LinkCodeCompanionRegNotificationHandler`, `companion_finish`; `companion hello is null or expired`; `primary identity doesn't match`, `invalid linkCodePairingWrappedKeyBundleDecrypted`; `CompanionRegWithLinkCodeUtil`, `QzP.A02` içinde PBKDF2 |
+| Remove helper (`C28905Ch6`) | `X/JgR` | `DeviceRemoveRequestProtocolHelper`, `remove-companion-device`, 32000 ms |
+| Hata yönlendirici (`C44661Jem`) | `X/RMO` / `X/RMN` (callback'ler `onCompanionPlatformRestricted`, `onCompanionTooOld`) | `receive 465 error`; yönlendirme metodunun kendisi yeniden izlenmedi |
+| Devices tablosu DDL'i (`C1h8`) | `X/29D` | `history_sync_config_protobuf` |
+| DeviceProps / PlatformType (`C43105IrG` / `EnumC25120ArW`) | `X/28X` / `X/Q47` | `*_FIELD_NUMBER` sabitleri; ordinal'ler `0x0`..`0x1e` |
+| Client props (`C43107IrI`) | `X/PXB` | proto alanları (3.6) |
+| Account/encryption type (`EnumC32116E1o`) / giriş modları (`EnumC26221BZl`) / QR platform karakterleri (`EnumC26332BbY`) | `X/DcO` (`A02` = HOSTED) / `X/Pv4` / `X/Pzi` | `R1N` içindeki hosted kontrolü `(accountType == HOSTED) == (platform == 0x14)`; enum string tabloları |
+
+2.27.2.2'de yeniden çözülmedi (2.26.41.6 id'leriyle bırakıldı): `C0XQ` device manager, `C38851hm` curve wrapper (stock `org.whispersystems.curve25519.NativeCurve25519Provider` sınıfı hâlâ mevcut), ADV proto sınıfları `C25815BBy` / `C25792BBb` / `C25785BAt` / `C25786BAu` / `BCB` (alan düzenleri 5.1'de yeniden doğrulandı), `AbstractC051108f` prefix sabitleri.
+
+2.27.2.2'de yeniden doğrulandı (statik, `found`): QR parse string'leri, `Canonical Ent Companion Nonce Encrypt` (`QzP`), `shortcake-passkey-handoff-v1` (`X/Qn0`), 3.2'nin yerel kontrol string'leri, 5.3/7.1'in 5 başarısızlık sınırı ve timeout'ları (32000 ms), `pair-device` retry gecikme sabitleri (3000 ms, çarpan 3.0; 3 retry sayısı yeniden okunmadı), `ttl` 432000, bayraklar 477 / 3816 (`0xee8`, `X/17f`) / 15550 (`0x3cbe`) / 18193 / 28161 / 29500, `md_linked_devices_max_devices_limit`, `at_device_limit`, 5.5'in ADV doğrulama log string'leri, `device_id should be 99 for hosted device`, link-code alfabesi, `invalid-primary-adv-key-length`, `pairing_handoff_proof`. Bulunan değişiklikler 3.1, 3.6, 3.7, 5.2a, 6.3, 7.2, 9.3, 9.3a, 9.3b ve 9.3c'de satır içinde (2.27.2.2) etiketlenmiştir.
 
 ---
 
@@ -66,7 +90,7 @@ Aynı APK, companion-role kayıt kodunu da içerir (state machine `C0YS`, `compa
 | 4 | platform kodu (opsiyonel) | bir karakter | bir platform tipine eşlenir; `j` = hosted device |
 
 - 3'ten az parça: `qrData/processQR/error/invalid_code parts`. Identity key veya adv secret eksik (eski 3 alanlı QR): `invalid qr code, missing companion identity key or adv secret` → local kod **-9**.
-- Platform karakter tablosu (`EnumC26221BZl`'den bağımsız, `EnumC26332BbY`): `0` UNKNOWN, `1` CHROME, `2` EDGE, `3` FIREFOX, `4` IE, `5` OPERA, `6` SAFARI, `7` DESKTOP, `8` UWP, `9` OTHER_WEB, `a` IOS_TABLET, `b` IOS_PHONE, `c` IOS_CATALYST, `d` ANDROID_TABLET, `e` ANDROID_PHONE, `f` ANDROID_AMBIGUOUS, `g` WEAR_OS, `i` AR_DEVICE, `j` HOSTED_DEVICE, `k` VR, `l` SMARTGLASSES, `n` WAIL_WAI, `o` WAIL_ALEXA (found). Sadece hosted kontrolü ve loglama için kullanılır (3.2).
+- Platform karakter tablosu (`EnumC26221BZl`'den bağımsız, `EnumC26332BbY`): `0` UNKNOWN, `1` CHROME, `2` EDGE, `3` FIREFOX, `4` IE, `5` OPERA, `6` SAFARI, `7` DESKTOP, `8` UWP, `9` OTHER_WEB, `a` IOS_TABLET, `b` IOS_PHONE, `c` IOS_CATALYST, `d` ANDROID_TABLET, `e` ANDROID_PHONE, `f` ANDROID_AMBIGUOUS, `g` WEAR_OS, `i` AR_DEVICE, `j` HOSTED_DEVICE, `k` VR, `l` SMARTGLASSES, `n` WAIL_WAI, `o` WAIL_ALEXA (found). (2.27.2.2: `X/Pzi` içindeki tabloda ayrıca `g` ile `i` arasında `h` AR_WRIST (yukarıdaki listede yok) ve `o`'dan sonra `p` AUTOMOTIVE vardır; `m` kullanılmaz; yukarıdaki 2.26.41.6 listesi bunun dışında değişmemiştir, found.) Sadece hosted kontrolü ve loglama için kullanılır (3.2).
 
 ### 3.2 Bir şey gönderilmeden önceki yerel kontroller
 
@@ -138,6 +162,9 @@ Found: tüm alt öğe isimleri, `ts` attribute değeri (key-index-list timestamp
 | `isHsThumbnailSyncEnabled` | **4** | bool | history-sync thumbnail bayrağı |
 | `subscriptionSyncPayload` | **5** | bytes | md sync etkinken kurulur (`buildSubscriptionSyncPayload`) |
 | `isBotJidDbMigrated` | **6** | bool | bot JID DB migrate edilmişse |
+| `companionAddPeerPayload` | **7** | bytes | (2.27.2.2, found: `X/PXB` içinde alan; 2.26.45.10 proto'sunda var, 2.26.41.6'da yok; neyin doldurduğu izlenmedi) |
+| `isCompanionRegistrationFgsEnabled` | **8** | bool | (2.27.2.2, found: alan mevcut, 2.26.45.10'dan beri; isim companion kaydı için bir foreground-service bayrağı düşündürür, inferred) |
+| `isCompanionPairingProgressUiEnabled` | **10** | bool | (2.27.2.2, found: alan mevcut, 2.26.47.6'dan beri; isim bir eşleştirme-ilerleme UI bayrağı düşündürür, inferred; alan 9 tanımlı değil) |
 
 ### 3.7 Sonuç işleme (`KRI.CFS`)
 
@@ -146,10 +173,10 @@ Başarı sonucu alt öğeleri (found):
 | Alt öğe | Kullanım |
 |---------|----------|
 | `device` attr `jid` | yeni companion `DeviceJid`; device id **99**, hosted platform girdisine eşlenir |
-| `companion-props` | `DeviceProps` proto'su (`C43105IrG`): `os` **1** (string), `version` **2** (message), `platformType` **3** (enum), `requireFullSync` **4** (bool), `historySyncConfig` **5** (message) |
+| `companion-props` | `DeviceProps` proto'su (`C43105IrG`): `os` **1** (string), `version` **2** (message), `platformType` **3** (enum), `requireFullSync` **4** (bool), `historySyncConfig` **5** (message); (2.27.2.2: ayrıca `deviceName` **6**, string; 1-6 alanları `X/28X` içinde yeniden doğrulandı, found) |
 | `retry-ts` attr `ts` | server daha yeni bir timestamp ister; uygulama retry yapar (`RunnableC46585KXj`) |
 | `retry-after-challenges` | alt öğeler `friction` (attr `variant`, `1` olmalı, opsiyonel `location` "lat,lon") veya `passkey-create` (attr `created`) |
-| `retry-with-method` | alt öğeler `qr-code` veya `shortcake-with-passkeys`; ikincisi mevcutsa 32 baytlık handoff key (adv secret'ın HKDF'si, info `shortcake-passkey-handoff-v1`) saklanır (`PairingHandoffKeyHolder`), bir abprop ile korunur |
+| `retry-with-method` | alt öğeler `qr-code` veya `shortcake-with-passkeys`; ikincisi mevcutsa 32 baytlık handoff key (adv secret'ın HKDF'si, info `shortcake-passkey-handoff-v1`) saklanır (`PairingHandoffKeyHolder`), bir abprop ile korunur (2.27.2.2: string ve key holder yeniden doğrulandı; key daha sonra `handoffSkip` bayrağını kapılar, 9.3c) |
 
 Başarı durumunda uygulama `CJY` cihaz kaydını (rastgele 24 baytlık base64 string, `adv_key_index` = mevcut index, `requireFullSync`) saklar, key-index-list timestamp'ini `adv_timestamp_sec` olarak kaydeder (`C24270w6.A05`) ve history sync state'ini başlatır (`C8N`).
 
@@ -278,6 +305,8 @@ WhatsApp, daha önce belgelenmemiş ikinci bir native Curve25519 implementasyonu
 | `xplat/whatsapp/security/oxidized-curve25519/src/elligator.rs` | Elligator2 nokta-kodlama haritası |
 | `third-party/rust/vendor/curve25519-dalek-4.1.3/src/{edwards,scalar}.rs` | Altta yatan alan/nokta aritmetiği: **curve25519-dalek 4.1.3** |
 
+(2.26.36.1'den beri değişti, native-lib delta, `nm -D`/strings ile found, decompile yok: 2.26.49.6'da `OxidizedCurve25519_nativeRegister` export'u `libwhatsapp.so`'dan gitmiştir ve `oxidized-curve25519` crate'i (`xeddsa_sign`/`xeddsa_verify`, `curve25519-dalek 4.1.3`) `librust.so` ve `libwhatsappmerged.so` tarafından taşınır; 2.27.2.2 `librust.so` hâlâ `liboxidized_curve25519_jni.so` ve `VEdDSA_25519_SHA512_Elligator2`'ye sahiptir, `ed25519-dalek 2.2.0` düşmüştür. Yukarıdaki `@0x001124fd` adresi sadece 2.26.36.1'e aittir. Sign/verify bağlantısı 2.27.2.2'de yeniden kontrol edilmedi.)
+
 Ayrıca doğrulama yolunun string kanıtı (`VerifySignature: …`, `verifySignature`). Yani: ADV account/device imzaları (`06 00`/`06 01`/`06 05`/`06 06`) ve key-index-list imzası (`06 02`), `oxidized-curve25519` / `curve25519-dalek 4.1.3` üzerine kurulu **Curve25519 üzerinde XEdDSA** üzerinde çalışır — found, convention'dan inferred değil.
 
 **Hâlâ unknown** (bu native geçişte çözülmedi): bu native kütüphaneyi ADV signing/verification koduna (`C24270w6`/`C24230w2`) bağlayan tam call site'lar izlenmedi. ADV zincirinin özellikle `oxidized-curve25519`'u çağırdığı, aynı binary'deki başka bir Curve25519/XEdDSA kod yolunu değil, hâlâ `inferred`'dir, `found` değil — `oxidized-curve25519`, `libwhatsapp.so` içindeki string'leri XEdDSA'yı adlandıran tek kütüphanedir, o kadar. §5.2'nin runtime "best"-provider seçiminin (`C38851hm`, native vs Java) bu kütüphaneye mi çözüldüğü, yoksa ilgisiz bir kod yolu mu olduğu da izlenmemiştir. Link-code → IKM türetmesi (§4.3'teki HKDF'yi besleyen sırrın ne olduğu) unknown kalır ve bu bulguyla ilgisizdir.
@@ -339,7 +368,7 @@ Alt öğesi `add` veya `remove` olan `notification` (başka bir şey: `unknown t
 | **18193** | reklam edilen `challenges/supported`'a `friction`'ı (variant 1) ekler | found (kullanım); server'daki etkisi unknown |
 | **28161** | ikinci reklam edilen challenge'ı ekler (`passkey-create`) | inferred eşleme (decompiler dalı kaybetti) |
 | **29500** | defense-mode kontrolünde kullanılan hosted-pairing gate'i | found (okuma), anlamı inferred |
-| **31019** | bazı nedenler için remove-all'a attr `exclude_hosted_companion=true` ekler | found |
+| **31019** | bazı nedenler için remove-all'a attr `exclude_hosted_companion=true` ekler | found (2.26.41.6); 2.27.2.2'de değişti: `exclude_hosted_companion` string'i tüm 2.27.2.2 ağacında yoktur ve remove-all builder'ı (`X/JgR`) sadece `all` ve `reason` yayar (found). Prop `0x792b` (31019) başka yerlerde hâlâ okunur (`X/0E0`, `X/07U`); güncel kullanımı unknown |
 
 Server'ın bu limiti client kontrolünden bağımsız olarak uygulayıp uygulamadığı unknown. Burada okunan kodda companion'lar için client tarafında bir inaktivite timeout'u yok; idle companion'ların server tarafı süre dolumu unknown.
 
@@ -365,7 +394,9 @@ Server'ın bu limiti client kontrolünden bağımsız olarak uygulayıp uygulama
 <remove-companion-device all="true" reason="…" [exclude_hosted_companion="true"]/>
 ```
 
-Boş yerel liste, başarı callback'ine kısa devre yapar. Kodda görülen reason string'leri: `user_initiated`, `unknown_companion`, `invalid_adv_status`, `lid_migration_peer_sync_limit_exceeded`, `lid_migration_peer_sync_message_failed`, `lid_migration_missing_mappings_in_peer_sync_message` (found; liste daha uzun olabilir, kaynak ifade kesilmiş).
+(2.27.2.2'de değişti: `exclude_hosted_companion` attr'ı gitti, IQ `<remove-companion-device all="true" reason="…"/>` olur, `X/JgR` içinde found.)
+
+Boş yerel liste, başarı callback'ine kısa devre yapar. Kodda görülen reason string'leri: `user_initiated`, `unknown_companion`, `invalid_adv_status`, `lid_migration_peer_sync_limit_exceeded`, `lid_migration_peer_sync_message_failed`, `lid_migration_missing_mappings_in_peer_sync_message` (found; liste daha uzun olabilir, kaynak ifade kesilmiş). (2.27.2.2: `user_initiated`, `unknown_companion`, `invalid_adv_status` yeniden bulundu; üç `lid_migration_*` string'i 2.27.2.2 ağacında yoktur, smali, assets ve res üzerinde rg ile found.)
 
 ### 7.3 Otomatik unlink tetikleyicileri (found)
 
@@ -440,17 +471,17 @@ JID device id **99** (`device_id should be 99 for hosted device`), kayıt/unpair
 
 ### 9.3 Shortcake
 
-`retry-with-method`, `shortcake-with-passkeys`'i listeleyebilir; uygulama sonra bir handoff key saklar ve UI'ı değiştirir. `ShortcakeJni`, `nativeMlkem768GenerateKeypair/Encapsulate/Decapsulate` ve `nativeResponderStart/Finish`'i sunar (found). Handshake transcript'i native'dir ve burada decompile edilmemiştir: unknown.
+`retry-with-method`, `shortcake-with-passkeys`'i listeleyebilir; uygulama sonra bir handoff key saklar ve UI'ı değiştirir. `ShortcakeJni`, `nativeMlkem768GenerateKeypair/Encapsulate/Decapsulate` ve `nativeResponderStart/Finish`'i sunar (found). Handshake transcript'i native'dir ve burada decompile edilmemiştir: unknown. (2.27.2.2: `ShortcakeJni` sabitleri yeniden doğrulandı, `MLKEM768_PUBLIC_KEY_SIZE=0x4a0`, `CIPHERTEXT=0x440`, `SHARED_SECRET=0x20`, `PRIVATE_KEY=0x40`, `SAS_SIZE=0x20`, `SESSION_KEY_SIZE=0x20`, `MESSAGE_TWO_SIZE=0x482`, `RESPONDER_STATE_SIZE=0x985`; ikinci bir sınıf `ShortcakePqJni` CRSC v3 PQ akışını taşır, bkz. 9.3c; native'ler `libwhatsapp.so`'dan çıktı, bkz. 9.3b.)
 
 #### 9.3a Sessiz bağlama — tethered/peripheral companion eşleştirme + epoch migrasyonu (2.26.45.10'da yeni, found)
 
 Yukarıdaki üçünden (klasik ADV/QR, pair-code/CRSC, hosted device) daha dar, **dördüncü** bir eşleştirme mekanizması: **tethered/peripheral companion'ların** — giyilebilirler ve akıllı gözlükler, `DeviceProps.platformType` `WEAR_OS` / `AR_WRIST` / `AR_DEVICE` / `SMARTGLASSES` — sessiz bağlanması. Paket `com.whatsapp.instrumentation.product.silentlinking` (`SilentLinkingNativeRegistration`, `SilentLinkingSessionManager$Session`).
 
-**"Sessiz" QR taraması olmadığı anlamına gelir, kullanıcı etkileşimi olmadığı değil.** Telemetri string'leri (found), kısa kod onay akışı gösterir: `"code displayed to user"` → `"user confirmed code on primary"` → `"companion registration start"`. Peripheral kısa bir kod gösterir ve kullanıcı bunu telefonda onaylar — pair-code akışıyla (§4) aynı kullanıcı-mevcudiyeti modeli, sadece QR görseli olmadan. Giriş noktası, çağrı sonrası giyilebilir upsell UI'sidir (`PostCallWearableUpsellBottomSheet`, `com.whatsapp.calling.wearableupsell`), bu da `SilentLinkingVerificationActivity`'yi besler (`android:exported="false"`, sadece dahili, deep link yok). Tetikleyici sadece client-UI'dır: her iki sınıfta da `AlarmManager`/`WorkManager`/server-push giriş noktası bulunamamıştır, ve bunlarda hiçbir yerde `unlink`/`unpair`/"var olan cihaz" mantığı görünmez — bu bir bağlantı kurar, var olanı sessizce kaldırmaz.
+**"Sessiz" QR taraması olmadığı anlamına gelir, kullanıcı etkileşimi olmadığı değil.** Telemetri string'leri (found), kısa kod onay akışı gösterir: `"code displayed to user"` → `"user confirmed code on primary"` → `"companion registration start"`. Peripheral kısa bir kod gösterir ve kullanıcı bunu telefonda onaylar — pair-code akışıyla (§4) aynı kullanıcı-mevcudiyeti modeli, sadece QR görseli olmadan. Giriş noktası, çağrı sonrası giyilebilir upsell UI'sidir (`PostCallWearableUpsellBottomSheet`, `com.whatsapp.calling.wearableupsell`), bu da `SilentLinkingVerificationActivity`'yi besler (`android:exported="false"`, sadece dahili, deep link yok). (2.27.2.2'de değişti: consumer ağacında `SilentLinkingVerificationActivity` adında ne sınıf ne manifest girdisi vardır, rg ile found; `silentlinking` paketi hâlâ `SilentLinkingNativeRegistration` ve `SilentLinkingSessionManager$Session`'ı tutar, upsell sheet hâlâ session'a referans verir ve telemetri string'leri artık `X/R2G` içinde `LinkingFlowTelemetryLogger/code displayed to user`, `…/user confirmed code on primary`, `…/companion registration start`'tır. Activity'nin yerini neyin aldığı unknown. Ayrıca `InstrumentationAuthActivity` `exported="true"`'dur, trusted-caller kontrolü vardır ve `PERIPHERAL`, `VERIFICATION_CODE` ve `REVERSE_QR_CODE` modlarını işler, eski `SILENT_QR_CODE` modu emekli olarak reddedilir; research archive `Etc/dev-beta-features-2.27.2.2` g13, found.) Tetikleyici sadece client-UI'dır: her iki sınıfta da `AlarmManager`/`WorkManager`/server-push giriş noktası bulunamamıştır, ve bunlarda hiçbir yerde `unlink`/`unpair`/"var olan cihaz" mantığı görünmez — bu bir bağlantı kurar, var olanı sessizce kaldırmaz.
 
-`SilentLinkingNativeRegistration`, oluşan identity kaydını taşımak için var olan CRSC v2/v3 yan kanalından (`CompanionRegOverSideChannelV2Manager`/`V3Manager`, §4 ile aynı altyapı) bir kayıt slotu kiralar. Gerçek companion key exchange'i, daha önce belgelenmemiş ayrı bir protobuf ailesidir:
+`SilentLinkingNativeRegistration`, oluşan identity kaydını taşımak için var olan CRSC v2/v3 yan kanalından (`CompanionRegOverSideChannelV2Manager`/`V3Manager`, §4 ile aynı altyapı; 2.27.2.2: sınıf olarak sadece `CompanionRegOverSideChannelV3Manager` ve `CRSCManager` vardır, `V2Manager` sınıfı yoktur ve `X/1z5` içinde sadece `CRSCV2_SET_ENCRYPTED_PAIRING_REQUEST`/`CRSCV2_GET_REF` işaret string'leri kalmıştır; bu build'de kaldırılıp kaldırılmadığı unknown) bir kayıt slotu kiralar. Gerçek companion key exchange'i, daha önce belgelenmemiş ayrı bir protobuf ailesidir:
 
-**Shortcake RPC zarf ailesi** (found, smali'den alan isimleri/numaraları, bağımsız olarak Java'ya decompile edilmemiş):
+**Shortcake RPC zarf ailesi** (found, smali'den alan isimleri/numaraları, bağımsız olarak Java'ya decompile edilmemiş). Aşağıdaki sınıf id'leri 2.26.45.10 id'leridir. 2.27.2.2: id'ler döndü ve eski id'ler ilgisiz sınıflardır; çıkarılan proto'da alan düzenine göre yeniden çözüldü: `LX/RAN` artık `X/Xvo` (1-11 alanları aynı, found), `LX/RA1` artık `X/PWk` (1-6 alanları aynı, found), `LX/RUe` artık `X/Q3h` (`PERIPHERAL_PROPS_PLATFORM_UNKNOWN`/`_IOS`; `_ANDROID` yeniden okunmadı), HKDF label'ları `LX/SdB` artık `X/ZBi` (yedi label'ın hepsi yeniden bulundu), migrasyon hataları `LX/TIR` artık `X/ZnE`/`X/ZnT` (`Migration epoch mismatch`, `Migration shadow serial mismatch`, `Invalid migration frame version`). İki `oneof` zarfı `LX/R9f` ve `LX/RAW` yeniden çözülemedi (extraction alanlarını adlandırmıyor; aşağıdaki alan listeleri sadece 2.26.45.10'a aittir, 2.27.2.2 için doğrulanmamıştır).
 
 | Sınıf | Rol |
 |-------|-----|
@@ -460,7 +491,7 @@ Yukarıdaki üçünden (klasik ADV/QR, pair-code/CRSC, hosted device) daha dar, 
 | `LX/RAW` | İkinci `oneof` zarfı, epoch-migrasyon tarafı: `rpcRequest`(1), `rpcResponse`(2), `primaryReady`(3), `peripheralAck`(4), `rotationControl`(5), `requestStatus`(6), `migrationPostCommitProof`(7), `migrationStatusRequest`(8), `migrationStatusResponse`(9), `migrationProbeRequest`(10), `migrationProbeResponse`(11) |
 | `LX/RUe` | Enum `PERIPHERAL_PROPS_PLATFORM_{UNKNOWN,IOS,ANDROID}` — peripheral'ın kendi OS'u |
 
-`RAN.hnEpoch1EphPub` (klasik), `RAN.hnMlkemPub` (ML-KEM-768) ile birlikte bir **hibrit klasik-ECDH + kuantum-sonrası key exchange** olduğunu doğrular, sadece PQ değil. Bu, **bu raporda belgelenen ilk kuantum-sonrası kripto mekanizmasıdır**: ML-KEM-768 (FIPS 203 / Kyber-768), native `ShortcakeJni` üzerinden çalışır (liboqs `OQS_KEM_ml_kem_768`, libsignal'ın `KEMPublicKey`/`KEMSecretKey`'i tarafından sarmalanır — ayrı bir geçişte native decompilation ile found, bkz. brain `research/2.26.36.1/shortcake-kem-native.md`). Bu Java tarafı şema, sadece native analizin unknown bıraktığı transcript framing'idir. Handshake'in byte seviyesindeki Responder-Start/Finish'i hâlâ sadece native'dir ve unknown'dur.
+`RAN.hnEpoch1EphPub` (klasik), `RAN.hnMlkemPub` (ML-KEM-768) ile birlikte bir **hibrit klasik-ECDH + kuantum-sonrası key exchange** olduğunu doğrular, sadece PQ değil. Bu, **bu raporda belgelenen ilk kuantum-sonrası kripto mekanizmasıdır**: ML-KEM-768 (FIPS 203 / Kyber-768), native `ShortcakeJni` üzerinden çalışır (liboqs `OQS_KEM_ml_kem_768`, libsignal'ın `KEMPublicKey`/`KEMSecretKey`'i tarafından sarmalanır — ayrı bir geçişte native decompilation ile found, bkz. research archive `research/2.26.36.1/shortcake-kem-native.md`). Bu Java tarafı şema, sadece native analizin unknown bıraktığı transcript framing'idir. Handshake'in byte seviyesindeki Responder-Start/Finish'i hâlâ sadece native'dir ve unknown'dur.
 
 **HKDF bağlam etiketleri** (found, `LX/SdB`'deki literal string'ler, KDF = HMAC-SHA256 / HKDF-SHA256, §4.3'teki link-code-wrap KDF'siyle aynı primitif): `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_V1`, `WA_TETHERED_EPOCH1_HN_KEY_POP_V1`, `WA_TETHERED_EPOCH1_PERIPHERAL_HELLO_HASH_V1`, `WA_TETHERED_EPOCH1_PRIMARY_FINISH_V1`, `WA_TETHERED_EPOCH1_WA_KEY_POP_V1`, `WA_TETHERED_EPOCH1_HYBRID_KX_V1`, `WA_TETHERED_LINK_IDENTITY_CONTEXT_V1`. ("HN" = primary/telefon tarafı; projede hiçbir yerde açılmamış, muhtemelen "Host/Home Network".)
 
@@ -471,6 +502,8 @@ Yukarıdaki üçünden (klasik ADV/QR, pair-code/CRSC, hosted device) daha dar, 
 #### 9.3b ShortcakeJni native implementasyonu — register tablosu, ML-KEM dispatch ve libsignal PQXDH KEM yeniden kullanımı (native decompilation, 2.26.36.1 build, found)
 
 §9.3'ün JNI method listesini `libwhatsapp.so`'yu (2.26.36.1, Ghidra; found, runtime'da test edilmemiş) decompile etmekten gelen native tarafı bulgularla genişletir.
+
+**2.26.36.1'den beri değişti (native-lib delta, strings/`nm -D` ile found, decompile edilmedi):** aşağıdaki her şey 2.26.36.1'e bağlıdır. 2.26.49.6'da `libwhatsapp.so` içinde `ShortcakeJni`/`nativeResponder` string'i yoktur; Shortcake native'leri `librust.so` içinde yaşar (crate `shortcake-tethered-jni`, vendored `shortcake 0.1.0-pre.4`, X-Wing, saf Rust `ml-kem 0.3.4`, sıfır `OQS_` string'i). 2.27.2.2'de crate `shortcake-jni`, kütüphane `libshortcake_jni.so` (eskiden `libshortcake_tethered.so`), `shortcake 0.1.0-pre.5`'tir. Dolayısıyla ML-KEM backend'inin liboqs olduğu ve libsignal'in `KEMPublicKey.encapsulateNative`'i üzerinden erişildiği yönündeki 36.1 ifadeleri 2.26.49.6 ve sonrası için geçerli değildir (libsignal PQXDH KEM yolu hâlâ liboqs kullanır, ama Shortcake artık kullanmaz; rolü vendor path'lerinden inferred). Ghidra adresleri (`FUN_0060c2d4`, `FUN_0060c698`, `FUN_0060a3c4`, `@0x0076c660`, `@0x0076c39c`) sadece 2.26.36.1'e aittir. ML-KEM-768 boyutları (ek 1184 / ct 1088 / ss 32) ve `ShortcakeJni` sabitleri 2.27.2.2 smali'sinde yeniden doğrulanmıştır (9.3).
 
 **Register tablosu ve dispatch:**
 
@@ -496,6 +529,21 @@ Dördü de `FUN_0060c2d4`'teki `JNI_OnLoad`-tarzı `RegisterNatives` çağrısı
 **Özel bir Shortcake KEM kodu yok.** ML-KEM backend'i **liboqs**'tır (`OQS_KEM_ml_kem_{512,768,1024}_{encaps,decaps,keypair,keypair_derand}` sembolleri mevcut — Open Quantum Safe'in FIPS 203 referans implementasyonu), ve `ShortcakeJni.nativeMlkem768Encapsulate/Decapsulate`'in çağırdığı fonksiyon Shortcake'e özel bir wrapper değildir: bu **libsignal'ın kendi PQ-KEM JNI yığınıdır** — `Java_org_whispersystems_libsignal_kem_KEMPublicKey_encapsulateNative` (`@0x0076c660`) ve `Java_org_whispersystems_libsignal_kem_KEMSecretKey_decapsulateNative` (`@0x0076c39c`), libsignal'ın kendi **PQXDH**'si (post-quantum X3DH uzantısı) için kullandığı aynı KEM sınıfı. Shortcake'in tethered-linking KEM handshake'i, ayrı bir WhatsApp tarafından yazılmış ML-KEM binding'i yerine libsignal'ın var olan PQ-KEM primitifini olduğu gibi yeniden kullanır.
 
 **Hâlâ unknown** (Frida gerekir; bu native geçişte çözülmedi): byte seviyesindeki handshake transcript'i — `ResponderStart`/`ResponderFinish`'in wire mesajlarını nasıl çevrelediği ve ML-KEM paylaşılan sırrını oturuma nasıl kattığı, kullanılan AEAD/transport — `FUN_0060a3c4` ve altındaki Rust kodudur, monomorphized ve statik olarak transkribe etmek pratik değildir; bunu kapatmak için `ShortcakeJni.nativeResponderStart/Finish`'in canlı bir hook'u ile gerçek `byte[]` wire bayt'larını dökmek gerekir. Handshake'in hibrit klasik+PQ olup olmadığı, bu sadece-native seviyesinde belirlenememiştir — §9.3a'nın daha sonraki Java tarafı şema bulgusu (`RAN.hnEpoch1EphPub`, `RAN.hnMlkemPub` ile birlikte) bunu protokol-framing seviyesinde yanıtlar — `ResponderStart`/`Finish` içindeki raw byte transcript'i hâlâ açıktır.
+
+#### 9.3c CRSC v3 post-quantum suite negotiation ve handoff skip (2.27.2.2, aksi belirtilmedikçe found)
+
+Consumer ağacının (`WA-APK-BETA/2.27.2.2`) ve 2.27.2.2 çıkarılmış proto'nun 2.26.49.6'ya karşı statik kontrolü; canlı test yapılmadı. Sınıf id'leri 2.27.2.2 id'leridir.
+
+| Öğe | Detay | Seviye |
+|------|--------|------|
+| `CompanionEphemeralIdentity` (`X/D7k`) | `publicKey` **1**, `deviceType` **2**, `ref` **3**, **`offeredSuite` 4** (enum `X/Q32`, tek değer `XWING=1`); alan 4, 2.26.49.6 proto'suna göre yenidir (2.27.2.2'de değişti) | found |
+| Primary ephemeral identity (`X/PWQ`) | `publicKey` **1**, `nonce` **2**, `selectedSuite` **3** (`Q32`), **`handoffSkip` 4** (bool, 2.27.2.2'de yeni). Primary `selectedSuite`'e her zaman `XWING` yazar; bu APK'da `selectedSuite` okuyucusu bulunmadı, dolayısıyla companion tarafı kullanımı unknown | found (alanlar, yazıcı); amaç inferred |
+| Primary'de suite seçimi | `CompanionRegOverSideChannelV3Manager`, `offeredSuite == XWING` ve `ShortcakePqJni` handler'ı mevcutken post-quantum yolunu alır; eksik veya bilinmeyen değer `forNumber` sonrası `XWING`'e düşer. Etiketin anlamı olarak "X-Wing hybrid KEM" inferred | found (dal); okuma inferred |
+| İlk mesaj (`X/D6Y`) | `companionEphemeralIdentity` **1**, `commitment` **2**, `shortcakeMessage1` **3** (boyutu kontrol edilir `0x4e2` = 1250 B, `ShortcakePqJni.checkMessageOne`'a geçirilir; PQ context sadece 0 dönerse oluşturulur). Primary'nin cevabı `primaryEphemeralIdentity` **16** ve `shortcakeMessage2` **17**'yi ayrı bir mesajda taşır (`MESSAGE_TWO_SIZE=0x482` = 1154 B) | found |
+| `ShortcakePqJni` | paket `crsc/crscv3/crypto`; native'ler `nativeInitiatorStart/Finish`, `nativeResponderStart/Finish`, `nativeCheckMessageOne/Two`, `nativeFree`; durum kodları `OK=0`, -1 decode failed, -2 bad length, -3 empty AAD, -4 start failed, -5 commitment mismatch, -6 invalid handle, -7 finish failed; `shortcake_jni` yükler. 2.26.49.6'ya göre yeni olup olmadığı unknown; transcript framing unknown | found (API); yenilik unknown |
+| `handoffSkip` yazıcısı | sadece bir pairing-handoff proof kabul edildiğinde `true` yapılır (`CompanionRegOverSideChannelV3Manager.A02` içinde `validateHandoffProof`): feature flag açık, uygulama arka planda değil, `PairingHandoffKeyHolder` içinde tutulan 32 baytlık HMAC key (3.7 / 4.4 adım 7'deki key), proof passkey-prologue bildiriminde (`X/17n`) `pairing_handoff_proof` olarak mevcut; `completeRegistration`, "companion keys differ from the handoff attempt" olduğunda iptal eder; scanner ve enter-code activity'leri `muse_handoff_pairing_ref` kaydeder. Companion'ın neyi atladığı (SAS karşılaştırması mı kullanıcı onayı mı) gösterilmez; tüketen taraf unknown | found (yazıcı, gate); amaç inferred |
+
+Eşleştirme değil: telefon-API/giyilebilir cevabı `PXH.phoneOffline` **12** ve kişi-listesi `PW4.sortOrder` **3** de 2.27.2.2'de değişti; bunlar giyilebilir phone-API kanalına aittir (`PXH.phoneMessageType` içinde `PAIRING_DATA`, `UNPAIR`, ... vardır), uygulama bunları hiç okumaz (found).
 
 ### 9.4 Friction / defense mode
 

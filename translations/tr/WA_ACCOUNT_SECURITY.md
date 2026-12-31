@@ -1,4 +1,4 @@
-<!-- src-sha1: fb9152e4bff950c8049931bade8201eea2a37799 -->
+<!-- src-sha1: 2946b5c6110653ad155c895f737a90cae696d99c -->
 # WhatsApp Hesap Güvenliği — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-22
 **Kapsam:** mevcut bir hesaba telefon numarası doğrulaması (`/v2/*` kayıt HTTP), ikinci faktör yöntemleri, iki aşamalı doğrulama PIN'i ve kurtarma e-postası, hesap şifresi (`#PWD_WA` zarfı, canonical-user bağımlılığı), OPAQUE / VOPRF native kod ve gerçekte neye hizmet ettiği, passkey girişi ve yönetimi, güvenilir cihazlar, hesap kurtarma (canonical user nonce değişimi), soft logout / login-back, w:mex işlemleri (doc_id'ler, değişkenler, yanıt kökleri), özellik bayrakları, Baileys notları
@@ -7,7 +7,7 @@
 
 ## 1. Teknik olarak ne olduğu
 
-Android istemcisinde "hesap güvenliği" tek bir alt sistem değildir. Telefon numarası kayıt akışı üzerine katmanlanmış beş bağımsız mekanizmadır. Tüm ifadeler decompile edilmiş APK'nin statik analizine dayanır; hatta hiçbir şey yakalanmamıştır. Katman: **found** = kodda veya asset'lerde okundu, **inferred** = koddan çıkarsandı, **unknown** = çözülmedi. Obfuscate edilmiş adlar build'e özeldir ve 2.26.41.6'da yeniden çözüldü.
+Android istemcisinde "hesap güvenliği" tek bir alt sistem değildir. Telefon numarası kayıt akışı üzerine katmanlanmış beş bağımsız mekanizmadır. Tüm ifadeler decompile edilmiş APK'nin statik analizine dayanır; hatta hiçbir şey yakalanmamıştır. Katman: **found** = kodda veya asset'lerde okundu, **inferred** = koddan çıkarsandı, **unknown** = çözülmedi. Obfuscate edilmiş adlar build'e özeldir ve 2.26.41.6'da yeniden çözüldü; 2.27.2.2 yeniden kontrolü (bölüm 1.1) dokunulan her iddiayı satır içinde etiketler.
 
 | Mekanizma | Nerede uygulanıyor | Kimlik bilgisi | Ana istemci sınıfları (2.26.41.6) |
 |-----------|---------------------|------------|-------------------------------|
@@ -24,6 +24,19 @@ Raporun tamamını belirleyen iki nokta:
 
 - `libwhatsapp.so` içindeki OPAQUE durum makinesi **uçtan uca şifreli yedekleme** şifresine (`encb/*` handler'ları) bağlıdır, hesap şifresine değil (bölüm 6).
 - Bu build'deki hesap şifresi, `XfbWaCreatePasswordMutation` / `XfbWaChangePasswordMutation` üzerinden bir RSA/AES zarfıyla (`#PWD_WA:11`) oluşturulup değiştirilir ve bu yalnızca uygulama Meta canonical-user kimlik bilgilerini elinde tutuyorsa mümkündür (bölüm 5).
+
+### 1.1 2.27.2.2 yeniden kontrolü (statik, hiçbir şey test edilmedi)
+
+Başlık 2.26.41.6'da bırakıldı: yalnızca aşağıdaki iddialar tüketici 2.27.2.2'ye karşı yeniden kontrol edildi (apktool ağacı, persisted-id asset'leri, research archive delta'ları); geri kalan her şey etiketsizdir ve yeniden doğrulanmadı. Bu raporda geçen sınıf id'leri (`K49`, `C1DP`, `HOZ`, ...) 2.26.41.6'ya aittir ve build başına döner; yukarıdaki tablodaki adlandırılmış (obfuscate edilmemiş) sınıfların hepsi 2.27.2.2'de hâlâ mevcuttur (found).
+
+| Öğe | 2.27.2.2 sonucu | Katman |
+|------|-----------------|------|
+| Beş sorgu doc_id'si aşağıdaki değerlerden farklı (`HasPassword`, `GetTwofa`, `GetTrustedDevices`, `PasskeyListExistResponse`, `PasskeyExistResponse`); `GetRegistrationUpsells` / `GetDynamicRegistrationUpsells` de farklı | 2.3 / 2.4'te yerinde düzeltildi. 2.3 / 2.4 / 6.4'teki diğer tüm id'ler 2.27.2.2'de değişmedi (`whatsapp-android-{mex,www,facebook-schema}_client_persist_ids.json` ile karşılaştırıldı) | found |
+| Yeni işlemler `GetAccountEmailStateQuery`, `GetAccountEmailsOptInQuery` | bölüm 2.5 | found (id'ler, şekil); amaç inferred |
+| `#PWD_WA:11` build yolu hâlâ mevcut; `#PWD_WAFFLE` sürüm `12` taşıyor | bölümler 3.6, 5.3 | found |
+| `libvoprf-*.so` için WhatsApp Java çağıranı yok; ACS token'ları `libohai.so` üzerinden çalışır; OPAQUE'in ikinci bir istemci yığını var (Vesta) | bölümler 6.3-6.5 düzeltildi | found; Vesta'nın canlı kullanımı unknown |
+| Bayrak id'leri 26215, 25565, 20409, 16591, 21638, 10452 / 10453 / 10461, 28809 sabit üzerinden hâlâ aynı sınıfları kapılıyor; 28755 ve 30530 yeniden çözülmedi | bölüm 11 | found / yeniden doğrulanmadı |
+| Hesap güvenliği protobuf mesajları | 2.26.49.6 -> 2.27.2.2 proto diff'inde kayıt yok (yalnızca ad araması) | found (ad bazında yokluk) |
 
 ---
 
@@ -42,7 +55,7 @@ Raporun tamamını belirleyen iki nokta:
 
 Değişkenler JSON olarak gönderilir. Mutasyonların neredeyse hepsi alanlarını tek bir nesneye sarar: yardımcı `AbstractC197058a0.A17(obj, vars)` nesneyi `input` anahtarı altında saklar (found). İstisnalar: iki `Xfb*` şifre mutasyonu `encrypted_password`'ü `data` altına koyar (found); `PasskeyDeleteMutation` da `input` kullanır (`c16770ig.A00(obj, "input")` üzerinden).
 
-doc_id'ler kodda literal değildir. İstemci işlem adını ve bir config adını (`whatsapp-android-mex`, `whatsapp-android-www`, `whatsapp-android-facebook-schema`) gönderir; sayısal id `assets/whatsapp-android-{mex,www,facebook-schema}_client_persist_ids.json` dosyasından okunur (found). Aşağıdaki her doc_id 2.26.41.6'da bu asset'lerden okundu ve işlem adı bir çağrı noktasına karşı kontrol edildi. Hiçbiri `tested` değildir.
+doc_id'ler kodda literal değildir. İstemci işlem adını ve bir config adını (`whatsapp-android-mex`, `whatsapp-android-www`, `whatsapp-android-facebook-schema`) gönderir; sayısal id `assets/whatsapp-android-{mex,www,facebook-schema}_client_persist_ids.json` dosyasından okunur (found). Aşağıdaki her doc_id 2.26.41.6'da bu asset'lerden okundu ve işlem adı bir çağrı noktasına karşı kontrol edildi. Hiçbiri `tested` değildir. 2.27.2.2 asset'leriyle yeniden karşılaştırıldı: tablolarda "2.27.2.2" ile işaretlenen id'ler değişti, diğerlerinin hepsi aynıdır (found).
 
 ### 2.3 İşlem kataloğu (çağrı noktaları mevcut)
 
@@ -50,9 +63,9 @@ Belirtilmedikçe değişkenler `input` içindedir. "Kök" istemcinin okuduğu ya
 
 | İşlem | doc_id | Config | Değişkenler | Kök ve okunan alanlar |
 |-----------|--------|--------|-----------|----------------------|
-| `HasPasswordQuery` | `25379221318423478` | mex | yok | `xwa2_has_password`: `has_password`, `upgrade_needed` |
+| `HasPasswordQuery` | `25379221318423478` (2.27.2.2: `25386132944400003`) | mex | yok | `xwa2_has_password`: `has_password`, `upgrade_needed` |
 | `DeletePasswordMutation` | `27247058691550586` | mex | yok | `xwa2_delete_password`: `success`, `twofa_auto_disabled`; 409 hatası "e-posta gerekiyor" anlamına gelir |
-| `GetTwofaQuery` | `27608881388708005` | mex | `device_id` | `xwa2_get_twofa`: `twofa_enabled`, `twofa_methods[]{method,value,state}`, `is_device_trusted`, `latitude`, `longitude` |
+| `GetTwofaQuery` | `27608881388708005` (2.27.2.2: `27607098285573573`) | mex | `device_id` | `xwa2_get_twofa`: `twofa_enabled`, `twofa_methods[]{method,value,state}`, `is_device_trusted`, `latitude`, `longitude` (2.27.2.2 okumasında değişti: Argo wire-type asset'i bu işlem için `twofa_methods{method}` ve `is_device_trusted` listeler; `twofa_enabled` `GetRegMethodsInfoQuery`'ye aittir, bu yüzden bu yanıtın parçası değil sayın) |
 | `SetTwofaMutation` | `28092515560345874` | mex | `twofa_enabled` (bool), `device_id` | `xwa2_set_twofa`: `success`, `twofa_already_enabled`, `is_device_trusted` |
 | `WaPasswordEncryptionKeyQuery` | `27318258844468227` | www | yok | `wa_password_encryption_key`: `public_key` (PEM), `key_id` |
 | `XfbWaCreatePasswordMutation` | `36595298760118580` | www | `data.encrypted_password` (`input` altında değil) | `xfb_wa_create_password` (success / error alanları çözülmedi) |
@@ -60,14 +73,14 @@ Belirtilmedikçe değişkenler `input` içindedir. "Kök" istemcinin okuduğu ya
 | `AddTrustedDeviceMutation` | `24522952587403287` | mex | `device_id`, `device_name` | `xwa2_add_trusted_device.list_of_trusted_device[]` |
 | `UntrustTrustedDeviceMutation` | `26574930682133620` | mex | `device_id`, `reason` (tek çağrıda `"REREG"`) | kök çözülmedi |
 | `DeleteTrustedDeviceMutation` | `33867503889559538` | mex | `device_id` | `xwa2_delete_trusted_device` (bool) |
-| `GetTrustedDevicesQuery` | `27391232653862770` | mex | `device_id` | `xwa2_get_trusted_devices.list_of_trusted_device[]`: `device_id`, `device_name`, `latitude`, `longitude`, `last_ts` |
+| `GetTrustedDevicesQuery` | `27391232653862770` (2.27.2.2: `27153479274308570`) | mex | `device_id` | `xwa2_get_trusted_devices.list_of_trusted_device[]`: `device_id`, `device_name`, `latitude`, `longitude`, `last_ts` |
 | `WhatsappTrustedDeviceRegistration` | `27335489319457030` | facebook-schema | `client_mutation_id`, `payment_type="TRUST_BINDING"`, `platform_trust_token`, null `actor_id` / `logging_id` / `product_id` | ödemeler trust binding'i (`RunnableC53437NtS`), login'deki güvenilir cihaz değil |
 | `RegistrationPasskeyStartRegisterMutation` | `25415371271434748` | mex | yok | `xwa2_passkey_start_register.credential_create` (string) |
 | `RegistrationPasskeyFinishRegisterMutation` | `24611221275218156` | mex | `credential`, `key_attestation` | `xwa2_passkey_finish_register` (bool) |
 | `RegistrationPasskeyEnableMutation` | `25147880151540247` | mex | `credential` | `xwa2_passkey_enable` (bool) |
 | `RegistrationPasskeyClear` | `25111972538494859` | mex | yok | `xwa2_passkey_clear` (bool) |
 | `RegistrationPasskeyUpdateClientEncryptionStatusMutation` | `24866837389649930` | mex | `credential`, `status` (true) | `xwa2_passkey_update_client_encryption_status` (bool) |
-| `PasskeyListExistResponseQuery` | `26930537423220681` | mex | yok | `xwa2_passkey_exist_v2`: `result`, `uuid`, `passkeys[]{credential,create_ts_s,used_ts_s,password_manager,aaguid,usecases,is_disabled}` |
+| `PasskeyListExistResponseQuery` | `26930537423220681` (2.27.2.2: `29302342196118997`) | mex | yok | `xwa2_passkey_exist_v2`: `result`, `uuid`, `passkeys[]{credential,create_ts_s,used_ts_s,password_manager,aaguid,usecases,is_disabled}` |
 | `PasskeyDeleteMutation` | `25225683640428243` | mex | `credential_ids` (liste) | `xwa2_passkey_delete.credential_ids` |
 | `AccountLoginMutation` | `27298465499757127` | mex | `phone_number` (ham JID string) | okunmuyor |
 | `AccountLogoutMutation` | `26863447609979194` | mex | `enabled_biometric` (bool), `phone_number` | okunmuyor; 5 s istemci zaman aşımı |
@@ -76,7 +89,7 @@ Belirtilmedikçe değişkenler `input` içindedir. "Kök" istemcinin okuduğu ya
 | `WWWGetNonceForCompanionDevice` | `24635485196143064` | mex | `fbid`, `nonce_encryption_key`, `encrypted_password`, `request_id`, `registration_trace_id` | companion canonical user |
 | `RegAccountTransferVerifyTokenMutation` | `7580940708621318` | mex | `token` | hesap transferi OTP kontrolü, 60 s zaman aşımı |
 | `ValidateVerifierConfidence` | `25879669248324812` | mex | `authResponse` (base64) | autoconf güven ping'i |
-| `GetRegistrationUpsells` / `GetDynamicRegistrationUpsells` / `RegistrationDynamicUpsellShown` | `24265038133175291` / `32273353145641323` / `25435755019399064` | mex | shown: `input="PASSKEYS"` (string) | kayıt upsell zamanlaması |
+| `GetRegistrationUpsells` / `GetDynamicRegistrationUpsells` / `RegistrationDynamicUpsellShown` | `24265038133175291` / `32273353145641323` / `25435755019399064` (2.26.41.6'dan beri değişti, 2.26.45.10 ile döndü ve 2.27.2.2'de değişmedi: `7568663459923361` / `28809288025418238`; `RegistrationDynamicUpsellShown` değişmedi) | mex | shown: `input="PASSKEYS"` (string) | kayıt upsell zamanlaması |
 
 ### 2.4 Bu build'de çağrı noktası olmayan asset işlemleri
 
@@ -86,12 +99,23 @@ Belirtilmedikçe değişkenler `input` içindedir. "Kök" istemcinin okuduğu ya
 |-----------|--------|
 | `SetPasswordMutation` | `33855141324134176` |
 | `CheckPasswordMutation` | `26881928138061632` |
-| `PasskeyExistResponseQuery` | `25188064727509430` |
+| `PasskeyExistResponseQuery` | `25188064727509430` (2.27.2.2: `29959071793682838`) |
 | `PasskeyRequestChallengeMutation` | `26311497405176139` |
 | `PasskeyVerifyChallengeMutation` | `26876394218624479` |
 | `RegistrationPasskeyDisableMutation` | `27775237998742831` |
 
+2.27.2.2'de yeniden kontrol edildi: bu altı adın hiçbiri (ne de `WaAcsGetConfig` / `WaAcsIssueCredentials`, bölüm 6.4) smali ağacında geçmiyor, dolayısıyla çağrı noktası olmama durumu geçerli (found; yansıtmalı veya Argo güdümlü kullanım dışlanamaz).
+
 2.26.41.6'da passkey girişi request / verify mutasyonlarını kullanmaz; `/v2/passkey_auth` kullanır (bölüm 7.1). Ödemeler (`PaymentsPasskey*`) ve Brezilya (`BrPasskey*`) passkey işlemleri ayrı yüzeylerdir ve kapsanmamıştır.
+
+### 2.5 2.27.2.2'de yeni
+
+| İşlem | doc_id | Config | Şekil (Argo wire-type asset'i) | Notlar |
+|-----------|--------|--------|------------------------------|-------|
+| `GetAccountEmailStateQuery` | `40577184611896434` | mex | kök `xwa2_get_reg_methods_info` -> `email` -> `has_email`; enum `XWA2EmailVerificationState` | 2.26.49.6 kataloğunda yok (found). Çağıran, hesap e-postası ayarları rozetidir ("dikkat gerekiyor" fetch'i, `AccountEmailBadgeManager`, çağrı noktası sınıfı `X/5OF`, build'e özel); "kurtarma e-postası durumu" amacı inferred; canlı yanıt unknown |
+| `GetAccountEmailsOptInQuery` | `39843909978589355` | mex | kök `xwa2_get_account_emails_opt_in` -> `opted_in` | aynı Argo bloğu; string `X/Cdg` içinde mevcut (build'e özel); değişkenler ve tetikleyici izlenmedi |
+
+PIN kurtarma e-postası (bölüm 4) ile ilişki kanıtlanmadı: bunlar w:mex okumalarıdır, PIN e-postası `<2fa>` IQ'sunu kullanır.
 
 ---
 
@@ -178,7 +202,7 @@ Sunucu güdümlü kod isteği sheet'i (`RequestServerDrivenOtpCodeBottomSheetFra
 |-----------|------|
 | bayrak 26215 kapalı | eski: `code` ile `/v2/security` (ve sıfırlama sırasında `reset`, `wipe_token`) |
 | bayrak 26215 açık, yöntem `password` değil | `security_code` = istek map'inde açık metin sır olan `/v2/register`, `method` |
-| bayrak 26215 açık, yöntem `password` | şifre önce `HOZ.A08` tarafından `#PWD_WA:11:<epoch>:<blob>` olarak şifrelenir (bölüm 5.3); blob `/v2/register`'ın `code` konumunda gönderilir; şifreleme başarısız olursa QPL `PASSWORD_ENCRYPT_FAILED` bildirir |
+| bayrak 26215 açık, yöntem `password` | şifre önce `HOZ.A08` tarafından `#PWD_WA:11:<epoch>:<blob>` olarak şifrelenir (bölüm 5.3; 2.27.2.2: aynı build yolu, sınıflar `X/H33` / `X/HE6` / `X/Ogr` olarak yeniden adlandırıldı, kapı 26215 = `0x6667` kayıt repository'si `X/O52` içinde test edilir); blob `/v2/register`'ın `code` konumunda gönderilir; şifreleme başarısız olursa QPL `PASSWORD_ENCRYPT_FAILED` bildirir |
 
 Zarf için anahtar, `CanonicalPasswordService.A04(..., true)` üzerinden `WaPasswordEncryptionKeyQuery`'den gelir (`C47204KjV`'den çağrılır, found). Blob'un wire'da hangi istek alanını tam olarak taşıdığı, yakalanmış bir istekten değil constructor argüman sırasından okundu (inferred).
 
@@ -261,7 +285,7 @@ out     = "#PWD_WA:11:" + epoch + ":" + base64(blob, URL_SAFE | NO_WRAP | NO_PAD
 
 `key_id` 1 ile 255 arasında olmalıdır (`CanonicalPasswordService.A01`). RSA anahtarı PEM'den X.509 SPKI olarak parse edilir; PKCS1 yolu modül boyutunu kontrol etmez (≥ 4096 bit testi sadece `HOZ.A06`'da vardır, farklı bir OAEP varyantı). Aynı zarf üç yerde kullanılır (found): kayıtta ikinci faktör (3.6), canonical oluşturma / değiştirme (5.2) ve kurtarma (`exchangeNonce`, bölüm 9, JSON `{version:1,timestamp,password}` içine sarılmış).
 
-`HOZ` içindeki diğer varyantlar (`#PWD_WA:11` değil): `A03` ve `A06`, sıfır IV ve AAD ile RSA-OAEP-SHA-256 kullanır (Waffle SSO yolu `C40069Hd8` / `C40090HdT` içinde `#PWD_WAFFLE` yazar).
+`HOZ` içindeki diğer varyantlar (`#PWD_WA:11` değil): `A03` ve `A06`, sıfır IV ve AAD ile RSA-OAEP-SHA-256 kullanır (Waffle SSO yolu `C40069Hd8` / `C40090HdT` içinde `#PWD_WAFFLE` yazar). (2.27.2.2: Waffle string'i sürüm `12` ile `#PWD_WAFFLE` biçimindedir (`#PWD_WAFFLE:12:<ts>:...`, `X/A4l` ve `X/ZcH` içinde) ve `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` `X/H33` içindedir; string olarak found, semantik decompile edilmedi, "WAFFLE'a bağlı şifre blob'u" inferred.)
 
 ---
 
@@ -275,8 +299,11 @@ out     = "#PWD_WA:11:" + epoch + ":" + base64(blob, URL_SAFE | NO_WRAP | NO_PAD
 | `OPAQUE_PBKDF2_SALT` (`0x17e129`), `VOPRF06-HashToGroup-` (`0x19465a`), `VOPRF06-Finalize-` (`0x19466f`) | `libwhatsapp.so` string'leri | found |
 | `org/whispersystems/curve25519/NativeVOPRFExtension` | aynı kütüphane; Java sınıfında `nativeBlind`, `nativeUnBlind`, `nativePcdBlind` var | found |
 | `libvoprf-ed25519.so`, `libvoprf-ristretto.so` | ayrı kütüphaneler, sadece `JNI_OnLoad` export eder; Java wrapper'ları `com.facebook.privacy.acs.VoprfEd25519` / `VoprfRistretto` | found |
+| (2.27.2.2) yukarıdakilerin hepsi yeniden doğrulandı: 2.27.2.2 `libwhatsapp.so` üzerinde `strings` (baytlar 2.26.41.6'dan farklı) altı `WESOpaque*` tipini, her iki `VOPRF06-*` etiketini ve `OPAQUE_PBKDF2_SALT`'ı listeler; `librust.so` da opaque string'leri taşır; `libvoprf-*.so`, build-id notu (17280 / 16632 B) dışında 2.26.49.6 ile bayt bayt aynıdır ve `VOPRF06` / `WESOpaque` string'i içermez. İkinci bir OPAQUE istemci yığını vardır: `com/facebook/vesta/VestaClient` -> `libvesta_client_jni.so` -> `librust.so` içindeki vendor'lanmış `opaque-ke` | found; canlı şifre girişine hangi yığının hizmet ettiği unknown |
 
 ### 6.2 String'lere referans veren fonksiyonlar (arm64, vaddr)
+
+Aşağıdaki adresler ve fonksiyon adları 2.26.41.6 `libwhatsapp.so` içindir; bu kütüphane 2.27.2.2'de değişti ve fonksiyonlar yeniden bulunmadı (yeniden doğrulanmadı). 2.26.49.6 decompile çapraz kontrolü OPAQUE istemcisini kendi VOPRF-06 hash-to-group / finalize'ı ve literal `OPAQUE_PBKDF2_SALT` kullanan bir PBKDF2-HMAC-SHA512 KSF ile `libwhatsapp.so` içine yerleştirir (found); KE1/KE2/KE3 düzeni, cipher suite id'si ve AKE varyantı unknown kalır (2.27.2.2 için yeniden decompile edilmedi).
 
 | Fonksiyon | Boyut | İçerik | Katman |
 |----------|------|--------|------|
@@ -305,9 +332,11 @@ Durum makinesinin Java girişi şifreli yedekleme protokolüdür (log prefix'i `
 
 ### 6.4 Diğer VOPRF: Meta ACS token'ları
 
-`NativeVOPRFExtension` ve `libvoprf-ed25519.so`'nun Java tüketicileri `C1N9` (`ACSTokenProviderImpl`, log prefix'i `ACSToken/`) ve `KYL`'dir: blinding faktörü, imzalı blinded token, DLEQ ispatı, unblind, paylaşılan sır (found string'ler `blinding_factor_string`, `shared_secret_string`, `ACSToken/processSignedBlindedToken`). Asset'lerdeki karşılık gelen işlemler `WaAcsGetConfig` (`27388182297440754`) ve `WaAcsIssueCredentials` (`26645395115100537`)'dir; her iki ad da kodda görünmez, dolayısıyla token isteğinin taşıyıcısı izlenmedi. Bu anonim bir credential token'dır, şifre girişi değildir.
+`NativeVOPRFExtension` ve `libvoprf-ed25519.so`'nun Java tüketicileri `C1N9` (`ACSTokenProviderImpl`, log prefix'i `ACSToken/`) ve `KYL`'dir (2.26.49.6 / 2.27.2.2'de değişti: `libvoprf-ed25519.so` / `libvoprf-ristretto.so` için WhatsApp çağıranı yok; bunları yükleyen tek sınıflar kendi `com.facebook.privacy.acs.Voprf*` wrapper'larıdır ve hiçbir şey bunlara referans vermez. `ACSToken/` kodu artık `X/Z7B`, `X/ZlY`, `X/ZmM` içinde durur ve `libohai`'yi yükleyen `com.whatsapp.infra.acs.VoprfEd25519`'u kullanır; ACS blind / unblind işini libsignal `NativeVOPRFExtension` (`libcurve25519.so`, `VOPRF06` string'i yok) yapar. voprf kütüphanelerinin yansıtmalı kullanımı dışlanmadı; found): blinding faktörü, imzalı blinded token, DLEQ ispatı, unblind, paylaşılan sır (found string'ler `blinding_factor_string`, `shared_secret_string`, `ACSToken/processSignedBlindedToken`). Asset'lerdeki karşılık gelen işlemler `WaAcsGetConfig` (`27388182297440754`) ve `WaAcsIssueCredentials` (`26645395115100537`)'dir; her iki ad da kodda görünmez, dolayısıyla token isteğinin taşıyıcısı izlenmedi. Bu anonim bir credential token'dır, şifre girişi değildir.
 
 #### 6.4a `libvoprf-ed25519.so` native cebiri: Ed25519 üzerinde additive-blinding VOPRF (native decompile: 2.26.36.1, found)
+
+(2.27.2.2: kütüphane, 20 baytlık build-id notu dışında 2.26.49.6 build'iyle bayt bayt aynıdır, dolayısıyla aşağıdakilerin hepsi bayt özdeşliğiyle devam eder; found. `FUN_` adresleri 2.26.36.1 Ghidra çalışmasındandır; 2.26.49.6 dökümü JNI giriş noktalarını `FUN_00102004` (blind), `FUN_00102184` (unblind), `FUN_00102388` (computeSharedSecret), `FUN_001024e8` (unblindBatched), `FUN_00102714` (verify) olarak adlandırır.)
 
 Yukarıdaki §6.4, bu kütüphaneyi yalnızca JNI export string'leri ve Java wrapper'ıyla adlandırır. ARM64 `.so`'nun Ghidra decompilation'ı (JNI bridge `libfbandroid_java_com_facebook_privacy_acs_jni_jni-bridge-helpers.so` üzerinden bağlanır, `initVoprfBuffer`, `blind`/`cleanUpBlind`, `unblind`/`cleanUpUnblind`, `unblindBatched`, `computeSharedSecret`/`cleanUpComputeSharedSecret`, `verifyEd25519` export eder) gerçekte çalıştırdığı grubu ve aritmetiği verir:
 
@@ -326,17 +355,17 @@ Yukarıdaki §6.4, bu kütüphaneyi yalnızca JNI export string'leri ve Java wra
 
 Bu, RFC 9497 tarzı VOPRF cipher suite'lerinin kullandığı çarpımsal `r·HashToPoint(msg)` değil, **toplamsal** (additive) blinding'dir (`H + r·G`). 32-byte uzunluk kontrolleri skaleri/noktayı korur; `"Blinded message doesn't represent a point on Ed25519 curve"` ve `"Failed to add hashedMessagePoint to blindingFactor"` hata string'leri add-point adımını doğrular.
 
-`computeSharedSecret(...)` — `FUN_0010689c` (found, kısmi): sunucunun değerlendirilmiş yanıtını ve saklanan blinding skaleri/anahtar materyalini alır, 0x40 (64-byte) çıktı buffer'ı ayırır, `r·G` blinding terimini kaldırdıktan sonra paylaşılan sırrı SHA-512 ile türetir. 64-byte SHA-512 tabanlı paylaşılan sır found; finalize adımındaki tam unblind cebiri ve herhangi bir KDF/domain-separation etiketi decompile'dan tam olarak transkript edilemedi (unknown).
+`computeSharedSecret(...)` — `FUN_0010689c` (found, kısmi): sunucunun değerlendirilmiş yanıtını ve saklanan blinding skaleri/anahtar materyalini alır, 0x40 (64-byte) çıktı buffer'ı ayırır, `r·G` blinding terimini kaldırdıktan sonra paylaşılan sırrı SHA-512 ile türetir. 64-byte SHA-512 tabanlı paylaşılan sır found; finalize adımındaki tam unblind cebiri ve herhangi bir KDF/domain-separation etiketi decompile'dan tam olarak transkript edilemedi (unknown). (2.26.49.6 yeniden türetmesiyle düzeltildi, 2.27.2.2'de değişmedi: `computeSharedSecret` = `SHA-512(message || unblindedSignature)`, malloc'lanmış değil çağıranın verdiği 64 baytlık buffer'a yazılır; unblind `Z - bf*Y`'dir; tekil ispat DLEQ challenge'ı etiketsiz `SHA-512(G||Y||M||Z||t2||t3)`'tür; toplu DLEQ bağlamı `"OPRFV1-" 0x01 "-ed25519-SHA512"`'dir; `verify` = `crypto_sign_verify_detached`; found.)
 
-Bu, §6.4'ün ACS açıklamasını derinleştirir yalnızca, OPAQUE hesap şifresi sorusunu değil: kardeş `libvoprf-ristretto.so` decompile edilmedi, dolayısıyla aynı toplamsal Ed25519 yapısını mı yoksa farklı (örn. standart çarpımsal) bir suite mi çalıştırdığı unknown; §6.1-§6.3'teki OPAQUE durum makinesinin gerçekte hangi VOPRF kütüphanesini çağırdığı — bu Ed25519 ACS yolu mu yoksa §6.2'deki `VOPRF06-*` string etiketlerinin işaret ettiği libsignal VOPRF06 yolu mu — §6.5 ve §16'nın da belirttiği gibi çözülmemiş durumdadır. Burada hiçbir şey trafik yakalamadan veya Frida'dan gelmiyor; sadece gönderilen `.so`'nun statik decompilation'ı.
+Bu, §6.4'ün ACS açıklamasını derinleştirir yalnızca, OPAQUE hesap şifresi sorusunu değil: kardeş `libvoprf-ristretto.so` 2.26.36.1'de decompile edilmedi, dolayısıyla aynı toplamsal Ed25519 yapısını mı yoksa farklı (örn. standart çarpımsal) bir suite mi çalıştırdığı unknown idi (2.26.49.6'da değişti, 2.27.2.2'de bayt bayt aynı: `blind = ristretto255_from_hash(SHA-512(msg)) + r*B`, o da toplamsaldır, ctx `"OPRFV1-" 0x01 "-ristretto255-SHA512"`; found); §6.1-§6.3'teki OPAQUE durum makinesinin gerçekte hangi VOPRF kütüphanesini çağırdığı — bu Ed25519 ACS yolu mu yoksa §6.2'deki `VOPRF06-*` string etiketlerinin işaret ettiği libsignal VOPRF06 yolu mu — §6.5 ve §16'nın da belirttiği gibi çözülmemiş durumdadır. Burada hiçbir şey trafik yakalamadan veya Frida'dan gelmiyor; sadece gönderilen `.so`'nun statik decompilation'ı.
 
 ### 6.5 "Şifre girişi" için bunun anlamı
 
-| İddia | 2.26.41.6'da durum |
+| İddia | 2.26.41.6'da durum (2.27.2.2 yeniden kontrolü satır içinde belirtilir) |
 |-------|---------------------|
 | Hesap şifresi girişi OPAQUE kullanır | kod tarafından desteklenmiyor: şifre bir RSA/AES zarfı (`#PWD_WA:11`) olarak gönderiliyor, okunan yollarda hiçbir OPAQUE mesajı inşa edilmiyor; `SetPasswordMutation` ve `CheckPasswordMutation`'ın çağrı noktası yok |
-| Native bir OPAQUE istemcisi mevcut | found |
-| Şifreli yedekleme şifresine hizmet ediyor | found (Java çağıranı), native sembollere bağlanması inferred |
+| Native bir OPAQUE istemcisi mevcut | found (2.27.2.2'de hâlâ mevcut; ayrıca Vesta / `opaque-ke` yığını, bölüm 6.1) |
+| Şifreli yedekleme şifresine hizmet ediyor | found (Java çağıranı), native sembollere bağlanması inferred. 2.27.2.2: `encb/` handler'ları (`EncBackupViewModel`, `sendBeginRegIq`) ve `jvidispatchOOO` çağıranları hâlâ mevcut (sınıf id'leri döndü: örn. `X/Hrs`, `X/IZ2`, `X/Zez`); argüman şekline göre bağlama değişmedi |
 | Sunucu hesap şifresi için şifre yerine bir verifier saklıyor | unknown |
 
 OPAQUE kanıtı gibi görünen ama ilgisiz Java string'leri (found): `opaqueChallenge_` (yukarıdaki backup bootstrap proto'su), `opaquePayload_` (`C61318RfY`, tethered migration frame'i), `OpaqueConfig` / `prefersOpaqueConfig` (`EnumC167127Ba`'da bitmap config'i), `OpaqueKey(` (`C44715Jfl`, bir string wrapper'ı), `KE1` (`X.KE1` bir Android Compose sınıfıdır), `opaque_client_data` (history-sync kolonu).
@@ -427,6 +456,8 @@ Bu, çoklu hesap kurulumunun sunucu tarafında bir durum bayrağıdır, bölüm 
 
 ID'ler kalın. Tipler: B = boolean AB özelliği, C = config. Adlar istemcide yok; rol kodun bayrakla ne yaptığıdır.
 
+2.27.2.2 yeniden kontrolü (found, smali'de hex sabitiyle): 26215 (`0x6667`, `X/O52`), 25565 (`0x63dd`, `X/O52` ve `PasskeyUseCase`), 20409 (`0x4fb9`) ve 16591 (`0x40cf`) `VerifyTwoFactorAuth` içinde, 21638 (`0x5486`) `PasskeyAndroidApi` içinde, 10452 / 10453 / 10461 (`0x28d4` / `0x28d5` / `0x28dd`) ve 28809 (`0x7089`) `PasskeyServerApiImpl` içinde. Yeniden çözülmedi: 28755 (`0x7053` artık `VerifyTwoFactorAuth` içinde değil; `twofac_dynamic` string'i ve dinamik 2FA bottom sheet'i hâlâ var), 30530 (`0x7742` `X/NL3` içinde görünür, kapı sınıfı doğrulanmadı), 24762 / 24763, 5156, 5711, 8877, 31281, 16017, 28385.
+
 | ID | Nerede | Kontrol ettiği |
 |----|-------|----------|
 | **24762** (C) / **24763** (B) | `K49.A0b` | native `wamsys` yerine Kotlin kayıt yığını |
@@ -489,7 +520,7 @@ ID'ler kalın. Tipler: B = boolean AB özelliği, C = config. Adlar istemcide yo
 
 | Öğe | APK 2.26.41.6 | Baileys | Sonuç |
 |------|---------------|---------|--------|
-| Güvenilir cihazlar, giriş, çıkış, şifreler, passkey'ler için doc_id'ler | asset'ler | aynı sayılar | eşleşiyor |
+| Güvenilir cihazlar, giriş, çıkış, şifreler, passkey'ler için doc_id'ler | asset'ler | aynı sayılar | 2.26.41.6'da eşleşiyor; 2.27.2.2'de asset'ler `HasPassword`, `GetTwofa`, `GetTrustedDevices`, `PasskeyListExistResponse`, `PasskeyExistResponse` için farklı (bölüm 2.3), Baileys yeniden karşılaştırılmadı |
 | `accountLogin` / `accountLogout` | `input{phone_number}` / `input{phone_number, enabled_biometric}` | aynı | eşleşiyor |
 | `getTrustedDevices` | her zaman gönderilen `input{device_id}` | `{}` | farklı; `device_id` olmadan sunucu davranışı unknown |
 | `untrustTrustedDevice` varsayılan sebebi | tek çağrıda `"REREG"` | `'USER_INITIATED'` | farklı, diğer sebepler unknown |
@@ -554,8 +585,8 @@ Bağımsız bir istemcinin bu yollarda neden başarısız olduğu (inferred, hi�
 | Konu | Sebep |
 |-------|--------|
 | OPAQUE cipher suite (grup, `VOPRF06-`'den sonraki id), KE1 / KE2 / KE3 ve zarf düzenleri, AKE varyantı | native, sadece 4 fonksiyonun disassembly'si olarak okundu |
-| `libvoprf-ristretto.so`'nun `libvoprf-ed25519.so` (§6.4a) ile aynı additive-Ed25519 yapısını çalıştırıp çalıştırmadığı | decompile edilmedi |
-| `computeSharedSecret`'in tam unblind cebiri ve finalize adımındaki herhangi bir KDF/domain-separation etiketi (§6.4a) | `FUN_0010689c` decompile'ından tam olarak transkript edilmedi |
+| `libvoprf-ristretto.so`'nun `libvoprf-ed25519.so` (§6.4a) ile aynı additive-Ed25519 yapısını çalıştırıp çalıştırmadığı | 2.26.36.1'de decompile edilmedi; 2.26.49.6 decompile'ında additive olarak çözüldü (2.27.2.2'de bayt bayt aynı), bkz. §6.4a |
+| `computeSharedSecret`'in tam unblind cebiri ve finalize adımındaki herhangi bir KDF/domain-separation etiketi (§6.4a) | `FUN_0010689c` decompile'ından tam olarak transkript edilmedi; sonradan `SHA-512(message \|\| unblindedSignature)` olarak çözüldü (2.26.49.6, 2.27.2.2'de değişmedi) |
 | Şifreli yedekleme `jvidispatch` indekslerinin `WESOpaque*` koduna bağlanması | sembol yoluyla değil, argüman şekliyle |
 | OPAQUE KSF için PBKDF2 iterasyon sayısı | parametre olarak geçirilir; `100000`, Java çağıranları tarafından geçirilen literaldir |
 | Hesap şifresi için herhangi bir yolun OPAQUE üzerinden şifre gönderip göndermediği | böyle bir yol bulunamadı; sayısal dispatch'in ardında gizli wrapper'lar hariç tutulamaz |
@@ -567,6 +598,6 @@ Bağımsız bir istemcinin bu yollarda neden başarısız olduğu (inferred, hi�
 | Güvenilir bir cihazın ikinci faktörü atlayıp atlamadığı | sunucu tarafı; istemci atlama mantığı yok |
 | Kurtarma anahtar çiftinin algoritması (`N6T.A02`) | okunmadı |
 | Bayrak 8877, 31281, 28385'in rolleri | sadece kapılar |
+| Canlı bir şifre girişine hangi OPAQUE yığınının (`libwhatsapp.so` mi Vesta / `opaque-ke` mi) hizmet ettiği (2.27.2.2) | ikisi de statik kodda mevcut |
+| `GetAccountEmailStateQuery` / `GetAccountEmailsOptInQuery`'nin amacı ve canlı yanıtı (2.27.2.2) | yalnızca Argo şekli |
 | Gerçek trafik | sadece statik analiz |
-</content>
-</invoke>

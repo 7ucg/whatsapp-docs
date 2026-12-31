@@ -1,4 +1,4 @@
-<!-- src-sha1: b2ac7dbf48489274b14d9be53feb100201882f2a -->
+<!-- src-sha1: 2eedaebb4fd2d9bfa89362d8275d24780bda371d -->
 # WhatsApp Call Links — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-11-02
 **Область:** Гостевые ссылки на звонки (`call.whatsapp.com/{voice|video}/{token}`): рукопожатие `link_query` / `link_join`, зал ожидания, модель гостевого участника / выделения JID, а также relay и ключевой материал, передаваемые гостю при допуске. Этот отчёт охватывает только уровень ссылки/зала ожидания/гостя; общая грамматика конверта `<call>`, offer/accept/terminate, ключ звонка, логика выбора relay и медиапуть описаны в [WA_CALL_SIGNALING.md](WA_CALL_SIGNALING.md) и здесь только упоминаются, а не повторяются.
@@ -47,7 +47,7 @@ Call link — это токен, позволяющий участнику пр�
 | Native-вызов | `Voip.createCallLink(isVideo, eventStartTimeSec, waitingRoomEnabled)` | всего 3 параметра — нет токена, нет явного аргумента `media`/`guest` в сигнатуре Java |
 | Сборка станзы | native (`wa_call_link_create_v2`) | сама IQ-станза `link_create` строится ниже границы JNI, как и все остальные станзы звонков (§2 WA_CALL_SIGNALING.md) |
 | Результат | `CallLinkInfo` (creatorJid, token, videoEnabled, eventStartTsSec, isGuestEligible, linkState, waitingRoomState, self), заполняется из native-callback | токен считывается обратно, а не передаётся |
-| URL | `AbstractC227619sp.A01(token, isVideo)`: `Uri.Builder().scheme("https").authority("call.whatsapp.com").appendPath(isVideo?"video":"voice").appendPath(token)` | клиент формирует шаблон URL для share вокруг полученного обратно токена |
+| URL | `AbstractC227619sp.A01(token, isVideo)` (2.26.41.6; id класса ротирован, в 2.27.2.2 тот же билдер — `X/Nmf.A01(String, boolean)`): `Uri.Builder().scheme("https").authority("call.whatsapp.com").appendPath(isVideo?"video":"voice").appendPath(token)` | клиент формирует шаблон URL для share вокруг полученного обратно токена |
 
 Код генератора `SecureRandom`/base62 не находится рядом с `kCallLinkTokenLength` или `createCallLink` в Java, а native-библиотека не поддалась декомпиляции. **Unknown**: минтится ли 22-символьный токен на клиенте и отправляется в `link_create`, или назначается сервером и возвращается в подтверждении — видимая клиенту точка вызова не несёт аргумента токена, что говорит в пользу серверного назначения, но это **inferred**, а не доказано. `connected-limit` (виден в `group_info`, §6) только возвращается сервером; клиентский setter не найден. Клиентское ограничение частоты на создание ссылок не найдено.
 
@@ -346,7 +346,7 @@ WAComms                — top-level connection manager (Smax ping RPCs, retry l
 
 ### 15.1 Ответ `guest_reg` и login-`ClientPayload`, раскрытые живым присоединением клиента (tested)
 
-Третий источник закрывает этот пробел: velowa (активный клиентский проект, для которого пишутся примеры отчётов этого репозитория — см. "Conventions" в CLAUDE.md) реализует гостевой поток, описанный в §14-§15, и был запущен живьём против реальной, самостоятельно созданной call link — собственный вызов `guest_reg`, собственный логин Noise, собственный `link_query`/`link_join`, расшифрованные и декодированные тем же самым клиентом (тот же стандарт "tested", что и у перехватов §2: клиент, читающий собственную сессию, а не перехват). Два факта, которые браузерные перехваты выше не могли показать:
+Третий источник закрывает этот пробел: velowa (активный клиентский проект, для которого пишутся примеры отчётов этого репозитория) реализует гостевой поток, описанный в §14-§15, и был запущен живьём против реальной, самостоятельно созданной call link — собственный вызов `guest_reg`, собственный логин Noise, собственный `link_query`/`link_join`, расшифрованные и декодированные тем же самым клиентом (тот же стандарт "tested", что и у перехватов §2: клиент, читающий собственную сессию, а не перехват). Два факта, которые браузерные перехваты выше не могли показать:
 
 - **Тело ответа `guest_reg`**, при `200`, — это JSON: `{ "ent_access_token": "<token>", "ent_canonical_fbid": "<digits>", "lid": "<digits>@lid", "status": "ok" }`. `lid` — это собственный номер JID гостя — **назначаемый в момент `guest_reg`**, а не только при допуске к звонку, как §14 (работая только из браузерного перехвата, который никогда не видел это тело) вынужден был предполагать. Открытый вопрос §16 об этом разрешён в том, что касается тайминга; `ent_access_token`/`ent_canonical_fbid` выглядят в форме Graph API (сравните `access_token=WA|...` в вызове `graphql/` из §2), но что гостевой клиент должен с ними делать, если вообще что-то, не проверялось.
 - **Login-`ClientPayload` требует `username`, установленный в номер этого `lid`.** Вход только с `accountType = GUEST` / `product = WHATSAPP_LID` (дамп-литерал из §15, который — будучи частичным объектом в исходном коде, а не полной полезной нагрузкой — оказывается не всей историей) завершает рукопожатие Noise нормально, но сервер затем немедленно закрывает WebSocket напрямую (без close-фрейма, аномальное закрытие). Добавление `username = <номер lid из guest_reg>` исправило это: соединение остаётся активным, и `link_query`/`link_join` из него успешны.
@@ -372,6 +372,36 @@ WAComms                — top-level connection manager (Smax ping RPCs, retry l
 | Получает ли гость когда-либо `enc_rekey` или какой-либо ключ звонка, обёрнутый в Signal | разрешено (§15.1): да — гость получает его, расшифровывает, и ключ устанавливается в медиа-движок; relay-/медиа-соединение с ним поднимается |
 | Отображение `<participant pid jid>` под `<relay>` | не присутствует в этом перехвате с 2 участниками; неизвестно, используется ли в групповых звонках с гостями |
 | Назначение двойного base64-кодирования для `<key>`/`<hbh_key>` против сырых `<token>`/`<auth_token>` | unknown |
-| `connected-limit` как клиентски задаваемый лимит против всегда серверного назначения | клиентский setter не найден (found: только возвращается сервером) |
+| `connected-limit` как клиентски задаваемый лимит против всегда серверного назначения | клиентский setter не найден (found: только возвращается сервером); так же и в 2.27.2.2 (§17) |
 | Ограничения частоты / меры против злоупотреблений при создании ссылок или гостевых присоединениях | ничего не найдено на стороне клиента; поведение сервера неизвестно |
 </content>
+
+---
+
+## 17. Повторная проверка 2.27.2.2 (статика, consumer + Business)
+
+Проверено по деревьям apktool 2.27.2.2 и извлечённой `libwhatsapp.so` (только наличие строк, в native ничего не декомпилировалось, ничего не запускалось). Охват: APK-сторонние (**found**) утверждения §1 и §3. Формы на проводе §4-§15 взяты из перехватов более ранних сборок и web-клиента и **не** перетестировались; заголовок остаётся 2.26.41.6. В повторной проверке call-signaling в research archive изменений словаря на проводе для пути ссылок не найдено (ротировались только id классов).
+
+| Утверждение | Результат в 2.27.2.2 | Уровень |
+|-------|-----------------|------|
+| `Voip.createCallLink(isVideo, eventStartTimeSec, waitingRoomEnabled)`, без аргумента токена | без изменений: `native createCallLink(ZJZ)V` в `Voip` (consumer и Business); `VoipNativeImpl` пробрасывает его | found |
+| `Voip.kCallLinkTokenLength` = 22 | без изменений (`0x16`, consumer и Business) | found |
+| Поля `CallLinkInfo` (creatorJid, token, videoEnabled, eventStartTsSec, isGuestEligible, linkState, waitingRoomState, self) | без изменений, те же 8 полей; плюс константа `DEFAULT_CALL_LINK_CALL_ID` = `"default"` | found |
+| Точки входа `CreateCallLinkBottomSheet`, `EventCallLinkManager.createCallLink`; лог-тег `CallLinkManager/actionCreateCallLink` / `...ForEvent` | присутствуют (`CreateCallLinkBottomSheet`, `EventCallLinkManager$createCallLink$3`; две лог-строки находятся в `X/F4Y` и `X/Ofu`) | found |
+| Билдер share URL | ротирован в `X/Nmf.A01` (строка §3); `kCallLinkTokenLength` и форма URL без изменений | found |
+| Native строит `link_create` (`wa_call_link_create_v2`) | строка по-прежнему есть в `libwhatsapp.so` (лог `wa_call_link_create_v2 bad start time %lu`); родственная `wa_call_link_edit` тоже есть | found |
+| `link_create` / `link_query` / `link_join` — теги станз звонка, диспетчеризуемые в Java | `OutgoingSignalingHandler` (dex перенесён из `smali_classes9` в `smali_classes8`) по-прежнему содержит const-строки `link_create`, `link_query`, `link_join` | found |
+
+### 17.1 Native-строки, подтверждающие §4-§7 (found-строки; семантика на проводе — как в этих разделах)
+
+| Строка в `libwhatsapp.so` | Значение |
+|----------------------------|-----------|
+| `serialize_link_query`, `make_and_send_link_query` | native строит станзу `link_query` (§4.1) |
+| ошибки `fill_waiting_room`, называющие атрибуты `call-creator`, `link-token`, `call-id`, `media`, плюс `fill_waiting_room_user` (`jid`) | native-парсер ack `<waiting_room>` (§4.2) читает ровно эти атрибуты |
+| `make_and_send_waiting_room_admit` / `_deny` / `_leave`, лог ack `waiting_room_toggle` (токен ссылки, создатель звонка, id звонка), `waiting_room_timeout`, `waiting_room_receipt` | native-действия хоста/гостя в зале ожидания существуют помимо heartbeat из §5; формы на проводе остаются ненаблюдаемыми (**unknown**) |
+| `vp->guest_calling_logging_enabled`, `is_guest_participant`, `call_has_guest`, `num_connected_guest_participants`, `send_update_lid_display_info_event_for_guests` | обработка гостей на native-стороне; имя voip-параметра совпадает с ключом `fs` из §7 |
+| `Handle MESSAGE CriticalGroupUpdate ... connected_limit: %d, link_token: %s ...`, `wa_call_group_get_connected_limit`, `max connected limit exceeded %d` | `connected-limit` (§3, §16) разбирается из group update и только читается в native; клиентского setter по-прежнему нет (**found**: отсутствие в строках/smali, не доказательство отсутствия) |
+
+Клиентский гостевой UI: `GuestCallingLinkNuxBottomSheet` с флагом shared-pref `has_seen_guest_calling_nux` (**found**, smali). `GuestMetaConfigFetchMutation` (неаутентифицированная выборка конфига Meta, по dev-beta-обзору research archive) существует в обоих приложениях; использует ли его путь гостевого звонка — **unknown**.
+
+Прочие изменения звонков в 2.27.2.2 (подписанные Muse offer звонков через signaling WebSocket, HBH SRTP registrar, протоколы Hera для носимых устройств) на пути ссылок **не** проявляются; может ли `link_join` использовать путь с подписью Muse — **unknown**.

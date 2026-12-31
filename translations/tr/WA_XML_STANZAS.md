@@ -1,4 +1,4 @@
-<!-- src-sha1: 63d0fdfddd50a3be0e2677a48c4b914185cd8cc2 -->
+<!-- src-sha1: 7d4c0a0dd8bcb32b5d03a50e46a21d16f761bb50 -->
 # WhatsApp XML Stanza'ları — Full RE Report
 **Sürüm:** WhatsApp Web `2.3000.1046183720` (wa-spec `xml-stanzas` extraction) + WhatsApp Android `2.26.20.8` node ağaçları, namespace literal'leri `2.26.41.6`'ya kadar yeniden doğrulandı | **Tarih:** 2026-12-03
 **Kapsam:** ikili-XMPP wire katmanı (Noise-tünellenmiş stanza protokolü), WhatsApp Web Smax RPC IQ-operasyon korpusu, WhatsApp Web server-push stanza dispatch tablosu, WhatsApp Android `xmlns` namespace kataloğu, Android `<call>` VoIP stanza protokolü, SyncD app-state sync, companion-cihaz eşleme, payments/WAM/encrypt/ToS/bug-report namespace'leri, platformlar arası (Web vs. Android) namespace/sürüm farkları
@@ -7,7 +7,7 @@
 
 ## 1. Genel Bakış
 
-WhatsApp'ın Noise transport'un altındaki wire protokolü, ikili-XMPP benzeri bir "stanza" ağacıdır (tag + attrs + children, her istemci platformunda aynı şekil). Bu rapor, bu katmanı iki farklı istemci platformundan ve iki bağımsız extraction pipeline'ından belgeleyen iki brain konusunu birleştirir:
+WhatsApp'ın Noise transport'un altındaki wire protokolü, ikili-XMPP benzeri bir "stanza" ağacıdır (tag + attrs + children, her istemci platformunda aynı şekil). Bu rapor, bu katmanı iki farklı istemci platformundan ve iki bağımsız extraction pipeline'ından belgeleyen iki research archive konusunu birleştirir:
 
 | Yüzey | Platform | Extraction | Kanıt sınıfı | Sürüm |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ iq[id=<generated stanzaId>, to=<groupJid, arg t>, type="get", xmlns="w:g2"]
     add_request[admin=<userJid>, code=<string>, expiration=<int>]   (OPTIONAL_CHILD, min=0 max=1)
 ```
 
-Yanıtlar (3 varyant): `WASmaxInGroupsGetGroupInfoResponseClientError` / `...ServerError` / `...Success`. `Success` ağacı (tam grup metadata'sı — katılımcılar, subject, creation, description, ephemeral ayarları) `index.json`'da mevcuttur ama brain dosyasında yazıya geçirilmemiştir (bu işaretçinin ötesinde **unknown** ayrıntı).
+Yanıtlar (3 varyant): `WASmaxInGroupsGetGroupInfoResponseClientError` / `...ServerError` / `...Success`. `Success` ağacı (tam grup metadata'sı — katılımcılar, subject, creation, description, ephemeral ayarları) `index.json`'da mevcuttur ama research archive dosyasında yazıya geçirilmemiştir (bu işaretçinin ötesinde **unknown** ayrıntı).
 
 ---
 
@@ -226,7 +226,7 @@ Bu, Android konusunun `<call>` stanza'sı olarak belgelediği aynı wire yüzeyi
 
 Custom-list `<list type="customlist">` alanları (`found in`): `id` (UUID), `listname`, `emoji`, `deleted="true"`, `selected="true"`, `<user jid="..."/>` child'ları.
 
-**Timeout:** 32 sn; retry, feature flag **3843** tarafından kapılanır (`found in` — flag ID/fonksiyon; sunulan değer sunucu tarafından kontrol edilir, `unknown`).
+**Timeout:** 32 sn; retry, feature flag **3843** tarafından kapılanır (`found in` — flag ID/fonksiyon; sunulan değer sunucu tarafından kontrol edilir, `unknown`). (2.27.2.2: 32 sn timeout yeniden doğrulandı, `found` — `SendStatusPrivacyListJob` const `0x7d00` geçirir; flag-3843 kapılama noktası bu job sınıfında bulunamadı, dolayısıyla flag bağlantısı 2.27.2.2 için `inferred`'dir. `<list type="customlist">`, `listname`, `emoji`, `isDeleted` alanları hâlâ mevcut; tam wire öznitelik adları ve 0/1/2/4 enum'u yeniden okunmadı.)
 
 ### 4.3 Ödemeler UPI (`xmlns="w:pay"`)
 
@@ -242,7 +242,7 @@ Custom-list `<list type="customlist">` alanları (`found in`): `id` (UUID), `lis
     <upi><banks>...</banks></upi>
 ```
 
-`provider-type` / `account-type` değerleri: `CREDIT`, `CREDIT_LINE`, `CURRENT`, `DEFAULT`. Diğer ödeme operasyonları (PIX Brezilya, mandate yönetimi, ödeme anahtarları), bu namespace üzerinden değil HTTPS GraphQL üzerinden gider (kaynağa göre burada kapsam dışı).
+`provider-type` / `account-type` değerleri: `CREDIT`, `CREDIT_LINE`, `CURRENT`, `DEFAULT`. Diğer ödeme operasyonları (PIX Brezilya, mandate yönetimi, ödeme anahtarları), bu namespace üzerinden değil HTTPS GraphQL üzerinden gider (kaynağa göre burada kapsam dışı; `inferred`). (2.27.2.2: `w:pay` ayrıca `type="set"` bir `upi-batch` IQ'su taşır (action, version `"2"`, provider-type, include-banks, popular-banks, account-type; `IPS`, `found`; tam ağaç `unknown`) ve `IndiaUpiGetBankListGraphqlManager`, `upi-get-banks` kullanan bir GraphQL banka-listesi yoluna sahiptir. `upi-batch` 2.25.20.83'te zaten vardır, dolayısıyla 2.27.2.2'de yeni değildir. `get` request builder'ı ve `upi-get-banks` response parser'ı hâlâ mevcut.)
 
 ### 4.4 WAM istatistikleri (`xmlns="w:stats"`)
 
@@ -254,7 +254,7 @@ Custom-list `<list type="customlist">` alanları (`found in`): `id` (UUID), `lis
 ← IQ type="result"
 ```
 
-Kaynağın açıklamasına göre, native olarak `libwa.so` tarafından işlenir, uygulama-seviyesinde katılım yok. `<wam>` payload'ı binary bir protobuf telemetri blob'udur (alan düzeni: burada **unknown**). İlişkili Web-tarafı kapsamı: `wam-analytics` konusu.
+Native olarak `libwhatsapp.so` tarafından işlenir (2.27.2.2'de değişti: `libwa.so` gönderilmiyor; `libwhatsapp.so`, `com/whatsapp/wamsys/JniBridge` sınıf-adı string'ini içerir, native barındırma `inferred`), kaynağın açıklamasına göre uygulama-seviyesinde katılım yok. (2.27.2.2: `JniBridge` hâlâ `w:stats` `type="set"` IQ'sunu inşa eder, `found`.) `<wam>` payload'ı binary bir protobuf telemetri blob'udur (alan düzeni: burada **unknown**). İlişkili Web-tarafı kapsamı: `wam-analytics` konusu.
 
 ### 4.5 Şifreleme anahtarı değişimi (`xmlns="encrypt"`)
 
@@ -290,6 +290,8 @@ Kaynağın açıklamasına göre, native olarak `libwa.so` tarafından işlenir,
 ← IQ type="result"
 ```
 
+(2.27.2.2, `found`: `ConsumerCtwaDisclosureProtocolHelper` bu IQ'yu bu build'de literal olarak `smax_id="130"`, `value="true"`, `version="1"` ile inşa eder. `DisclosureResultSendJob`, `s.whatsapp.net`'e set edilen `<trackable id result>`'ı inşa eder ve ayrıca bir MEX `TosSetResult` yoluna sahiptir; aşağıdaki `105`/`160` değerleri yeniden okunmadı, `unknown`.)
+
 Ayrıca init sırasında interop ToS kabulü (paylaşılan `<trackable>` id/result çifti, `interop` konusunun init flow'unda belgelenmiştir):
 
 ```
@@ -299,7 +301,7 @@ Ayrıca init sırasında interop ToS kabulü (paylaşılan `<trackable>` id/resu
 
 ### 4.7 Bug raporlama (`xmlns="fb:thrift_iq"`)
 
-`found in`. Eski bug-report gönderimi (tag `105`):
+`found in` (2.26.20.8). Eski bug-report gönderimi (tag `105`). (2.27.2.2'de değişti: tag-105 `type="set"` builder'ı bulunamadı, dolayısıyla aşağıdaki ağaç 2.27.2.2 için `unknown`'dur; bir builder'ın yokluğu, kaybolduğunun kanıtı değildir. Bulunan `xmlns="fb:thrift_iq"` builder'larının hepsi `type="get"`'tir: `GetCTWAContextIQ` (`smax_id` `"4"`; `account_number`/`code`/`expected_source_url`/`support_icebreakers`), bir `smax_id` `"91"` builder'ı ve bir `DeepLinkActivity` `verify_link` request'i; `found`. Business build'i de literal'i içerir.)
 
 ```
 → IQ xmlns="fb:thrift_iq" type="set" tag="105"
@@ -307,7 +309,7 @@ Ayrıca init sırasında interop ToS kabulü (paylaşılan `<trackable>` id/resu
 ← IQ type="result"
 ```
 
-MEX mutation `RequestPeerLogsUploadForBugMutation` üzerinden modern bir yol mevcuttur (burada kapsam dışı; `mex-graphql` konusu).
+MEX mutation `RequestPeerLogsUploadForBugMutation` üzerinden modern bir yol mevcuttur (burada kapsam dışı; `mex-graphql` konusu; literal 2.27.2.2'de `ReportBugProtocolHelper` içinde hâlâ mevcut, `found`).
 
 ### 4.8 SyncD — app-state sync (`xmlns="w:sync:app:state"`)
 
@@ -325,10 +327,11 @@ Collection adları (app-state kategorileri):
 | Collection | Ne senkronize eder |
 |---|---|
 | `critical_block` | Sohbet susturma, pin, arşiv (kritik) |
-| `default` | Genel sohbet ayarları |
 | `regular_high` | Mesajlar, medya |
 | `regular_low` | Daha az kritik durum |
-| `md_msg_hist` | Multi-device mesaj geçmişi |
+| `regular`, `critical_unblock_low` | Collection enum'unda mevcut (2.27.2.2); roller `unknown` |
+
+(2.26.49.6/2.27.2.2'de değişti: önceki `default` ve `md_msg_hist` satırları collection literal'i değildir (2.27.2.2 smali'de `md_msg_hist` için 0 hit) ve çıkarıldı. Enum `smali_classes13/X/P92` (`A00()` = ordinal+1): `regular`=1, `regular_low`=2, `regular_high`=3, `critical_block`=4, `critical_unblock_low`=5; `X/P9K` aynı beş adın bir kümesidir; `found`. Int'lerin wire'da ne için kullanıldığı `unknown`'dur; yukarıdaki "Ne senkronize eder" açıklamaları kaynağındır ve `inferred`'dir.)
 
 Dirty-sync tetikleyicisi:
 
@@ -366,17 +369,18 @@ Protobuf `SyncActionMessage`, app-state mutation'ını taşır (alan düzeni: bu
 
 `found in`. Status gizliliği `xmlns="status"`tir (§4.2). Diğer tüm gizlilik ayarları MEX sorgularıdır (`mex-graphql` konusu), `MexPrivacySettingsHandler` üzerinden yüzeye çıkar:
 
-| Özellik adı | Ne kontrol eder |
+(2.26.49.6'da değişti, 2.27.2.2'de yeniden kontrol edildi: ilk sütun, `MexPrivacySettingsHandler` içindeki 17 girişli listedeki string literal'idir; bunun tam wire değeri olduğu `inferred`'dir (liste tüketicisi izlenmedi). Önceki uzun adlar `LAST_SEEN`, `PROFILE_PHOTO`, `READ_RECEIPTS`, `GROUPS`, `CALLS` APK'nın taşıdığı şey değildir ve `STATUS`, `SCREENSHOT`, `LIVE_LOCATION` handler'da literal değildir (başka kodun taşıyıp taşımadığı: `unknown`).)
+
+| Wire string'i | Ne kontrol eder (kaynağın açıklaması; addan `inferred`) |
 |---|---|
-| `LAST_SEEN` | Son görülmeyi kim görür |
+| `LAST` | Son görülmeyi kim görür |
 | `ONLINE` | Çevrimiçi olduğunuzu kim görür |
-| `PROFILE_PHOTO` | Profil fotoğrafınızı kim görür |
-| `STATUS` | Durumunuzu kim görür |
-| `READ_RECEIPTS` | Okundu bilgisi görünürlüğü |
-| `GROUPS` | Sizi gruplara kim ekleyebilir |
-| `CALLS` | Sizi kim arayabilir |
-| `SCREENSHOT` | Ekran görüntüsü engelleme |
-| `LIVE_LOCATION` | Canlı konum paylaşımı |
+| `PROFILE` | Profil fotoğrafınızı kim görür |
+| `ABOUT` | Hakkımda metninizi kim görür |
+| `READRECEIPTS` | Okundu bilgisi görünürlüğü |
+| `GROUPADD` | Sizi gruplara kim ekleyebilir |
+| `CALLADD` | Sizi kim arayabilir |
+| `STICKERS`, `PIX`, `DEFENSE`, `CHANNELVIEW`, `CHANNELCREATION` | Literal olarak mevcut; semantik `unknown` |
 | `MESSAGES` | Size kim mesaj gönderebilir |
 | `LINKED_PROFILES` | FB/IG profil-bağlama görünürlüğü |
 | `COVER_PHOTO` | Kapak fotoğrafı görünürlüğü |
@@ -440,11 +444,11 @@ Protobuf `SyncActionMessage`, app-state mutation'ını taşır (alan düzeni: bu
 - Call aktif (`CallState.ACTIVE`) veya bağlı → `terminate` **retry ile** gönderilir.
 - Bot call, veya lonely-connected durumu → `terminate` **retry olmadan** gönderilir.
 - `preSendTerminate()` önce bekleyen offer stanza'larını temizler.
-- `enc_rekey`: mekanizma `found in`; "for reconnects" amacı kaynağın kendi yorumudur (**inferred**, burada bağımsız olarak yeniden türetilmedi). Bir cihaz call ortasında yeniden bağlandığında gönderilir — özellikle yeniden bağlanan cihaza yeni bir şifreli E2E anahtarı. `<enc>` node'u bir retry sayacı içerir, aralık **0–4**.
+- `enc_rekey`: mekanizma `found in`; "for reconnects" amacı kaynağın kendi yorumudur (**inferred**, burada bağımsız olarak yeniden türetilmedi). Bir cihaz call ortasında yeniden bağlandığında gönderilir — özellikle yeniden bağlanan cihaza yeni bir şifreli E2E anahtarı. `<enc>` node'u bir retry sayacı içerir, aralık **0–4** (2.27.2.2 için `inferred`: değer, `VoipUtilV2/getRetryCount` içinde byte-parse edilen `count` özniteliğidir ("invalid retry count!"); orada 0–4 sınırı görülmedi). (2.27.2.2, `found`: `CallState.ACTIVE`/`CONNECTED_LONELY`/`isBotCall` üzerindeki `terminate` retry/retry-yok dalı ve `preSendTerminate` hâlâ `OutgoingSignalingHandler` içindedir; `enc_rekey`, `lobby`, `link_join`, `link_query`, `link_create` tag'leri hâlâ mevcut, yönler yeniden doğrulanmadı.)
 
 ### 5.5 Bot call'ları (AI Group call'ları)
 
-`found in`. `callInfo.isBotCall == true` olduğunda, offer payload'ı ekstra alanlar taşır: `adType` (external ad-reply türü), `callEntryPoint` (feature flag **24935** tarafından kapılanır), `nativeFlowCallButtonPayload`, `deeplinkPayload`.
+`found in`. `callInfo.isBotCall == true` olduğunda, offer payload'ı ekstra alanlar taşır: `adType` (external ad-reply türü), `callEntryPoint` (feature flag **24935** tarafından kapılanır; 2.27.2.2'de yeniden doğrulandı: `OutgoingSignalingHandler` `0x6167`'yi test eder, `found`, sunulan değer `unknown`), `nativeFlowCallButtonPayload`, `deeplinkPayload`.
 
 ---
 
@@ -464,11 +468,11 @@ VoipStanzaChildNode node = new VoipStanzaChildNode.Builder("enc")
     .build()
 ```
 
-`VoipStanzaChildNode.fromProtocolTreeNode(C12140br)`, iki node formatı arasında dönüştürür.
+`VoipStanzaChildNode.fromProtocolTreeNode(C12140br)`, iki node formatı arasında dönüştürür. (`C12140br`, `2.26.20.8` id'sidir, 2.27.2.2'de yeniden çözümlenmedi. `VoipStanzaChildNode` + `$Builder` ve `ProtocolJniHelper` (`createProtocolTreeNode`/`getAttributes`/`getChildren`/`getData`) 2.27.2.2'de hâlâ mevcut, `found`.)
 
 ### 6.2 `ProtocolJniHelper`
 
-Native protocol-tree manipülasyonu için JNI bridge'i; native calling stack'i (`libwa.so`) tarafından, Java/Kotlin katmanına vermeden önce C++'tan IQ stanza'ları inşa etmek için kullanılır.
+Native protocol-tree manipülasyonu için JNI bridge'i; native calling stack'i (`libwhatsapp.so`, `inferred`; 2.27.2.2'de değişti: eski ad `libwa.so` gönderilmiyor) tarafından, Java/Kotlin katmanına vermeden önce C++'tan IQ stanza'ları inşa etmek için kullanılır.
 
 ---
 
@@ -476,11 +480,11 @@ Native protocol-tree manipülasyonu için JNI bridge'i; native calling stack'i (
 
 `found in` (smali üzerinde statik `const-string`/`const-string/jumbo` `xmlns` literal extraction'ı). §4–§5'teki node ağaçları `2.26.20.8` kapsamında kalır; bu bölüm yalnızca sonraki build'ler boyunca namespace-literal yüzeyini takip eder.
 
-### 7.1 Önekli (`w:`/`urn:xmpp:`/`fb:`) namespace kümesi — `2.26.37.6` → `2.26.38.10` → `2.26.41.6` boyunca 30'da sabit
+### 7.1 Önekli (`w:`/`urn:xmpp:`/`fb:`) namespace kümesi — `2.26.37.6` → `2.26.38.10` → `2.26.41.6` boyunca 30'da sabit; `2.26.49.6`/`2.27.2.2`'den itibaren 29 (bkz. §7.5)
 
 `fb:graphql`, `fb:multiway`, `fb:thrift_iq`, `fb:update`, `urn:xmpp:ping`, `urn:xmpp:whatsapp:account`, `urn:xmpp:whatsapp:dirty`, `urn:xmpp:whatsapp:push`, `w:account_defence`, `w:auth:backup:token`, `w:auth:key`, `w:b`, `w:biz`, `w:biz:catalog`, `w:biz:directory`, `w:biz:msg_feedback`, `w:biz:p2b_report`, `w:comms`, `w:comms:chat`, `w:g2`, `w:gp2`, `w:interop`, `w:m`, `w:mex`, `w:p`, `w:pay`, `w:profile:picture`, `w:qr`, `w:stats`, `w:sync:app:state`.
 
-Üç yeniden kontrolün hiçbirinde önekli bir namespace eklenmedi veya kaldırılmadı (`2.26.37.6`→`2.26.38.10`: eklenen yok, kaldırılan yok; `2.26.38.10`→`2.26.41.6`: eklenen yok, kaldırılan yok).
+Üç yeniden kontrolün hiçbirinde önekli bir namespace eklenmedi veya kaldırılmadı (aşağıdaki liste 30 girişli `2.26.41.6` kümesidir; `w:biz:p2b_report`, `2.27.2.2`'de artık literal değildir, §7.5) (`2.26.37.6`→`2.26.38.10`: eklenen yok, kaldırılan yok; `2.26.38.10`→`2.26.41.6`: eklenen yok, kaldırılan yok).
 
 ### 7.2 `2.26.20.8` baseline tablosuna karşı fark
 
@@ -497,11 +501,26 @@ Her iki satır için uyarılar (`found in` / açık kaynak uyarısı, bir gerçe
 
 ### 7.3 Business varyantı
 
-`w:biz_utils` Business-only'dir, `2.26.37.6` Business build'inde (`WA-Business_2.26.39.3`, consumer `2.26.38.10`/`2.26.41.6` build'lerinden farklı tam bir build) gözlendi. Business-build `2.26.38.10` veya `2.26.41.6`'da tam olarak hâlâ gönderilip gönderilmediği **unknown**'dur — bu tam sürümlerde kontrol etmek için yerel olarak hiçbir `com.whatsapp.w4b` paketi mevcut değildi. `2.26.41.6`'da, `w:biz_utils`'in **consumer** smali'sinde yok olduğu (0 hit) doğrulandı, Business-only bir namespace için beklendiği gibi — bu, Business build'inin kendisi hakkında bir şey söylemez.
+`w:biz_utils` Business-only'dir, `2.26.37.6` Business build'inde (`WA-Business_2.26.39.3`, consumer `2.26.38.10`/`2.26.41.6` build'lerinden farklı tam bir build) gözlendi. Business-build `2.26.38.10` veya `2.26.41.6`'da tam olarak hâlâ gönderilip gönderilmediği **unknown**'dur (2.27.2.2: Business `2.27.2.2` build'inin 1 smali dosyasında mevcut, consumer build'de yok, `found`) — bu tam sürümlerde kontrol etmek için yerel olarak hiçbir `com.whatsapp.w4b` paketi mevcut değildi. `2.26.41.6`'da, `w:biz_utils`'in **consumer** smali'sinde yok olduğu (0 hit) doğrulandı, Business-only bir namespace için beklendiği gibi — bu, Business build'inin kendisi hakkında bir şey söylemez.
 
 ### 7.4 Yöntem notları (`found in`)
 
 Extraction: build için tüm `smali*` dizinleri üzerinde `grep`/`const-string` taraması (`2.26.38.10`: `smali`..`smali_classes12`; `2.26.41.6`: `smali`..`smali_classes13` — `2.26.38.10`'dan bir dex dizini daha fazla, tamamen tarandı). Narrow-class (`[A-Za-z0-9:_]`) ve widened-class (`[A-Za-z0-9:._-]`) geçişleri her build'de aynı 30-namespace'lik önekli kümeyi verdi — karakter-sınıfı seçimine kaybolan literal yok. Dinamik string concatenation ile inşa edilen namespace'ler literal extraction'ın kapsamı dışındadır (yapı itibariyle **unknown**, yok olarak ileri sürülmez).
+
+### 7.5 2.27.2.2 yeniden kontrolü (consumer `2.27.2.2`, Business spot-check)
+
+`found in` (tüm consumer smali dizinleri üzerinde `const-string`/`const-string/jumbo` taraması; spot-check'ler, tam yeniden analiz değil).
+
+| Öğe | 2.27.2.2 sonucu |
+|---|---|
+| Önekli namespace literal kümesi | **29** (değişti: 30 → 29). `2.26.49.6` ile aynı |
+| §7.1 listesine göre düşen | `w:biz:p2b_report` (0 hit; sebep `unknown`, dinamik inşa dışlanmadı) |
+| §7.1 listesine göre eklenen | yok |
+| Literal olarak hâlâ yok | `w:biz:merchant_info`, `w:web` (0 hit) |
+| Business-only | `w:biz_utils`: consumer'da 0 hit, Business build'inde mevcut |
+| Bare namespace'ler / consent string'leri | `status`, `encrypt`, `usync`, `md`, `tos`, `privatestats`, `ctwa_consumer_consent`, `trackable`/`20240306` hâlâ literal olarak mevcut (yalnızca adlar) |
+
+Web-türevi kelime dağarcığı (§2–§3) Android'de yalnızca string varlığı için kontrol edildi; Web şemalarının kendisi (194 op, 15 root tag, 29 bildirim varyantı, ağaçlar, sayılar) APK'dan ne doğrulanabilir ne de çürütülebilir (`unknown`). Smali literal'i olarak mevcut (`found`): `link_code_companion_reg`, `companion_hello`, `link_code_pairing_wrapped_companion_ephemeral_pub`, `companion_server_auth_key_pub`, bildirim türleri `account_sync`/`companion_reg_refresh`/`digital_commerce_subscription`/`disappearing_mode`/`mediaretry`/`privacy_token`/`psa`/`server_sync`, receipt kelime dağarcığı (`played-self`, `read-self`, `peer_msg`, `server-error`, `inactive`, `enc_rekey_retry`, `participant_pn`, `participant_username`, `is_lid`), call öznitelikleri (`call-creator`, `call-id`, `caller_country_code`, `caller_pn`, `sender_lid`) ve child'lar `offer_notice`/`group_update`/`preaccept`, newsletter `live_updates` tag'leri, `w:g2` `add_request`/`phash`, stream tag'leri. Call child'ları `accept_ack`, `flow_control`, `offer_nack`, `relay_election`, `relay_latency`, `video_state_ack` smali'de yoktur ama native lib'lerde string olarak bulunur (`libwhatsapp.so`, ayrıca `flow_control` için `libwhatsappmerged.so`, `relay_latency` için `librust.so`; yalnızca varlık). `w:growth`, `peer_participant_pn`, `web_client` için hiçbir yerde hit yok: büyük olasılıkla yalnızca Web, `inferred` (dinamik inşa edilen bir string dışlanamaz).
 
 ---
 
@@ -515,13 +534,13 @@ Bu repodaki bu konu, belgelenmiş bir Web/Android çiftinin Web-kaynaklı yarıs
 | Paylaşılan sinyalleşme adımları | `offer`, `accept`, `reject`, `terminate`, `enc_rekey`, group-call metadata'sı | `offer`, `accept`, `reject`, `terminate`, `enc_rekey`, `lobby`/group call'ları |
 | Companion eşleme | `CompanionHello` IQ op'u, `xmlns="md"` (§2.3) | QR→`<iq xmlns="md">` kayıt akışı (§4.9) |
 
-İki şema **bağımsız olarak türetilmiştir, birbirine karşı çapraz doğrulanmamıştır** — bu rapor onların byte-identical olduğunu ileri sürmez, yalnızca aynı alt sistemi iki açıdan belgeledikleri. `call` ve `md`'nin ötesinde, Web operasyon korpusu (§2) ile Android namespace kataloğu (§4) arasındaki 1:1 örtüşmenin kapsamı **unknown**'dur — brain kanıtında iki korpus arasında sistematik bir cross-walk yoktur.
+İki şema **bağımsız olarak türetilmiştir, birbirine karşı çapraz doğrulanmamıştır** — bu rapor onların byte-identical olduğunu ileri sürmez, yalnızca aynı alt sistemi iki açıdan belgeledikleri. `call` ve `md`'nin ötesinde, Web operasyon korpusu (§2) ile Android namespace kataloğu (§4) arasındaki 1:1 örtüşmenin kapsamı **unknown**'dur — research archive kanıtında iki korpus arasında sistematik bir cross-walk yoktur.
 
 ---
 
 ## 9. Pratik sonuç (kendi inference'ı, bir kaynak iddiası değil)
 
-**Bu bölüm, brain kaynağının kendi değerlendirmesidir, olduğu gibi taşınmıştır — bu raporda bağımsız olarak yeniden türetilmemiştir.** `baron-baileys-v2` (bir istemci uygulama projesi, repo kuralına göre 2026-11-01 itibariyle durduruldu), XMPP-stilinde ikili node encode/decode'unu elle uygular ve stanza şeklinin spot cross-check'leri için ad-hoc capture dump'larına güvenmiştir. Brain kaynağının kendi görüşü, `wa-spec`'in `index.json`/`index.d.ts`'inin (§2–§3'ün kaynağı) bu ihtiyaç için önemli ölçüde daha iyi bir uyum olduğudur — sistematik, versiyonlanmış, çözülmüş enum kümeleri dahil öznitelik-başına tipli, günlük yenilenen — canlı capture'ın yerini **tutamayacağını** belirtirken: cardinality/optionality, gerçek trafiğin örneklenmiş bir değer dağılımından değil, parser control flow'undan inferred'dir. Bu özellikle WhatsApp Web'in stanza kümesidir; Android'in wire vocabulary'siyle (§8) örtüşme *beklenir*, bağımsız olarak doğrulanmamıştır, çünkü ikisi de aynı multi-device backend'ine aynı Noise-tünellenmiş ikili-XMPP protokolünü konuşur.
+**Bu bölüm, research archive kaynağının kendi değerlendirmesidir, olduğu gibi taşınmıştır — bu raporda bağımsız olarak yeniden türetilmemiştir.** `baron-baileys-v2` (bir istemci uygulama projesi, repo kuralına göre 2026-11-01 itibariyle durduruldu), XMPP-stilinde ikili node encode/decode'unu elle uygular ve stanza şeklinin spot cross-check'leri için ad-hoc capture dump'larına güvenmiştir. Research archive kaynağının kendi görüşü, `wa-spec`'in `index.json`/`index.d.ts`'inin (§2–§3'ün kaynağı) bu ihtiyaç için önemli ölçüde daha iyi bir uyum olduğudur — sistematik, versiyonlanmış, çözülmüş enum kümeleri dahil öznitelik-başına tipli, günlük yenilenen — canlı capture'ın yerini **tutamayacağını** belirtirken: cardinality/optionality, gerçek trafiğin örneklenmiş bir değer dağılımından değil, parser control flow'undan inferred'dir. Bu özellikle WhatsApp Web'in stanza kümesidir; Android'in wire vocabulary'siyle (§8) örtüşme *beklenir*, bağımsız olarak doğrulanmamıştır, çünkü ikisi de aynı multi-device backend'ine aynı Noise-tünellenmiş ikili-XMPP protokolünü konuşur.
 
 ---
 
@@ -544,29 +563,30 @@ Bu repodaki bu konu, belgelenmiş bir Web/Android çiftinin Web-kaynaklı yarıs
 | `urn:xmpp:whatsapp:push` | Push-notification token'ları |
 | `urn:xmpp:ping` | XMPP keepalive ping'i |
 
-Tüm 12'si `2.26.41.6`'da hâlâ literal olarak mevcut (§7.1); `2.26.20.8` snapshot'ından bu yana hiçbiri daha fazla çözülmedi.
+Tüm 12'si `2.26.41.6`'da hâlâ literal olarak mevcut (§7.1); `2.26.20.8` snapshot'ından bu yana hiçbiri daha fazla çözülmedi. (2.27.2.2'de değişti: 12'nin 11'i literal olarak kalır; `w:biz:merchant_info` yoktur (0 hit, §7.5), sebep `unknown`.)
 
 ---
 
 ## 11. Bilinmeyenler
 
-Her brain konusunun kendi `found`/`tested`/`inferred`/`unknown` kontratına (`IMPORTANT.md`) göre kanıt kademeleri. Bu raporda hiçbir şey `tested on` değildir — her iki kaynak konu da yalnızca statiktir.
+Her research archive konusunun kendi `found`/`tested`/`inferred`/`unknown` kontratına (`IMPORTANT.md`) göre kanıt kademeleri. Bu raporda hiçbir şey `tested on` değildir — her iki kaynak konu da yalnızca statiktir.
 
 **Found (doğrudan kaynaktan okundu, buradaki en güçlü kademe):**
 - Web: tam §2–§3 yapısal korpusu — 194 IQ operasyonu, 15 server-push root tag, tüm yazıya geçirilmiş node ağaçları, öznitelikler, enum değer listeleri, varyant adları.
-- Android: tüm §4–§6 namespace node ağaçları, call-stanza tag'leri/alanları, protokol altyapısı sınıf adları, feature-flag ID'leri (**3843**, **24935**), ve 4 build boyunca §7 namespace-literal envanteri.
+- Android: tüm §4–§6 namespace node ağaçları (`2.26.20.8`; yalnızca 2.27.2.2 etiketli öğeler yeniden okundu), call-stanza tag'leri/alanları, protokol altyapısı sınıf adları, feature-flag ID'leri (**3843**, **24935**), ve 5 build boyunca (`2.27.2.2`'ye kadar) §7 namespace-literal envanteri.
 
-**Inferred (brain'in veya bu raporun kendi yorumu, literal bir kaynak ifadesi değil):**
-- `enc_rekey`'nin "for reconnects" amacı (§5.4) — mekanizma found'dur, amaç Android kaynağının kendi yorumudur.
+**Inferred (research archive'in veya bu raporun kendi yorumu, literal bir kaynak ifadesi değil):**
+- `enc_rekey`'nin "for reconnects" amacı (§5.4) — mekanizma found'dur, amaç Android kaynağının kendi yorumudur; 0–4 retry aralığı ve flag-3843 bağlantısı (§4.2) de 2.27.2.2 için `inferred`'dir; SyncD collection açıklamaları (§4.8), MEX gizlilik wire-değeri iddiası (§4.10) ve `libwhatsapp.so` tarafından native barındırma (§4.4, §6.2) `inferred`'dir.
 - §10'un çözülmemiş namespace'ler için "muhtemel amaç" sütunu — kaynağın kendi etiketlemesi, ayrıştırılmış bir node ağacından türetilmemiş.
-- §8'in platformlar arası örtüşme iddiası ve §9'un bütün pratik-sonuç bölümü — açıkça brain'in kendi değerlendirmesi, bir `wa-spec`/Android-kaynağı iddiası değil.
+- §8'in platformlar arası örtüşme iddiası ve §9'un bütün pratik-sonuç bölümü — açıkça research archive'in kendi değerlendirmesi, bir `wa-spec`/Android-kaynağı iddiası değil.
 - §7.2'deki "Yeni, veya daha önce listelenmemiş" namespace girişleri — önceden var olmuş ve sadece daha önce numaralandırılmamış olabilir; "gözlenen" olarak kaydedildi, "yeni olduğu kanıtlanmış" olarak değil.
 
 **Unknown (kanıt yok, yanlış veya doğru olarak varsayılmaz):**
-- `GetGroupInfo` için tam `Success` response ağacı (§2.4) — kaynak `index.json`'da mevcut, brain dosyasında yazıya geçirilmemiş.
-- `<wam>` (§4.4), `CallMessage` (§5.3) ve `SyncActionMessage` (§4.9) için binary protobuf alan düzenleri — payload varlığı found'dur, iç alan numaraları brain kanıtında yok.
-- Feature flag **3843** ve **24935**'in sunulan (vs. tanımlı) değeri — sunucu-kontrollü, statik olarak gözlemlenemez.
-- Tam build'lerde `2.26.38.10` ve `2.26.41.6`'da WhatsApp Business namespace/node-ağacı eşdeğerliği — bu tam sürümlerde brain'in extraction geçişleri için hiçbir Business APK'sı mevcut değildi (§7.3).
-- Literal olarak yok olan namespace'lerin (`w:biz:merchant_info`, `w:web`) gerçekten kaldırılıp mı kaldırılmadığı yoksa dinamik olarak (string concatenation ile) mi inşa edildiği — yokluğun sebebi her yeniden kontrolde açıkça `unknown`'dur (§7.2).
-- `call`/`md`'nin ötesinde Web Smax RPC korpusu (§2) ile Android namespace kataloğu (§4) arasındaki sistematik 1:1 eşleme — brain kanıtında bir cross-walk yok (§8).
+- `GetGroupInfo` için tam `Success` response ağacı (§2.4) — kaynak `index.json`'da mevcut, research archive dosyasında yazıya geçirilmemiş.
+- `<wam>` (§4.4), `CallMessage` (§5.3) ve `SyncActionMessage` (§4.9) için binary protobuf alan düzenleri — payload varlığı found'dur, iç alan numaraları research archive kanıtında yok.
+- Feature flag **3843** ve **24935**'in sunulan (vs. tanımlı) değeri — sunucu-kontrollü, statik olarak gözlemlenemez. Flag-3843 kapılama noktası 2.27.2.2'de bulunamadı (§4.2).
+- 2.27.2.2'de `fb:thrift_iq` `type="set"` tag-`105` bug-report IQ'su (§4.7), `upi-batch` ağacı (§4.3) ve SyncD collection int'lerinin wire kullanımı (§4.8).
+- Tam build'lerde `2.26.38.10` ve `2.26.41.6`'da WhatsApp Business namespace/node-ağacı eşdeğerliği — bu tam sürümlerde research archive'in extraction geçişleri için hiçbir Business APK'sı mevcut değildi (§7.3). Business `2.27.2.2` yalnızca spot-check edildi (`w:biz_utils`, `fb:thrift_iq` literal'i).
+- Literal olarak yok olan namespace'lerin (`w:biz:merchant_info`, `w:web` ve `2.26.49.6`'dan beri `w:biz:p2b_report`) gerçekten kaldırılıp mı kaldırılmadığı yoksa dinamik olarak (string concatenation ile) mi inşa edildiği — yokluğun sebebi her yeniden kontrolde açıkça `unknown`'dur (§7.2).
+- `call`/`md`'nin ötesinde Web Smax RPC korpusu (§2) ile Android namespace kataloğu (§4) arasındaki sistematik 1:1 eşleme — research archive kanıtında bir cross-walk yok (§8).
 - WhatsApp Web `wa-xml` enum değer kümelerinin (§2–§3) tam katalog mu yoksa taban mı olduğu — kaynak açıkça yalnızca gözlenen-karşılaştırma değerlerinin yakalandığını belirtir, dolayısıyla çözülmüş bir `enumValues` listesi bir tabandır, garanti-tam bir küme değil.

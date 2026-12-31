@@ -1,4 +1,4 @@
-<!-- src-sha1: ad6dd81482798f0a61e5848e5e17c17614e1df44 -->
+<!-- src-sha1: 1ba2693d275c0e5c3af8edacaeefc772940a54b3 -->
 # WhatsApp Noise Transport — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-23
 **Область:** транспорт чатов Android (chatd): эндпоинты и последовательность подключения, edge-маршрутизация, TCP-фрейминг, рукопожатие Noise XX / IK / PQ, проверки цепочки сертификатов, ClientPayload (UserAgent, DevicePairingData, connect type / reason), транспортный шифр и счётчики, бинарное кодирование узлов, результат логина и коды ошибок, keepalive, backoff при переподключении, stream:error, feature-флаги, смежные транспорты (Tigon HTTP, DistribGW, канал Tigon Noise, MQTT), сравнение с Baileys
@@ -7,7 +7,7 @@
 
 ## 1. Что это (технически)
 
-chatd — единственное долгоживущее соединение, по которому идёт каждая stanza (сообщения, квитанции, IQ, presence, уведомления). На Android это обычный TCP-сокет (не WebSocket), на котором выполняется рукопожатие Noise, затем AES-GCM-фреймы с префиксом длины, каждый из которых содержит один бинарно закодированный узел. Все утверждения основаны на статическом анализе декомпилированного APK; на проводе ничего не перехватывалось. Уровни: **found** = прочитано в коде, **inferred** = выведено, **unknown** = не выяснено. Обфусцированные имена привязаны к сборке и заново определены в 2.26.41.6.
+chatd — единственное долгоживущее соединение, по которому идёт каждая stanza (сообщения, квитанции, IQ, presence, уведомления). На Android это обычный TCP-сокет (не WebSocket), на котором выполняется рукопожатие Noise, затем AES-GCM-фреймы с префиксом длины, каждый из которых содержит один бинарно закодированный узел. Все утверждения основаны на статическом анализе декомпилированного APK; на проводе ничего не перехватывалось. Уровни: **found** = прочитано в коде, **inferred** = выведено, **unknown** = не выяснено. Обфусцированные имена привязаны к сборке и заново определены в 2.26.41.6; таблица ниже сохраняет эти id, раздел 1.1 отображает их на 2.27.2.2 (id ротировались). Тело отчёта относится к 2.26.41.6, если утверждение не несёт тег `(2.27.2.2 ...)`.
 
 | Слой | Имя в 2.26.41.6 | Роль |
 |------|-----------------|------|
@@ -25,9 +25,27 @@ chatd — единственное долгоживущее соединение
 Пункты, определяющие остальную часть отчёта:
 
 - Конечный автомат Noise, HKDF, AES-GCM и кодек фреймов написаны на **Java**. Нативными являются только Curve25519 (`org.whispersystems.curve25519`, `OpportunisticCurve25519Provider`, нативный код с запасным вариантом на Java) и вызовы ML-KEM (`KEMKeyPair.generateNative`, `KEMSecretKey.decapsulateNative`). Нативной реализации chatd для реверса нет (found).
-- Вводный заголовок в этой сборке — константа `WA 06 03` (раздел 3.1). Целое число версии протокола, передаваемое в `C38791hg`, жёстко задано равным 6 в единственном месте вызова, поэтому ветка с плоским сертификатом версии 5 на практике недостижима (found; достижимость inferred по единственному вызову с константой).
+- Вводный заголовок в этой сборке — константа `WA 06 03` (раздел 3.1). Целое число версии протокола, передаваемое в `C38791hg`, жёстко задано равным 6 в единственном месте вызова, поэтому ветка с плоским сертификатом версии 5 на практике недостижима (found; достижимость inferred по единственному вызову с константой). (изменено в 2.27.2.2: драйвер больше вообще не принимает целое число версии; `X/1jx.A04()` — статический построитель без аргументов, возвращающий `57 41 06 03`, а проверка сертификата `X/1jx.A03` не имеет параметра версии, так что ветка версии 5 / плоского сертификата из драйвера исчезла, found.)
 - `devicePairingData` отправляется только соединением без user JID, которое `ConnectionThread` допускает лишь при регистрации companion-устройства. В этой сборке это не артефакт регистрации основного телефона (раздел 6.4).
 - Исходящие stanza на основном пути отправки сжимаются DEFLATE (флаги `3`), а не только входящие (раздел 8.1).
+
+### 1.1 Id классов в 2.27.2.2 (found, заново определены по строкам логов и константам)
+
+| Слой | Id в 2.27.2.2 | Якорь |
+|------|---------------|-------|
+| Поток соединения | `X/0fh` | `socket/goaway`, `invalid server time`, `lid-chatd-lid-mismatch`, `unexpected node received during login sequence` |
+| Состояния последовательности / переход, фабрика сокетов, туннель, prefs последнего успеха | `X/1UD` / `X/1Tr` | таблица `e1`..`e16.whatsapp.net.` (16 записей), `getEdgeHost`; `last_successful_connection_*`, `using-happyEyeball`, `ConnectionSocketTunnel`, `configureTcpKeepalive` |
+| Драйвер рукопожатия, помощники | `X/1kk`, `X/1jx` | `NoiseSocket/handshakeStart`; `1jx.A03` цепочка сертификатов, `A04()` intro, `A05` padding, `A0E` edge magic |
+| Pref routing-info, ключи авторизации, репортёр рукопожатия | `X/1jz`, `X/1ju`, `X/1ki` | 256-байтовое сообщение маршрутизации; `NoiseAuthKeys(...)`; `NoiseSocket/report/*` |
+| Состояние Noise, AES-GCM, HMAC | `X/1l2`, `X/1kf`, `X/1l8` / `X/1l9` | 12 строк паттернов; `AES/GCM/NoPadding`; HMAC-SHA256 |
+| Запись фреймов, декодер, кодировщик, словарь | `X/1kh`, `X/15j`, `X/1nE`, `X/1o7` | `data too large to write`; `header only frame received` и текст о фрагментации; `failed to write jid`; таблицы токенов |
+| Обработчик `<ib>` | `X/1nX` | `edge_routing`, `fbip`, `client_expiration`, `age_experience` |
+| Закреплённый корень | `X/2BZ` | `WhatsAppLongTerm1` |
+| Proto | `C1lg` (ClientHello), `D4c` (CertChain), `D6V` (NoiseCertificate), `C28Z` (`Details` цепочки), `C1lo` (CertificateProfile), `C1ak` (ClientPayload), `C1iF` | извлечение proto 2.27.2.2 |
+| Ping IQ, строки ping-менеджера | `X/DQd`, `X/1EW` | конструктор `w:p`; `ClientPingManager/periodic/*` |
+| Переподключение / backoff, stream:error, таймер активности | `X/0b7`, `X/1aQ`, `X/0zG` | `scheduleReconnect/immediate`, `0x4380`, `backoff clamped to ~15mins`; `ConnectionThreadRequestsImpl/stream/error`; `0x7d00` + `connection active timeout` |
+
+Не определены заново: жёстко заданная таблица хост-IP, менеджер запасных IP, держатели флагов TLS, держатель постоянного клиентского ключа Noise, контрибьюторы payload. Id сборки Business снова отличаются (например `X/1jN` для проверки сертификата).
 
 ---
 
@@ -96,7 +114,7 @@ chatd — единственное долгоживущее соединение
 ```
 
 - Edge-заголовок: магическое значение `45 44 00 01` (`C38791hg.A0B`), 3-байтовая длина блоба в big-endian, затем байты `routing_info` (preference, base64 без паддинга и переносов; сохраняется `C38801hh.A00`, максимум 256 байт: "The routing info should be smaller than 256 bytes."). Отправляется как есть в сокет, вне транскрипта Noise.
-- Intro: `57 41 06 03` = "WA", протокол 6, словарь 3 (`C38791hg.A04`); также пролог Noise (4.2). Ветка else возвращает `57 41 05 03`, но конструктор фиксирует версию 6.
+- Intro: `57 41 06 03` = "WA", протокол 6, словарь 3 (`C38791hg.A04`); также пролог Noise (4.2). Ветка else возвращает `57 41 05 03`, но конструктор фиксирует версию 6. (изменено в 2.27.2.2: ветки else нет; `X/1jx.A04()` строит только `57 41 06 03`, а магия edge-заголовка `45 44 00 01` — это `X/1jx.A0E`, её пишет `X/1kk` перед intro, found.)
 
 ### 3.2 Структура фрейма (found)
 
@@ -108,8 +126,8 @@ chatd — единственное долгоживущее соединение
 
 | Сообщение (класс) | Поля (номер выделен) |
 |-------------------|----------------------|
-| `HandshakeMessage` (`C39211ii`) | clientHello **2**, serverHello **3**, clientFinish **4** |
-| `ClientHello` (`C39161id`) | ephemeral **1**, static **2**, payload **3**, useExtended **4**, extendedCiphertext **5**, paddedBytes **6**, sendServerHelloPaddedBytes **7**, simulateXxkemFs **8**, pqMode **9**, extendedEphemeral **10** |
+| `HandshakeMessage` (`C39211ii`) | clientHello **2**, serverHello **3**, clientFinish **4** (без изменений в 2.27.2.2) |
+| `ClientHello` (`C39161id`) | ephemeral **1**, static **2**, payload **3**, useExtended **4**, extendedCiphertext **5**, paddedBytes **6**, sendServerHelloPaddedBytes **7**, simulateXxkemFs **8**, pqMode **9**, extendedEphemeral **10**; новое в 2.27.2.2: serverAuthProfile **12** (enum `CertificateProfile`, раздел 5; Java-драйвер никогда его не задаёт, found) |
 | `ServerHello` (`C39231ik`) | ephemeral **1**, static **2**, payload **3**, extendedStatic **4**, paddingBytes **5**, extendedCiphertext **6** |
 | `ClientFinish` (`C39241il`) | static **1**, payload **2**, extendedCiphertext **3**, paddedBytes **4**, simulateXxkemFs **5** |
 
@@ -130,9 +148,11 @@ chatd — единственное долгоживущее соединение
 | `A0F`, `A0D`, `A0G` | `Noise_IKkem+`, `Noise_IKkem-FS+`, `Noise_IKkem2+` + `X25519+MLKEM512+AESGCM256+SHA256` | возобновление, PQ включён |
 | `A09`, `A0B`, `A0A` | `Noise_XXkemfallback_`, `Noise_XXkem-FSfallback_`, `Noise_XXkemEphfallback_` + `25519_MLKEM512_AESGCM_SHA256` | PQ-фолбэки |
 
+(2.27.2.2: те же 12 строк имён присутствуют в `X/1l2`; имена полей `A0x` выше относятся к 2.26.41.6 и заново не сопоставлялись.)
+
 Имя длиннее 32 байт хешируется SHA-256, иначе начальным хешем служит 32-байтовое дополненное значение (found, конструктор `C38921hv`).
 
-Конфигурация PQ (`NoisePQConfig`): режим `NONE` / `ENABLE` / `ENFORCE` (флаг **20161**, int: 1 enable, 2–4 enforce, иначе none); вариант `IKKEM`, `IKKEM_FS`, `XXKEM_EPH_IKKEM2`, `XXKEM_EPH_ONLY` (флаг **34536**, строка, по умолчанию `IKKEM`). Полное рукопожатие: режим PQ `NONE` использует `A07`; иначе вариант `IKKEM_FS` выбирает `A0C`, `XXKEM_EPH_ONLY` и `XXKEM_EPH_IKKEM2` выбирают `A08`, `IKKEM` выбирает `A0E` (found в конструкторе `C38791hg`). Имена `IKkem*` относятся к пути возобновления; их точное отображение на варианты не прослежено.
+Конфигурация PQ (`NoisePQConfig`): режим `NONE` / `ENABLE` / `ENFORCE` (флаг **20161**, int: 1 enable, 2–4 enforce, иначе none); вариант `IKKEM`, `IKKEM_FS`, `XXKEM_EPH_IKKEM2`, `XXKEM_EPH_ONLY` (флаг **34536**, строка, по умолчанию `IKKEM`). Полное рукопожатие: режим PQ `NONE` использует `A07`; иначе вариант `IKKEM_FS` выбирает `A0C`, `XXKEM_EPH_ONLY` и `XXKEM_EPH_IKKEM2` выбирают `A08`, `IKKEM` выбирает `A0E` (found в конструкторе `C38791hg`). Имена `IKkem*` относятся к пути возобновления; их точное отображение на варианты не прослежено. Proto-enum `HandshakePqMode` (2.27.2.2, found): XXKEM 1, XXKEM_FS 2, WA_CLASSICAL 3, WA_PQ 4, IKKEM 5, IKKEM_FS 6, XXKEM_2 7, IKKEM_2 8, XXKEM_EPH 9. `X/1Tr` в 2.27.2.2 также логирует ветки `suspectedHandshakeError`: `PQ already disabled, not retrying`, `in enable mode. Mark for retry`, `in enforce mode. PQ fallback blocked` (found как строки; реакция inferred: подозреваемый сбой рукопожатия повторяется без PQ в режиме enable и никогда в режиме enforce).
 
 ### 4.2 Симметричное состояние (found, `C38921hv`)
 
@@ -170,7 +190,7 @@ HKDF написан вручную (`AbstractC38961i0`): extract = `HMAC(key = s
 
 ### 4.5 Постквантовый материал (found как присутствующий; детали на проводе частично unknown)
 
-- KEM: ML-KEM-512 (строка алгоритма `MLKEM512`, `C38791hg.A0C`). TLV публичного PQ-ключа сервера: тип `0x02`, длина 800; заголовок TLV тип `0x01`, несущий имя алгоритма; TLV шифртекста FS тип `0x04`, длина 768 (из строк ошибок `Expected TLV PK type 0x02`, `length 800`, `Expected TLV header type 0x01`, `Expected FS ciphertext length 768`).
+- KEM: ML-KEM-512 (строка алгоритма `MLKEM512`, `C38791hg.A0C`). TLV публичного PQ-ключа сервера: тип `0x02`, длина 800; заголовок TLV тип `0x01`, несущий имя алгоритма; TLV шифртекста FS тип `0x04`, длина 768 (из строк ошибок `Expected TLV PK type 0x02`, `length 800`, `Expected TLV header type 0x01`, `Expected FS ciphertext length 768`; все четыре строки по-прежнему присутствуют в `X/1jx` / `X/1kk` 2.27.2.2, found).
 - Инкапсуляция (`C38921hv.A07`): `KEMPublicKey.A00()` выдаёт шифртекст + общий секрет; шифртекст идёт в `mixHash`, общий секрет — в `mixKey`. Декапсуляция: `KEMSecretKey.decapsulateNative`.
 - Доставка: `<success static_pq_key="base64">` читается только когда режим PQ не `NONE` и вариант `IKKEM_FS` (`A18`); без него в лог пишется `handshake missing serverStaticPQ forcing full handshake` (`C38791hg.A01`).
 
@@ -192,11 +212,25 @@ HKDF написан вручную (`AbstractC38961i0`): extract = `HMAC(key = s
 4. Подпись intermediate проверяется над `intermediate.details` закреплённым корневым ключом для издателя `WhatsAppLongTerm1` (`AbstractC44011qk.A00`).
 5. Подпись leaf проверяется над `leaf.details` ключом `key` из intermediate.
 
-`notBefore` / `notAfter` в пути цепочки не читаются. Сбой бросает `X.1so` (лог `socket/invalid-certificate-exception`).
+`notBefore` / `notAfter` в пути цепочки не читаются (перепроверено в 2.27.2.2: верификатор `X/1jx.A03` читает у `Details` цепочки только `serial`, `issuerSerial` и `key`; found. Что нигде нет проверки окна действия, например в нативном коде или на стороне сервера, — inferred). Сбой бросает `X.1so` (лог `socket/invalid-certificate-exception`).
 
-Закреплённый корень (публичный ключ, found, `AbstractC44011qk.A01`): `142375574d0a587166aae71ebe516437c4a28b73e3695c6ce1f7f9545da8ee6b`.
+Закреплённый корень (публичный ключ, found, `AbstractC44011qk.A01`): `142375574d0a587166aae71ebe516437c4a28b73e3695c6ce1f7f9545da8ee6b` (2.27.2.2: побайтово идентичен в `X/2BZ`, издатель `WhatsAppLongTerm1`).
 
-Плоская форма (мёртвый код при константной версии 6): `NoiseCertificate{details = 1, signature = 2}` (`C25757B9r`), плоский `Details{serial = 1, issuer = 2, expires = 3, subject = 4, key = 5}` (`BC0`). Код проверяет единственную подпись закреплённым ключом по имени издателя, сравнивает `key` с `s_s` и отклоняет, когда `expires` (секунды) меньше текущего времени (лог `noise certificate expired`).
+**Дополнения 2.27.2.2 (found в proto; Java-верификатором не используются):** `NoiseCertificate.altSignature` **3** (bytes, `D6V`), `Details.altKey` **6** (bytes) и `Details.certificateProfile` **8** (enum `CertificateProfile`, `C1lo`; поле 7 отсутствует) цепочки, а также `ClientHello.serverAuthProfile` **12** (раздел 3.3) того же типа enum.
+
+| `CertificateProfile` | Значение |
+|----------------------|----------|
+| UNSPECIFIED | 0 |
+| XED25519_X25519 | 1 |
+| P_384_X25519_ML_KEM_512 | 2 |
+| RSA_3072_X25519_ML_KEM_512 | 3 |
+| XED25519_ML_DSA_44_X25519_ML_KEM_512 | 4 |
+| XED25519_ML_DSA_65_X25519_ML_KEM_512 | 5 |
+| XED25519_X25519_ML_KEM_512 | 6 |
+
+`X/1jx.A03` читает только `details` и `signature`, поэтому `altSignature`, `altKey` и `certificateProfile` разбираются, но игнорируются; `serverAuthProfile` `X/1kk` никогда не задаёт. Назначение (гибридный классический + постквантовый профиль сертификата) inferred по именам; поведение профилей 2–6 на проводе, отправляет ли их какой-либо сервер и реагирует ли на них нативная библиотека — unknown. Сборка Business несёт те же четыре дельты (верификатор `X/1jN`, тот же набор читаемых полей).
+
+Плоская форма (мёртвый код при константной версии 6; 2.27.2.2: удалена. Плоский `Details` с `expires` / `subject` есть в proto 2.26.41.6, но отсутствует в proto 2.26.49.6 и 2.27.2.2, а строки `noise certificate expired` в smali больше нет, found; запись ниже — история 2.26.41.6): `NoiseCertificate{details = 1, signature = 2}` (`C25757B9r`), плоский `Details{serial = 1, issuer = 2, expires = 3, subject = 4, key = 5}` (`BC0`). Код проверяет единственную подпись закреплённым ключом по имени издателя, сравнивает `key` с `s_s` и отклоняет, когда `expires` (секунды) меньше текущего времени (лог `noise certificate expired`).
 
 ---
 
@@ -206,18 +240,18 @@ HKDF написан вручную (`AbstractC38961i0`): extract = `HMAC(key = s
 
 | Поле | Номер | Тип | Кем задаётся в 2.26.41.6 |
 |------|-------|-----|--------------------------|
-| username | **1** | int64 | числовая часть user в JID логина (LID user для LID-логина) |
+| username | **1** | uint64 (исправлено: тип из proto, ранее было написано int64) | числовая часть user в JID логина (LID user для LID-логина) |
 | passive | **3** | bool | флаг режима соединения из информации о сессии (7.2) |
 | userAgent | **5** | `UserAgent` | 6.2 |
 | webInfo | **6** | `WebInfo` | не задаётся прочитанными контрибьюторами |
 | pushName | **7** | string | push name аккаунта, если не пуст |
-| sessionId | **9** | int32 | id сессии на подключение (`C37121db`) |
+| sessionId | **9** | sfixed32 (исправлено, было int32) | id сессии на подключение (`C37121db`) |
 | shortConnect | **10** | bool | `C11750a1.A03()` |
 | connectType / connectReason | **12** / **13** | enum | 6.5 |
 | shards | **14** | repeated int32 | не задаётся |
 | dnsSource | **15** | message | `dnsMethod` **15**, `appCached` **16** |
-| connectAttemptCount | **16** | int32 | число попыток к настоящему моменту |
-| device | **18** | int32 | режим companion: preference `registration_device_id` |
+| connectAttemptCount | **16** | uint32 (исправлено, было int32) | число попыток к настоящему моменту |
+| device | **18** | uint32 (исправлено, было int32) | режим companion: preference `registration_device_id` |
 | devicePairingData | **19** | message | 6.3 / 6.4 |
 | product | **20** | enum | `WHATSAPP_LID` для LID-логина, иначе по умолчанию `WHATSAPP` |
 | oc / lc | **23** / **24** | bool / int32 | `oc`: результат проверки сборки или подписи (`AbstractC38241gg`, имя не раскрыто); `lc`: preference `connection_lc` |
@@ -225,13 +259,15 @@ HKDF написан вручную (`AbstractC38961i0`): extract = `HMAC(key = s
 | yearClass / memClass | **36** / **37** | int32 | эвристики класса устройства (`C38261gi`, `C38271gj`) |
 | trafficAnonymization | **40** | enum | `STANDARD`, когда `C17830kT.A0L()`, иначе `OFF` |
 | lidDbMigrated | **41** | bool | только с user JID и не companion |
-| connectionSequenceInfo | **43** | int32 | счётчик 0–31, выводимый из шага последовательности |
+| connectionSequenceInfo | **43** | sfixed32 (исправлено, было int32) | счётчик 0–31, выводимый из шага последовательности |
 | paaLink | **44** | bool | `C0NZ.A02()` |
 | preacksCount / processingQueueSize | **45** / **46** | int32 | состояние очереди (флаги **20485** / **22413**) |
 | pairedPeripherals | **47** | repeated string | `smart_glasses`, `garmin` |
 | messageSts | **49** | int64 | временная метка последнего сообщения, если известна |
 
-Определены, но здесь не задаются: fbCat **21**, fbUserAgent **22**, iosAppExtension **30**, fbAppId **31**, fbDeviceId **32**, paddingBytes **34**, interopData **38** (`accountId` **1**, `token` **2**, `enableReadReceipts` **3**), accountType **42**, testIsolationId **48**.
+Определены, но здесь не задаются: fbCat **21**, fbUserAgent **22**, iosAppExtension **30**, fbAppId **31**, fbDeviceId **32**, paddingBytes **34** (2.27.2.2: см. ниже), interopData **38** (`accountId` **1**, `token` **2**, `enableReadReceipts` **3**), accountType **42**, testIsolationId **48**.
+
+2.27.2.2 (found): номера полей 1–49 и типы выше в proto `C1ak` не изменились. Нет в таблице: integrationAttestation **50** (сообщение `C1iF`: staticUnbound **1** string, onlineSigned **3** string; присутствует и в proto 2.26.49.6; записи вне proto-класса нет, то есть определено, но не задаётся). У paddingBytes **34** теперь есть запись: `X/1jx.A05(driver, n)` пересобирает payload с заполненным нулями `paddingBytes` длиной `n` байт при `n > 0`; вызывается из `X/1kk` там, где шифруется ClientPayload; длина берётся из конфигурации из двух int `X/1kc`, чьё значение по умолчанию и экземпляр, созданный в `X/1Tr`, оба равны `(0, 0)`, поэтому на прочитанных путях padding не добавляется (серверно управляемое ненулевое значение не встречалось). У `webInfo`, `shards`, `fb*`, `accountType`, `testIsolationId`, `interopData`, `iosAppExtension` и `pull` по-прежнему нет записи.
 
 ### 6.2 UserAgent (found, `C38051fp`)
 
@@ -245,17 +281,17 @@ HKDF написан вручную (`AbstractC38961i0`): extract = `HMAC(key = s
 | releaseChannel | **10** | `BETA` (1) в этой бета-сборке; `RELEASE 0, BETA 1, ALPHA 2, DEBUG 3` |
 | localeLanguageIso6391 / localeCountryIso31661Alpha2 | **11** / **12** | пропускаются для `zz` / `ZZ` |
 | deviceBoard / deviceExpId | **13** / **14** | строка board, если не пуста; id эксперимента |
-| deviceType | **15** | `PHONE`, `TABLET`, `DESKTOP`, `VR` по классу устройства |
+| deviceType | **15** | по классу устройства; enum (proto 2.27.2.2): PHONE 0, TABLET 1, DESKTOP 2, WEARABLE 3, VR 4, SMART_DISPLAY 5, SMART_SPEAKER 6, AGENT 7 (5–7 уже в proto 2.26.49.6) |
 | deviceModelType | **16** | |
 | distributionChannel | **17** | не задаётся |
 
-`UserAgent.Platform` (`EnumC38071fr`, 0–40): 0 ANDROID, 1 IOS, 10 SMB_ANDROID, 12 SMB_IOS, 13 WINDOWS, 14 WEB, 24 MACOS, 29 WEAROS, 33 IPAD, 35 SMART_GLASSES, 39 WORK_ANDROID, 40 WORK_IOS (остальные опущены).
+`UserAgent.Platform` (`EnumC38071fr`, 0–40): 0 ANDROID, 1 IOS, 10 SMB_ANDROID, 12 SMB_IOS, 13 WINDOWS, 14 WEB, 24 MACOS, 29 WEAROS, 33 IPAD, 35 SMART_GLASSES, 39 WORK_ANDROID, 40 WORK_IOS (остальные опущены). (изменено в 2.27.2.2: enum идёт 0–44; AUTOMOTIVE 41 есть в proto 2.26.49.6, WAIL_ALEXA 42, WAIL_WAI 43, WAIL_WINDOWS 44 новые в 2.27.2.2, found по извлечению proto.)
 
 ### 6.3 DevicePairingRegistrationData (found, `C38661hS`)
 
 Поля `DevicePairingRegistrationData`: eRegid **1** (4-байтовый registration id), eKeytype **2** (`05`), eIdent **3** (публичный identity-ключ), eSkeyId **4**, eSkeyVal **5**, eSkeySig **6** (id signed prekey, публичный ключ, подпись), buildHash **7**, deviceProps **8** (сериализованный `DeviceProps`).
 
-`buildHash`: код вычисляет `Base64.decode(hexMD5("2.26.41.6"), 0)` (`C00L.A04` возвращает 32-символьный hex MD5 в нижнем регистре, который затем подаётся в декодер base64), что даёт 24 байта, а не 16-байтовый дайджест (found как прочитано).
+`buildHash` (2.27.2.2: номера полей 1–8 в proto не изменились; вычисление для новой строки версии заново не читалось): код вычисляет `Base64.decode(hexMD5("2.26.41.6"), 0)` (`C00L.A04` возвращает 32-символьный hex MD5 в нижнем регистре, который затем подаётся в декодер base64), что даёт 24 байта, а не 16-байтовый дайджест (found как прочитано).
 
 `DeviceProps` (`C43105IrG`): os **1** (строка ОС), version **2** (`AppVersion`), platformType **3**, requireFullSync **4** (= true), historySyncConfig **5**. Блок history-sync собирается классом, который пишет в лог как `CompanionRegInfoProvider`; его поля (дни / лимиты размера полной синхронизации, недавняя синхронизация, синхронизация миниатюр, флаги поддержки, такие как журналы звонков, история ботов, история групп) управляются флагами **15284**, **15283**, **21217**, **20658**, **18953**, **26445**, **26614**.
 
@@ -272,7 +308,7 @@ HKDF написан вручную (`AbstractC38961i0`): extract = `HMAC(key = s
 | Enum | Значения |
 |------|----------|
 | `ConnectReason` (`EnumC38391gv`) | 0 PUSH, 1 USER_ACTIVATED, 2 SCHEDULED, 3 ERROR_RECONNECT, 4 NETWORK_SWITCH, 5 PING_RECONNECT, 6 UNKNOWN |
-| `ConnectType` (`EnumC38311gn`) | 0 CELLULAR_UNKNOWN, 1 WIFI_UNKNOWN, 100 EDGE, 101 IDEN, 112 HSPAP; остальные сотовые имена (UMTS, EVDO, GPRS, HSDPA, HSUPA, HSPA, CDMA, ...) берут номера из косвенных констант, которые не были разрешены |
+| `ConnectType` (`EnumC38311gn`) | 0 CELLULAR_UNKNOWN, 1 WIFI_UNKNOWN, 100 EDGE, 101 IDEN, 102 UMTS, 103 EVDO, 104 GPRS, 105 HSDPA, 106 HSUPA, 107 HSPA, 108 CDMA, 109 1XRTT, 110 EHRPD, 111 LTE, 112 HSPAP (исправлено: номера есть в proto, одинаковы в 2.26.41.6 и 2.27.2.2; ранее в тексте было «не разрешены») |
 | `Product` (`EnumC38561hI`) | 0 WHATSAPP, 1 MESSENGER, 2 INTEROP, 3 INTEROP_MSGR, 4 WHATSAPP_LID |
 | `DNSResolutionMethod` (`EnumC38321go`) | 0 SYSTEM, 1 GOOGLE, 2 HARDCODED, 3 OVERRIDE, 4 FALLBACK, 5 MNS, 6 MNS_SECONDARY, 7 SOCKS_PROXY |
 
@@ -302,7 +338,7 @@ Pre-ack отправляются первыми, если стоят в очер
 
 ### 7.3 Информационные бюллетени (found, `C40581l4`)
 
-Обрабатываемые дочерние элементы `<ib>`: `edge_routing` (дочерний `routing_info`, сохраняется, раздел 3.1), `fbip` (IP через запятую в менеджер запасных адресов), `client_expiration` (`t`, секунды, переводятся в мс), `dirty`, `offline_preview`, `location`, `notice`, `recovery_nonce`, `safetynet`, `sonar` (`url`), `streamdebug`, `thread_metadata`, `gpia`, `age_experience`, `accept_paa_link`, `peer_device_presence`. `dns_domain` отсутствует (в клиенте Android его нет).
+Обрабатываемые дочерние элементы `<ib>`: `edge_routing` (дочерний `routing_info`, сохраняется, раздел 3.1), `fbip` (IP через запятую в менеджер запасных адресов), `client_expiration` (`t`, секунды, переводятся в мс), `dirty`, `offline_preview`, `location`, `notice`, `recovery_nonce`, `safetynet`, `sonar` (`url`), `streamdebug`, `thread_metadata`, `gpia`, `age_experience`, `accept_paa_link`, `peer_device_presence`. `dns_domain` отсутствует (в клиенте Android его нет; перепроверено в 2.27.2.2: литерала `dns_domain` в smali нет, хотя `libwhatsapp.so` содержит строку `chat_dns_domain`, смысл которой inferred). Все перечисленные выше обрабатываемые дочерние элементы по-прежнему читаются в `X/1nX` 2.27.2.2.
 
 ---
 
@@ -379,7 +415,7 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | dict 0: `active` / `conflict` / `replaced` / `passive` | 1 / 14 / 17 / 24 | dict 1: `dirty` / `server-error` / `pair-device` | 1 / 145 / 238 |
 | dict 2: `failure` / `rate-overlimit` | 60 / 239 | `call` / `usync` / `w:m` | 100 / 121 / 194 |
 
-Ряд токенов в таблице — это Java-константы, импортированные из других классов (например `enc`); этот список индексов их не разрешил. Индексы меняются между сборками; не переиспользуйте их между версиями.
+Ряд токенов в таблице — это Java-константы, импортированные из других классов (например `enc`); этот список индексов их не разрешил. Индексы меняются между сборками; не переиспользуйте их между версиями. (2.27.2.2: каждый индекс таблицы заново прочитан из `X/1o7` и не изменился; байты тегов 236, 244, 247–254 и потоки DEFLATE в `X/15j` / `X/1nE` также не изменились, found.)
 
 ---
 
@@ -394,6 +430,8 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | Ack активного режима | 32000 мс, затем отключение с причиной 10 | found |
 | Квитанция сообщения | через 45000 мс после отправки, если всё ещё не подтверждено: переподключение с причиной 9 (`HandlerC21850s9`) | found |
 | Таймаут выхода / таймаут сокета | 10000 мс / 30000 мс | found |
+
+2.27.2.2: константы 32000, 10000 и 45000 все по-прежнему присутствуют в `X/0zG` (их роли заново не прослеживались); ping IQ `X/DQd` по-прежнему строит `type=get`, `xmlns=w:p`, `to`. Периодичность ping и границы clamp заново не читались.
 
 ---
 
@@ -410,6 +448,8 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | Сброс | `A02()` сбрасывает счётчик при запросе переподключения `reset` |
 | Переопределения | `force` очищает ожидающий дедлайн; `force_no_ongoing_backoff` пропускает ожидание; `reset` сбрасывает счётчик |
 | Нет сети | `handleDisconnected/retry/network_unavailable` ждёт появления связи (alarm `CONNECTIVITY_RETRY_ACTION`) |
+
+2.27.2.2 (`X/0b7`, found): лог немедленного первого повтора, предел `0x4380` (17280), единица 10 с (`0x2710`) и ограничение 15 мин (`0xdbba0` мс) все по-прежнему присутствуют; класс счётчика Фибоначчи и формула джиттера заново не читались.
 
 В рамках одной попытки последовательность подключения из раздела 2.2 обходит хосты и порты; backoff применяется между неудачными попытками всего подключения.
 
@@ -429,7 +469,7 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | 416 | type 11 | `vt`, `violation_reason`, `source_acct`, `appeal_token` |
 | другое | type 0 (общий путь выхода из аккаунта) | нет |
 
-Каждый сбой также читает необязательные поля UI выхода `logout_message_header`, `logout_message_subtext`, `logout_message_locale`, `logout_main_button_text` / `_url`, `logout_secondary_button_text` / `_url` (`A17`). Отображение целых type на экраны для пользователя не прослежено; семантика бана аккаунта описана в отчёте по бану.
+Каждый сбой также читает необязательные поля UI выхода `logout_message_header`, `logout_message_subtext`, `logout_message_locale`, `logout_main_button_text` / `_url`, `logout_secondary_button_text` / `_url` (`A17`). (2.27.2.2: `X/0fh` также читает `logout_icon`; читала ли его 2.26.41.6 — unknown, found как строка в 2.27.2.2.) Отображение целых type на экраны для пользователя не прослежено; семантика бана аккаунта описана в отчёте по бану.
 
 ### 11.2 `<stream:error code="N">` (found, `C40601l6`, `C37961fH.A1B`)
 
@@ -471,7 +511,7 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | **15103**, **15270**, **15183**, **6493** | int, bool | таймаут ping, интервалы, способ планирования |
 | **20485**, **22413** | bool | состояние очереди в payload |
 
-Все значения задаются сервером; значения по умолчанию — скомпилированные в объявлениях флагов.
+Все значения задаются сервером; значения по умолчанию — скомпилированные в объявлениях флагов. (2.27.2.2: каждый id выше по-прежнему встречается в таблицах флагов `X/07U` / `X/0E0` и в месте вызова (`X/1TF`, `X/1EW`, `X/0fh`); типы и значения по умолчанию заново не читались.)
 
 ---
 
@@ -479,7 +519,8 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 
 | Транспорт | Состояние в 2.26.41.6 | Tier |
 |-----------|-----------------------|------|
-| Клиент Tigon HTTP | `com/crossapp/tigonhttp/TigonHttpClient*`, `com/facebook/tigon/**`, `com/whatsapp/infra/tigon/WAHucClient`, авторизация через `WATigonAsyncAuthServiceHolder`; строки HTTP/2 и HTTP/3 (`MNS/mvfst-mobile`, `MNS/ngtcp2`) в `libwhatsappmerged.so` | классы и строки found; использование по функциям inferred |
+| Клиент Tigon HTTP | `com/crossapp/tigonhttp/TigonHttpClient*`, `com/facebook/tigon/**`, `com/whatsapp/infra/tigon/WAHucClient`, авторизация через `WATigonAsyncAuthServiceHolder`; строки HTTP/2 и HTTP/3 (`MNS/mvfst-mobile`, `MNS/ngtcp2`) в `libwhatsappmerged.so` (всё найдено заново в 2.27.2.2; `WATokenResolver` — вложенный класс `WATigonAsyncAuthServiceHolder`, а не top-level) | классы и строки found; использование по функциям inferred |
+| Сервис DGW Tigon (новое в 2.27.2.2) | `com/facebook/tigon/dgw/DGWTigonService` (`TigonServiceHolder`, smali_classes15) с `DGWTigonClientConfig`, поверх новой нативной библиотеки `libdgw-tigon-service.so` (45 880 Б, загружается в `X/0EB` как `dgw-tigon-service`, также `mnscertificateverifier`; consumer и Business). Экспортирует только `DGWTigonService::getPreconnectIssuedAt`, регистрирует 4 fbjni-нативных метода (`initHybrid`, `setProxyHostAndPort`, `preconnect`, `generateBugReport`) и строит `crossapp::tigonhttp::minimal::MinimalTigonHttpClient` примерно из 40 полей конфигурации (`quicEnabled`, `pqcEnabled`, `fizzMobileEnabled`, `tigonConnectionMigration*`, `http2PingIntervalSec`, `quicKnobs`, ...). Стек HTTP/2, QUIC и TLS остаётся в `libwhatsappmerged.so`; `enable_http3` есть только в `libffsingletonmerged.so`. Имён хостов, ключей и токенов в библиотеке нет | found (класс, экспорты, строки); роль inferred; протокол на проводе unknown |
 | DistribGW (DGW) | `com/facebook/distribgw/client/*`, `RequestStreamDGWBuilder`; найдена только регистрация на стороне приложения: `WaFalcoStreamingRegistration.nativeRegisterStreaming(DGWClient)`; строки `distribgw_tigon_tunnel`, `DGW_MQTTBYPASS`, `XPLAT_RS_MQTT`, `XPLAT_RS_STARGATE`, `wa_request_stream` | found; формат на проводе unknown |
 | Клиент MQTT | нет; `mqtt` встречается только в названиях событий аналитики и метках типов потоков DGW | found |
 | GraphQL поверх chatd | `com.whatsapp.pando.chatd.WAChatdGraphQLClient`, `WAChatdGraphQLCallbacks`, `WATigonMexdServiceHolder` | имена found; идёт поверх chatd как путь w:mex (inferred) |
@@ -574,12 +615,33 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 
 | Пункт | Статус |
 |-------|--------|
-| Трафик на проводе любого рода | ничего не перехвачено; ни один пункт не `tested` |
+| Трафик на проводе любого рода | ничего не перехвачено; ни один пункт не `tested` (2.27.2.2: по-прежнему так) |
 | Транскрипт возобновления IK и фолбэка | структура found, шаги inferred |
 | Размещение PQ-ключа в `ServerHello.payload`, ширина длины TLV, библиотека за вызовами ML-KEM | не декодировано / не определено |
 | Что несут эндпоинты с TLS-обёрткой внутри TLS | inferred по пути кода |
 | Значения ping и TCP-keepalive | серверные флаги |
 | Целые type сбоев 0–15 и экраны клиента; эффект флагов **38643**, **15716** | не прослежено / не выяснено |
 | Поля payload без записи (`webInfo`, `shards`, `fb*`, `accountType`, `testIsolationId`, `paddingBytes`, `pull`) | в этой сборке не найдено; `accountType = GUEST` устанавливает клиент, отличный от Android — см. [WA_CALL_LINKS.md](WA_CALL_LINKS.md) §15 |
-| Рукопожатие и фрейминг канала Tigon Noise; протокол DGW на проводе и его пользователи | нативный код, только строки |
+| Рукопожатие и фрейминг канала Tigon Noise; протокол DGW на проводе и его пользователи | нативный код, только строки (2.27.2.2: строки и Java-классы найдены заново; HTTP/2 против HTTP/3 для реального трафика и роль `libdgw-tigon-service.so` остаются inferred / unknown) |
+| 2.27.2.2: значения `CertificateProfile`, отличные от профиля 1, использование `altKey` / `altSignature`, отсутствующее поле 7 в `Details`, нативная обработка этих полей | unknown |
 | Строки словаря, являющиеся импортированными Java-константами (например `enc`) | не разрешены в списке индексов |
+
+---
+
+## 19. Повторная проверка 2.27.2.2 (2026-12-31)
+
+Выборочно проверено по дереву apktool 2.27.2.2 (consumer; Business только по заметкам research archive) и дельтам research archive. Только статика, ничего `tested`. Заголовок остаётся на 2.26.41.6, поскольку отчёт не перепроверялся целиком; затронутые утверждения несут встроенные теги `(2.27.2.2 ...)`.
+
+| Область | Результат | Tier |
+|---------|-----------|------|
+| Протокол / intro, edge-заголовок, 256-байтовый blob маршрутизации | без изменений (`WA 06 03`, `ED 00 01`); ветка версии 5 исчезла | found |
+| 12 строк паттернов Noise, размеры TLV ML-KEM (800 / 768), байты закреплённого корня | без изменений | found |
+| Проверки цепочки сертификатов (сообщения `wa6:`) | без изменений; плоская форма удалена; новые alt-поля и enum профиля верификатором не используются | found |
+| Номера полей ClientHello / ClientPayload | без изменений, кроме `serverAuthProfile` 12; типы исправлены; у `paddingBytes` теперь есть запись (по умолчанию нулевой длины) | found |
+| Индексы словаря бинарных узлов и байты тегов | без изменений | found |
+| Таймеры, константы backoff, id флагов | присутствуют, без изменений | found |
+| Атрибуты `<success>` / `<failure>` при логине, дочерние `<ib>` | без изменений; `logout_icon` читается | found |
+| Tigon / DGW | новые `DGWTigonService` + `libdgw-tigon-service.so` | found; роль inferred |
+| Id классов | все ротировались (раздел 1.1) | found |
+
+Не перепроверено: порядок mix в Noise и вывод PQ-ключей (4.2–4.5), транскрипт возобновления IK (4.4), 3-байтовый читатель фреймов и проверка `GOA` (3.2), типы и значения по умолчанию флагов (12), целые type сбоев (11.1), выбор `ConnectType` / `ConnectReason` в сборщике payload (6.5), таблица хост-IP и менеджер запасных адресов (2.1), лестница строк и правила упаковки (8.3–8.5), сравнение с Baileys (14), нативные библиотеки, кроме `libdgw-tigon-service.so`.

@@ -1,7 +1,7 @@
-<!-- src-sha1: f9c1d644c604d99d2f1b54082218c3f75d2cf8a7 -->
+<!-- src-sha1: 200e8467d2968cb1a493eaf2d17c6da9f7756364 -->
 # WhatsApp Синхронизация App-State — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-23
-**Область:** синхронизация app-state (syncd) на Android: пять коллекций, IQ `w:sync:app:state`, патчи / снапшоты / внешние blob, мутации SET/REMOVE, вывод ключей мутаций и шифрование записей, index / value MAC, LT-Hash, MAC снапшотов и патчей, sync-ключи (генерация, share, request, истечение), валидация исходящих и входящих данных, каталог sync-действий (96 действий: chat, label, contact, nctSalt …), обработка фатальных ошибок и повторов, восстановление снапшота, feature-флаги, сравнение с Baileys
+**Область:** синхронизация app-state (syncd) на Android: пять коллекций, IQ `w:sync:app:state`, патчи / снапшоты / внешние blob, мутации SET/REMOVE, вывод ключей мутаций и шифрование записей, index / value MAC, LT-Hash, MAC снапшотов и патчей, sync-ключи (генерация, share, request, истечение), валидация исходящих и входящих данных, каталог sync-действий (96 действий в 2.26.41.6, 102 в 2.27.2.2: chat, label, contact, nctSalt …), обработка фатальных ошибок и повторов, восстановление снапшота, feature-флаги, сравнение с Baileys
 
 ---
 
@@ -15,8 +15,8 @@
 | Обработчик запросов / построитель IQ / парсер | `C53148Nnt` / `C46361ux` / `N90` | отправка IQ, сборка `<sync>`, разбор результата |
 | Устаревший обработчик ответов | `SyncResponseHandler` (`consumer/companiondevice/p049iq`) | устаревший путь применения, обработка фатальных ошибок `A08` |
 | Движок KMP | `com.whatsapp.kmp.syncd.syncdengine.*` | `OutgoingProcessor`, `IncomingProcessor`, `SyncdResponseHandler`, `SyncdResponseProcessor`, `CollectionHandler`, `crypto/*` |
-| Enum коллекций / enum действий | `EnumC24862AnK` / `EnumC24865AnN` | 5 коллекций / 96 wire-имён действий |
-| Действие в коллекцию | `AbstractC24863AnL.A00` | switch по ordinal |
+| Enum коллекций / enum действий | `EnumC24862AnK` / `EnumC24865AnN` | 5 коллекций / 96 wire-имён действий (2.27.2.2: `X/P92` / `X/P9L`, **102** wire-имени) |
+| Действие в коллекцию | `AbstractC24863AnL.A00` | switch по ordinal (2.27.2.2: `X/P93.A00`, 102 записи) |
 | Базовый класс мутации / обработчика | `AbstractC24864AnM` / `AbstractC25077Aqp` | ожидающая мутация / обработчик действия |
 | Менеджер ключей / хранилище | `C12800bm` (`SyncdKeyManager`) / `C13620d6` (таблица `crypto_info`) | генерация, share, request, истечение, сохранение ключей |
 | Key id / ключ / данные ключа | `CGH` / `C51259MoT` / `C51361MqC` | 6-байтовый id / id + данные / данные, отпечаток `C8H`, ts |
@@ -32,21 +32,40 @@
 
 Основное и companion-устройство выполняют один и тот же код. Найденные различия: только основное создаёт мутации `contact` / `lid_contact` (`Companion cannot create contact mutations`); только companion отправляет `return_snapshot="true"`; обработка фатальных ошибок различается (11.3).
 
+### 1.1 Повторная проверка 2.27.2.2 (частичная, теги в тексте)
+
+Заголовок остаётся 2.26.41.6: относительно 2.27.2.2 перепроверены только части ниже (consumer smali, research archive `Protocols/appstate-sync` «2.27.2.2 re-verification» и «proto deltas»; только статика, ничего не `tested`). Всё остальное сохраняет базис 2.26.41.6; обфусцированные id выше недействительны для 2.27.2.2, если не перечислены здесь заново.
+
+| Утверждение | Результат 2.27.2.2 | Tier |
+|-------|-----------------|------|
+| Пять имён коллекций; critical-набор `{critical_block, critical_unblock_low}`; `critical_block` = `setting_securityNotification`, `setting_pushName`, `setting_locale`, `generated_wui`; `contact` / `lid_contact` в `critical_unblock_low` | без изменений; enum коллекций `X/P92` (ordinal: regular 0, regular_low 1, regular_high 2, critical_block 3, critical_unblock_low 4), реестр `X/P9L`, отображение `X/P93.A00` | found |
+| Число действий | **102** wire-имени (96 + 6), все различны, ни одно не удалено и не перенесено в другую коллекцию; разбивка regular 36 / regular_low 38 / regular_high 22 / critical_block 4 / critical_unblock_low 2 (10.1) | found |
+| Поля `SyncActionValue` 1-99 | номера без изменений (proto сравнён 2.26.41.6 и 2.27.2.2); новые **100-105** (10.1); класс `PXV` | found |
+| HKDF ключа мутации, "WhatsApp Mutation Keys", 160 байт, пять 32-байтовых срезов | без изменений; `X/QRv` (ключи), `X/1l8` (HKDF, нулевая соль, HmacSHA256) | found |
+| LT-Hash: "WhatsApp Patch Integrity", 128 байт, 64 u16-лейна LE, сложение / вычитание по модулю 2^16 | без изменений; `X/QCW.A00` (сложение или вычитание выбирается булевым аргументом; какое значение означает SET, inferred) | found (сопоставление лейнов inferred) |
+| Value MAC HMAC-SHA512, обрезанный до 32 байт, AES/CBC/PKCS5, blob делится по 16 и len-32 | без изменений; `X/RC9` | found |
+| Envelope-proto syncd (`SyncdPatch`, `SyncdSnapshot`, `SyncdRecord`, `SyncActionData`, `KeyId`) | номера полей без изменений | found |
+| Стабильные строковые маркеры | присутствуют в 2.27.2.2: `w:sync:app:state`, `data_namespace`, `return_snapshot`, `has_more_patches`, `delete_all_data`, `md-app-state`, `WhatsApp App State Keys` (`X/0m9`), `syncd-critical-bootstrap-timeout` (`X/RR0`), `app-state-sync-handle-fatal-exception`, `Companion cannot create contact mutations` (`X/0kd`), `one of a peer device is no longer registered` (`X/0kv`), `Only companion devices that are undergoing bootstrap ...`, `applySnapshot keyMap contains null value, retry` | found |
+| Перемещения классов | `SyncResponseHandler` теперь в `com/whatsapp/consumer/companiondevice/iq/` (было `p049iq`); пакет движка KMP `com.whatsapp.kmp.syncd.syncdengine.*` без изменений (среди его 23 классов добавились `KmpSyncdMmsHelper`, `KmpSyncdKeyResolveHelper`, `KmpSyncdEncryptionPreprocessor`; новые ли они, не проверялось) | found |
+| Держатель вида фатальной ошибки | `X/PpM` (несёт коллекцию `X/P92`, целочисленный вид и сообщение) теперь существует; в его таблице имён 68 случаев (3-70), с 70 видами из 11.1 не сопоставлена | found (структура); сопоставление unknown |
+
+Не перепроверено на 2.27.2.2: порядок конкатенации MAC снапшота / патча (research archive: строки валидатора присутствуют, порядок заново не декомпилировался), раскладка IQ и коды ошибок (3), виды фатальных ошибок и устаревшие коды (11), id и значения по умолчанию флагов (12), жизненный цикл ключей (7), восстановление снапшота, дерево Business и сравнение с Baileys (15).
+
 ---
 
 ## 2. Коллекции
 
 | Wire-имя | Ordinal enum | Критическая | Бит лога (`C17530jy.A00`) | Действия |
 |----------|--------------|-------------|---------------------------|----------|
-| `regular` | 0 | нет | 3 | 35 |
-| `regular_low` | 1 | нет | 5 | 36 |
-| `regular_high` | 2 | нет | 4 | 19 |
-| `critical_block` | 3 | да | 1 | 4 |
-| `critical_unblock_low` | 4 | да | 2 | 2 |
+| `regular` | 0 | нет | 3 | 35 (36 в 2.27.2.2) |
+| `regular_low` | 1 | нет | 5 | 36 (38 в 2.27.2.2) |
+| `regular_high` | 2 | нет | 4 | 19 (22 в 2.27.2.2) |
+| `critical_block` | 3 | да | 1 | 4 (без изменений в 2.27.2.2) |
+| `critical_unblock_low` | 4 | да | 2 | 2 (без изменений в 2.27.2.2) |
 
 Критическое множество = `{critical_block, critical_unblock_low}` (`EnumC24862AnK.A01`). `A00()` отображает ordinal в 1..5; потребитель не прослежен.
 
-На Android `critical_block` содержит действия настроек аккаунта (`setting_pushName`, `setting_locale`, `setting_securityNotification`, `generated_wui`), **а не** список блокировок; `contact` и `lid_contact` находятся в `critical_unblock_low`. Ни одно действие из 96 в enum не названо по признаку блокировки (found).
+На Android `critical_block` содержит действия настроек аккаунта (`setting_pushName`, `setting_locale`, `setting_securityNotification`, `generated_wui`), **а не** список блокировок; `contact` и `lid_contact` находятся в `critical_unblock_low`. Ни одно действие из 96 в enum не названо по признаку блокировки (found; среди 102 в 2.27.2.2 по-прежнему ни одного).
 
 **Bootstrap (companion, частично inferred).** `syncd_bootstrap_state` (`C24986ApL`) проходит 0 → 4. Found: критическое множество синхронизировано → состояние 2 и сигнал «critical blocking complete»; все некритические коллекции синхронизированы → состояние 4; состояние 3 — шаг history sync (inferred). Причины сбоя: `critical_sync_timeout`, `history_sync_failure`, `syncd_failure`; лог watchdog `syncd-critical-bootstrap-timeout`. На основном устройстве при сопряжении companion выполняется `prepareCriticalDataUpload`: history sync, затем `shareAllKeys`; если ключа нет и включён флаг **27528**, сначала генерируется ключ.
 
@@ -130,7 +149,7 @@
 | `SyncDSnapshotFatalRecoveryResponse` | collectionSnapshot **1**, isCompressed **2** |
 | `SyncdSnapshotRecovery` (`C49432Loo`) * / `SyncdPlainTextRecord` (`C49416LoY`) * | version **1**, collectionName **2**, mutationRecords **3**, collectionLthash **4** / value **1** `SyncActionData`, keyId **2**, mac **3** |
 | `KeyExpiration` (`B8Y`) | expiredKeyEpoch **1** |
-| `SyncActionValue` (`BD4`) * | timestamp **1** (int64; SET без него завершается ошибкой), по одному полю на действие (10.1) |
+| `SyncActionValue` (`BD4`) * | timestamp **1** (int64; SET без него завершается ошибкой), по одному полю на действие (10.1; в 2.27.2.2 класс `PXV`, новые поля 100-105) |
 
 Носители (found, `*`): `ProtocolMessage` (`BD3`) `appStateSyncKeyShare` поле **7** / тип **6**, `appStateSyncKeyRequest` поле **8** / тип **7**, `appStateFatalExceptionNotification` поле **10** / тип **10** (`EnumC26463Bdz`). `PeerDataOperationRequestMessage.syncdCollectionFatalRecoveryRequest` поле **7**, тип запроса `COMPANION_SYNCD_SNAPSHOT_FATAL_RECOVERY` = **8** (`EnumC26460Bdv`); ответ `syncdSnapshotFatalRecoveryResponse` поле **8** (`C25828BCm`). Client-props companion (`C43107IrI`): `isSyncdPureLidSession` **2**, `isSyncdSnapshotRecoveryEnabled` **3**. Внутренние номера FMessage: key share **38**, key request **39**, fatal notification **50**. Share и request передаются как peer-сообщения на один `DeviceJid` (`SendPeerMessageJob`), приоритет share `high`.
 
@@ -286,19 +305,19 @@ Share — это payload `ProtocolMessage` сквозно зашифрованн
 
 ## 10. Типы sync-действий
 
-### 10.1 Каталог (found, `EnumC24865AnN` + `AbstractC24863AnL.A00`)
+### 10.1 Каталог (found, `EnumC24865AnN` + `AbstractC24863AnL.A00`; 2.27.2.2: `X/P9L` + `X/P93.A00`)
 
 Номер = поле `SyncActionValue` для значения; `-` = нет соответствующей константы в `BD4` (поле значения неизвестно). Элемент 0 index — wire-имя; остальные элементы специфичны для действия и не перечислены.
 
 | Коллекция | Wire-имя = поле |
 |-----------|-----------------|
-| `critical_block` (4) | `setting_securityNotification` -, `setting_pushName` 7, `setting_locale` 16, `generated_wui` 52 |
-| `critical_unblock_low` (2) | `contact` 3, `lid_contact` 61 |
-| `regular_high` (19) | `star` 2, `mute` 4, `deleteMessageForMe` 18, `clearChat` 21, `deleteChat` 22, `userStatusMute` 29, `ugc_bot` 43, `status_privacy` 44, `favorites` 56, `waffle_account_link_state` 58, `ctwaPerCustomerDataSharing` 62, `maiba_ai_features_control` 68, `status_post_opt_in_notification_preferences_action` 71, `private_processing_setting` 74, **`nct_salt_sync` 80**, `biz_ai_settings_nudge` 87, `wasa_root_secret` 89, `shared_device_allowlist` 94, `ai_thread_delete` - |
-| `regular` (35) | `quick_reply` 8, `label_message` -, `label_edit` 14, `label_jid` 15, `primary_feature` 24, `deviceAgent` 27, `subscription` 28, `agentChatAssignment` 35, `agentChatAssignmentOpenedStatus` 36, `pnForLidChat` 37, `marketingMessage` 38, `marketingMessageBroadcast` 39, `external_web_beta` 40, `setting_relayAllCalls` 41, `call_log` 42, `delete_individual_call_log` 46, `label_reordering` 47, `setting_disableLinkPreviews` 53, `usernameChatStartMode` 59, `notificationActivitySetting` 60, `setting_channels_personalised_recommendation_optout` -, `broadcast_jid` -, `detected_outcomes_status_action` 66, `business_broadcast_list` 69, `music_user_id` 70, `avatar_updated_action` 72, `galaxy_flow_action` -, `newsletter_saved_interests` 75, `business_broadcast_campaign` 81, `business_broadcast_insights_sync` 82, `subscriptions_sync_v2` 84, `label_sublist` 91, `ctwa_message_received` 93, `shareOwnPn` -, `broadcast` - |
-| `regular_low` (36) | `pin_v1` 5, `recent_emoji_weights_action` 11, `archive` 17, `sentinel` 19, `markChatAsRead` 20, `setting_unarchiveChats` 23, `android_unsupported_actions` 26, `time_format` 30, `nux` 31, `primary_version` 32, `favoriteSticker` 33, `removeRecentSticker` 34, `bot_welcome_request` 45, `payment_info` 48, `custom_payment_methods` 49, `lock` 50, `setting_chatLock` 51, `device_capabilities` 54, `note_edit` 55, `merchant_payment_partner` 57, `payment_tos` 63, `ai_thread_rename` 76, `interactive_message_action` 77, `settings_sync` 78, `out_contact` 79, `customer_data` 83, `thread_pin` 85, `setting_autoOrganizeBusinessChat` 86, `coexV2Version` 88, `lock_message` 90, `device_capabilities_v2` 92, `contact_manager_metadata` 95, `business_folder_activation` 96, `group_history_toggle` 97, `bb_pro_pending_customer_base_action` 98, `community_nesting_state` 99 |
+| `critical_block` (4, то же в 2.27.2.2) | `setting_securityNotification` -, `setting_pushName` 7, `setting_locale` 16, `generated_wui` 52 |
+| `critical_unblock_low` (2, то же в 2.27.2.2) | `contact` 3, `lid_contact` 61 |
+| `regular_high` (19; 22 в 2.27.2.2) | `star` 2, `mute` 4, `deleteMessageForMe` 18, `clearChat` 21, `deleteChat` 22, `userStatusMute` 29, `ugc_bot` 43, `status_privacy` 44, `favorites` 56, `waffle_account_link_state` 58, `ctwaPerCustomerDataSharing` 62, `maiba_ai_features_control` 68, `status_post_opt_in_notification_preferences_action` 71, `private_processing_setting` 74, **`nct_salt_sync` 80**, `biz_ai_settings_nudge` 87, `wasa_root_secret` 89, `shared_device_allowlist` 94, `ai_thread_delete` -, `shared_device_secret` 100, `hatch_cvm_secret` 101, `tee_cluster_assignment` 103 (новые в 2.27.2.2) |
+| `regular` (35; 36 в 2.27.2.2) | `quick_reply` 8, `label_message` -, `label_edit` 14, `label_jid` 15, `primary_feature` 24, `deviceAgent` 27, `subscription` 28, `agentChatAssignment` 35, `agentChatAssignmentOpenedStatus` 36, `pnForLidChat` 37, `marketingMessage` 38, `marketingMessageBroadcast` 39, `external_web_beta` 40, `setting_relayAllCalls` 41, `call_log` 42, `delete_individual_call_log` 46, `label_reordering` 47, `setting_disableLinkPreviews` 53, `usernameChatStartMode` 59, `notificationActivitySetting` 60, `setting_channels_personalised_recommendation_optout` 64 (по совпадению имени в proto, inferred; было `-`), `broadcast_jid` -, `detected_outcomes_status_action` 66, `business_broadcast_list` 69, `music_user_id` 70, `avatar_updated_action` 72, `galaxy_flow_action` -, `newsletter_saved_interests` 75, `business_broadcast_campaign` 81, `business_broadcast_insights_sync` 82, `subscriptions_sync_v2` 84, `label_sublist` 91, `ctwa_message_received` 93, `shareOwnPn` -, `broadcast` -, `label_schedule` 105 (новое в 2.27.2.2) |
+| `regular_low` (36; 38 в 2.27.2.2) | `pin_v1` 5, `recent_emoji_weights_action` 11, `archive` 17, `sentinel` 19, `markChatAsRead` 20, `setting_unarchiveChats` 23, `android_unsupported_actions` 26, `time_format` 30, `nux` 31, `primary_version` 32, `favoriteSticker` 33, `removeRecentSticker` 34, `bot_welcome_request` 45, `payment_info` 48, `custom_payment_methods` 49, `lock` 50, `setting_chatLock` 51, `device_capabilities` 54, `note_edit` 55, `merchant_payment_partner` 57, `payment_tos` 63, `ai_thread_rename` 76, `interactive_message_action` 77, `settings_sync` 78, `out_contact` 79, `customer_data` 83, `thread_pin` 85, `setting_autoOrganizeBusinessChat` 86, `coexV2Version` 88, `lock_message` 90, `device_capabilities_v2` 92, `contact_manager_metadata` 95, `business_folder_activation` 96, `group_history_toggle` 97, `bb_pro_pending_customer_base_action` 98, `community_nesting_state` 99, `business_folder_chat_preference` 102, `channels_folder_chat_preference` 104 (новые в 2.27.2.2) |
 
-В `BD4` нет константы для номеров полей 6, 9, 10, 12, 13, 25, 65, 67, 73. Группы по назначению (inferred по именам): состояние чата (`mute`, `pin_v1`, `thread_pin`, `archive`, `markChatAsRead`, `clearChat`, `deleteChat`, `deleteMessageForMe`, `star`, `lock*`); метки (`label_*`); контакты (`contact`, `lid_contact`, `out_contact`, `pnForLidChat`, `shareOwnPn`); настройки аккаунта (`setting_*`, `time_format`, `status_privacy`); ключи и токены (`sentinel`, `nct_salt_sync`, `wasa_root_secret`, `generated_wui`, `shared_device_allowlist`); бизнес, AI, звонки, платежи (остальное).
+В `BD4` нет константы для номеров полей 6, 9, 10, 12, 13, 25, 65, 67, 73 (в 2.27.2.2 `PXV` тоже не объявляет ни 65, 67, 73; 6, 9, 10, 12, 13, 25 там также не объявлены). Шесть добавлений 2.27.2.2 (100-105) found в proto `PXV`; сопоставление каждого wire-имени с полем по имени inferred, три из 2.27.2.2 также совпадают с ordinal реестра 0x60-0x62. Группы по назначению (inferred по именам): состояние чата (`mute`, `pin_v1`, `thread_pin`, `archive`, `markChatAsRead`, `clearChat`, `deleteChat`, `deleteMessageForMe`, `star`, `lock*`); метки (`label_*`); контакты (`contact`, `lid_contact`, `out_contact`, `pnForLidChat`, `shareOwnPn`); настройки аккаунта (`setting_*`, `time_format`, `status_privacy`); ключи и токены (`sentinel`, `nct_salt_sync`, `wasa_root_secret`, `generated_wui`, `shared_device_allowlist`); бизнес, AI, звонки, платежи (остальное).
 
 ### 10.2 Избранные значения (found)
 
@@ -308,6 +327,9 @@ Share — это payload `ProtocolMessage` сквозно зашифрованн
 | `contact` (`ContactAction`) | fullName 1, firstName 2, lidJid 3, saveOnPrimaryAddressbook 4, pnJid 5, username 6, birthday 7; создаётся только основным устройством, поэтому companion в bootstrap получает адресную книгу раньше любой коллекции `regular*` |
 | `mute` (`MuteAction`) | muted 1, muteEndTimestamp 2, autoMuted 3, muteEveryoneMentionEndTimestamp 4 |
 | `sentinel` | `KeyExpiration{expiredKeyEpoch}` (7.1) |
+| `tee_cluster_assignment` (103, `regular_high`, новое в 2.27.2.2) | `TeeClusterAssignmentAction` `PWE`: clusterId **1** bytes (8 при приёме), membershipPublicKey **2** bytes (32 при приёме), tier **3** string (новое поле, пустое отклоняется; локальный enum `ClusterTier` = `DEBUG`, `RC`). Применяется `X/R2H` в `com.whatsapp.infra.tee.cluster.AssignmentBinding`. Поля и длины found; назначение (основное устройство сообщает companion-ам свой TEE-кластер) inferred; использование ключа unknown |
+| `channels_folder_chat_preference` (104, `regular_low`, новое в 2.27.2.2) | `PV2`: preference **1** enum `UNKNOWN` 0 / `FOLDER_ONLY` 1 / `ALL_CHATS` 2; index `[wire name, chat JID]`; аналог `business_folder_chat_preference` (102). Found; смысл inferred |
+| `label_schedule` (105, `regular`, новое в 2.27.2.2) | `D9D`: notificationScheduleEnabled 1, windows 2 (повторяющийся `{days 1, startMinutes 2, endMinutes 3}`), muteOutside 3, hideOutside 4, unmutedUntilMs 5, unhiddenUntilMs 6. Зарегистрировано, локальные таблицы расписания меток существуют, но builder или apply-обработчик не найден (статический негатив). Found; назначение inferred |
 | `android_unsupported_actions` (26), флаг **14490** (по умолчанию false) | путь «Android unsupported mutation»; семантика неизвестна |
 
 ---
@@ -404,7 +426,7 @@ Share — это payload `ProtocolMessage` сквозно зашифрованн
 | Поле 7 запроса peer data | поле 8 ответа peer data |
 | id видов KMP (`Lx6`) | устаревшие int `errorCode` |
 | `sentinel` (маркер истечения ключа во всех пяти коллекциях) | `primary_version`, `android_unsupported_actions` |
-| Таблицы действий / коллекций WhatsApp Web | таблица Android здесь (96 действий, другое распределение) |
+| Таблицы действий / коллекций WhatsApp Web | таблица Android здесь (96 действий в 2.26.41.6, 102 в 2.27.2.2; 66 общих с WA-Web, для всех 66 коллекция совпадает; Android добавляет члены `critical_block`) |
 
 ---
 

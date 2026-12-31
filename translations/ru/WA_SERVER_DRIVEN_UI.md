@@ -1,4 +1,4 @@
-<!-- src-sha1: 193c35598b4e82f9c32a0c5d2cee4dbf2d708588 -->
+<!-- src-sha1: a6b6b4ac6ea870438f94f66dbd3948f873b9e978 -->
 # WhatsApp Server-Driven UI — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-23
 **Область:** Серверно-управляемые экраны и действия на Android: конечный автомат действий Phoenix/FCS (IQ `xmlns="phoenix"`, типы состояний, операторы choice, реестр ресурсов), экраны Bloks (GraphQL-запрос, doc id и маршрутизация по app-id, JSON-payload, id функций Lispy, пространства имён действий, запросы компонентов, кэши), native flow messages (реестр кнопок NFM), WhatsApp Flows (мост WebView, политика хоста SecureWebView, flow JSON), AI rich response и карточка FMX (что не является серверно-управляемым), скрипты встроенного браузера (мост iabjs и nonce), песочница и feature-флаги, значение для Baileys
@@ -7,7 +7,7 @@
 
 ## 1. Что это (технически)
 
-В WhatsApp Android нет единого движка серверно-управляемого UI. Существуют четыре независимых механизма; каждый получает описание с сервера (или читает его из сообщения) и управляет нативным кодом. Все утверждения получены статическим анализом декомпилированного APK; на проводе ничего не перехватывалось. Уровни: **found** = прочитано в коде или данных, **inferred** = выведено, **unknown** = не выяснено. Обфусцированные имена привязаны к сборке и заново определены в 2.26.41.6.
+В WhatsApp Android нет единого движка серверно-управляемого UI. Существуют четыре независимых механизма; каждый получает описание с сервера (или читает его из сообщения) и управляет нативным кодом. Все утверждения получены статическим анализом декомпилированного APK; на проводе ничего не перехватывалось. Уровни: **found** = прочитано в коде или данных, **inferred** = выведено, **unknown** = не выяснено. Обфусцированные имена привязаны к сборке и заново определены в 2.26.41.6; id классов в этом отчёте — id 2.26.41.6 и в 2.27.2.2 снова ротировались (утверждения выборочно проверены там по строке, имени поля и поведению; перепроверка 2.27.2.2 находится в разделе iabjs 5.3, таблице флагов 8 и заметках с пометкой 2.27.2.2).
 
 | Механизм | Что описывает | Носитель | Рендерер / исполнитель | Где используется |
 |-----------|-----------|---------|---------------------|------------------|
@@ -137,7 +137,7 @@
 
 ### 2.7 Манифест возможностей
 
-`assets/versioning/phoenix-features.json` (1,218 Б, идентичен копии из 2.26.34.4): верхний уровень `pass`, `choice` (21 оператор), `resource` (12 id плюс `input_selector`, `parameters`, `result_selector`, `result_path`), `succeed`, `fail`. Его использование во время выполнения не найдено (строковых ссылок нет); рассматривать как список имён. Авторитетен код (2.4, 2.5).
+`assets/versioning/phoenix-features.json` (1,218 Б, идентичен копии из 2.26.34.4): верхний уровень `pass`, `choice` (21 оператор), `resource` (12 id плюс `input_selector`, `parameters`, `result_selector`, `result_path`), `succeed`, `fail`. Его использование во время выполнения не найдено (строковых ссылок нет); рассматривать как список имён. Авторитетен код (2.4, 2.5). (2.27.2.2: файл побайтово идентичен, 1,218 Б; зарегистрированные id ресурсов не изменились под ротированными именами классов; четыре id только из манифеста `native_flow_npci_common_library`, `native_p2m_lite_compliance`, `native_p2m_lite_hpp_checkout`, `open_bloks_screen_static` по-прежнему не имеют строкового потребителя, found.)
 
 ---
 
@@ -224,7 +224,7 @@ Id функций («Lispy», `C122545Ki`): узел скрипта — JSON-м�
 
 Согласование возможностей (inferred): 64-hex `bloks-versioning-id` отправляется с каждым запросом; в таблице 50 имён возможностей `bk.versioning.*` (например `SupportsFunctionTables`, `TemplatePayloads`, `AsyncComponentBatchedWireProtocol`, `SupportsLispySignatureMinification`). То, что хеш идентифицирует этот набор возможностей, выведено (inferred).
 
-Поставляемые assets (`assets/json/bloks_screen_template.json`, `bloks_bottomsheet_template.json`, `bloks_cds_base_screen_template.json`, 9,028 / 9,124 / 11,443 Б, идентичны 2.26.34.4): корневой шаблон со спиннером в `tree`, одной записью `component_queries`, целью которой является `genScreenContent`, и резервным экраном ошибки в `embedded_payloads` (`Something went wrong` / `Please try again later` в двух из трёх). Это заготовки; продуктовые экраны приходят из результата запроса.
+Поставляемые assets (`assets/json/bloks_screen_template.json`, `bloks_bottomsheet_template.json`, `bloks_cds_base_screen_template.json`, 9,028 / 9,124 / 11,443 Б, идентичны 2.26.34.4): корневой шаблон со спиннером в `tree`, одной записью `component_queries`, целью которой является `genScreenContent`, и резервным экраном ошибки в `embedded_payloads` (`Something went wrong` / `Please try again later` в двух из трёх). Это заготовки; продуктовые экраны приходят из результата запроса. (2.27.2.2: все три идентичны по размеру, 9,028 / 9,124 / 11,443 Б; семь doc id из 3.2 по-прежнему присутствуют в smali без изменений, found.)
 
 ### 3.5 Пространства имён действий (found, `AbstractC111054pC`)
 
@@ -346,7 +346,7 @@ Protobuf `richResponseMessage` (см. `WA_META_AI.md`, раздел 6.3). Enum �
 
 ### 5.3 Скрипты встроенного браузера (iabjs)
 
-В `res/raw/iabjs_*` 15 скриптов в 2.26.41.6 (на четыре больше, чем в наборе 2.26.34.4): `autofill_execute_callback`, `autofill_language_detect`, `autofill_payment_detection`, `otp_autofill` новые. Host `WaInAppBrowsingActivity` (exported false).
+В `res/raw/iabjs_*` 15 скриптов в 2.26.41.6 (на четыре больше, чем в наборе 2.26.34.4); 16 в потребительской сборке 2.27.2.2 (на один больше: `iabjs_global_privacy_control`, 236 Б) и 11 в Business 2.27.2.2, все побайтово идентичны потребительским копиям (found, research archive `Protocols/in-app-browser-scripts`): `autofill_execute_callback`, `autofill_language_detect`, `autofill_payment_detection`, `otp_autofill` новые. Host `WaInAppBrowsingActivity` (exported false).
 
 | Элемент | Значение (found) |
 |------|---------------|
@@ -358,6 +358,12 @@ Protobuf `richResponseMessage` (см. `WA_META_AI.md`, раздел 6.3). Enum �
 | Устаревший запасной вариант | у `addJavascriptInterface` нет фильтра по origin (поведение платформы, inferred) |
 
 Восемь из 11 более старых скриптов побайтово идентичны копиям 2.26.34.4; `detect_login_forms`, `navigation_performance_logger_android`, `iabjs_bridge_init` изменились (453 Б против 433 Б для инициализации моста).
+
+Изменено в 2.27.2.2 (found, строки и smali; id классов — id 2.27.2.2):
+
+- Обработчики моста: `iabjs_unified_bridge` зарегистрирован в `X/TKL` (`addWebMessageListener`) и `X/Txm` (запасной вариант `addJavascriptInterface`); сравнение nonce находится в `X/TRM` (JSON `nonce` читается через `optString`, `equals` с сохранённой строкой, при несовпадении добавляется аннотация `invalid_nonce`). `X/Txm` строит nonce страницы из строки `java.util.UUID` (является ли это `randomUUID`, а значит и его энтропия, не прочитано; unknown).
+- `iabjs_autofill_payment_detection` при отправке формы также вызывает `formSubmitted` с `{fields:[{autocomplete,value}]}`, то есть передаёт значения полей, а не только классификацию. Нативное использование этого вызова не прослежено.
+- `iabjs_navigation_performance_logger_android` (21,828 Б) сначала опрашивает нативный интерфейс (`enableLoafReporting()`, `enableSubresourceLogging()`); оба возвращают константу false в зарегистрированном объекте, поэтому LoAF и логирование хешей подресурсов статически выключены на этом пути. Существовал ли этот gate в 2.26.49.6: unknown.
 
 ---
 
@@ -393,7 +399,7 @@ Protobuf `richResponseMessage` (см. `WA_META_AI.md`, раздел 6.3). Enum �
 
 | ID | Тип | По умолчанию | Читается в | Эффект |
 |----|------|---------|---------|--------|
-| **549** | bool | false | `AbstractC40195HfH.A03` | Добавляет `?_emp=1` к URL GraphQL (если не `C0GD.A02()`) |
+| **549** | bool | false | `AbstractC40195HfH.A03` | Добавляет `?_emp=1` к URL GraphQL (если не `C0GD.A02()`). 2.27.2.2: research archive называет этот prop `BLOKS_IS_EMPLOYEE_ANDROID` (inferred, имя; читается построителем URL Bloks, по умолчанию false) |
 | **7153** | string | `https://flows.whatsapp.net/flows` | `C35814Ff9` | URL предзагрузки Flows |
 | **6060** | string | то же | `EP6`, `C33350Efe` | База Flows для `/json/<id>` |
 | **7125** | string | `.../flows/cache_management/` | `C39066GzF` | URL очистителя кэша Flows |
@@ -404,8 +410,9 @@ Protobuf `richResponseMessage` (см. `WA_META_AI.md`, раздел 6.3). Enum �
 | **24781** | bool | false | `FlowsWebBottomSheetContainer` | Без него восстановленный sheet закрывается сам |
 | **14222** | bool | false | `C31338Djl` | Gate в пути запуска Flows (точный эффект неизвестен) |
 | **5333**, **1319** | bool | false / false | `C45J`, вариант Flows | Оба включены: ошибки layout Flows сообщаются как `extensions-layout-unexpected-error` |
+| **17586** | bool | true | Путь ошибок отладки Bloks (`X/92U`, 2.27.2.2) | `BLOKS_ENABLE_DEBUG_ERROR_NOTIFICATION` (имя inferred); поставляемое значение по умолчанию true; эффект за пределами имени не прочитан (inferred) |
 
-Id флагов используют числовое пространство `WA_AB_PROPS.md`.
+Id флагов используют числовое пространство `WA_AB_PROPS.md`. (2.27.2.2: id 549, 1319, 5333, 6060, 7125, 7126, 7153, 8552, 14222, 14825, 22787, 24781 по-прежнему присутствуют в таблице значений по умолчанию; выборочно проверено: 7126 по умолчанию 1382400; строки URL Flows `.../flows`, `.../flows/cache_management/`, `.../flows-app/catalog` есть в таблице значений по умолчанию; привязка URL к id проверена только для 7125, found. Имена классов мест чтения выше — id 2.26.41.6.)
 
 ---
 

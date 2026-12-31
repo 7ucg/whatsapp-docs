@@ -1,4 +1,4 @@
-<!-- src-sha1: 09dd00f496c4831ec33afbfd78f4db63a78bf014 -->
+<!-- src-sha1: f13082ea0c201e0e199f5f418322286936ce9cbb -->
 # WhatsApp الإبلاغ — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-17
 **النطاق:** إبلاغ عن مستخدم/جهة اتصال، مجموعة، قناة، حالة، مكالمة ورسالة — stanzas من نوع `spam` في SMAX، `spam_list`، أنواع البلاغ، نقاط دخول `spam_flow`، رموز الإبلاغ، رفع المحتوى، واجهة البلاغ/الحظر، الإبلاغ للمشرف، stanza الحظر وقوائم الأسباب، أخطاء الخادم، إشارات إساءة من جانب العميل، Baileys
@@ -11,24 +11,24 @@
 
 كل العبارات تحليل ساكن للـAPK المفكَّك. المستوى: **found** = مقروء في الكود، **inferred** = مُستنتَج من الكود، **unknown** = غير محسوم. لا شيء هنا تم التقاطه على السلك.
 
-| الكيان | الاسم في 2.26.41.6 | الدور |
-|--------|----------------|------|
-| باني IQ (متعدد الأغراض، `$t` يختار الشكل) | `C9EN` | يبني كل IQ للبلاغ (الأنواع 0، 18-23) وكثيراً من IQs غير مرتبطة |
-| عقدة السبب/نقطة الدخول | `C9E2` | `spam_list` بـ`spam_flow`، `wi_trace_id`، `is_known_chat`، ... (`xmlns="spam"`) |
-| عنصر فرعي إعداد المجموعة | `C9E1` | `allow_admin_reports` / `not_allow_admin_reports` |
-| غلاف المحتوى | `C31080DfY` | `raw`، `content_validation`، `reporting_token`، `reporting_token_key` |
-| عناصر متنوعة | `C31084Dfc`، `C31085Dfd` | أعلام (`multicast`، `url_text`، ...)، `biz_opt_out`، `reporting` |
-| المُسلسِل ("ReportRpcUtils") | `C33446EhE` | `getMessageMixin` / `getMessageRaw`، تجميع الرمز |
-| مدير SMAX | `SpamRPCManager` | `A01`-`A06`، واحدة لكل نوع بلاغ (اسم الحزمة غير مُشوَّش) |
-| المستودع | `SpamReportRepo` | التوجيه بحسب فئة JID، آثار محلية جانبية |
-| أغلفة RPC | `IndividualSpamReportRpc`، `GroupSpamReportRpc`، `NewsletterSpamReportRpc`، `StatusSpamReportRpc`، `ChannelStatusSpamReportRpc`، `EventSpamReportRpc` | الحزمة `com.whatsapp.reportinfra.rpc` |
-| قائمة سماح المصدر | `C9ZJ` | تُحقِّق نقطة الدخول (78 قيمة) |
+| الكيان | الاسم في 2.26.41.6 | الاسم في 2.27.2.2 | الدور |
+|--------|----------------|---------------|------|
+| باني IQ (متعدد الأغراض، `$t` يختار الشكل) | `C9EN` | `X/DQd` | يبني كل IQ للبلاغ (الأنواع 0، 18-23؛ 2.27.2.2: أنواع smax 19-24، القسم 2.1) وكثيراً من IQs غير مرتبطة |
+| عقدة السبب/نقطة الدخول | `C9E2` | `X/BHh` | `spam_list` بـ`spam_flow`، `wi_trace_id`، `is_known_chat`، ... (`xmlns="spam"`) |
+| عنصر فرعي إعداد المجموعة | `C9E1` | `X/II7` | `allow_admin_reports` / `not_allow_admin_reports` |
+| غلاف المحتوى | `C31080DfY` | `X/DQB` | `raw`، `content_validation`، `reporting_token`، `reporting_token_key` |
+| عناصر متنوعة | `C31084Dfc`، `C31085Dfd` | لم يُعَد حلّها | أعلام (`multicast`، `url_text`، ...)، `biz_opt_out`، `reporting` |
+| المُسلسِل ("ReportRpcUtils") | `C33446EhE` | `X/ETk` | `getMessageMixin` / `getMessageRaw`، تجميع الرمز |
+| مدير SMAX | `SpamRPCManager` | `SpamRPCManager` (`smali_classes16`) | `A01`-`A06`، واحدة لكل نوع بلاغ (اسم الحزمة غير مُشوَّش؛ تعيين A01-A06 إلى النوع دون تغيير) |
+| المستودع | `SpamReportRepo` | `SpamReportRepo` | التوجيه بحسب فئة JID، آثار محلية جانبية |
+| أغلفة RPC | `IndividualSpamReportRpc`، `GroupSpamReportRpc`، `NewsletterSpamReportRpc`، `StatusSpamReportRpc`، `ChannelStatusSpamReportRpc`، `EventSpamReportRpc` | الأصناف الستة نفسها بالإضافة إلى `CallSpamReportRpc` (سبعة؛ تغيّر في 2.27.2.2) | الحزمة `com.whatsapp.reportinfra.rpc` |
+| قائمة سماح المصدر | `C9ZJ` | `X/Bd3` | تُحقِّق نقطة الدخول (78 قيمة؛ **93 مدخلاً مقبولاً في 2.27.2.2**، القسم 7) |
 | الواجهة | `ReportSpamDialogFragment` (+ `reportAsSpam$1`، `triggerExtraAction$2`، `ReportSpamDialogViewModel`) | حوار البلاغ، حظر/مغادرة اختياري |
 | مُنفِّذ الحظر | `C227489sZ` → `C34631Yx` | IQ من نوع `blocklist` |
 | الإبلاغ للمشرف | `RtaXmppClient` | قائمة بلاغات `w:g2` |
 | مخزن الرمز | `C23070uA` | الجدولان `reporting_info`، `reporting_info_content` |
 
-تختلف الأسماء حسب البناء؛ كل اسم مُشوَّش أعلاه حُلَّ في 2.26.41.6 من سلاسل ثابتة (`spam_list`، `spam_flow`، `reporting_token_key`، `GET_REPORTING_INFO_LIST`، `blocklist`).
+تختلف الأسماء حسب البناء؛ كل اسم مُشوَّش أعلاه حُلَّ في 2.26.41.6 من سلاسل ثابتة (`spam_list`، `spam_flow`، `reporting_token_key`، `GET_REPORTING_INFO_LIST`، `blocklist`). عمود 2.27.2.2 أُعيد حلّه من السلاسل نفسها (معرّفات الباني/السبب/المحتوى/تبديل المشرف من إعادة تحقق أرشيف الأبحاث؛ `X/ETk` من سلاسل سجل `ReportRpcUtils/...` بالإضافة إلى `MissingFkAtReport`؛ `X/Bd3` من `Invalid BlockSpamReportOrigin value`). كل المعرّفات المُشوَّشة الأخرى أدناه (`C227489sZ`، `C34631Yx`، `C23070uA`، `H2U`، أصناف الاستجابة، ...) هي أسماء 2.26.41.6 ولم يُعَد حلّها.
 
 **أُعيد التحقق في 2.26.45.10** (found): `com.whatsapp.reportinfra.rpc.*` (أغلفة RPC الستة) و
 `com.whatsapp.reportinfra.repo.SpamReportRepo` غير مُغيَّرة — نفس الأصناف الستة، نفس توجيه فئة JID، نفس
@@ -36,6 +36,21 @@
 سطح بلاغ جديداً؛ إنه نفس الحزمة الموثَّقة أعلاه، فقط أُعيد تأكيدها. خطّاف قياس أداء WAM
 (`wam_spam_report_perf`، القسم 11.3) ينتقل الآن بشكل ظاهر عبر مساعد مُسمّى `ReportSpamPerfMetric$Companion`
 بطبقة أقرب إلى `SpamReportRepo` — نفس القياس عن بُعد، لا حقول جديدة.
+
+**أُعيد التحقق في 2.27.2.2** (found، smali من apktool؛ المستهلك، وتحقق أرشيف الأبحاث من Business بالعيّنة؛ لا شيء مُختبَر على خادم حي). نموذج السلك دون تغيير: `spam_list`/`spam_flow`/`wi_trace_id` (24 حرفاً بالضبط)/`is_known_chat`، أنواع `content_validation` هي `e2e_proto_message`/`mms_retry`/`plaintext_v3`، `reporting_token`/`reporting_token_key`، الإبلاغ للمشرف `w:g2` بمعرّف smax **385**، عقد تبديل المشرف، `WCMMessageSecretAPIUsecaseCreateDerived` الأصلي عبر `JniBridge`، `ReportingTokenInfo` (`reportingTag` **1**، `reportingTagTimestamp` **2**؛ `Message.reportingTokenInfo` **62**)، الرجوع الاحتياطي لـ5 أسباب لإعلان الحالة، سلاسل أسباب الحظر، أعمدة/جداول قاعدة البيانات. تغيّر في 2.27.2.2:
+
+| التغيير | التفصيل |
+|--------|--------|
+| تدوير المعرّفات المُشوَّشة | الجدول في القسم 1 |
+| إزاحة ترتيب `$t` لأنواع smax للبلاغ بمقدار +1 | الفعالية 19، المجموعة 20، المستخدم 21، النشرة 22، الحالة 23، حالة القناة V2 24؛ الإبلاغ للمشرف (رسالة واحدة) هو `$t=1`، و`$t=0` باني غير مرتبط (القسمان 2.1، 4.1) |
+| تعداد `spam_flow` من 97 إلى **109** قيمة، وقائمة السماح من 78 إلى **93** مدخلاً مقبولاً | القسم 7 |
+| أغلفة RPC: سبعة أصناف | أُضيف `CallSpamReportRpc` (باني فارغ، حقلان، لا استدعاء لـ`SpamRPCManager`، يُنشأ من `X/Aop`؛ هل هو جديد في هذا البناء غير معروف) |
+| مُحقِّق نقطة الدخول يطرح `IllegalStateException` | كان `IllegalArgumentException` في 2.26.41.6 (القسم 7) |
+| فئات JID المُبلَّغ عنه | المجموعة `X/1vQ`، النشرة `X/1wG`، الحالة `X/2f5` هي المعطى الأول لبانيَ A04/A03/A05؛ الأسماء القديمة `C34081Zf`/`C34831as`/`C193388Py` هي أسماء 2.26.41.6 |
+
+فحص الأعلام بالعيّنة في 2.27.2.2 (الحرف موجود، دلالة البوّابة لم تُقرأ مجدداً): **22256** في `X/ETk`، **5718** في `X/ClF`، **20085** في `X/Cdc` (منطقة `handleUserReport`)، **36386** في `SpamReportRepo$triggerReportCall$2`، **25218** و**6145** في `ReportSpamDialogFragment$triggerExtraAction$2`. لم يُعثر على: **25818**، **14249**، **12987**/**12990**، **6578** (صنف بوّابة حوار الاكتمال `X/Bz8` لا يحوي حرف علم، فالبوّابات انتقلت أو تُمرَّر من الخارج).
+
+أرشيف الأبحاث `Querys/graphql-diff-2.26.49.6-to-2.27.2.2.md` لا يحوي عملية جديدة أو محذوفة أو مُدوَّرة متعلقة بالإبلاغ (عمليات بلاغ Business P2B/الكتالوج ما زالت موجودة).
 
 ---
 
@@ -45,7 +60,7 @@
 
 يتفرَّع `SpamReportRepo.A02(contact, status, entryPoint, wiTraceId, messages, includeCallLogs)` بحسب فئة JID:
 
-| JID المُبلَّغ عنه | صنف RPC | `SpamRPCManager` | باني `$t` | صنف الاستجابة | وسم السجل |
+| JID المُبلَّغ عنه | صنف RPC | `SpamRPCManager` | باني `$t` (2.26.41.6) | صنف الاستجابة (2.26.41.6) | وسم السجل |
 |--------------|-----------|------------------|--------------|----------------|-----------|
 | جسم حالة مختار (`AbstractC31014DeU` غير فارغ) على JID نشرة | `ChannelStatusSpamReportRpc` | `A02` | 23 | `C43535Iyq` | StatusReportV2 |
 | مستخدم (PN، LID، interop) | `IndividualSpamReportRpc` | `A01` | 20 | `C43534Iyp` | IndividualReport |
@@ -56,7 +71,9 @@
 | أي شيء آخر | لا شيء | لا شيء | لا شيء | لا شيء | يُطرَح `SpamReportRepo: unrecognized jid`، يُعاد كفشل |
 | دردشة بوت | لا شيء (انظر 3.3) | لا شيء | لا شيء | لا شيء | `C214999If` |
 
-أشكال `C9EN` الأخرى التي ليست بلاغات spam: `$t=0` بلاغ للمشرفين و`$t=1` تبديل إعداد المجموعة (القسم 9)، `$t=2` اقتراحات مجموعة فرعية، `$t=24/25/26` عناصر `status`. تُستدعى RPC الفعالية من لامبدات coroutine (`AYs`، `Aaa`)؛ الواجهة المصدِّرة غير معروفة (نقطتا دخول الفعالية `event_home_report` / `event_info_report` موجودتان، فبلاغات الفعالية مستنتجة).
+(تغيّر في 2.27.2.2: كل `$t` في smax أعلاه +1 — الفعالية **19**، المجموعة **20**، المستخدم **21**، النشرة **22**، الحالة **23**، حالة القناة V2 **24**؛ `$t` فهرس switch من R8 وليس قيمة على السلك؛ تعيين `A01`-`A06` إلى النوع وتوجيه فئة JID دون تغيير؛ معرّفات أصناف الاستجابة لم يُعَد حلّها. `EventSpamReportRpc` صنف باسم صريح مجدداً في `smali_classes7`، ومسار الفعالية `A06` يُستدعى من `X/Ccs`/`X/Zub`.)
+
+أشكال `C9EN` الأخرى التي ليست بلاغات spam: `$t=0` بلاغ للمشرفين و`$t=1` تبديل إعداد المجموعة (القسم 9؛ تغيّر في 2.27.2.2: باني `reports`/`report`/`message_id` هو `$t=1`، و`$t=0` باني `remove`/`linked_groups`، الترتيب الجديد لتبديل الإعداد لم يُعَد تعيينه)، `$t=2` اقتراحات مجموعة فرعية، `$t=24/25/26` عناصر `status`. تُستدعى RPC الفعالية من لامبدات coroutine (`AYs`، `Aaa`)؛ الواجهة المصدِّرة غير معروفة (نقطتا دخول الفعالية `event_home_report` / `event_info_report` موجودتان، فبلاغات الفعالية مستنتجة).
 
 ### 2.2 بلاغات المكالمة بلاغات مستخدم (found)
 
@@ -125,7 +142,7 @@
 
 الدليل: بناة `C9EN` للأنواع 18-23 يستدعون `C9E2.A00(iq, reasonNode)` = `iq.A04(node)`؛ تبني `C9E2` الحالة 5 `iq{to, xmlns="spam"} > spam_list{wi_trace_id, spam_flow}`؛ `C19380nJ.A00.getServer() = "s.whatsapp.net"`. معرّف IQ `id` يأتي من `MessageClientSmaxWrapper.A01()` (`n<hex counter>`، `C10140Tq.A0H`). مهلة الإرسال 32000 ms (`A0F(node, id, cont, type, 32000, ...)`)؛ استجابة فارغة (مهلة/فشل تسليم) تصبح `C216549Uq`.
 
-تضبط الأنواع 0 و1 `xmlns="w:g2"` و`to=<group>` حرفياً؛ تبني الأنواع 18-23 `<iq type="set">` وتعتمد على الدمج لـ`to` و`xmlns`. معرّف النوع المُمرَّر إلى المُرسِل هو **98** (مجموعة، نشرة، فعالية) و**385** (الإبلاغ للمشرف).
+تضبط الأنواع 0 و1 `xmlns="w:g2"` و`to=<group>` حرفياً؛ تبني الأنواع 18-23 `<iq type="set">` وتعتمد على الدمج لـ`to` و`xmlns`. (تغيّر في 2.27.2.2: حروف `w:g2` موجودة في البواني `$t=0`-`3` — `$t=1` باني الإبلاغ للمشرف، والبقية عمليات مجموعة مثل `sub_group_suggestions_action` و`remove`/`linked_groups`؛ بواني بلاغ smax 19-24، ومنها بلاغ المجموعة، لا تحمل حرف `xmlns`/`w:g2` وما زالت تعتمد على الدمج؛ يبقى xmlns على السلك لأنواع smax مستنتجاً من الدمج.) معرّف النوع المُمرَّر إلى المُرسِل هو **98** (مجموعة، نشرة، فعالية) و**385** (الإبلاغ للمشرف).
 
 ### 4.2 الأخوات الاختيارية المدمَجة في `spam_list`
 
@@ -259,6 +276,18 @@
 
 97 قيمة (found، `C9E2` الحالة 5، الترتيب = ترتيب المصفوفة). يمر معطى `flow` عبر `C9ZJ.A00`، التي تقبل **78** منها وتطرح `IllegalArgumentException("Invalid BlockSpamReportOrigin value")` وإلا. كل أغلفة RPC الستة تستدعيها، وتقبض `SpamReportRepo.A02` الاستثناء وتُعيد فشلاً (خطأ من جانب العميل، لا stanza مُرسَلة). الـ78 مجموعة فرعية صارمة من الـ97. القيم الـ19 المرفوضة: `account_info, account_info_report_as_guest_user, block_dialog, call_log, call_spam_dialog_block, channel_status_report, chat_fmx_card_report_as_guest_user, chat_list_context_menu_block, chat_list_swipe_delete_block_upsell, chat_list_swipe_delete_report_upsell, ent_client, frx, group_chatlist_swipe_leave_report_upsell, group_info, guest_call_participant_report, guest_call_report, overflow_menu, overflow_menu_community_report, payment_transaction_report`. هذه على الأرجح مصادر خاصة بالحظر فقط أو بـRPC أخرى (مستنتج). `channel_status_report` موجودة في التعداد لكن مرفوضة بواسطة `C9ZJ`؛ أي تدفق يمرِّره مُستدعي حالة القناة غير معروف.
 
+**تغيّر في 2.27.2.2** (found؛ التعداد `X/BHh`، `new-array` بحجم 0x6d؛ المُحقِّق `X/Bd3`):
+
+| البند | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| حجم تعداد `spam_flow` | 97 | **109**: كل القيم الـ97 القديمة بقيت، أُضيفت 12 (أدناه) |
+| ما يقبله المُحقِّق | 78 | **93** مدخلاً: 91 قيمة تعداد + اسمان مستعاران يُعاد كتابتهما إلى قيمة سلك (`payments_home_consumer` ← `payment_transaction_report`، `chat_fmx_intro_card` ← `user_controls_stop_block`؛ المدخلان المستعاران ليسا قيمتي تعداد) |
+| قيم التعداد المرفوضة | 19 | **18**: الـ19 أعلاه ناقص `call_spam_dialog_block` (مقبولة الآن)؛ `payment_transaction_report` لا يُبلغ إليها إلا عبر الاسم المستعار |
+| نوع الفشل | `IllegalArgumentException` | `IllegalStateException` (الرسالة نفسها، يبنيها `X/2JB.A0s`)؛ ما زالت `SpamReportRepo` تقبض `Exception` وتُعيد فشلاً |
+| المُستدعون | كل الأغلفة الستة | `Individual`، `Group`، `Newsletter`، `Status` (موضعان)، `ChannelStatus` تستدعيه مباشرة؛ `X/Ccs` (مُستدعي مسار الفعالية بحسب أرشيف الأبحاث، الرابط مستنتج) يشير إليه أيضاً؛ `CallSpamReportRpc` بلا استدعاء |
+
+القيم الـ12 المضافة، كلها مقبولة بواسطة `X/Bd3`: المكالمات `call_history_likely_spam_intervention_block`، `call_info_likely_spam_education_block`، `post_spam_call_feedback_inside_app_block`، `post_spam_call_feedback_outside_app_block`؛ بطاقات FMX `chat_fmx_card_v2_block`، `chat_fmx_card_v2_block_suspicious`؛ الدردشة `chat_theme_screen_overflow_menu_report`؛ تنبيهات الاحتيال على الجهاز (المجموعات) `odml_scam_alert_group_banner_exit`، `odml_scam_alert_group_banner_trust`، `odml_scam_alert_group_blocker_exit`، `odml_scam_alert_group_card_exit`، `odml_scam_alert_group_card_trust`. أي بناء أضاف كلاً منها غير معروف. جدول الأسطح أدناه هو قائمة 2.26.41.6 ذات الـ97 قيمة؛ والقيم الـ12 تناسب الصفوف المسماة هنا.
+
 | السطح | القيم |
 |---------|--------|
 | الدردشة/الفردية | `chat`، `message_menu`، `overflow_menu`، `overflow_menu_report`، `overflow_menu_block`، `block_dialog`، `block_header_chat`، `chat_list_block`، `chat_list_context_menu_block`، `chat_list_noinsub_block`، `chat_list_swipe_delete_block_upsell`، `chat_list_swipe_delete_report_upsell`، `triggered_block`، `notification_block`، `missed_call_notification_block`، `feedback_not_interested_block`، `user_controls_stop_block`، `media_viewer`، `view_once_viewer`، `account_info`، `account_info_block`، `account_info_report`، `account_info_report_as_guest_user`، `album_media_menu_report`، `iab_menu_report`، `extension_menu_report`، `comment_actions_bottom_sheet`، `payment_transaction_report` |
@@ -321,7 +350,7 @@
 <!-- response: report{message_id} > reporter{jid, timestamp} x1..19999 -->
 ```
 
-لا محتوى، رمز، أو `spam_flow` مُرسَل؛ فقط معرّف الرسالة. الأخطاء تسجِّل فقط `Rta::<op>/onError: <code>` أو `/onDeliveryFailure: Network Failure`.
+(أُعيد التحقق في 2.27.2.2: `RtaXmppClient` `reportMessageToAdmin` / `getReportedMessages`، معرّف smax 385 `0x181`، باني `$t=1`.) لا محتوى، رمز، أو `spam_flow` مُرسَل؛ فقط معرّف الرسالة. الأخطاء تسجِّل فقط `Rta::<op>/onError: <code>` أو `/onDeliveryFailure: Network Failure`.
 
 ### 9.2 مفتاح تبديل بلاغ العضو (found)
 
@@ -405,7 +434,7 @@ await sock.query({
 
 | العرض | السبب | المستوى |
 |---------|-------|------|
-| toast `str3bf8`، لا شيء مُرسَل | رفضت `C9ZJ` قيمة `flow` (`Invalid BlockSpamReportOrigin value`) | found |
+| toast `str3bf8`، لا شيء مُرسَل | رفضت `C9ZJ` قيمة `flow` (`Invalid BlockSpamReportOrigin value`؛ 2.27.2.2: `X/Bd3`، `IllegalStateException`) | found |
 | فشل `unrecognized jid` | JID الدردشة ليس من أي نوع مستخدم/مجموعة/حالة/نشرة | found |
 | البلاغ "يفشل" دون toast | خطأ خادم 548: تُعيد `C9ZI.A00` نفس جسم النتيجة غير الخاطئة كمسار البوت | found |
 | toast فشل عام | 400/403/429/500/501، أو مهلة (32 ث) ← `C216549Uq` | found |
@@ -420,7 +449,7 @@ await sock.query({
 |----------------|------|
 | `spam_list@source` | المُبلِّغ. إنه المستخدم الذي أضاف المُبلِّغ إلى المجموعة |
 | `spam_list@subject` (مجموعة، قناة) | سبب. إنه اسم المجموعة/القناة |
-| `spam_flow` | سبب البلاغ. إنه سطح الواجهة الذي حفَّز البلاغ (97 قيمة) |
+| `spam_flow` | سبب البلاغ. إنه سطح الواجهة الذي حفَّز البلاغ (97 قيمة؛ 109 في 2.27.2.2) |
 | البلاغ (`xmlns` من نوع `spam`) | الحظر (`xmlns` من نوع `blocklist`)، الإبلاغ للمشرف (`xmlns` من نوع `w:g2`)، إلغاء الاشتراك التسويقي (`xmlns` من نوع `optoutlist`، `C31105Dfx`، لم يُحلَّل أكثر) |
 | عقدتا `spam_list` | عقدة `spam_list` واحدة مدمَجة (السمات والعناصر الفرعية مُجمَّعة) |
 | spam المكالمة | spam الفعالية. بلاغات المكالمة من النوع 20 بعنصر `call`؛ النوع 18 هو `event_id` |
@@ -470,7 +499,7 @@ await sock.query({
 | تحقق الرمز من جهة الخادم، إصدار `reporting_tag`، كيف يُحسَم `server_flagged` | منطق الخادم، ليس في APK |
 | مصدر `wi_trace_id` | المُولِّد لم يُوجَد في الفك |
 | محفِّز واجهة بلاغ الفعالية، شكل سلك بلاغ دردشة البوت | فقط مُستدعو لامبدا (`AYs`، `Aaa`) / `reportUgc` لم يُتعقَّبا بعد `C33437Eh4` |
-| سلسلة التدفق التي يمرِّرها مُستدعي بلاغ حالة القناة | `channel_status_report` مرفوضة بواسطة `C9ZJ` |
+| سلسلة التدفق التي يمرِّرها مُستدعي بلاغ حالة القناة | `channel_status_report` مرفوضة بواسطة `C9ZJ` (ما زالت مرفوضة بواسطة `X/Bd3` في 2.27.2.2) |
 | عتبة قطع تنظيف `reporting_info*` | مُستدعي `FP7` الحالة 6 لم يُتعقَّب |
 | رفع سجل فحص الاحتيال المحلي | لا مستهلك مُعثور عليه |
 | مخطط كل إدخال من العنصر الفرعي `reporting` الخاص بكل رسالة والغرض من استدعاء العلم 20085 | مبني من صفوف قاعدة بيانات، منطق المستهلك لم يُقرأ |

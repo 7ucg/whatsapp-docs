@@ -1,14 +1,18 @@
-<!-- src-sha1: 03dc5e8e2a1874ff243bbae88accc3b09b397b6f -->
+<!-- src-sha1: 6d5a694a393f9495d5161e537d7a9c3a77f7c840 -->
 # WhatsApp Согласие спонсора подросткового аккаунта — Full RE Report
-**Версия:** 2.26.45.10 | **Дата:** 2026-11-15
-**Область:** пакет `com.whatsapp.vpc.sponsor` — экран рассмотрения для родителя/опекуна ("спонсора") по аккаунту несовершеннолетнего ("подростка") WhatsApp, его модель навигации, проверка возраста на стороне спонсора, три экрана исхода (одобрено/отклонено/невозможно рассмотреть), последствие `account_deletion_time_ms` при отклонении, что достижимо или прослеживается по протоколу, а что нет, и различие от системы родительской супервизии `WA_MANAGED_ACCOUNT.md`
+**Версия:** 2.27.2.2 | **Дата:** 2026-12-31
+**Область:** пакет `com.whatsapp.vpc.sponsor` — экран рассмотрения для родителя/опекуна ("спонсора") по аккаунту несовершеннолетнего ("подростка") WhatsApp, его модель навигации, проверка возраста на стороне спонсора, три экрана исхода (одобрено/отклонено/невозможно рассмотреть), последствие `account_deletion_time_ms` при отклонении, что достижимо или прослеживается по протоколу, а что нет, переработка с 2.26.48.10 до 2.27.2.2 (нативный запрос согласия, операции MEX, ссылка входа Family Center, пакет на стороне подростка; раздел 12), и различие от системы родительской супервизии `WA_MANAGED_ACCOUNT.md`
+
+---
+
+> **Примечания к версии.** Разделы 1-11 написаны для `2.26.45.10`; каждое утверждение, которое изменилось, помечено inline `(changed in 2.27.2.2: ...)` / `(2.26.48.10: ...)`, а сводное текущее состояние приведено в разделе 12. Обфусцированные идентификаторы (`X/B18`, `X/CaB`, `LX/CvW`, `X/CS*`) — идентификаторы `2.26.45.10`, они ротировались; сохранены как есть только для этой версии. **Повторно проверено в 2.27.2.2 (2026-12-31, статически, по повторной проверке 2.27.2.2 в research archive и выборочной проверке smali потребительского дерева и дерева Business):** состояние экспорта в манифесте, doc_id MEX, ключи запуска, раскладка пакета, литералы scope. Не проверено повторно: см. раздел 10.
 
 ---
 
 ## 1. Что это
 
 Новое в `2.26.45.10` (отсутствует в базовой версии `2.26.41.6`): четыре класса в пакете
-`com.whatsapp.vpc.sponsor`, реализующие одноразовое решение по рассмотрению, которое принимает
+`com.whatsapp.vpc.sponsor` (changed in 2.27.2.2: пакет теперь — полноценный нативный поток, девять с лишним классов в нескольких dex-файлах плюс пакет на стороне подростка, см. раздел 12), реализующие одноразовое решение по рассмотрению, которое принимает
 родитель/опекун об аккаунте WhatsApp несовершеннолетнего — одобрить его, отклонить или сообщить о
 невозможности его рассмотреть. Структурно это отличается от существующего продукта родительской
 супервизии `WA_MANAGED_ACCOUNT.md` (раздел 8 ниже раскрывает это различие); это выглядит как
@@ -22,9 +26,9 @@
 
 | Сущность | Класс | Роль |
 |---|---|---|
-| Хост-экран | `VpcSponsorActivity` | не экспортируется, нет intent-filter — механизм запуска не разрешён (§6) |
-| View model | `X/B18` | хранит обязательные аргументы запуска, выполняет проверку возраста, управляет навигацией |
-| Диспетчер навигации/исхода | `X/CaB` | общий класс (также обслуживает не связанные с этим `ConsentFlowActivity` для верификации возраста и `WamoSubActivity`); эта трассировка касается только ветки, обрабатывающей события `VpcSponsorActivity` |
+| Хост-экран | `VpcSponsorActivity` | не экспортируется, нет intent-filter (повторно проверено в 2.27.2.2, found); механизм запуска не разрешён в 2.26.45.10 (§6), (changed in 2.27.2.2: `Intent` строится в коде и существует экспортируемая активность-ссылка Family Center, §12.3) |
+| View model | `X/B18` | хранит обязательные аргументы запуска, выполняет проверку возраста, управляет навигацией (идентификатор 2.26.45.10; changed in 2.27.2.2: читаемые `VpcSponsorNavigationViewModel` + `VpcSponsorConsentViewModel`, §12.1) |
+| Диспетчер навигации/исхода | `X/CaB` | (2.26.45.10; с 2.26.48.10 больше не на пути этой функции) общий класс (также обслуживает не связанные с этим `ConsentFlowActivity` для верификации возраста и `WamoSubActivity`); эта трассировка касается только ветки, обрабатывающей события `VpcSponsorActivity` |
 | Исход "Одобрено" | `VpcSponsorApprovedFragment` | показывается при одобрении |
 | Исход "Отклонено" | `VpcSponsorDeclinedFragment` | показывается при отклонении; отображает обратный отсчёт до удаления |
 | Исход "Невозможно рассмотреть" | `VpcSponsorCannotReviewFragment` | показывается, когда спонсора не удалось верифицировать для рассмотрения |
@@ -39,20 +43,22 @@
 Идентичные четыре класса существуют, побайтово неизменные в раскладке полей/строк, в
 `com.whatsapp.w4b` (WhatsApp Business) `2.26.45.7` — **found** по наличию класса; повторно не
 трассировано независимо, предполагается, что трассировка для потребительской сборки ниже
-применима и здесь.
+применима и здесь. (2.27.2.2: Business `2.27.2.2` содержит те же классы спонсора — Activity, Navigation/Consent ViewModels, `VpcRequestResolverImpl`, фрагменты Consent/ConfirmAge/Loading/CannotReview/Approved/Declined/NotSaved, шторка Policies, диалог Unavailable — плюс `vpc/teen` и `vpc/mex`, а также экспортируемую `WhatsAppVpcEntryActivity`; **found** только по наличию классов и манифеста, не трассировано.)
 
 ---
 
 ## 2. Модель навигации
 
+(Changed in 2.27.2.2: этот раздел описывает модель `2.26.45.10`. Sealed-тип был заменён в `2.26.48.10` на `VpcSponsorNavigation` (`LX/5XO`, 9 состояний); в 2.27.2.2 классы состояний ротировались снова (`X/5V2`, `X/5V6`, `X/5VB`... по состоянию на 2.26.49.6), а `ConsentNoticeScreen` теперь `ConsentScreen`. См. §12.2.)
+
 Экран управляется закрытым (sealed) типом назначения, `LX/CvW` (найден по наличию класса; сам
 интерфейс не несёт самоименующей строки), с семью реализациями, идентифицированными по собственным
-литералам `toString()` (found):
+литералам `toString()` (found, 2.26.45.10):
 
 | Класс | `toString()` | Что делает |
 |---|---|---|
 | `X/CSM` | `"AgeCollectionScreen"` | отклоняется в общий кросс-приложенческий поток верификации возраста Meta |
-| `X/CSO` | `"ConsentNoticeScreen"` | собственно запрос одобрения/отклонения — **никак не отрисовывается в этом пакете**, см. §4 |
+| `X/CSO` | `"ConsentNoticeScreen"` | собственно запрос одобрения/отклонения — **никак не отрисовывается в этом пакете** в 2.26.45.10, см. §4 (changed in 2.26.48.10/2.27.2.2: заменён на `ConsentScreen`, отрисовывается нативно `VpcSponsorConsentFragment`) |
 | `X/CSN` | `"ApprovedScreen"` | показывает `VpcSponsorApprovedFragment` |
 | `X/CSS` | `"DeclinedScreen(accountDeletionTimeMs=...)"` | показывает `VpcSponsorDeclinedFragment`; несёт метку времени удаления типа `long` |
 | `X/CSR` | `"CannotReviewScreen(teenName=...)"` | показывает `VpcSponsorCannotReviewFragment`; несёт отображаемое имя подростка |
@@ -63,7 +69,9 @@
 
 ## 3. Обязательные аргументы запуска и проверка возраста спонсора
 
-Конструктор `X/B18` (found) читает три ключа из сохранённого состояния/аргументов навигации
+(Changed in 2.27.2.2: `vpc_teen_name` и `vpc_account_deletion_time_ms` больше нигде не встречаются в дереве smali, res, assets или манифесте (found, отрицательный результат). Текущие ключи запуска: `vpc_request_id` (обязателен), `vpc_chat_jid` и `navigation`; имя подростка и данные об удалении перенесены в аргументы фрагментов. Трёхвариантная проверка `ContextualAgeCollectionRepository.A06()` ниже больше не упоминается из `com.whatsapp.vpc.*` (found, отрицательный результат); конечный автомат теперь открывается в `ResolvingRequest`. §12.1-12.2.)
+
+Конструктор `X/B18` (found, 2.26.45.10) читает три ключа из сохранённого состояния/аргументов навигации
 активности, два из них обязательны — отсутствующее значение бросает `IllegalStateException("Required value
 was null.")`:
 
@@ -88,7 +96,7 @@ was null.")`:
 
 Экран Bloks отвечает через
 `VpcSponsorActivity.onAgeCollectionResult(ContextualAgeCollectionUsecaseApi$CACResult)` (found,
-точная сигнатура), заново выполняя то же трёхвариантное решение из подтипа `CACResult`, а не из
+точная сигнатура; повторно проверено в 2.27.2.2 по дескриптору method-reference `X/RhQ` и логам `...age collected` / `collected without an age` / `dismissed`; маршрутизация по подтипам `CACResult` ниже не трассировалась повторно по новому конечному автомату), заново выполняя то же трёхвариантное решение из подтипа `CACResult`, а не из
 простого булева значения: результат, несущий булево значение, повторно входит в ветки `true`/`false`
 выше; отменённый/блокированный результат направляется в `Exit`; результат отсутствия возраста или
 сбоя направляется в `ErrorExit`.
@@ -101,7 +109,9 @@ was null.")`:
 
 ---
 
-## 4. Запрос одобрения/отклонения не отрисовывается этим пакетом
+## 4. Запрос одобрения/отклонения не отрисовывается этим пакетом (только 2.26.45.10)
+
+(Changed in 2.27.2.2: **обращено.** Начиная с `2.26.48.10` запрос — нативный `VpcSponsorConsentFragment` в этом пакете (found, присутствует в потребительской сборке и Business 2.27.2.2), а начиная с `2.26.49.6` поток подключён к именованным операциям MEX (§12.4). Вывод ниже верен только для `2.26.45.10`.)
 
 Чтение ветки `ConsentNoticeScreen` в `X/CaB` (found, точный байткод): при достижении этого
 состояния код повторно проверяет *текущее* значение навигационного `StateFlow` на совпадение с
@@ -115,11 +125,13 @@ was null.")`:
 *до* старта `VpcSponsorActivity`, с этой активностью, получающей только **результат** — одобрено,
 отклонено или невозможно рассмотреть — для отображения соответствующего терминального фрагмента. В
 этом проходе не было найдено ни имени операции GraphQL/MEX, ни идентификатора экрана Bloks для самой
-отправки одобрения/отклонения. **Unknown.**
+отправки одобрения/отклонения. **Unknown** (2.26.45.10; операция решения теперь названа, §12.4).
 
 ---
 
 ## 5. Терминальные экраны исхода
+
+(Changed in 2.27.2.2: три фрагмента всё ещё существуют. `account_deletion_time_ms` исчез из всего дерева; аргументы фрагментов Declined/Consent теперь `teen_name`, `shows_account_deletion` (boolean), `request_scope`, `requester_app`, `requester_account_id` (found, в `X/RTg`, `X/RWz`, `X/OjO`), поэтому трактовка "обратный отсчёт до удаления" ниже **не подтверждена для 2.27.2.2**. `VpcSponsorCannotReviewFragment` с `2.26.48.10` больше не принимает `teen_name`. Фрагменты Approved/Declined тонкие (по 227 строк smali, без литералов `const-string`, id разметки через вызов интерфейса). Таблица и текст ниже описывают `2.26.45.10`.)
 
 | Экран | Читает | Показывает | Сетевой вызов внутри самого фрагмента |
 |---|---|---|---|
@@ -137,11 +149,13 @@ was null.")`:
 
 Весь текст тела для этих трёх экранов (`str5e24`-`str5e2c` в `res/values/strings.xml` этой сборки)
 представляет собой буквальный текст-заполнитель Lorem-ipsum — это бета-сборка; разметка и привязка
-данных найдены, финальный отправляемый пользователям текст — **unknown**.
+данных найдены, финальный отправляемый пользователям текст — **unknown**. (2.27.2.2: экраны CannotReview, NotSaved и Policies по-прежнему используют строки Lorem-ipsum, found.)
 
 ---
 
-## 6. Точка входа — не разрешена
+## 6. Точка входа — не разрешена (2.26.45.10)
+
+(Changed in 2.27.2.2: частично разрешено. `X/Z1h` и `X/Qrp` строят запускающий `Intent` через `setClassName("com.whatsapp.vpc.sponsor.VpcSponsorActivity")` — по строковому имени класса, поэтому отрицательный grep ниже его не нашёл — и кладут `vpc_request_id` (`Qrp` также `vpc_chat_jid`). Экспортируемая `WhatsAppVpcEntryActivity` ссылается на `Z1h`. §12.3. Вызывающие `Qrp` не трассированы.)
 
 `VpcSponsorActivity` объявлена как `android:exported="false"` без `<intent-filter>` в манифесте
 (found). Поиск по всему репозиторию буквальных ключей аргументов навигации (`vpc_teen_name`,
@@ -159,6 +173,8 @@ was null.")`:
 ---
 
 ## 7. Сетевая поверхность
+
+(Changed in 2.27.2.2: поток теперь ссылается на три именованные операции MEX, §12.4. Утверждение ниже верно для `2.26.45.10`.)
 
 Нигде в этом пакете не было найдено ни имени операции GraphQL/MEX, ни идентификатора экрана Bloks,
 ни `xmlns` бинарной стансы для какого-либо шага этого потока: ни для уведомления спонсора о том, что
@@ -179,14 +195,14 @@ Meta в этом клиенте — но ни операция, ни идент�
 | `vpc.sponsor` (этот отчёт) | `managedaccount.*` / PAA / PMA / PMTA (`WA_MANAGED_ACCOUNT.md` §2-8) |
 |---|---|
 | **Одноразовое решение о рассмотрении**: одобрить, отклонить или сообщить о невозможности рассмотреть аккаунт конкретного несовершеннолетнего | **Длящееся отношение супервизии** между двумя независимо зарегистрированными аккаунтами |
-| Операция `w:mex` не найдена; предполагается Bloks, идентификатор операции/экрана не захвачен | Девять именованных операций `w:mex` `ManagedAccount*` с doc_id, схема `whatsapp-android-mex` |
+| Операция `w:mex` не найдена в 2.26.45.10 (changed in 2.27.2.2: `VpcRedeemConsent` / `VpcDecideConsent` / `VpcRequestConsent`, §12.4); предполагается Bloks, идентификатор операции/экрана не захвачен | Девять именованных операций `w:mex` `ManagedAccount*` с doc_id, схема `whatsapp-android-mex` |
 | Локальная запись отношения в этом пакете не найдена | Локальная строка `ManagedAccountConnection` (`connectionLid`, `role`, `linkTs`, `connectionPnJid`, ...) |
 | Отклонение производит последствие `account_deletion_time_ms` для **самого аккаунта подростка** | Отвязка (`ManagedAccountRevokeLinkingMutation`) завершает супервизию; ни один из аккаунтов не удаляется |
 | Нет enum ролей; спонсор — просто "рецензент" | `EnumC08540Ng`: `NONE`/`DEPENDENT`/`SPONSOR`/`SPONSOR_ADMIN` |
-| Точка входа не разрешена; активность не экспортирована, нет deep link | Точка входа — внутриприложенческий deep link (`ManagedAccountSponsorOnboardingViewModel`) |
+| Точка входа не разрешена в 2.26.45.10; активность не экспортирована, нет deep link (changed in 2.27.2.2: экспортируемая `WhatsAppVpcEntryActivity` на `familycenter.meta.com`, §12.3) | Точка входа — внутриприложенческий deep link (`ManagedAccountSponsorOnboardingViewModel`) |
 | Не делит ни класса, ни пакета, ни строки с `managedaccount.*`/`pma.*`/`pmta.*` | — |
 
-Ни в одном из пакетов нет кода, ссылающегося на другой по классу или строке. Создаёт или
+Ни в одном из пакетов нет кода, ссылающегося на другой по классу или строке (повторно проверено в 2.27.2.2: grep по всем каталогам `com/whatsapp/vpc` не находит ссылок на `managedaccount`; новые операции `ManagedAccountAcknowledgeTransitionMutation`/graduation пакетом спонсора не используются, found, отрицательный результат). Создаёт или
 взаимодействует ли впоследствии одобрение `vpc.sponsor` с отношением `managedaccount.*` — не
 трассировано; **unknown**.
 
@@ -205,6 +221,8 @@ Meta в этом клиенте — но ни операция, ни идент�
 
 ## 9. Примечание о достижимости для Baileys / velowa
 
+(Changed in 2.27.2.2: существуют три doc_id MEX `VpcXxxConsent` и поле сообщения `vpcRequestMessage = 139`, §12.4-12.5; формы запросов/ответов `unknown`, и ничего здесь не выполнялось вживую. Абзац ниже — утверждение для 2.26.45.10.)
+
 Ничто в этом потоке не достижимо для стороннего клиента, работающего только по протоколу. Само
 решение одобрения/отклонения предположительно является серверно-рендеренным экраном Bloks,
 отрисовываемым собственным первоклассным клиентом спонсора (§4) — не сообщением, IQ или именованной
@@ -217,6 +235,8 @@ Meta в этом клиенте — но ни операция, ни идент�
 
 ## 10. Неизвестное
 
+Статус на 2.27.2.2 по каждой строке — в примечаниях правого столбца; строки с пометкой "not re-verified 2.27.2.2" не трассировались повторно. Добавленные строки — в конце.
+
 | Тема | Причина |
 |---|---|
 | Расшифровка "VPC" | никогда не раскрывается в клиенте; предполагается как Verified Parent/guardian Consent |
@@ -228,10 +248,16 @@ Meta в этом клиенте — но ни операция, ни идент�
 | Финальный отправляемый пользователям текст всех строк `vpc.sponsor` | эта бета-сборка поставляется с текстом-заполнителем Lorem-ipsum |
 | Точная семантика состояний null/true/false `ContextualAgeCollectionRepository.A06()` сверх "неизвестно/достаточно/недостаточно" | выведено только из потока управления; имена полей или enum не найдены |
 | Фактический трафик | только статический анализ; ничего не захвачено и не выполнено в runtime |
+| (2.27.2.2) Формы запросов/ответов и переменные `VpcRedeemConsent` / `VpcDecideConsent` / `VpcRequestConsent` | статически не определяются; семантика операций выведена из имён и литералов |
+| (2.27.2.2) Становится ли токен пути ссылки Family Center значением `vpc_request_id`; полный список вызывающих `X/Qrp` | regex и `setClassName` найдены, сопоставление `inferred`, вызывающие не трассированы |
+| (2.27.2.2) Чем заменена проверка `ContextualAgeCollectionRepository.A06()`; маршрутизация `CACResult` по подтипам | not re-verified 2.27.2.2; репозиторий больше не упоминается из `vpc/` |
+| (2.27.2.2) Куда переместилась роль `VpcSponsorActionCoordinatorImpl` на стороне беседы | класса нет; строка лога `VpcSponsorActionCoordinator/launchApproval sponsor flow not launched` сохранилась в `X/RgG`, роль `inferred` |
+| (2.27.2.2) Показывает ли отклонение по-прежнему обратный отсчёт | аргумент метки времени исчез, заменён булевым `shows_account_deletion`; код фрагмента Declined далее не трассировался |
+| (2.27.2.2) Новы ли в 2.27.2.2 `vpc.teen`, `VpcSponsorNotSavedDialogFragment` и вход Family Center | нет дерева 2.26.49.6 для сравнения этих классов |
 
 ---
 
-## 11. Поток (насколько позволяют доказательства)
+## 11. Поток (насколько позволяют доказательства, состояние 2.26.45.10; текущее состояние в разделе 12)
 
 ```
 [Server / push — mechanism unresolved]
@@ -264,3 +290,59 @@ ContextualAgeCollectionRepository.A06() : Boolean?
    │
    └─ false ──► CannotReviewScreen(teenName) ──► VpcSponsorCannotReviewFragment ("OK")
 ```
+
+---
+
+## 12. Состояние в 2.27.2.2 (потребительская сборка и Business, статически)
+
+Данные из повторной проверки `2.27.2.2` в research archive для `Protocols/teen-account-sponsor-consent` плюс выборочная проверка smali обоих деревьев. Пакет вырос в два шага: `2.26.48.10` (нативный запрос согласия, новый тип навигации) и `2.26.49.6` (читаемые имена классов, подключение MEX). Ничего не проверялось в runtime.
+
+### 12.1 Раскладка пакета (found)
+
+| Класс (читаемый, не переименован) | Роль |
+|---|---|
+| `VpcSponsorActivity` | хост; `android:exported="false"`, нет intent-filter (повторно проверено, строка манифеста 1767) |
+| `VpcSponsorNavigationViewModel`, `VpcSponsorConsentViewModel` | ключи запуска `vpc_request_id` (обязателен), `vpc_chat_jid`, `navigation`; литералы scope `META`, `WHATSAPP`, `WHATSAPP_META_AI` (changed in 2.27.2.2 vs 2.26.49.6: нет отдельного литерала `META_AI`); `APPROVE`, `REJECT` |
+| `VpcRequestResolverImpl` | разрешает ожидающее рассмотрение: MEX `VpcRedeemConsent`, литерал `REDEEM`, логи `VpcRequestResolver/resolve redeem failed reason=`, `...not actionable consents=`, `dpdpConsents` |
+| `VpcSponsorConsentFragment`, `VpcSponsorConfirmAgeFragment`, `VpcSponsorLoadingFragment` | нативный запрос согласия, подтверждение возраста, загрузка |
+| `VpcSponsorApprovedFragment`, `VpcSponsorDeclinedFragment`, `VpcSponsorCannotReviewFragment` | терминальные экраны |
+| `VpcSponsorPoliciesBottomSheet`, `VpcSponsorNotSavedDialogFragment` (теги `vpc_sponsor_not_saved_dialog_close` / `_try_again`), `VpcSponsorUnavailableDialogFragment` (extra `reason`, теперь в `com.whatsapp.vpc.sponsor`) | шторка политик и диалоги |
+| `vpc/mex/*` (`VpcConsentMexKt`, `VpcConsentDecisionClient`), `vpc/teen/*` | клиенты MEX; пакет на стороне подростка (раздел 12.6) |
+
+Классы спонсора в 2.27.2.2 разбросаны по нескольким dex-файлам (потребительская сборка `smali_classes{3,4,12,13}`; Business `smali_classes{4,5,13}`).
+
+### 12.2 Состояния навигации (found; идентификаторы ротируются в каждой сборке)
+
+Состояния: `ResolvingRequest`, `AgeCollectionScreen`, `ConfirmAgeScreen`, `ConsentScreen`, `ApprovedScreen`, `DeclinedScreen`, `CannotReviewScreen`, `ErrorExit`, `Exit`. Payload (2.26.49.6, found; не сопоставлены заново с идентификаторами классов 2.27.2.2): `ConsentScreen(teenName, showsAccountDeletion, scope)`, `ApprovedScreen(scope)`, `DeclinedScreen(showsAccountDeletion)`, `CannotReviewScreen` без полей. Аргументы фрагментов 2.27.2.2 (found, `X/RTg`, `X/RWz`, `X/OjO`): `teen_name`, `shows_account_deletion` (boolean), `request_scope`, `requester_app`, `requester_account_id`. Булево значение заменяет метку времени удаления.
+
+### 12.3 Путь входа (found; сопоставление токена inferred)
+
+| Элемент | Значение |
+|---|---|
+| Экспортируемый вход | `com.whatsapp.deeplink.ui.WhatsAppVpcEntryActivity`: VIEW/BROWSABLE, `autoVerify`, `https://familycenter.meta.com/approval/confirm_info_proto/`, meta-data `com.meta.familycenter.vpcrouting.PROTOCOL_VERSION=1` |
+| Проверка пути | regex `^/approval/confirm_info_proto/([A-Za-z0-9_-]{1,1024})/?$` (`X/VWw`) |
+| Читаемые extras маршрутизации | `ATTEMPTED_APP_IDS`, `CANDIDATE_ORDER`, `CORRELATION_ID`, `HAND_OFF_COUNT`, `INCOMPLETE_FALLBACK_APP_ID`, `vpc_order`, `vpc_routed`; семантика неизвестна |
+| Запускающий `Intent` | `X/Z1h`, `X/Qrp`: `setClassName("com.whatsapp.vpc.sponsor.VpcSponsorActivity")` + `vpc_request_id` (`Qrp`: + `vpc_chat_jid`) |
+| Удалено | фильтр `whatsapp://dpdp_vpc` из 2.26.49.6: `dpdp_vpc` нет ни в манифесте, ни в smali, ни в res |
+
+То, что токен пути URL становится `vpc_request_id`, — **inferred**. Трактовка DPDP (Индия) — **inferred** по литералам `INDIA_DPDP` и `dpdpConsents`.
+
+### 12.4 Операции MEX (found; семантика inferred)
+
+Схема `whatsapp-android-mex`, идентификаторы из `assets/whatsapp-android-mex_client_persist_ids.json` (не менялись с 2.26.49.6, в диффе doc_id 2.26.49.6 → 2.27.2.2 операций Vpc нет; выборочно проверено в 2.27.2.2):
+
+| Операция | doc_id | Используется | Семантика |
+|---|---|---|---|
+| `VpcRedeemConsent` | `30279632131623655` | `vpc/sponsor/VpcRequestResolverImpl` | погашение токена запроса (inferred, литерал `REDEEM`) |
+| `VpcDecideConsent` | `27431173896580682` | `vpc/mex/VpcConsentDecisionClient` | одобрить/отклонить (inferred, литералы `APPROVE`, `REJECT`) |
+| `VpcRequestConsent` | `29459387233691016` | только `vpc/teen/VpcTeenConsentRequester` (литералы `INDIA_DPDP`, `REQUEST`, `program`, `recipient`), не пакетом спонсора | запрос на стороне подростка (inferred) |
+
+Переменные и ответы: **unknown**.
+
+### 12.5 Proto сообщения
+
+`vpcRequestMessage = 139` (`PW9`: `payloadSchemaVersion`, `scopeHint`, `token`) в деобфусцированном proto сообщения; присутствует с 2.26.48.10, без изменений в диффе 2.26.49.6 → 2.27.2.2 (found). Как спонсор его получает и как оно связано с `vpc_request_id` — **unknown**.
+
+### 12.6 Пакет на стороне подростка `com.whatsapp.vpc.teen` (found, не трассирован)
+
+`VpcTeenAskParent`, `VpcTeenConsentRequester`, `VpcTeenRecipientRepository`, `VpcTeenActivity` (`.../teen/ui`), `VpcTeenQrCodeActivity` (`.../teen/qr`); обе активности `exported="false"`. Присутствует в потребительской сборке и Business. Новый ли он с 2.26.49.6 — неизвестно.

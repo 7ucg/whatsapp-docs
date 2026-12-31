@@ -1,4 +1,4 @@
-<!-- src-sha1: 7c179c130d5822c6103aa9a9ae2e6751ec1b0bd8 -->
+<!-- src-sha1: 95e390360eeaf0769f25c68b36a4b3ff09403b82 -->
 # WhatsApp Çağrı Sinyalleşmesi — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-24
 **Kapsam:** Android sesli/görüntülü çağrı sinyalleşmesi: `<call>` zarfı ve ack'ler, action stanza'ları (offer, accept, preaccept, reject, terminate, transport, relaylatency, enc_rekey, mute_v2, group_info, group_update, lobby, link_*, waiting_room_*, bcall), offer payload'ı (audio / video / capability / encopt / net), çağrı anahtarı ve Signal şifrelemesi, rekey (v2 / v3), medya anahtarı türetimi, relay ve taşıma seçimi, ICE / STUN / DTLS / SRTP ile WhatsApp'a özgü medya yolu karşılaştırması, grup çağrıları, çağrı bağlantıları ve zamanlanmış çağrılar, çağrı kaydı ve bcall mesajları, offer nack kodları, reject ve terminate davranışı, feature flag'leri, Baileys karşılaştırması
@@ -11,14 +11,16 @@
 
 | Katman | 2.26.41.6 adı | Rol |
 |--------|---------------|-----|
-| JNI cephesi | `Voip` / `VoipNativeImpl` (`com.whatsapp.calling.voipcalling`) | 148 native metot (`startCall`, `acceptCall`, `rejectCall`, `nativeHandleIncomingSignalingXmpp`, ...) |
+| JNI cephesi | `Voip` / `VoipNativeImpl` (`com.whatsapp.calling.voipcalling`) | 148 native metot (`startCall`, `acceptCall`, `rejectCall`, `nativeHandleIncomingSignalingXmpp`, ...) (2.27.2.2'de değişti: `Voip.smali` içinde 171 `native` metot tanımlı, örn. `registerMuseStanzaSigningCallback`, `registerMuseAckCallback`, `transferCallStart`; `VoipNativeImpl` artık yalnızca statik yardımcıları tutuyor, 0 native; found) |
 | Giden hook | `OutgoingSignalingHandler`, `SignalingXmppCallback.sendCallStanza(Jid, callId, VoipStanzaChildNode)` arayüzünü uygular | motordan Java'ya; tag başına işleme, çağrı anahtarı şifreleme |
 | Zarf yazıcı | `CIX` (kuyruk), `C27410BtV` (çağrı stanza'sı), `HandlerThreadC21920sG` içinde writer-thread case 206 | `<call to id>` oluşturur |
 | Gelen işleyici | `C40641lA` (`CallStanzaHandler`), `BQU` (ayrıştırılmış çağrı stanza'sı), `C83` (decrypt), `C28120CKj` / `RunnableC29343CoU` (motora dispatch) | zarfı ayrıştırır, `<enc>` çözer, motora besler |
-| Motor olayları | `VoipEventCallback`, `VoiceServiceEventCallback` (116 callback) | motordan UI / duruma |
+| Motor olayları | `VoipEventCallback`, `VoiceServiceEventCallback` (116 callback) | motordan UI / duruma (2.27.2.2: `VoipEventCallback` arayüzü 120 abstract metoda sahip; `VoiceServiceEventCallback` bunları uygulayan bir sınıftır; found) |
 | Crypto callback | `DefaultCryptoCallback`, `SignalIdentityCryptoCallback` (`CryptoCallback`) | motor için HKDF / HMAC / random / Ed imzaları |
 | HTTP sinyalleşme | `VoiceTeeHttpSignalingHandler` (`SignalingHttpCallback`) | alternatif sinyalleşme taşıyıcısı, TEE isteği |
-| Native motor | `libwhatsapp.so` (superpack arşivi `libs.so` içinden açılır; `Java_com_whatsapp_calling_voipcalling_Voip_*` export eder) | stanza serializer'ları / deserializer'ları, çağrı durum makinesi, taşıma, medya |
+| Native motor | `libwhatsapp.so` (superpack arşivi `libs.so` içinden açılır; `Java_com_whatsapp_calling_voipcalling_Voip_*` export eder) | stanza serializer'ları / deserializer'ları, çağrı durum makinesi, taşıma, medya (2.27.2.2: açılmış ELF, 8.601.656 bayt, 292 export; found) |
+
+Tablodaki ve 2 ile 15. bölümlerdeki obfuscate sınıf id'leri 2.26.41.6 id'leridir ve her build'de değişir; string ile çözülen 2.27.2.2 id'leri bölüm 20.2'dedir.
 
 Raporun geri kalanını belirleyen noktalar:
 
@@ -55,7 +57,7 @@ Başlangıçta kaydedilen callback'ler (found): `SignalingXmppCallback.sendCallS
 
 `to`, `C0DZ.A0R` kontrolünden geçmelidir (user, device ve birkaç başka JID türü; aksi halde `C27410BtV` `CallStanza:Wrong jid type` fırlatır). Stanza id'si ortak id üretecinden gelir. Log satırı `WriterThread/write/call-stanza-<tag>`.
 
-### 3.2 Gelen `<call>` (found, `C40641lA`)
+### 3.2 Gelen `<call>` (found, `C40641lA`; 2.27.2.2: `X/1nc`, öznitelik kümesi yeniden görüldü: `offline`, `platform`, `notify`, `participant`, `sender_lid`, `caller_pn`, `username`, `caller_country_code`, `call-creator`, `call-id`, `bcall_` öneki; karışık-domain logu `CallStanzaHandler/call-mixed-domain/to-lid/` yeniden görüldü)
 
 | Attribute | İşleme |
 |-----------|--------|
@@ -83,17 +85,19 @@ Başlangıçta kaydedilen callback'ler (found): `SignalingXmppCallback.sendCallS
 | hata 435'li offer ack'i | ack sonrası ek bir action zamanlanır (amacı çözülemedi) |
 | offer / accept teslimi | Java, chatd teslim ack'ini zaman aşımıyla bekler (flags 9257, 9431); zaman aşımında stanza düşürülür ve `Call stanza delivery timed out` loglanır |
 
-### 3.4 Sözlük token'ları (found, `AbstractC40911lb`)
+### 3.4 Sözlük token'ları (found, `AbstractC40911lb`; 2.27.2.2: `X/1o7`)
 
-Tek bayt (`A00`): `call` 97, `call-id` 101, `call-creator` 68, `terminate` 208, `relaylatency` 70, `video` 86, `audio` 158, `capability` 177, `device-identity` 227, `privacy` 223, `te` 212, `te2` 198, `token` 194, `key` 155, `participant` 5, `user` 14, `remove` 172, `notify` 24, `registration` 170, `attribute_padding` 229, `relay_id` 130, `token_id` 143. İkincil sözlük 0 (`A01[0]`): `offer` 28, `accept` 97, `preaccept` 18, `transport` 44, `mute_v2` 253, `group_info` 170, `group_update` 99, `net` 103, `medium` 36, `encopt` 21, `keygen` 26, `voip_settings` 10, `relay` 116, `joinable` 75, `heartbeat` 6, `transaction-id` 62, `uuid` 132, `self_pid` 71, `peer_pid` 76, `metadata` 118, `uncompressed` 20, `rate` 29, `dec` 73, `screen_width` 5, `reason` 46. İkincil 1: `reject` 0, `enc_rekey` 205, `e` 235.
+Tek bayt (`A00`): `call` 97, `call-id` 101, `call-creator` 68, `terminate` 208, `relaylatency` 70, `video` 86, `audio` 158, `capability` 177, `device-identity` 227, `privacy` 223, `te` 212, `te2` 198, `token` 194, `key` 155, `participant` 5, `user` 14, `remove` 172, `notify` 24, `registration` 170, `attribute_padding` 229, `relay_id` 130, `token_id` 143. İkincil sözlük 0 (`A01[0]`): `offer` 28, `accept` 97, `preaccept` 18, `transport` 44, `mute_v2` 253, `group_info` 170, `group_update` 99, `net` 103, `medium` 36, `encopt` 21, `keygen` 26, `voip_settings` 10, `relay` 116, `joinable` 75, `heartbeat` 6, `transaction-id` 62, `uuid` 132, `self_pid` 71, `peer_pid` 76, `metadata` 118, `uncompressed` 20, `rate` 29, `dec` 73, `screen_width` 5, `reason` 46. İkincil 1: `reject` 0, `enc_rekey` 205, `e` 235. (yukarıdaki değerler: 2.26.41.6)
 
-Bu build'in hiçbir sözlüğünde olmayanlar (wire üzerinde düz string): `lobby`, `flowcontrol`, `screen_share`, `link_*`, `peer_state`, `interruption`, `reminder`, `raise_hand`, `waiting_room_*`, `hbh_key`, `auth_token`, `lightweight`, `silence`, `scheduled-id`, `group-jid`, `link-token`, `caller_pn` ve `enc`.
+(2.27.2.2'de değişti, found, `X/1o7` içindeki sözlüğün `<clinit>` bölümünde `const-string` / indeks-register dizisi; research archive, 2.26.48.10 / 2.26.49.6 için de `call` 100 kaydeder, yani kayma 2.26.41.6 ile 2.26.48.10 arasında oldu; token baytı = codec'e göre tablo indeksi, wire yakalaması yok.) Tek bayt: `call` **100**, `call-id` 104, `call-creator` 71, `terminate` 211, `relaylatency` 73, `video` 89, `audio` 161, `capability` 180, `device-identity` 230, `privacy` 226, `te` 215, `te2` 201, `token` 197, `key` 158, `remove` 175, `registration` 173, `attribute_padding` 232, `relay_id` 133, `token_id` 146; `participant` 5, `user` 14, `notify` 24 değişmedi. İkincil 0: `accept` 98, `group_info` 171, `group_update` 100, `net` 104, `relay` 117, `uuid` 133, `metadata` 119, `mute_v2` 255; `offer` 28, `preaccept` 18, `transport` 44, `medium` 36, `encopt` 21, `keygen` 26, `voip_settings` 10, `joinable` 75, `heartbeat` 6, `transaction-id` 62, `self_pid` 71, `peer_pid` 76, `uncompressed` 20, `rate` 29, `dec` 73, `screen_width` 5, `reason` 46 değişmedi. İkincil 1 değişmedi (`reject` 0, `enc_rekey` 205, `e` 235). Tablo yapısı: 236 tek baytlık giriş (indeks 0 null) artı dört adet 256 girişli ikincil tablo. Ayrıca tek bayt (found, daha önce yukarıda listelenmemişti): `enc` 29, `to` 17, `jid` 12, `count` 65, `v` 81, `mediatype` 38, `tctoken` 144, `t` 26, `offline` 18, `platform` 74, `version` 84.
+
+Bu build'in hiçbir sözlüğünde olmayanlar (wire üzerinde düz string): `lobby`, `flowcontrol`, `screen_share`, `link_*`, `peer_state`, `interruption`, `reminder`, `raise_hand`, `waiting_room_*`, `hbh_key`, `auth_token`, `lightweight`, `silence`, `scheduled-id`, `group-jid`, `link-token`, `caller_pn` ve `enc`. (2.27.2.2'de değişti: `enc`, tek baytlık token 29'dur, önceki "düz string" iddiası yanlıştı; diğer tüm adlar `X/1o7` içinde yokluk açısından yeniden kontrol edildi; found)
 
 ---
 
 ## 4. Action sınıflandırması
 
-Native deserializer'ın dispatch ettiği gelen tag'ler (found, `call_control` içindeki string listesi): `offer`, `accept`, `preaccept`, `reject`, `terminate`, `transport`, `relaylatency`, `enc_rekey`, `notify`, `flowcontrol`, `interruption`, `group_update`, `mute_v2`, `screen_share`, `raise_hand`, `reconfigure_bot`, `user_action`, `ready`, `relay_info_update`, `tos`, `screen`, `switchable`, `add_extension`, `waiting_room_update`, ayrıca `receipt`. Ayrıştırılan ack'ler: offer, accept, video state, relaylatency, link_create / edit / query / join, lobby, heartbeat, remove, remove_user, screen_share, add_extension, remove_extension, waiting_room toggle / admit / deny / leave.
+Native deserializer'ın dispatch ettiği gelen tag'ler (found, `call_control` içindeki string listesi): `offer`, `accept`, `preaccept`, `reject`, `terminate`, `transport`, `relaylatency`, `enc_rekey`, `notify`, `flowcontrol`, `interruption`, `group_update`, `mute_v2`, `screen_share`, `raise_hand`, `reconfigure_bot`, `user_action`, `ready`, `relay_info_update`, `tos`, `screen`, `switchable`, `add_extension`, `waiting_room_update`, ayrıca `receipt` (2.27.2.2 `libwhatsapp.so` string listesi ayrıca `video`, `dual_camera` ve `abprop_bucket` adlarını da içerir; `transfer`in kendi deserializer modülü `stanzas::transfer` vardır, bölüm 20.3). Ayrıştırılan ack'ler: offer, accept, video state, relaylatency, link_create / edit / query / join, lobby, heartbeat, remove, remove_user, screen_share, add_extension, remove_extension, waiting_room toggle / admit / deny / leave.
 
 | Tag | Yön (found) | Amaç |
 |-----|-------------|------|
@@ -116,9 +120,10 @@ Native deserializer'ın dispatch ettiği gelen tag'ler (found, `call_control` i�
 | `link_create`, `link_edit`, `link_query`, `link_join` | out | çağrı bağlantıları (bölüm 10) |
 | `waiting_room_toggle`, `_admit`, `_deny`, `_leave`, `_update` | out / in | bağlantı çağrısı bekleme odası (bölüm 10.3) |
 | `reminder`, `bcall_*` | in | sunucu hatırlatıcıları; business-call ailesi (bölüm 11) |
+| `transfer` (+ `transfer_deliver`, `TransferAck`), `dual_camera` | out / in | cihazlar arası çağrı aktarımı (bölüm 20.3); çift kamera durumu (`dual_camera_state`, `DualCameraAck`) (2.27.2.2, found string'ler; amaçlar inferred) |
 | `dtmf`, `duration`, `connect_stat`, `group_call_duration`, `group_call_tos_accepted` | out | motorda bulunan serializer'lar |
 
-`sendCallStanza` içinde Java'dan görülen tag'ler (found): `offer`, `accept`, `reject`, `terminate`, `video`, `enc_rekey`, `lobby`, `link_join`, `link_query`, `link_create`; diğer her tag varsayılan gönderim yolunu izler.
+`sendCallStanza` içinde Java'dan görülen tag'ler (found): `offer`, `accept`, `reject`, `terminate`, `video`, `enc_rekey`, `lobby`, `link_join`, `link_query`, `link_create`; diğer her tag varsayılan gönderim yolunu izler. (2.27.2.2'de değişti: `OutgoingSignalingHandler` ayrıca `transfer`i `sendTransferStanza`ya dispatch eder, 11 tag; found. Java voip action-tag listesi `X/FCM` ek olarak `bcall_update/end/join/leave/notify`, `waiting_room_update`, `raise_hand`, `screen`, `user_action`, `reconfigure_bot`, `relay_info_update`, `offer_notice`, `call_relay`, `mute_v2` tutar; `dtmf`, `cancel_offer`, `hbh_key`, `group-jid` hiçbir smali dosyasında yoktur, yalnızca native string'lerdedir.)
 
 Sayısal mesaj-id tablosu (85 tür), mekanizma ayrımı (child / ack / receipt / internal) ve sabit başlık uzunlukları: bu build'de bulunamadı. Motor, string'lerde görünen bir id enum'u değil, tag'leri ve tag başına serializer'ları açığa çıkarır. Android için herhangi bir id tablosunu unknown say.
 
@@ -188,8 +193,9 @@ Motor, device JID'den ham çağrı anahtarı baytlarına bir map verir. Bekleyen
 | `messageContextInfo` | **10** | MessageContextInfo | `AbstractC30999De0` ile peer başına zenginleştirme (içerik izlenmedi) |
 | `callEntryPoint` | **11** | uint32 | flag **24935**, yalnızca ilk fanout'ta (`i == 0`) |
 | `callReason` | **12** | string | proto'da var, bu yolda ayarlanmıyor |
+| `reasonForCalling` | **13** | InThreadSurveyOption (`callId` 1 string, `revision` 2 uint32, `reason` 3 string) | (2.27.2.2, açılmış proto'da found; research archive'in 2.26.49.6 proto'sunda ilk kez var, 2.26.47.6 / 2.26.48.10'da ve bu raporun 2.26.41.6 tablosunda yok; izlenen call-key yolunda ayarlanmıyor, anlam addan inferred: çağrı içi anket cevabı) |
 
-`Message.call`, `Message` içinde (`C30628DTw`) alan **10**'dur, `Message.Call` sınıfı = `C25827BCl`. İlk offer için flag **520**, CTWA çözücüsünden (`C35832FfR`; inferred) reklam-atıf bağlamı ekler. Fanout, offer'larda `i == 0`, rekey'lerde `i == 1` ile çalışır. Şifreleme iptal yolu olan bloklayıcıdır; 5000 ms üzerindeki bir blok `voip_e2e_encryption_blocked` loglar.
+`Message.call`, `Message` içinde (`C30628DTw`) alan **10**'dur, `Message.Call` sınıfı = `C25827BCl` (2.27.2.2: `Message.Call` = `DA6`, bu tablodaki gibi alanlar 1 ile 13, alan numaraları değişmedi; found). İlk offer için flag **520**, CTWA çözücüsünden (`C35832FfR`; inferred) reklam-atıf bağlamı ekler. Fanout, offer'larda `i == 0`, rekey'lerde `i == 1` ile çalışır. Şifreleme iptal yolu olan bloklayıcıdır; 5000 ms üzerindeki bir blok `voip_e2e_encryption_blocked` loglar.
 
 Bir cihazın wire biçimi (found, `AbstractC33466EhY.A03/A09`): `<enc v="<version>" type="msg|pkmsg|skmsg|frskmsg|msmsg" [count="<retry>"] [mediatype] [session_type="pq"] [bucket]>CIPHERTEXT</enc>`. `session_type="pq"` post-quantum Signal oturumunu işaretler; `count` 0 iken atlanır. Çağrı anahtarları bu yolda hiçbir zaman grup sender-key mesajı değildir (`skmsg` türü yardımcı tarafından kabul edilir ama hiçbir çağrı yolu onu üretmez; inferred).
 
@@ -219,9 +225,9 @@ Flag **24063**, hosted türü ciphertext'ler için kullanılan oturum türü yol
 |-------|-------|--------|
 | v2 unicast | `sendReKeyStanza` (Java) | motor `<enc_rekey call-id call-creator transaction-id><enc count=N>RAW KEY</enc></enc_rekey>` yayınlar; Java child'ı hedef cihaz için Signal ile şifrelenmiş `<enc>` ile değiştirir (found) |
 | v2 fanout | `sendReKeyFanoutStanza` | hedef bir gruptur; child `<destination><to jid><enc/></to>...`; her giriş ayrı şifrelenir (found) |
-| v3 | native string'ler `handle_enc_rekey_v3`, `make_and_send_rekey_v3`, `ext_rekey: ...` | payload, tekrarlanan `wa.voip.RekeyKeyEntry` (anahtar türü + anahtar) içeren bir protobuf'tur; tür başına anahtarların sabit uzunluğu vardır (`key type %d has unexpected length`); keygen 3 olduğunda seçilir; extension desteği gerektirir (`kCallExtensionMV1`); v3'ten v2'ye geçiş loglanır |
+| v3 | native string'ler `handle_enc_rekey_v3`, `make_and_send_rekey_v3`, `ext_rekey: ...` (2.27.2.2: `handle_enc_rekey_v3`, `make_and_send_rekey_v3`, `RekeyKeyEntry`, `key type %d has unexpected length`, `v3 keygen selected but v3 keys not initialized; skipping rekey`, `Unsupported keygen ver %d` `libwhatsapp.so` içinde yeniden görüldü, found; "v3"ün `enc_rekey` `ver` özniteliği mi yoksa `keygen` değeri mi olduğu ve Java'nın bunu nerede ürettiği: unknown) | payload, tekrarlanan `wa.voip.RekeyKeyEntry` (anahtar türü + anahtar) içeren bir protobuf'tur; tür başına anahtarların sabit uzunluğu vardır (`key type %d has unexpected length`); keygen 3 olduğunda seçilir; extension desteği gerektirir (`kCallExtensionMV1`); v3'ten v2'ye geçiş loglanır |
 
-String'lerde görünen kurallar: rekey'ler transaction id taşır; erken, eski veya eşit id'ler yok sayılır (`ignore old rekey msg with transaction id`); bire bir çağrıda gelen `enc_rekey` yok sayılır (`ignore rekey msg in one to one call`); `request_keys`, creator'dan veya bir extension'dan anahtarları yeniden göndermesini ister (yalnızca v3; `request_keys with unexpected keygen` yok sayılır). Bir grup çağrısında rekey'i hangi tarafın başlattığı ve tam tetikleyici çözülemedi.
+String'lerde görünen kurallar: rekey'ler transaction id taşır; erken, eski veya eşit id'ler yok sayılır (`ignore old rekey msg with transaction id`); bire bir çağrıda gelen `enc_rekey` yok sayılır (`ignore rekey msg in one to one call`); `request_keys`, creator'dan veya bir extension'dan anahtarları yeniden göndermesini ister (yalnızca v3; `request_keys with unexpected keygen` yok sayılır; 2.27.2.2: Android'de bu, Java'da `X/F6r` tarafından işlenen `action="request_keys"` özniteliğidir ve `registration`, `keys`, `identity`/`skey` child'larını zorunlu kılar, yani payload'sız değildir; bir extension tipi JID'den (user öneki `01`) gelen `request_keys` olmayan `enc_rekey` reddedilir; `request_keys`in yalnızca extension cihazlarla sınırlı olup olmadığı: unknown; yeni native string `ext_rekey: no local cohost consent, not sending keys`: call-key yeniden gönderimi co-host onayına bağlıdır, found). Bir grup çağrısında rekey'i hangi tarafın başlattığı ve tam tetikleyici çözülemedi.
 
 ---
 
@@ -247,6 +253,8 @@ String'lerde görünen kurallar: rekey'ler transaction id taşır; erken, eski v
 | SFrame anahtarı | etiket `e2e sframe key` | grup / SFU çağrılarında kare şifreleme ve hop-by-hop veri kanalı (`wa_sframe_encrypt`, `sframe_keyprovider_set_chainkey`) |
 | hop-by-hop SRTP / SRTCP | `hbh ...` etiketleriyle relay'in verdiği `hbh_key` (bölüm 8.2) | yalnızca istemci-relay bacağı |
 | WARP MI anahtarı | etiket `warp auth key` | WARP paketlerinin mesaj bütünlüğü etiketi (`warp_mi_tag_len`) |
+
+(2.27.2.2: yukarıdaki tüm etiketler, fonksiyon adları ve anahtar slotları `libwhatsapp.so` içinde yeniden görüldü, `derive_and_update_warp_mi_keys` hariç (0 sonuç, yeniden adlandırıldı veya yeniden ifade edildi: unknown); ayrıca yeni `e2e sframe key hbh dc` ve `warp auth salt`; hop-by-hop SRTP master-key işleme bir registrar'a taşındı (`hbh_srtp_registrar.cc`: `_get_hbh_info`, `_set_master_key`, `_set_warp_mi_tag_len`, inferred refactor); etiketler değişmedi; found string'ler, rol inferred.)
 
 Anahtar yerleşimleri (46 baytın hangisi anahtar, hangisi salt, yön başına), `info` string içeriği ve SFrame / hop-by-hop için tam HKDF zincirleri çıkarılamadı: çağıranlar decompile edilemeyen native koddadır. `info` olarak cihaz nitelikli bir JID makuldür ama doğrulanmadı (**unknown**).
 
@@ -299,7 +307,7 @@ Attribute'lar ve child'lar: `transport-message-type`, `p2p-cand-round` (yeniden 
 | Amaç | normal uygulamadan uygulamaya çağrılar | web istemcisiyle birlikte çalışabilirlik (`set_peer_is_web`, `handle_transport_web_p2p`); inferred |
 | TLS yığını | statik bağlı mbedTLS (`mbedtls_ssl_*`, `mbedtls_gcm_*`, `mbedtls_hkdf`) | aynı |
 
-Grup çağrıları, peer başına yollar yerine abonelikli bir SFU kullanır (`RxSubscriptions`, `SenderSubscriptions`, veri kanalı içinde `wa.voip.*` protobuf'ları); bant genişliği tahmini yol başına çalışır (`wa_warp_sfu_*`, "one side BWE").
+Grup çağrıları, peer başına yollar yerine abonelikli bir SFU kullanır (`RxSubscriptions`, `SenderSubscriptions`, veri kanalı içinde `wa.voip.*` protobuf'ları); bant genişliği tahmini yol başına çalışır (`wa_warp_sfu_*`, "one side BWE"; 2.27.2.2 sembol biçimi `wa_one_side_bwe_*`).
 
 ---
 
@@ -320,7 +328,7 @@ Grup çağrıları, peer başına yollar yerine abonelikli bir SFU kullanır (`R
 - `group_update` ve grup çağrısı `terminate` transaction id taşır; eski veya sıra dışı olanlar yok sayılır; `kInitialGroupTransactionId` = -1 (found).
 - Grup offer'ı cihaz başına çağrı anahtarı taşımaz; anahtarlar `enc_rekey` ile cihaz başına yeniden paylaşılır (`sendReKeyFanoutStanza`'dan inferred).
 - Çaldırma ve katılımcı listesi action'ları: `invite`, `inviteToGroupCall`, `cancelInviteToGroupCall`, yeniden çaldırma (`rering_ts`, `make_and_send_cancel_offer_for_participants`), `sendRaiseHand`, `sendMutePeerRequestInGroupCall`, `sendRemoveRequest`; `lobby`, süren bir grup çağrısının katılım adımıdır (`joinOngoingCall`).
-- Extension'lar: `add_extension` / `remove_extension` bir çağrıya ikinci bir medya uç noktası ekler (`wa_call_extension_jid_*`, sahip ve extension anahtarları 7.2'de, `kCallExtensionMV1`; Java, user öneki `01` olan extension JID'lerine özel davranır, 6.1). Cihaz sınıfı çözülemedi (inferred: eşleştirilmiş bir giyilebilir cihaz, uygulama `libsmartglasses-bundle.so` ve `Voip.sendWearableAttribution` taşıyor).
+- Extension'lar: `add_extension` / `remove_extension` bir çağrıya ikinci bir medya uç noktası ekler (`wa_call_extension_jid_*`, sahip ve extension anahtarları 7.2'de, `kCallExtensionMV1`; Java, user öneki `01` olan extension JID'lerine özel davranır, 6.1). Cihaz sınıfı çözülemedi (inferred: eşleştirilmiş bir giyilebilir cihaz, uygulama `libsmartglasses-bundle.so` ve `Voip.sendWearableAttribution` taşıyor; 2.27.2.2: `sendWearableAttribution` yeniden görüldü, wearable-host çağrı protobuf'ları bölüm 20.3'te).
 
 ---
 
@@ -338,6 +346,8 @@ Grup çağrıları, peer başına yollar yerine abonelikli bir SFU kullanır (`R
 | bağlantı durumları | `kCallLinkState`: None 0, QuerySent 1, QueryAcked 2, JoinSent 3, JoinAcked 4 |
 | `CallLinkInfo` | creatorJid, token, videoEnabled, eventStartTsSec, isGuestEligible, linkState, waitingRoomState, self |
 | nack olayları | ack hata koduyla `linkCreateNacked`, `linkQueryNacked`, `linkJoinNacked`, `linkEditNacked` |
+
+(2.27.2.2 yeniden görüldü, found: `Voip.kCallLinkTokenLength` 22, `kCallLinkState*` 0 ile 4, manifest host'u `call.whatsapp.com`.)
 
 Bağlantı stanza'ları bir çağrı alan adı JID'ine gönderilir (Rust JID ayrıştırıcısı `callDomainJID` ve `callJID` listeler; `C0DZ.A0R` tarafından kabul edilen ve ona karşılık gelen JID türü çözülemedi).
 
@@ -369,11 +379,11 @@ Stanza'lar `waiting_room_toggle` (`link-token`, `media`, `enabled`, aktif çağr
 | `masterKey` | **3** | bytes | zorunlu: eksik anahtar `bcall message doesn't have master key` fırlatır |
 | `caption` | **4** | string | isteğe bağlı |
 
-`Message.bcallMessage` = alan **72** (sınıf `DSA`); işleyici `F2V` (`FMessageBCallProtobuf`) onu oturum id'si, medya türü (0 unknown, 1 audio, 2 video), caption ve master key baytlarıyla mesaj türü 91'e eşler. `master key`, uçtan uca şifreli bir sohbet mesajı içinde teslim edilen bir anahtardır; neyi anahtarladığı (inferred: bir business çağrısının medyası) izlenmedi. Motor olayları `bCallCreated(callId, key, ...)`, `bCallJoined`, `bCallEnded`, `bCallAudienceUpdated`, `bCallCreateFailed`; `CallState.BCALL_STARTING`; gelen `<call>` child'larından `bcall_*` adlıları boş call id alır (3.2). Native `bcall_start`, `bcall_notify` string'leri var.
+`Message.bcallMessage` = alan **72** (sınıf `DSA`); işleyici `F2V` (`FMessageBCallProtobuf`) onu oturum id'si, medya türü (0 unknown, 1 audio, 2 video), caption ve master key baytlarıyla mesaj türü 91'e eşler. `master key`, uçtan uca şifreli bir sohbet mesajı içinde teslim edilen bir anahtardır; neyi anahtarladığı (inferred: bir business çağrısının medyası) izlenmedi. Motor olayları `bCallCreated(callId, key, ...)`, `bCallJoined`, `bCallEnded`, `bCallAudienceUpdated`, `bCallCreateFailed`; `CallState.BCALL_STARTING`; gelen `<call>` child'larından `bcall_*` adlıları boş call id alır (3.2). Native `bcall_start`, `bcall_notify` string'leri var. (2.27.2.2'de değişti: bu küçük harfli string'ler `libwhatsapp.so` içinde yok; CamelCase `BCallStart`, `BCallNotify`, `BCallJoin`, `BCallStartAck`, `BCallJoinAck`, `BCallLeaveAck`, `BCallEndAck`, `BCallStarting` ve `EVENT: BCall start notify` var; Java literal'leri `bcall_update/end/join/leave/notify` `X/FCM` içinde durur; found.)
 
 ### 11.2 Bot çağrıları ve HTTP / TEE sinyalleşme
 
-Bot çağrıları: `CallInfo.isBotCall`, `group_info` içinde `<bot>` node'ları, `verifyIncomingBotIdentityKey`, `reconfigure_bot` (`req_id`), bot TOS akışı (nack 488); offer, önbelleğe alınmış bir payload oluşturucuyla birleştirilir. Bağlam: [WA_META_AI.md](WA_META_AI.md). Ayrıca `SignalingHttpCallback.sendMsg`, motorun chatd yerine `TeeRequestHandler` üzerinden opak sinyalleşme baytları alışverişi yapmasını sağlar (`handle_http_tee_start_session_response`, `handle_http_create_extension_response`); istek türleri voice session ve codec avatar. Uygunluk ve payload formatı **unknown** (inferred: bot ve avatar oturumları).
+Bot çağrıları: `CallInfo.isBotCall`, `group_info` içinde `<bot>` node'ları, `verifyIncomingBotIdentityKey`, `reconfigure_bot` (`req_id`), bot TOS akışı (nack 488); offer, önbelleğe alınmış bir payload oluşturucuyla birleştirilir. Bağlam: [WA_META_AI.md](WA_META_AI.md). Ayrıca `SignalingHttpCallback.sendMsg`, motorun chatd yerine `TeeRequestHandler` üzerinden opak sinyalleşme baytları alışverişi yapmasını sağlar (`handle_http_tee_start_session_response`, `handle_http_create_extension_response`); istek türleri voice session ve codec avatar. Uygunluk ve payload formatı **unknown** (inferred: bot ve avatar oturumları). 2.27.2.2, bir AI ajanına çağrılar için ("Muse", bölüm 20.3) üçüncü, imzalı bir taşıyıcı ekler.
 
 ---
 
@@ -388,6 +398,8 @@ Bot çağrıları: `CallInfo.isBotCall`, `group_info` içinde `<bot>` node'ları
 | `durationSecs` | **3** | int64 | |
 | `callType` | **4** | enum | REGULAR 0, SCHEDULED_CALL 1, VOICE_CHAT 2 |
 | `participants` | **5** | repeated `CallParticipant` | `jid` 1 (string), `callOutcome` 2 (aynı enum) |
+
+(2.27.2.2: `Message` alanları 61 / 65 / 69 / 72 ile `CallLogMessage` (1 ile 5), `CallParticipant` (1, 2), `ScheduledCallCreationMessage` (1 ile 3), `ScheduledCallEditMessage` (1, 2) ve `BCallMessage` (1 ile 4) alan numaraları ve türleri açılmış proto'da değişmeden yeniden görüldü, found; enum değer listeleri bu extract'ta yok ve yeniden doğrulanmadı.)
 
 Oluşturucu `C53129Nna` (found): motorun çağrı kaydı sonucu (`Voip.kCallLog*`) şöyle eşlenir.
 
@@ -424,6 +436,8 @@ Tablolar: `call_log` (`jid_row_id`, `from_me`, `call_id`, `transaction_id`, `tim
 | `kScreenShareVersion*` | Legacy 0, 1 ile 4 arası |
 | `kNetworkHealth*` | Measuring 0, NoNetwork 1, Poor 2, Average 3, Good 4 |
 
+(2.27.2.2: bu tablodaki her `Voip` sabiti `Voip.smali` içinde yeniden okundu ve değişmedi, found, `kStatus*` değerleri ve 15 `CallState` değeri dahil; eklemeler: `kScreenShareVersionInvalid` -1, `kServerReminderMax` 7.)
+
 `kCallEndReason` int'leri UI'nin gördüğüdür; terminate için wire'a konan string'ler kütüphane string'leri arasında yoktur (14.3).
 
 ---
@@ -457,6 +471,8 @@ Hatalı bir offer ack'i `callOfferNacked(errors[])` çağırır. Tek bir 304 vey
 | 538 | | id 35 |
 | diğer | varsayılan id (video 8 / 0) | assertion `Unknown error code` |
 
+(2.27.2.2, found: `callOfferNacked` hâlâ 304 / 400 / 432'yi özel işler; `handleFatalOfferNack` 401, 403 ile 406, 411, 412, 426 ile 429, 431, 432, 460, 463, 488'i işler; `handleNonFatalOfferNack` 404, 427, 428, 431, 435, 467 ile 469, 488, 500, 502, 538'i işler, aksi halde `Unknown error code` loglar; kod kümesi değişmedi; neden id'leri yeniden eşlenmedi.)
+
 Decompile edilmiş ölümcül dal bazı return'leri kaybetmiştir, bu yüzden id'ler yalnızca gösterge niteliğindedir; kod listesi ve ölümcül / ölümcül olmayan ayrımı sağlamdır. Kodların istemci tepkisinin ötesindeki anlamları sunucu tarafındadır (**unknown**). Tam bir offer nack'inden sonra motor `terminate` dışında hiçbir çağrı stanza'sı göndermez (found string).
 
 ### 14.2 Reject nedenleri (found, `Voip.REJECT_REASON_*`)
@@ -471,14 +487,14 @@ Decompile edilmiş ölümcül dal bazı return'leri kaybetmiştir, bu yüzden id
 | `enc` | çağrı anahtarının decrypt'i başarısız oldu |
 | `server_conf_corrupted` | sunucu yapılandırması kullanılamaz |
 
-`rejectCall(callId, reason, int)` ve `rejectPendingCall` giriş noktalarıdır; `callRejectReceived` gelen nedenleri tüketir. Reject nedenleri yerel çağrı sonuçlarına eşlenir (`reject_reason_to_call_result`, `set_call_term_reason_from_received_call_reject_reason`).
+(2.27.2.2: yedi `Voip.REJECT_REASON_*` string'inin tümü değişmeden yeniden okundu, found.) `rejectCall(callId, reason, int)` ve `rejectPendingCall` giriş noktalarıdır; `callRejectReceived` gelen nedenleri tüketir. Reject nedenleri yerel çağrı sonuçlarına eşlenir (`reject_reason_to_call_result`, `set_call_term_reason_from_received_call_reject_reason`; 2.27.2.2: `reject_reason_to_call_result` ve `get_handled_elsewhere_outcome_from_terminate_reason` yeniden görüldü, uzun `set_call_term_reason_...` adı eşleşmedi, `call_term_reason` string'i var).
 
 ### 14.3 Terminate (found string'ler)
 
 - `terminate` bir transaction id ve bir `call_summary` node'u (kullanıcı durumları, süre) taşır; bitmiş bir çağrının offer'ı `terminate_reason`, `call_summary` ve transaction id içeren `terminate_hint` taşır. `terminate`'in kendisinin bir `terminate_reason` attribute'u olup olmadığı çözülemedi.
 - Bir companion cihazdan gelen terminate motor tarafından yok sayılır; birincil cihaz terminate'i multi-device peer'lere dağıtır (`fanout_terminate_if_peer_is_md`).
 - Yanlış durumdaki bir cihaz değiştirme terminate'i yok sayılır; "handled elsewhere" sonuçları nedenden türetilir (`get_handled_elsewhere_outcome_from_terminate_reason`) ve aynı call id için çakışan sonuçlar yok sayılır.
-- Medya yolundaki RTCP BYE de çağrıyı bitirir (`rtcp_bye_terminate_delay`), sunucu tarafı extension kaldırma da öyle (`extension terminated by server`).
+- Medya yolundaki RTCP BYE de çağrıyı bitirir (`rtcp_bye_terminate_delay`), sunucu tarafı extension kaldırma da öyle (`extension terminated by server`; 2.27.2.2 biçimi: `%s: extension %.*s terminated by server, destroying locally`).
 - Java, flag **8003** açıkken ve çağrı bir bot çağrısı veya lonely durumunda değilken `terminate`'i retry ile gönderir (yeniden bağlanmalar boyunca kuyruğa alınır); aksi halde retry olmadan (dal decompile çıktısında kısmen belirsiz).
 - Terminate `reason` string değerleri (ve `kCallEndReason`'dan herhangi bir eşleme) kütüphane string'lerinde yok ve APK'nın başka yerinde bulunamadı (**unknown**).
 
@@ -505,6 +521,8 @@ Decompile edilmiş ölümcül dal bazı return'leri kaybetmiştir, bu yüzden id
 | **3094** | int mask | bit 8 = async çağrı olayları (`kFlagEnableCallEventAsync`); **9210** (bool) ile eşli |
 | **7481** | bool | bağlantılı grup çağrıları için grup çağrısı sessize alındı bildirim durumu |
 | **13630** / **13804** | int / bool | bir decrypt metriği için örnekleme (inferred) |
+
+2.27.2.2 yeniden kontrolü (zayıf kanıt: sayısal id bir çağrı sınıfında sabit olarak var, çağrı noktaları izlenmedi): 9257 ve 9432 (`X/EMY`), 9431, 8003, 15125, 30890, 30891 (varsayılan 3000 ms yeniden okundu), 24935 (`OutgoingSignalingHandler`), 20605 / 20606 (`X/EU7`, `X/Eu3`), 24063, 13630, 13804 (decrypt sınıfı `X/ERV`), 4217 (`X/F6r`), 3094, 9210 (`VoiceServiceEventCallback`), 7481 (`X/ESe`, `X/F5Z`). Yeniden çözülmedi: **32651** (ping denemeleri artık bir config nesnesi üzerinden okunuyor, çağrı noktasında literal id yok), **31086** (çağrı sınıfında sonuç yok), **520** (literal yalnızca `WamCall` ve `CallsHistoryFragment` içinde görünür, call-key yolunda değil). Adlar çözülmemiş kalır.
 
 Motor parametreleri (`p->enable_sframe_tx`, `tp->web_p2p_bitmap`, `tp->enable_e2e_bind_probe_bitmap`, `options.wa_log_time_series`, ...) sunucunun `voip_settings` verisinden gelir ve `Voip.getVoipParam` ile okunur; adları kütüphanedeki string'lerdir, değerleri sunucu tarafındadır.
 
@@ -600,7 +618,57 @@ Grup çağrısı farkları: offer `group_info` taşır ve cihaz başına anahtar
 
 ---
 
-## 20. Bilinmeyenler
+## 20. 2.27.2.2 değişiklikleri
+
+Kanıt: 2.27.2.2 consumer apktool ağacı (smali, Java düzeyi, string'ler ve sabitler), açılmış `libwhatsapp.so` (yalnızca string varlığı, bu rapor tarafından decompile edilmedi), proto extract'ı `2.27.2.2/whatsapp-deobfuscated.proto` ve research archive'in `Protocols/call-signaling` 2.27.2.2 bölümleri. Yalnızca statik; hiçbir şey tested değil. Business 2.27.2.2: Hera / wearable sınıfları ve bölüm 20.3'teki wearable alanları yok (research archive `rg`); Muse ve transfer orada kontrol edilmedi.
+
+### 20.1 Yeniden doğrulama özeti
+
+| Alan | 2.27.2.2 sonucu | Seviye |
+|------|-----------------|--------|
+| `<call>` zarf öznitelikleri, ack'ler, `enc` işleme string'leri (3.1 ile 3.3, 6.2) | değişmedi; sınıf id'leri değişti (20.2) | found |
+| Sözlük token'ları (3.4) | ~60 / ~76 üzerindeki birincil ve ikincil-0 id'leri kaydı; `enc` bir token'dır; 3.4'te düzeltildi | found |
+| Java'dan görülen tag'ler (4) | + `transfer` (11 tag) | found |
+| `Message.Call` (6.1) | + `reasonForCalling` 13; 1 ile 12 numaraları değişmedi | found |
+| `Voip` sabitleri, `CallState`, nack kod kümeleri, reject nedenleri (13, 14) | değişmedi | found |
+| `Voip` JNI yüzeyi (1) | 171 `native` metot (önceden 148) | found |
+| `callLogMesssage`, `bcallMessage`, zamanlanmış çağrı mesajları (10.2, 11.1, 12.1) | alan numaraları değişmedi | found |
+| Feature-flag id'leri (15) | 20 id'den 17'si çağrı sınıflarında sabit olarak var; 3'ü yeniden çözülmedi | found (zayıf) |
+| Native string iddiaları (7.2, 8, 14) | var, `derive_and_update_warp_mi_keys`, `bcall_start`, `bcall_notify` hariç (yerinde düzeltildi) | found |
+| Çağrı-log oluşturucu eşlemesi (12.1), DB sütunları (12.2), CTWA ve `AbstractC30999De0` ayrıntıları (6.1), ack-yolu iç yapısı (3.3) | yeniden doğrulanmadı | - |
+| Native anahtar çizelgesi, capability baytları, `net medium` kodları, taşıma alt türleri | yeniden doğrulanmadı; hâlâ unknown | unknown |
+
+### 20.2 2.27.2.2'de string ile çözülen sınıf id'leri
+
+| Rol | 2.26.41.6 id | 2.27.2.2 id (dex) | Çözüm yolu |
+|-----|--------------|-------------------|------------|
+| `CallStanzaHandler` | `C40641lA` | `X/1nc` (`smali_classes2`) | `CallStanzaHandler/handleStanza tag=`, `CallStanza from invalid jid` |
+| `CallStanza` (zarf yazıcı / doğrulayıcı) | `C27410BtV` | `X/DwR` (`smali_classes8`) | `CallStanza:Wrong jid type: ` |
+| Call-key decrypt (`C83`) | `C83` | `X/ERV` | `decrypt-stanza, duplicate <enc>`, `invalid retry count`, `unrecognized ciphertext type` |
+| Teslim-zaman-aşımı sınıfı | `CIX` | `X/Eht` | `Call stanza delivery timed out after ` |
+| `bcall` işleyicisi | `F2V` | `X/En2` | `bcall message doesn't have master key` |
+| Token sözlüğü | `AbstractC40911lb` | `X/1o7` (`smali_classes2`) | `<clinit>` içinde indeks-register yürüyüşü |
+| `enc_rekey` işleyicisi | - | `X/F6r` | `request_keys`, `unexpected non-request_keys enc_rekey from extension jid` |
+| Java voip action-tag listesi | - | `X/FCM` | `bcall_update`, `waiting_room_update`, `relay_info_update` |
+| `OutgoingSignalingHandler` | aynı ad | aynı ad, artık `smali_classes8` | paket adı |
+| `Message.Call` proto | `C25827BCl` | `DA6` | proto extract |
+| Muse offer imzalayıcı | - | `X/EcA` | `MuseOfferSigner/signCallStanza ...` |
+
+2 ile 15. bölümlerdeki diğer id'ler (`C0DZ.A0R`, `CIX`, `HandlerThreadC21920sG`, `BQU`, `C28120CKj`, `RunnableC29343CoU`, `AbstractC24816AmW`, `C36591ch`, `AbstractC47181wT`, `C30628DTw`, `C49434Loq`, `C53129Nna`, `DSA`, `F2V`) yeniden çözülmedi ve 2.26.41.6 id'si olarak kalır.
+
+### 20.3 Yeni veya yeni belgelenen bilgiler
+
+| Öğe | Bilgiler (aksi belirtilmedikçe found) | Seviye |
+|-----|---------------------------------------|--------|
+| Muse (bir AI ajanına çağrı için imzalı offer) | Java: `Voip.registerMuseStanzaSigningCallback(MuseStanzaSigningCallback)` / `unregister...`, `registerMuseAckCallback` / `unregisterMuseAckCallback`; callback `signCallStanza(VoipStanzaChildNode)`, `MuseSignedStanza{payloadB64, signatureB64}` döndürür. Uygulama `MuseOfferSigner` (`X/EcA`): hazırlanmış anahtar materyali gerektirir, zaten `t` taşıyan bir stanza'yı reddeder, `<offer>`sız bir stanza'yı reddeder, node'u binary-XMPP encoder ile kodlar, payload için Base64 (satır sarmasız) kullanır, 64 baytlık bir imzayı kontrol eder. Native: `muse_call.cc`, `call_websocket_signaler.cc`, `send_muse_call_offer_msg`, `sign_muse_stanza_msg` (call key içeren bir stanza'yı reddeder), `handle_muse_call_offer_response`; log satırları `offer sent to Jarvis`, `Jarvis relayed the offer's reply`; çağrı-başlatma logu `is_muse_call`, `muse_caller_only` yazdırır. Java `MuseCallControllerImpl` (`X/EcF`, `X/F52`) `startEmbodimentRender` ve "the agent's video" içerir. İki yeni export `register/unregisterMuseStanzaSigningCallback`, bu build'de `libwhatsapp.so`nun tek `Java_*` export eklemeleridir. | found; "WebSocket signaler üzerinden bir AI ajanına offer" adlardan inferred; imzalanan baytlar, anahtar, algoritma ve sunucu tarafı kontroller unknown |
+| Cihazlar arası çağrı aktarımı | Java `OutgoingSignalingHandler.sendTransferStanza`, `Voip.transferCallStart(String, DeviceJid, DeviceJid, String, boolean, boolean, boolean)`. Native: stanza modülü `stanzas::transfer`, `deserialize_transfer` (`<enc>`, `<voip_settings>`, `<switch_info key>`, peer metadata gerektirir), `deserialize_transfer_ack` (kullanılabilir relay'lerle `<relay>`, `<participant>`, `<voip_settings>`), `handle_transfer_ack`, `handle_transfer_deliver`, `handle_transfer_rejected`, `hand_over_to_transferred_segment`, anahtar türetme `call_transfer_derive_key` (HKDF-SHA256, label `WhatsApp Call Transfer Key`), ayarlar `enable_1on1_call_transfer_entry_point`, `enable_1on1_call_transfer_switchable`, `enable_call_transfer_auto_switch`. `transferCallStart` export'u research archive'in 2.26.49.6 export listesinde zaten var. Bu raporun önceki bölümlerinde yok. | found string'ler; davranış (1:1 çağrıyı hesabın başka bir cihazına devretmek, yeni segment eskisinin yerini alır) inferred; wire düzeni unknown |
+| Co-host onayına bağlı call-key yeniden gönderimi | native string `ext_rekey: no local cohost consent, not sending keys` (research archive'in 2.26.49.6 diff'ine göre 2.27.2.2'de yeni) | found; anlam inferred |
+| Diğer native eklemeler | hop-by-hop SRTP registrar (`hbh_srtp_registrar.cc`), SVT-AV1 / WZ AV1 encoder bağlantısı, Opus paket tap'i, `getCallingRustMigrationScope1Bitmap`; `libwhatsapp.so` 292 export (2.26.49.6'da 304), 5 `WebpUtils` native'i `librust.so`ya taşındı | found string'ler; amaçlar inferred |
+| Wearable (akıllı gözlük) host protobuf'ları | `<call>` stanza düzleminde değil: eşleştirilmiş bir wearable üzerinde yapılan veya yansıtılan çağrıları barındıran uygulama içi Hera çağrı motorunun (`com.whatsapp.hera.HeraWhatsAppHostCallEngine`) protobuf'ları. 2.27.2.2 farkları: callcore `Call` **19** `hfpGatewayMac` ve **20** `hfpCompanionMac` (bytes); çağrı delta'sı (`X/DAM`) **16** / **17** aynı iki alan; start-call isteği (`X/DAB`) **14** `calleeIdType` (açık enum, int32; Java yok sayar, `phone_number` JSON anahtarı telefon numarası id'lerini düşündürür); start-call `D6I` **3** `predefinedCallId` (string; boş olmayan bir değer yerel olarak üretilen call id'nin yerini alır ve bir id eşlemesinde saklanır); codec-avatar-on payload'ı (`X/D9N`) **7** `hostRestoresCamera` (bool). Java dört MAC alanını hiç yazmaz; hiçbir açılmış `.so` içinde sonuç yok. `Message.call` bundan etkilenmez. Yalnızca consumer. | alanlar found; amaçlar adlardan inferred; production hesaplarda erişilebilirlik ve flag bağımlılığı unknown |
+
+---
+
+## 21. Bilinmeyenler
 
 | Öğe | Durum |
 |-----|-------|
@@ -614,4 +682,5 @@ Grup çağrısı farkları: offer `group_info` taşır ve cihaz başına anahtar
 | Bağlantı-çağrısı JID türü, zamanlanmış çağrının token'a bağlantısı | çözülemedi |
 | TEE / HTTP sinyalleşme payload'ı ve uygunluk | çözülemedi |
 | Sunucu davranışı (zenginleştirme, nack anlamları, relay seçimi) | sunucu tarafı |
+| Muse imza girdisi / algoritması, transfer wire düzeni, `hfp*Mac` doldurulması, `calleeIdType` değer kümesi, `reasonForCalling` kullanımı | çözülemedi (2.27.2.2) |
 | Trafik | hiçbir şey yakalanmadı |

@@ -1,4 +1,4 @@
-<!-- src-sha1: e4fe5d62fca781d0449295a5d549413929d95191 -->
+<!-- src-sha1: e44f3e1a318cec4da8b586a3394a9acc5e358428 -->
 # WhatsApp Broadcast Lists — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** Android'de klasik broadcast listeleri ve status broadcast'leri: `@broadcast` JID modeli (list / status / location), liste oluşturma, üyelik limitleri ve alıcı kuralları, `w:b` IQ'ları (listeleri alma, liste silme, kota), app-state `business_broadcast_list`, LID migrasyonu, yerel depolama, alıcı başına clone-on-insert, gönderim stanza'sı (sender-key fan-out, `phash`, `bucketing`, `<cap>`, alıcı başına ephemeral ayarları), ack ve receipt birleştirme, aylık broadcast kotası, spam-warning ban'ları, GAP, `status@broadcast` paylaşımı (`SendE2eStatusJob`, parçalar, manuel bucket'lar), status gizlilik modları, yakın arkadaşlar ve özel hedef kitleler, status yanıt / tepki / mention / notify, status tabloları, feature flag'ler, Baileys karşılaştırması
@@ -17,6 +17,24 @@
 | Kendi status sahte kullanıcısı | `status_me` (yerel) | 11 | `C0Dh` | yalnızca yerel takma ad, wire JID değil (rol inferred) |
 
 Kapsam dışı: newsletter'lar (`SendNewsletterStatusJob` ayrı bir job'dur), Business kampanyaları ve insights, Android OS broadcast'leri.
+
+### 1.1 2.27.2.2 yeniden doğrulama (found, statik; başlık 2.26.41.6'da bırakıldı)
+
+2.27.2.2 consumer apktool ağacı ve 2.27.2.2 proto'suna karşı kontrol edildi; research archive: `Protocols/broadcast-lists/info.md` "2.27.2.2 re-verification (2026-12-30)". Sonuç: kontrol edilen hiçbir şeyde klasik listeler veya `status@broadcast` için davranış değişikliği yok; sınıf id'leri rotasyona girdi, dolayısıyla bu rapordaki her sınıf id'si, 2.27.2.2 etiketi taşımıyorsa bir 2.26.41.6 adıdır. Canlı sunucuda hiçbir şey tested edilmedi.
+
+| İddia | 2.27.2.2 | Yeniden çözülen handle (2.27.2.2) |
+|-------|----------|-----------------------------------|
+| Id ayırma (2.2), 1..20 hane, ilk hane `1`..`9`, sunucu `broadcast`, tip 3 | doğrulandı | ayırıcı `X.0iX`, JID sınıfı `X.2MX` (eski: `C0YJ.A0E` / `C99P`) |
+| `w:b` liste alma / silme IQ'ları (3.3) | doğrulandı | `BroadcastXmppMethods` = `X.0oX` (eski: `C18240lQ`), alma sonucu işleyicisi `X.3ZO` (eski: `AKU`); `sendGetBroadcastLists`, `sendDeleteBroadcastList` string'leri değişmedi |
+| Kota IQ'su `w:b`, `smax_id` 143, `type="get"` (5.1) | doğrulandı | istek oluşturucu `X.DQd`; `BroadcastListQuotaProtocol` `limits` / `is_heavy_sender` / `messages_left` / `total_limit` / `timeframe` (`start_ts_s`, `end_ts_s`, `reset_ts_s`) alanlarını okur, `messages_left` üst sınırı 300 (`0x12c`), hata kodları 400 / 401 / 403 / 500 5.1'deki gibi eşlenir |
+| App-state `business_broadcast_list`, ordinal 62, koleksiyon `regular`, apiVersion 7, `SyncActionValue` alanı **69** (3.4) | doğrulandı | enum `X.P9L` (eski: `EnumC24865AnN`), mutation `X.DKw` (eski: `C26057BNq`); proto `BusinessBroadcastListAction` alanları 1..6 ve `BroadcastListParticipant` 1..2 aynı, proto-diff kaydı yok |
+| `status_privacy` alanı **44**, `StatusPrivacyAction` 1..6, özel liste alanları 1..5, `statusNotificationMessage` 98 (`responseMessageKey` 1, `originalMessageKey` 2, `type` 3), `statusMentionMessage` 87, `groupStatusMentionMessage` 92, `groupStatusMessage` 96, `groupStatusMessageV2` 103, `statusQuestionAnswerMessage` 105, `statusQuotedMessage` 109, `statusStickerInteractionMessage` 110 (6.3, 6.5) | doğrulandı | 2.27.2.2 proto'su; özel liste mesajı artık deobfuscate edilmiş proto'da `CustomList` olarak adlandırılıyor (eski: `StatusCustomList`), aynı beş alan |
+| `status_setting` değerleri `allowlist` / `closefriends` / `contacts` / `customlist` / `denylist` (6.1) | doğrulandı | değer kümesi `X.DQY` içinde (eski: `C9E2`); job-tipi enum'u `X.DZw`: `STATUS` 0, `STATUS_ADD_ON` 1, `STATUS_NOTIFY` 2 |
+| Spam-warning kodları **101**..**106** (5.2) | doğrulandı | `SpamWarningActivity` switch'i 0x65..0x6a'yı kapsar |
+| 3.2, 3.5, 4.4, 5.1, 6.1, 6.4'teki string'ler (`missing_pn_lid_mapping_for_broadcast`, `lid-broadcast-filtered-participants`, `broadcast_would_be_cleared`, `received peer broadcast message on companion-mode`, `refresh_broadcast_lists`, `message_broadcast_ephemeral`, `buildBroadcastListEphemeralSettings`, `BroadcastCloneOnInsertProcessor`, `broadcast-statusdowngrade`, `nosuchmessage for broadcast`, `message-table-scan`, `no ack within 300000ms`, `Unknown manual SKB audience name`, `manual_user_group_bucket`, `status_send_part`, `status_receipt_device`, `StatusEmptyAudienceGuard`, `threebuckets`, `primcomp`) | mevcut | string'ler değişmedi |
+| Config **20278** varsayılan string'i, flag id'leri **13537 16585 16656 13818 15515 19790 26867 30111 16731 28183 28184 28185 28199 34545 28731 27031 29113 23463 23639 23874 14837** (7) | id'ler çağrı noktalarında sabit olarak ve `X.0E0` / `X.07U` varsayılan tablolarında hâlâ mevcut; varsayılan değerler yeniden okunmadı | `20278` string'i `{"max_messages": 10000, "farthest_time_days": 30}` hâlâ iki varsayılan tabloda (`X.07U`, `X.08k`), `farthest_time_days` okuyucusu yok (5.3 değişmedi) |
+
+2.27.2.2'de yeni (found): `StatusStanzaBuildFailureReason` 6.1'de listelenen sekizin yanında üç sabit daha içerir: `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION`. Yalnızca enum içinde tanımlıdırlar (başka kullanım noktası bulunmadı); buradaki "ORG"un organizasyon tarzı bir hedefe işaret ettiği isimlerden çıkarılmıştır (inferred).
 
 | Bileşen | 2.26.41.6 adı | Rol |
 |---------|---------------|-----|
@@ -270,7 +288,7 @@ Limit değeri sunucu tarafından sağlanır; istemcide yalnızca aralık kontrol
 | Ack timeout | 300000 ms (`no ack within 300000ms`) |
 | Parçalar | büyük hedef kitleler bölünür: `status_send_part` (`status_row_id`, `part_code`, `is_first_part`, `device_count`, `state`, `sent_timestamp`, `ack_timestamp`, `error_code`, `stanza_devices_hash`); cihaz takibi `status_receipt_device` içinde (`uuid`, `receipt_device_jid`, `receipt_device_timestamp`, `primary_device_version`, `part_code`) |
 | Grup status'u | `buildGroupStatus called with non-PermanentGroupJid`; `is_group_status`; Message alanları 92 / 96 / 103 |
-| Oluşturma hataları | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN` |
+| Oluşturma hataları | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN`; 2.27.2.2 şunları ekler: `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION` (1.1) |
 | Job hataları | `encryption_limit`, `out_of_memory`, `payload_too_large`, `stanza_error`, `stanza_too_large` (flag **29113** açıkken işlenir), `unrecoverable_error` |
 
 ### 6.2 Hedef kitle: gizlilik modları (found)

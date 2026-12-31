@@ -1,4 +1,4 @@
-<!-- src-sha1: 8651b8d090e77403eb4a371175327e71510f2e61 -->
+<!-- src-sha1: 9865dab2523160b58f205ef7cc654e9d61ad6b40 -->
 # WhatsApp Sistema de Bloqueo — Full RE Report
 **Versión:** 2.26.41.6 | **Fecha:** 2026-10-17
 **Alcance:** Flujo de bloqueo, ciclo de vida de WFAC, recolección de señales de spam, protocolo GraphQL, sistema de apelación, marcado como sospechoso, prevención
@@ -41,6 +41,8 @@ XMPP login <failure reason=…>                   MEX GraphQL (pull-based)
   SMB soft-enforcement banner                 ◄── XMPP business notification `biz_integrity_warning_notification` (see 7.4)
 ```
 
+(2.27.2.2: todos los ids ofuscados de este diagrama rotaron otra vez; los ids actuales están en 12.2. `Main.A5W()` es `Main.A4k()`; el vínculo de `xwa2_fetch_wa_users` con el fetch del estado de bloqueo no está confirmado, ver 2.3.)
+
 **Hallazgo crítico (corregido en 2.26.41.6):** la sincronización del estado de bloqueo (WFAC) es **pull-based sobre MEX GraphQL**, pero los *eventos* de bloqueo y advertencia al momento de conectar llegan por XMPP en el nodo `<failure>` del login (reason 402/403/416/406, sección 8.1). La advertencia de soft-enforcement de SMB es una notificación de negocio XMPP. No se encontró señalización de bloqueo mediante `<stream:error>` (ese handler solo trata `code` 515/516, `conflict type="device_removed"` y expulsiones por `ack`).
 
 ---
@@ -52,7 +54,7 @@ XMPP login <failure reason=…>                   MEX GraphQL (pull-based)
 | Estado | Valor | Significado |
 |-------|-------|---------|
 | `UNKNOWN_IN_CLIENT` | 0 | Sin caché local (también fallback para cualquier cadena no reconocida) |
-| `CHECKPOINTED` | 1 | Restricción suave, puede requerir verificación. La cadena del servidor `NO_APPEAL_OPENED` se mapea a `CHECKPOINTED` mediante `AbstractC38371GmM.A00` (nuevo) |
+| `CHECKPOINTED` | 1 | Restricción suave, puede requerir verificación. La cadena del servidor `NO_APPEAL_OPENED` se mapea a `CHECKPOINTED` mediante `AbstractC38371GmM.A00` (nuevo; 2.27.2.2: la cadena de strings `UNBANNED` / `NO_APPEAL_OPENED` / `BANNED` está en `X/Ipd`, el mapeador de estados `CHECKPOINTED=1`, `UNBANNED=2`, `BANNED=3` está en `X/Hy9`; el destino `NO_APPEAL_OPENED` -> `CHECKPOINTED` no se volvió a leer) |
 | `BANNED` | 3 | Bloqueo duro, cuenta restringida, apelación posible |
 | `UNBANNED` | 2 | Totalmente funcional |
 
@@ -67,7 +69,7 @@ wfac_ban_violation_source   → INT (intent extra 0/1/2 kept, anything else -1; 
 wfac_last_ban_status_fetch_timestamp_ms → LONG (throttle, new)
 ```
 
-Wrapper de prefs: `HLK` (el getter del estado parsea mediante `C36188FnW.A00`: una cadena inválida lanza "Invalid BanState"). ViewModel: `C36188FnW` (WfacBanViewModel).
+Wrapper de prefs: `HLK` (el getter del estado parsea mediante `C36188FnW.A00`: una cadena inválida lanza "Invalid BanState"). ViewModel: `C36188FnW` (WfacBanViewModel). (2.27.2.2: el wrapper de prefs y el parser de "Invalid BanState: " son `X/Hy9`, found; el clamp de `wfac_ban_violation_source` (0/1/2, si no -1) es `Hy9.A1d()`, found.)
 
 ### 2.3 Flujo de transición de estados
 
@@ -82,6 +84,7 @@ Registration state == 21? (fully registered)
     │ YES
     ▼
 GraphQL: xwa2_fetch_wa_users (with token) (still present, `AWS`, `C46770Kc0`)
+(changed in 2.27.2.2: the token fetch is found (`WfacBanRepository/fetchBanStatus` reads `wfac_ban_status_token`, `X/JyQ`, request `X/Myy` with query id `4276154569100535`, body `app_id` + `request_token`); the name `xwa2_fetch_wa_users` occurs only in the MEX argo/pando assets, no link from `X/Myy` to it was found: unknown. Registration-state-21 gate: found in `Main.A4k()`, not in the fetch path)
     │
     ▼
 Throttle: skip if last fetch < 5000 ms ago (refreshInterval) or a fetch is in flight (generation counter); 60 s timeout runnable (new)
@@ -101,6 +104,9 @@ Tras una apelación exitosa o la liberación de la cuenta (`WfacBanViewModel.A0x
 2. Cierra la sesión del usuario (finishAffinity)
 3. Redirige a la pantalla de login
 
+Cambiado en 2.27.2.2 (found): el cuerpo del reinicio es `Hy9.A1e(Activity)` en `X/Hy9` (tag de log `WfacBanViewModel/resetRegistration`); `WfacBanActivity` en sí no tiene ninguna llamada a `finishAffinity`. El destino de la redirección es la activity EULA del registro (`com.whatsapp.registration.app.EULA`, construida por `X/ML3.A01`, flags `0x10008000`), no una pantalla de login. El disparador es un toque de botón del usuario en `WfacBanDecisionFragment` (`X/H8n`, tags `reg_new_number_started` / `account_verification_started`); no se encontró ningún callback de apelación exitosa que lo llame, por lo que "tras una apelación exitosa o la liberación de la cuenta" no está demostrado (precondición del lado del servidor: unknown).
+
+
 ---
 
 ## 3. BizIntegrityQuery — Protocolo GraphQL
@@ -110,7 +116,7 @@ Tras una apelación exitosa o la liberación de la cuenta (`WfacBanViewModel.A0x
 | Parámetro | Valor |
 |-----------|-------|
 | Nombre de la query | `BizIntegrityQuery` |
-| doc_id | `28596420510007620` (cambiado; era `25975613018777537`, rotado en 2.26.38.10, confirmado en el catálogo de persist-id de 2.26.41.6; client_doc_id `14769534217004148908396994706`) |
+| doc_id | `40370505212564418` (cambiado en 2.27.2.2 respecto al valor de 2.26.41.6 de este informe; historial: `25975613018777537` en 2.26.26.4, `28596420510007620` desde 2.26.38.10 (2.26.41.6), `28832448019783479` en 2.26.45.10, `40370505212564418` desde 2.26.48.10, sin cambios en 2.26.49.6 y 2.27.2.2; found en `assets/whatsapp-android-mex_client_persist_ids.json`; client_doc_id `14769534218110973381527379263` (2.27.2.2; era `14769534217004148908396994706` en 2.26.41.6)) |
 | Esquema | `whatsapp-android-mex` |
 | Transporte | MEX HTTP/2 POST → `/mex/query` |
 | Formato de JID | `<shortNum>@lid` (p. ej. `1910@lid`) |
@@ -141,7 +147,7 @@ query BizIntegrityQuery($userJids: [ID!]!) {
 }
 ```
 
-### 3.3 DTO de respuesta — `BizIntegritySignals` (`C51530MtC`; era C39833Hhl en 2.26.26.4)
+### 3.3 DTO de respuesta — `BizIntegritySignals` (`C51530MtC`; era C39833Hhl en 2.26.26.4; el id de clase rotó otra vez en 2.27.2.2, no se volvió a resolver; los 17 campos almacenados no cambian, ver 5.1)
 
 ```
 BizIntegritySignals(
@@ -219,7 +225,9 @@ IntegrityTagInfo {
 | 27269 | Conteo dividido de mensajes entrantes/salientes (presente) |
 | 34166 | ID de inyección, no un feature flag (ver WA_AB_PROPS.md); usado por el escritor de `start_chat_trust_signals` (`ContactInfoActivity`) |
 
-Caché en memoria en `BizIntegritySignalsManager.A02`: entradas válidas 60000 ms (found).
+Caché en memoria en `BizIntegritySignalsManager.A02`: entradas válidas 60000 ms (found; 2.27.2.2: el literal `0xea60` sigue en `com.whatsapp.bizintegritysignals.BizIntegritySignalsManager`, ahora en `smali_classes13`).
+
+Verificación de flags en 2.27.2.2 (found salvo indicación): los ids de flag son claves de las tablas de valores por defecto de configuración en `X/07U` / `X/0E0` (en 2.26.41.6 `C08J`). Confirmados allí: 11061, 11064, 11065, 12709, 16349, 19793, 26697, 27269, 12840 (el valor es el JSON `automation_bulk_messaging` `max_dismiss_count` 7 / `max_display_days` 7), 20278 (el valor es el JSON `max_messages` 10000 / `farthest_time_days` 30). Consumidores confirmados por literal: 11061 (`0x2b35`) y 16349 (`0x3fdd`) en `BizIntegritySignalsManager`; 31535 / 31536 en `integrityai.impl.InputFeatureProviderImpl` (y `IntegrityAiGroupInputFeatureProvider`); 19893 en `FMXSafetyTipsBottomSheetFragment` y en los registrados por el research archive `X/Aqs`, `X/C8a`; el literal 25631 está en `GapEnforcementTrigger` (smali_classes3); el literal 14837 ya no está en esa clase (aparece en `X/0wt`, `X/ORl`, `X/ZmI`, `X/3LU`; rol no re-derivado). Los valores por defecto y los roles en los call sites de 11064, 12709, 19793, 26697 y 34166 no se re-derivaron (id presente solo en la tabla de valores por defecto: inferred para la función).
 
 ---
 
@@ -246,7 +254,7 @@ No existe en el cliente ninguna flecha desde las métricas locales hacia la soli
 
 ### 4.2 Jerarquía de Trust Tier (asignada por el servidor)
 
-Found en el APK de WhatsApp como un enum compilado (`M5B` en 2.26.41.6; valores sin cambios):
+Found en el APK de WhatsApp como un enum compilado (`M5B` en 2.26.41.6; valores sin cambios; 2.27.2.2: strings `SUSPICIOUS`, `TIER_0` a `TIER_3` en `X/RRu`, `UNTIERED` en `X/Q0f` / `X/R0d`, cuerpo del enum y `UNSET_OR_UNRECOGNIZED_ENUM_VALUE` no se volvieron a leer):
 
 | Tier | Significado | Efecto |
 |------|---------|--------|
@@ -352,20 +360,22 @@ Entregado mediante el intent extra `spam_warning_reason_key`, establecido desde 
 
 ### 4.8 Categorías de SpamFlow relevantes para el marcado como sospechoso
 
-97 categorías en el APK (found: `C9E2`, arreglo de 96 entradas más `1_1_spam_banner_report` agregada al final, índices 0 a 96; el conteo anterior de 92 y los índices de la tabla quedan reemplazados). La lista se serializa por nombre dentro del nodo SMAX `spam_list` (atributo `spam_flow` por entrada, `wi_trace_id` opcional de 24 caracteres), por lo que el índice es solo la posición en el arreglo del cliente, no un valor de wire. Nuevas: `odml_scam_alert_blocked_composer_block`, `odml_scam_alert_suspicious_banner_block/_trust`, `odml_scam_alert_fmx_card_block/_trust`, `biz_spam_banner_block`, `1_1_spam_banner_block`, `chat_fmx_card_block`, `group_spam_banner_report`, `left_group_spam_banner_report`. Las directamente ligadas al estado sospechoso:
+97 categorías en el APK en 2.26.41.6 (found: `C9E2`, arreglo de 96 entradas más `1_1_spam_banner_report` agregada al final, índices 0 a 96; el conteo anterior de 92 y los índices de la tabla quedan reemplazados). **Cambiado en 2.27.2.2 (found):** el arreglo (`X/BHh`, `new-array` del constructor de tamaño `0x6d`) tiene **109** entradas, índices 0 a 108, con `1_1_spam_banner_report` todavía al final (108). Agregadas respecto a los nombres listados en este informe: `account_info`, `account_info_block`, `chat_fmx_card_v2_block(_suspicious)`, `community_home_suspicious_banner_exit_dialog`, `group_fmx_card_leave(_non_suspicious)`, las variantes de grupo `odml_scam_alert_group_*` (`banner_exit/_trust`, `blocker_exit`, `card_exit/_trust`) entre otras; cuáles son nuevas después de 2.26.41.6 es unknown (no se conservó una lista de nombres de 2.26.41.6). La nueva columna de abajo da el índice de 2.27.2.2; la construcción del nodo SMAX `spam_list` sigue en la misma clase (no se volvió a leer). La lista se serializa por nombre dentro del nodo SMAX `spam_list` (atributo `spam_flow` por entrada, `wi_trace_id` opcional de 24 caracteres), por lo que el índice es solo la posición en el arreglo del cliente, no un valor de wire. Nuevas: `odml_scam_alert_blocked_composer_block`, `odml_scam_alert_suspicious_banner_block/_trust`, `odml_scam_alert_fmx_card_block/_trust`, `biz_spam_banner_block`, `1_1_spam_banner_block`, `chat_fmx_card_block`, `group_spam_banner_report`, `left_group_spam_banner_report`. Las directamente ligadas al estado sospechoso:
 
-| Índice | Categoría | Significado |
-|-------|----------|---------|
-| 23 | `chat_fmx_card_block_server_flagged_suspicious` | Marcado como sospechoso por el servidor → bloqueo FMX |
-| 24 | `chat_fmx_card_block_suspicious` | Chat bloqueado por el flag de sospechoso |
-| 27 | `chat_fmx_card_safety_tools_block_suspicious` | Herramientas de seguridad mostradas para sospechoso |
-| 70 | `odml_scam_alert_bottom_sheet_block` | ML on-device de estafa → bloqueo |
-| 71 | `odml_scam_alert_bottom_sheet_trust` | ML on-device de estafa → confiar |
-| 76 | `one_to_one_spam_banner_block_server_flagged_suspicious` | Banner de spam 1:1 (marcado por el servidor) |
-| 85 | `trust_question_bottomsheet_block_server_flagged_suspicious` | Aviso de confianza (marcado por el servidor) |
-| 89 | `user_initiated_chat_suspicious_banner_block` | Banner de sospechoso al iniciar chat |
-| 94 | `1_1_old_spam_banner_block` | Banner de spam heredado |
-| 96 | `1_1_spam_banner_report` | Reporte de spam 1:1 |
+| Índice (2.26.41.6) | Índice (2.27.2.2) | Categoría | Significado |
+|-------|-------|----------|---------|
+| 23 | 25 | `chat_fmx_card_block_server_flagged_suspicious` | Marcado como sospechoso por el servidor → bloqueo FMX |
+| 24 | 26 | `chat_fmx_card_block_suspicious` | Chat bloqueado por el flag de sospechoso |
+| 27 | 29 | `chat_fmx_card_safety_tools_block_suspicious` | Herramientas de seguridad mostradas para sospechoso |
+| 70 | 75 | `odml_scam_alert_bottom_sheet_block` | ML on-device de estafa → bloqueo |
+| 71 | 76 | `odml_scam_alert_bottom_sheet_trust` | ML on-device de estafa → confiar |
+| 76 | 86 | `one_to_one_spam_banner_block_server_flagged_suspicious` | Banner de spam 1:1 (marcado por el servidor) |
+| 85 | 97 | `trust_question_bottomsheet_block_server_flagged_suspicious` | Aviso de confianza (marcado por el servidor) |
+| 89 | 101 | `user_initiated_chat_suspicious_banner_block` | Banner de sospechoso al iniciar chat |
+| 94 | 106 | `1_1_old_spam_banner_block` | Banner de spam heredado |
+| 96 | 108 | `1_1_spam_banner_report` | Reporte de spam 1:1 |
+
+Los diez nombres están presentes en 2.27.2.2 (found, `X/BHh`; también en `X/Bd3`, `X/Cdl`).
 
 ### 4.9 Mecanismos de protección — lo que muestra el cliente
 
@@ -417,7 +427,7 @@ Esta parte es un consejo derivado de los campos anteriores. El cliente no tiene 
 
 ### 5.1 `wa.db` — `wa_biz_integrity_signals`
 
-2.26.41.6 (found, `C53116Nmn`, 17 columnas incl. `_id`): agrega `is_meta_verified` y `fmx_business_holdout_group`; `fb_linked_page_number_of_likes`, `ig_linked_page_number_of_followers`, `join_date_ms`, `last_sync_ts` son REAL, `mv_friction_eligibility` e `is_meta_verified` no tienen valor por defecto declarado. Índices únicos `biz_integrity_signals_jid_index`, `biz_integrity_signals_chat_row_id_index`; trigger `contact_bd_for_business_integrity_signals` (BEFORE DELETE ON wa_contacts). Store: `LwI` (etiquetas `QUERY_BIZ_INTEGRITY_SIGNALS_BY_JID` / `_BY_ROW_ID`, `BizIntegritySignalsStore/saveBusinessIntegritySignals`). El esquema siguiente es la versión de 2.26.26.4.
+2.26.41.6 (found, `C53116Nmn`, 17 columnas incl. `_id`): agrega `is_meta_verified` y `fmx_business_holdout_group`; `fb_linked_page_number_of_likes`, `ig_linked_page_number_of_followers`, `join_date_ms`, `last_sync_ts` son REAL, `mv_friction_eligibility` e `is_meta_verified` no tienen valor por defecto declarado. Índices únicos `biz_integrity_signals_jid_index`, `biz_integrity_signals_chat_row_id_index`; trigger `contact_bd_for_business_integrity_signals` (BEFORE DELETE ON wa_contacts). Store: `LwI` (etiquetas `QUERY_BIZ_INTEGRITY_SIGNALS_BY_JID` / `_BY_ROW_ID`, `BizIntegritySignalsStore/saveBusinessIntegritySignals`). El esquema siguiente es la versión de 2.26.26.4. 2.27.2.2 (found): el esquema ahora es `X/CNR` (`smali_classes7`), las 16 columnas de datos más `_id` incluyendo `is_meta_verified` y `fmx_business_holdout_group`, ambos índices únicos y el trigger `contact_bd_for_business_integrity_signals` sin cambios; la proyección de lectura y el manejo de `hide_safety_tools_for_business` / `join_date_ms` están en `X/Pmd` (`smali_classes13`, coincidencia por forma, no trazado por completo). `start_chat_trust_signals`, `integrity_chat_info` y `wa_biz_integrity_chat_settings` siguen presentes (`X/CUv` / `X/COH`, `X/0SW` / `X/4tz`, `X/CNQ`).
 
 ```sql
 CREATE TABLE wa_biz_integrity_signals (
@@ -582,7 +592,7 @@ Las cuatro condiciones de disparo del informe anterior (`is_suspicious == 1`, `i
 | `WfacBanDecisionFragment` | Acción del usuario (apelación enviada) |
 | `WfacUnbanDecisionFragment` | Confirmación posterior a la apelación |
 
-Disparador (cambiado): `Main.A5D()` ya no existe; su equivalente es `Main.A5W()`, que lee `wfac_ban_state` al inicio (switch sobre "UNBANNED" / "BANNED" / "CHECKPOINTED", estado de registro 21, log "main/me/wfac ban") e inicia `WfacBanActivity` mediante `HBC`. No se encontró ningún listener de cambios de SharedPreferences. `wfac_ban_state` es escrito por el handler del fetch del estado de bloqueo y por `WfacBanActivity.onCreate` (2.3). La ruta de fallo de login (403) abre en su lugar la antigua `com.whatsapp.userban.ui.BanAppealActivity` (`HBB`). 2.26.41.6: clases ahora en `com.whatsapp.waffle.wfac.ui` (también `WfacBanBaseFragment`); actividad abierta mediante el helper de intent `HBC` y la transición de pantalla `I1T` (`transitionToScreen`).
+Disparador (cambiado): `Main.A5D()` ya no existe; su equivalente es `Main.A5W()`, que lee `wfac_ban_state` al inicio (switch sobre "UNBANNED" / "BANNED" / "CHECKPOINTED", estado de registro 21, log "main/me/wfac ban") e inicia `WfacBanActivity` mediante `HBC`. No se encontró ningún listener de cambios de SharedPreferences. `wfac_ban_state` es escrito por el handler del fetch del estado de bloqueo y por `WfacBanActivity.onCreate` (2.3). La ruta de fallo de login (403) abre en su lugar la antigua `com.whatsapp.userban.ui.BanAppealActivity` (`HBB`). 2.26.41.6: clases ahora en `com.whatsapp.waffle.wfac.ui` (también `WfacBanBaseFragment`); actividad abierta mediante el helper de intent `HBC` y la transición de pantalla `I1T` (`transitionToScreen`). 2.27.2.2 (found): `WfacBanActivity` ahora en `smali_classes10` (`com.whatsapp.waffle.wfac.ui`), `Main.A5W()` es `Main.A4k()` (estado de registro `0x15` = 21, log "main/me/wfac ban", intent construido por `X/JDy.A00`; `HBC` ya no existe), la activity tiene `X/Hy9` como helper de prefs; `SpamWarningActivity` ahora en `smali_classes7`; el handler de fallo de login `C0ZH` es `X/0dw`. `X/H8n` (`WfacBanDecisionFragment`) maneja el traspaso de la apelación a las apps de Meta (`fb://feed/`, `m.facebook.com`, `redirect_to_source_app`).
 
 #### 7.3a Precalentamiento de atestación Play Integrity en la apelación de bloqueo (nuevo en 2.26.45.10, found)
 
@@ -595,6 +605,8 @@ Disparador (cambiado): `Main.A5D()` ya no existe; su equivalente es `Main.A5W()`
 | `BanAppealExistRequester` | Verifica la existencia de apelación/bloqueo y es donde viven `appeal_token`, `backup_token` y la propia solicitud `ban_appeal` (`no_appeal_token` como caso de fallo registrado) |
 
 `BanAppealActivity` construye `BanAppealPlayIntegrityPrewarmer$prewarm$1` directamente dentro de su método de ruta de reanudación (renombrado en smali como `A44`) y lo lanza en un coroutine scope — es decir, el precalentamiento comienza en cuanto se abre la pantalla de apelación, no al momento del envío, por lo que el token ya está preparado cuando `BanAppealExistRequester` publica la apelación. El prewarmer registra cuatro resultados de fallo con nombre como cadenas simples: `"BanAppealPlayIntegrityPrewarmer/prewarm nonpositive_timeout"`, `"...prepare_failed"`, `"...api_error"`, `"...unavailable"` — la única evidencia estructurada de sus propios modos de fallo; no se encontró ningún literal de cadena para la ruta de éxito (probablemente solo un objeto de token en caché sin línea de log).
+
+**Verificación en 2.27.2.2 (found):** las tres clases siguen existiendo con ids nuevos en `smali_classes12`: prewarmer `X/Ouh` (las cuatro cadenas de fallo de arriba siguen siendo literales: `nonpositive_timeout`, `prepare_failed`, `api_error`, `unavailable`), `BanAppealExistRequester` (cadena del nombre en `X/MJe`, `X/Ooy`, `X/Ov0`, `X/OvB`; `no_appeal_token` en `X/OvB` y `X/N4W`). El enum de pasos de apelación `X/N5R` nombra cuatro etapas: `fetchBanAppealStatus` (`STATUS_FETCH`), `submitBanAppealRequest` (`SUBMIT`), `generateBanAppealSignal` (`SIGNAL_GENERATION`), `submitBanAppealExist` (`EXIST_SUBMIT`). Las señales agregadas terminan en el payload cifrado de la apelación, ver 10.
 
 **No alcanzable de forma independiente**: Play Integrity emite un token atestado por Google, específico por dispositivo/app, que un cliente de terceros no puede falsificar ni reproducir para otro dispositivo — esto eleva la exigencia para la automatización de apelaciones, no abre una nueva superficie de apelación. Los estados de bloqueo `unbanReasonData`/`IN_REVIEW` y el resto del flujo de apelación (7.3, la tabla de 7.3) no cambian en esencia; solo la ruta de envío ganó este paso de atestación.
 
@@ -626,7 +638,7 @@ El cliente construye una `SMBSoftEnforcementNotification` (`HAR`) con `notificat
 }]
 ```
 
-El JSON del informe anterior (`notification_type: soft_enforcement`, `violation_type`, `education_url`, `action_required`) no está presente en el cliente. UI: `SMBSoftEnforcementEducationFragment`, `WABIEnforcementEducationFragment` en `com.whatsapp.banner.softenforcementsmb`.
+El JSON del informe anterior (`notification_type: soft_enforcement`, `violation_type`, `education_url`, `action_required`) no está presente en el cliente. UI: `SMBSoftEnforcementEducationFragment`, `WABIEnforcementEducationFragment` en `com.whatsapp.banner.softenforcementsmb`. 2.27.2.2 (found): ambos fragments presentes en `smali_classes10` (`WABIEnforcementEducationFragment` referencia `automation_bulk_messaging` y `severe`; `SMBSoftEnforcementEducationFragment` registra "Error deserializing SMBSoftEnforcementNotification:"); el handler de la notificación es `X/1Dw` (hijo `biz_integrity_warning_notification`, id de notificación `0xca` = 202 como antes), el almacén de preferencias `X/JNl` (prefijos `smb_soft_enforcement_banner-` y `smb_soft_enforcement_banner-all-json-`, contadores `total_days`, `click_count`, `dismiss_count`). El parseo a nivel de atributos no se volvió a leer.
 
 ---
 
@@ -638,7 +650,7 @@ Found: se crea un mensaje de sistema de tipo 129 (`0x81`, `C57172Xr`) en `C19878
 
 ### 7.6 ODML Scam Alert (ML on-device)
 
-Modelo de ML descargable mediante el token ACS `"WA_ODML"` (found en `OdmlModelDownloadClient`, `ODML_MODEL_DOWNLOAD`, id `27301080136160169`, TTL 345600 s = 4 días; tamaño de caché 64 no localizado). Activable por el usuario mediante `ScamDetectionSettingsActivity`. El embudo se rastrea mediante intent extras de ID de sesión / origen / punto de entrada.
+Modelo de ML descargable mediante el token ACS `"WA_ODML"` (found en `OdmlModelDownloadClient`, `ODML_MODEL_DOWNLOAD`, id `27301080136160169`, TTL 345600 s = 4 días; tamaño de caché 64 no localizado; 2.27.2.2: el id `27301080136160169` y `WA_ODML` siguen siendo literales en `com.whatsapp.integrityai.modeldownload.OdmlModelDownloadClient`, existe un hermano `OdmlSignedKeyFetcher`, TTL no re-derivado). Activable por el usuario mediante `ScamDetectionSettingsActivity`. El embudo se rastrea mediante intent extras de ID de sesión / origen / punto de entrada.
 
 ---
 
@@ -661,6 +673,8 @@ La afirmación anterior "los bloqueos llegan solo por MEX GraphQL" es incorrecta
 | 406 | 5 | `code` | Pref `underage_account_banned` |
 | 416 | 11 | `vt`, `violation_reason`, `source_acct`, `appeal_token` | `WfacManager.startUnderageBanFlow`; `violation_reason == "u13_checkpoint"` establece `support_ban_appeal_user_banned_from_chat_disconnect` |
 | otro | 0 | - | Logout (ruta "exception-password") |
+
+2.27.2.2 (found): el parser es `smali/X/0fh` (log "ConnectionThread/login/failure/reason=", literales `0x193` = 403, `0x195` = 405, `0x1a0` = 416; `vt`, `appeal_token`, `violation_reason`, `source_acct`, `is_eu` presentes), la reacción del cliente está en `X/0dw.handleMessage` (literales `0x192` = 402, `0x196` = 406 en `0fh`; los literales `spam_warning_reason_key`, `software_forced_expiration`, `underage_account_banned`, `u13_checkpoint` y `ContextualAgeCollectionActivity` están todos en `0dw`), DTO de fallo `X/1pO` (25 campos: los 13 campos de bloqueo/violación más `ageCollection`, `ageSource`, `ageTimelockJurisdiction`, `logout*`; el sucesor de `1wZ` es inferred por la forma). Los números de `type` (2, 13, 14, 15, 7, 3, 5, 11) no se re-derivaron.
 
 Todos los tipos de failure también leen atributos opcionales de la UI de logout: `logout_message_header`, `logout_message_subtext`, `logout_message_locale`, `logout_main_button_text`, `logout_main_button_url`, `logout_secondary_button_text`, `logout_secondary_button_url`. `location` se lee del nodo para el enrutamiento.
 
@@ -691,7 +705,7 @@ No encontrado. Ni el namespace `urn:ietf:params:xml:ns:xmpp-stanzas` ni los text
 
 ## 9. Flujo de datos completo (End-to-End)
 
-(Re-verificado en 2.26.41.6: doc_id `28596420510007620`, forma de entrada `query_input`, nombres de clase arriba. Las flechas `isBanned` -> `wfac_ban_state` -> `Main.A5D()` del diagrama de 2.26.26.4 se eliminan porque no existe tal vínculo en el código; ver secciones 1 y 2.3.)
+(Re-verificado en 2.26.41.6: doc_id `28596420510007620` (cambiado en 2.27.2.2: `40370505212564418`, ver 3.1), forma de entrada `query_input`, nombres de clase arriba (rotados en 2.27.2.2, ver 12.2). Las flechas `isBanned` -> `wfac_ban_state` -> `Main.A5D()` del diagrama de 2.26.26.4 se eliminan porque no existe tal vínculo en el código; ver secciones 1 y 2.3.)
 
 ```
 [Open chat / send message]
@@ -711,7 +725,7 @@ No encontrado. Ni el namespace `urn:ietf:params:xml:ns:xmpp-stanzas` ni los text
   BizIntegritySignalsGraphQLFetcher
     → HTTP/2 POST /mex/query
     → Variables: input{query_input:[{jid, privacy_token?}], telemetry{context:"INTERACTIVE"}}
-    → doc_id: 28596420510007620
+    → doc_id: 40370505212564418   (2.27.2.2; 28596420510007620 in 2.26.41.6)
            │
            ▼
   Response → BizIntegritySignals DTO
@@ -745,9 +759,15 @@ No encontrado. Ni el namespace `urn:ietf:params:xml:ns:xmpp-stanzas` ni los text
 
 ---
 
-## 10. Solicitud de apelación (2.26.41.6)
+## 10. Solicitud de apelación (2.26.41.6; cambios de 2.27.2.2 en el último párrafo)
 
 Found en `C37414GLt`: el JSON `variables` de la solicitud lleva `user_request{client_ephemeral_pub_key_base64, ciphertext_base64, encryption_nonce_base64}` y `app_id` (`"dev.app.id"`); el texto plano antes del cifrado es `{token, debug_info, description}`; etiqueta de contexto `"WA_INAPP_BAN_APPEALS"` (info de derivación de clave). Transporte (found, `AbstractC40195HfH`): un POST simple de Facebook Graph a `https://<host>.facebook.com/graphql` con `doc_id` y un campo `access_token`, no MEX. `C37414GLt` pasa el `doc_id` **38509456535312323** cuando `hg3.A04.A00()` es true, de lo contrario **5473316762755318**. El nombre de operación `submitBanAppeal` no aparece como cadena en java_src, smali, assets o res de 2.26.41.6, y ninguno de los doc_id está en el catálogo de queries del proyecto, por lo que el nombre no está verificado. Antes del envío, `C40191HfD` parsea una primera respuesta con `data.purpose_public_keys{purpose_public_ek, purpose_public_ik, purpose_public_ik_sig, purpose_dummy_ciphertext, purpose_dummy_nonce}` que suministra el material de claves para el cifrado.
+
+**Cambiado en 2.27.2.2 (found, `X/Msl` en `smali_classes12`; `C37414GLt` es `X/Msl`, identificada por `WA_INAPP_BAN_APPEALS` y los literales `user_request{client_ephemeral_pub_key_base64, ciphertext_base64, encryption_nonce_base64}` / `app_id` `"dev.app.id"`):**
+- La solicitud lleva un único literal `doc_id`, `38509456535312323` (`0x88d0258d47d7c3`, pasado al constructor de solicitud de grafo `X/HKH`). La alternativa `5473316762755318` y el switch `hg3.A04.A00()` no se encontraron: no existe ningún literal decimal ni hex de ella en el smali ni en los assets de 2.27.2.2. Ninguno de los dos valores está en el catálogo de persist-id de MEX, el nombre de la operación sigue sin verificar.
+- El JSON plano del formulario es `{token, debug_info, description}` más, cuando hay un objeto de señales, `signals{version: 1, <key>: <value>...}`; las entradas vienen de un mapa construido por el agregador de señales (7.3a, la etapa `generateBanAppealSignal`). Si la clave `signals` existía en 2.26.41.6 es unknown (la lectura de 2.26.41.6 registró solo las tres claves). Los nombres de las claves de señal y las fuentes de sus valores no se trazaron.
+- Transporte: `X/Pzc` contiene una tabla de URLs de hosts de Facebook Graph (`graph-www.facebook.com/graphql`, `b-graph.facebook.com/graphql`, `payments-graph`, `genai-graph`, otros); cuál entrada usa la apelación no se trazó, por lo que `https://<host>.facebook.com/graphql` sigue siendo la forma genérica.
+- `purpose_public_keys` se sigue parseando (`X/NAc`, `X/OXt`, `com.whatsapp.userban.data.BanAppealRepository`, `X/Fn3`).
 
 ---
 
@@ -787,3 +807,45 @@ Found en `C37414GLt`: el JSON `variables` de la solicitud lleva `user_request{cl
 | Tokens de error XMPP | tokens `policy-violation`, `403` | no están en el diccionario; `forbidden`/`service-unavailable` y los textos de 8.3 ausentes |
 
 Aún abierto en 2.26.41.6: nombres de categoría detrás de `wfac_ban_violation_source` 0/1/2; consumidor del flag 20278 y del flag 12840; semántica del helper `N5r.A01`; contenido de los reportes de WaFA; manejo de errores por IQ para cuentas restringidas (8.3); visualización de la antigüedad de la cuenta en la tarjeta FMX; flag detrás de `C1P2.A01()`.
+
+---
+
+## 12. Reverificación de 2.27.2.2 (estática, consumidor `com.whatsapp` 2.27.2.2; nada probado en vivo)
+
+Versión/Fecha del encabezado se mantienen en 2.26.41.6: las secciones 4.6 / 4.10 (tablas inferred), los contratos de intent de 7.1 / 7.2 / 7.5, el diccionario de tokens de 8.2 y 8.3 no se volvieron a verificar. Cada afirmación tocada arriba lleva una etiqueta 2.27.2.2 en línea. Los ids ofuscados rotan por build; los de abajo se re-resolvieron por string / forma en `WA-APK-BETA/2.27.2.2/apktool-base` (smali + assets).
+
+### 12.1 Qué cambió (found salvo indicación)
+
+| Elemento | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| doc_id de `BizIntegrityQuery` | `28596420510007620` | `40370505212564418` (rotado en 2.26.45.10 `28832448019783479`, 2.26.48.10 `40370505212564418`; asset de persist-id); client_doc_id `14769534218110973381527379263` |
+| Categorías de SpamFlow | 97 (0 a 96) | 109 (0 a 108, `X/BHh`); diez nombres rastreados re-indexados (4.8) |
+| Reinicio del bloqueo | "al éxito de la apelación / liberación", redirige a login, en `WfacBanActivity` | `X/Hy9.A1e`; toque de botón del usuario en `WfacBanDecisionFragment`; destino activity EULA del registro; no se encontró ningún caller de éxito de apelación |
+| Fetch del estado de bloqueo | `xwa2_fetch_wa_users` con token | fetch del token confirmado; solicitud `X/Myy` query id `4276154569100535`; vínculo con `xwa2_fetch_wa_users` unknown |
+| `doc_id` de apelación | `38509456535312323` o `5473316762755318` (switch) | solo se encontró el literal `38509456535312323`; `5473316762755318` ausente |
+| Texto plano de la apelación | `{token, debug_info, description}` | + `signals{version:1, ...}` opcional (nuevo respecto a la lectura de 2.26.41.6: unknown) |
+| Etapas de la apelación | no registradas | `X/N5R`: `fetchBanAppealStatus`, `submitBanAppealRequest`, `generateBanAppealSignal`, `submitBanAppealExist` |
+| Precalentamiento (7.3a) | `BanAppealPlayIntegrityPrewarmer` cuatro cadenas de fallo | las mismas cuatro cadenas en `X/Ouh` |
+| `wa_biz_integrity_signals`, flags, SMB soft-enforcement, spam-warning 101 a 106, id de ODML, motivos de `<failure>` XMPP | como documentado | presentes, sin cambio semántico |
+
+Veredicto semántico: ningún cambio en la lógica del pipeline de sospechoso / bloqueo en sí (el cliente solo sigue renderizando flags del servidor, todavía no se encontró lector de `is_banned`); ninguna rotación de `doc_id` de `BizIntegrityQuery` desde 2.26.48.10.
+
+### 12.2 Mapa de ids 2.26.41.6 -> 2.27.2.2
+
+| Rol | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| Registro principal / despacho de WFAC | `Main.A5W()`, intent `HBC` | `Main.A4k()` (reg state 21, "main/me/wfac ban"), intent `X/JDy.A00` |
+| Helper de prefs de WFAC / ViewModel | `HLK` / `C36188FnW` | `X/Hy9` |
+| Parser / handler de `<failure>` del login | `HandlerThreadC12340b0.A13` / `C0ZH` | `X/0fh` / `X/0dw.handleMessage` |
+| DTO de fallo | `C45351tB` | `X/1pO` (inferred por la forma) |
+| Esquema de la tabla de señales | `C53116Nmn` | `X/CNR` |
+| Arreglo de SpamFlow | `C9E2` | `X/BHh` |
+| Strings de trust tier | `M5B` | `X/RRu` (solo strings) |
+| Tablas de configuración por defecto | `C08J` / `C09W` | `X/07U` / `X/0E0` |
+| Handler / prefs de SMB soft-enforcement | `AnonymousClass142` / `C35894FgV` | `X/1Dw` / `X/JNl` |
+| Constructor de la solicitud de apelación | `C37414GLt` | `X/Msl` |
+| `WfacBanActivity` / `SpamWarningActivity` | `waffle.wfac.ui` / `userban.spamwarning` | `smali_classes10` / `smali_classes7` (mismos paquetes) |
+
+### 12.3 No reverificado en 2.27.2.2
+
+Semántica de bloqueo / sospechoso del lado del servidor (no observable estáticamente), tablas 4.6 y 4.10 (inferred), contratos de UI de 7.1, 7.2, 7.5, tokens del diccionario binario de 8.2 y 8.3, los números de `type` en 8.1, el parseo de atributos de SMB en 7.4, el id del parser de respuesta `C51015Mjl` y el id del DTO `BizIntegritySignals`, los contadores del cliente de 6.x (`N54`, chunk de 975), WaFA (6.5), roles de los flags 11064 / 12709 / 19793 / 26697 / 34166 / 14837, participación de native-libs en la lógica de bloqueo.

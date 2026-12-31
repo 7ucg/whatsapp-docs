@@ -1,4 +1,4 @@
-<!-- src-sha1: 7c179c130d5822c6103aa9a9ae2e6751ec1b0bd8 -->
+<!-- src-sha1: 95e390360eeaf0769f25c68b36a4b3ff09403b82 -->
 # WhatsApp Call Signaling — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-24
 **Область:** сигнализация голосовых и видеозвонков Android: конверт `<call>` и ack, action-станзы (offer, accept, preaccept, reject, terminate, transport, relaylatency, enc_rekey, mute_v2, group_info, group_update, lobby, link_*, waiting_room_*, bcall), payload offer (audio / video / capability / encopt / net), ключ звонка и его шифрование через Signal, rekey (v2 / v3), вывод медиаключей, выбор relay и транспорта, ICE / STUN / DTLS / SRTP в сравнении с медиапутём WhatsApp, групповые звонки, ссылки на звонки и запланированные звонки, журнал звонков и сообщения bcall, коды nack для offer, поведение reject и terminate, feature-флаги, сравнение с Baileys
@@ -11,14 +11,16 @@
 
 | Слой | Имя в 2.26.41.6 | Роль |
 |------|-----------------|------|
-| JNI-фасад | `Voip` / `VoipNativeImpl` (`com.whatsapp.calling.voipcalling`) | 148 нативных методов (`startCall`, `acceptCall`, `rejectCall`, `nativeHandleIncomingSignalingXmpp`, ...) |
+| JNI-фасад | `Voip` / `VoipNativeImpl` (`com.whatsapp.calling.voipcalling`) | 148 нативных методов (`startCall`, `acceptCall`, `rejectCall`, `nativeHandleIncomingSignalingXmpp`, ...) (изменено в 2.27.2.2: 171 метод `native` объявлен в `Voip.smali`, например `registerMuseStanzaSigningCallback`, `registerMuseAckCallback`, `transferCallStart`; `VoipNativeImpl` теперь содержит только статические хелперы, 0 native; found) |
 | Исходящий хук | `OutgoingSignalingHandler` реализует `SignalingXmppCallback.sendCallStanza(Jid, callId, VoipStanzaChildNode)` | от движка к Java; обработка по тегам, шифрование ключа звонка |
 | Запись конверта | `CIX` (очередь), `C27410BtV` (станза звонка), case 206 writer-потока в `HandlerThreadC21920sG` | собирает `<call to id>` |
 | Входящий обработчик | `C40641lA` (`CallStanzaHandler`), `BQU` (разобранная станза звонка), `C83` (расшифровка), `C28120CKj` / `RunnableC29343CoU` (передача движку) | разбор конверта, расшифровка `<enc>`, подача движку |
-| События движка | `VoipEventCallback`, `VoiceServiceEventCallback` (116 колбэков) | от движка к UI / состоянию |
+| События движка | `VoipEventCallback`, `VoiceServiceEventCallback` (116 колбэков) | от движка к UI / состоянию (2.27.2.2: интерфейс `VoipEventCallback` имеет 120 абстрактных методов; `VoiceServiceEventCallback` — класс, реализующий их; found) |
 | Крипто-колбэк | `DefaultCryptoCallback`, `SignalIdentityCryptoCallback` (`CryptoCallback`) | HKDF / HMAC / random / подписи Ed для движка |
 | HTTP-сигнализация | `VoiceTeeHttpSignalingHandler` (`SignalingHttpCallback`) | альтернативный носитель сигнализации, TEE-запрос |
-| Нативный движок | `libwhatsapp.so` (распаковывается из архива superpack `libs.so`; экспортирует `Java_com_whatsapp_calling_voipcalling_Voip_*`) | сериализаторы / десериализаторы станз, автомат состояний звонка, транспорт, медиа |
+| Нативный движок | `libwhatsapp.so` (распаковывается из архива superpack `libs.so`; экспортирует `Java_com_whatsapp_calling_voipcalling_Voip_*`) | сериализаторы / десериализаторы станз, автомат состояний звонка, транспорт, медиа (2.27.2.2: извлечённый ELF, 8 601 656 байт, 292 экспорта; found) |
+
+Обфусцированные id классов в таблице и в разделах 2–15 — это id 2.26.41.6; они меняются в каждой сборке; id 2.27.2.2, найденные по строкам, приведены в разделе 20.2.
 
 Положения, определяющие остальной отчёт:
 
@@ -55,7 +57,7 @@
 
 `to` должен пройти `C0DZ.A0R` (user, device и ещё несколько типов JID; иначе `C27410BtV` бросает `CallStanza:Wrong jid type`). Id станзы берётся из общего генератора id. Строка лога `WriterThread/write/call-stanza-<tag>`.
 
-### 3.2 Входящий `<call>` (found, `C40641lA`)
+### 3.2 Входящий `<call>` (found, `C40641lA`; 2.27.2.2: `X/1nc`, набор атрибутов подтверждён повторно: `offline`, `platform`, `notify`, `participant`, `sender_lid`, `caller_pn`, `username`, `caller_country_code`, `call-creator`, `call-id`, префикс `bcall_`; лог смешанных доменов `CallStanzaHandler/call-mixed-domain/to-lid/` подтверждён повторно)
 
 | Атрибут | Обработка |
 |---------|-----------|
@@ -83,17 +85,19 @@
 | ack на offer с ошибкой 435 | после ack планируется дополнительное действие (назначение не выяснено) |
 | доставка offer / accept | Java ждёт ack доставки от chatd с таймаутом (флаги 9257, 9431); по таймауту станза отбрасывается и логируется `Call stanza delivery timed out` |
 
-### 3.4 Токены словаря (found, `AbstractC40911lb`)
+### 3.4 Токены словаря (found, `AbstractC40911lb`; 2.27.2.2: `X/1o7`)
 
-Однобайтовые (`A00`): `call` 97, `call-id` 101, `call-creator` 68, `terminate` 208, `relaylatency` 70, `video` 86, `audio` 158, `capability` 177, `device-identity` 227, `privacy` 223, `te` 212, `te2` 198, `token` 194, `key` 155, `participant` 5, `user` 14, `remove` 172, `notify` 24, `registration` 170, `attribute_padding` 229, `relay_id` 130, `token_id` 143. Вторичный словарь 0 (`A01[0]`): `offer` 28, `accept` 97, `preaccept` 18, `transport` 44, `mute_v2` 253, `group_info` 170, `group_update` 99, `net` 103, `medium` 36, `encopt` 21, `keygen` 26, `voip_settings` 10, `relay` 116, `joinable` 75, `heartbeat` 6, `transaction-id` 62, `uuid` 132, `self_pid` 71, `peer_pid` 76, `metadata` 118, `uncompressed` 20, `rate` 29, `dec` 73, `screen_width` 5, `reason` 46. Вторичный 1: `reject` 0, `enc_rekey` 205, `e` 235.
+Однобайтовые (`A00`): `call` 97, `call-id` 101, `call-creator` 68, `terminate` 208, `relaylatency` 70, `video` 86, `audio` 158, `capability` 177, `device-identity` 227, `privacy` 223, `te` 212, `te2` 198, `token` 194, `key` 155, `participant` 5, `user` 14, `remove` 172, `notify` 24, `registration` 170, `attribute_padding` 229, `relay_id` 130, `token_id` 143. Вторичный словарь 0 (`A01[0]`): `offer` 28, `accept` 97, `preaccept` 18, `transport` 44, `mute_v2` 253, `group_info` 170, `group_update` 99, `net` 103, `medium` 36, `encopt` 21, `keygen` 26, `voip_settings` 10, `relay` 116, `joinable` 75, `heartbeat` 6, `transaction-id` 62, `uuid` 132, `self_pid` 71, `peer_pid` 76, `metadata` 118, `uncompressed` 20, `rate` 29, `dec` 73, `screen_width` 5, `reason` 46. Вторичный 1: `reject` 0, `enc_rekey` 205, `e` 235. (значения выше: 2.26.41.6)
 
-Нет ни в одном словаре этой сборки (простые строки на проводе): `lobby`, `flowcontrol`, `screen_share`, `link_*`, `peer_state`, `interruption`, `reminder`, `raise_hand`, `waiting_room_*`, `hbh_key`, `auth_token`, `lightweight`, `silence`, `scheduled-id`, `group-jid`, `link-token`, `caller_pn` и `enc`.
+(изменено в 2.27.2.2, found, последовательность `const-string` / index-register в `<clinit>` словаря в `X/1o7`; research archive фиксирует `call` 100 и для 2.26.48.10 / 2.26.49.6, то есть сдвиг произошёл между 2.26.41.6 и 2.26.48.10; байт токена = индекс таблицы по кодеку, перехвата на проводе нет.) Однобайтовые: `call` **100**, `call-id` 104, `call-creator` 71, `terminate` 211, `relaylatency` 73, `video` 89, `audio` 161, `capability` 180, `device-identity` 230, `privacy` 226, `te` 215, `te2` 201, `token` 197, `key` 158, `remove` 175, `registration` 173, `attribute_padding` 232, `relay_id` 133, `token_id` 146; `participant` 5, `user` 14, `notify` 24 без изменений. Вторичный 0: `accept` 98, `group_info` 171, `group_update` 100, `net` 104, `relay` 117, `uuid` 133, `metadata` 119, `mute_v2` 255; `offer` 28, `preaccept` 18, `transport` 44, `medium` 36, `encopt` 21, `keygen` 26, `voip_settings` 10, `joinable` 75, `heartbeat` 6, `transaction-id` 62, `self_pid` 71, `peer_pid` 76, `uncompressed` 20, `rate` 29, `dec` 73, `screen_width` 5, `reason` 46 без изменений. Вторичный 1 без изменений (`reject` 0, `enc_rekey` 205, `e` 235). Форма таблицы: 236 однобайтовых записей (индекс 0 null) плюс четыре вторичные таблицы по 256 записей. Также однобайтовые (found, ранее выше не перечислены): `enc` 29, `to` 17, `jid` 12, `count` 65, `v` 81, `mediatype` 38, `tctoken` 144, `t` 26, `offline` 18, `platform` 74, `version` 84.
+
+Нет ни в одном словаре этой сборки (простые строки на проводе): `lobby`, `flowcontrol`, `screen_share`, `link_*`, `peer_state`, `interruption`, `reminder`, `raise_hand`, `waiting_room_*`, `hbh_key`, `auth_token`, `lightweight`, `silence`, `scheduled-id`, `group-jid`, `link-token`, `caller_pn` и `enc`. (изменено в 2.27.2.2: `enc` — однобайтовый токен 29, прежнее утверждение о «простой строке» было неверным; все остальные имена повторно проверены и отсутствуют в `X/1o7`; found)
 
 ---
 
 ## 4. Таксономия действий
 
-Входящие теги, которые диспетчеризует нативный десериализатор (found, список строк в `call_control`): `offer`, `accept`, `preaccept`, `reject`, `terminate`, `transport`, `relaylatency`, `enc_rekey`, `notify`, `flowcontrol`, `interruption`, `group_update`, `mute_v2`, `screen_share`, `raise_hand`, `reconfigure_bot`, `user_action`, `ready`, `relay_info_update`, `tos`, `screen`, `switchable`, `add_extension`, `waiting_room_update`, а также `receipt`. Разбираемые ack: offer, accept, video state, relaylatency, link_create / edit / query / join, lobby, heartbeat, remove, remove_user, screen_share, add_extension, remove_extension, waiting_room toggle / admit / deny / leave.
+Входящие теги, которые диспетчеризует нативный десериализатор (found, список строк в `call_control`): `offer`, `accept`, `preaccept`, `reject`, `terminate`, `transport`, `relaylatency`, `enc_rekey`, `notify`, `flowcontrol`, `interruption`, `group_update`, `mute_v2`, `screen_share`, `raise_hand`, `reconfigure_bot`, `user_action`, `ready`, `relay_info_update`, `tos`, `screen`, `switchable`, `add_extension`, `waiting_room_update`, а также `receipt` (список строк `libwhatsapp.so` 2.27.2.2 называет ещё `video`, `dual_camera` и `abprop_bucket`; у `transfer` собственный модуль десериализатора `stanzas::transfer`, раздел 20.3). Разбираемые ack: offer, accept, video state, relaylatency, link_create / edit / query / join, lobby, heartbeat, remove, remove_user, screen_share, add_extension, remove_extension, waiting_room toggle / admit / deny / leave.
 
 | Тег | Направление (found) | Назначение |
 |-----|---------------------|------------|
@@ -116,9 +120,10 @@
 | `link_create`, `link_edit`, `link_query`, `link_join` | out | ссылки на звонки (раздел 10) |
 | `waiting_room_toggle`, `_admit`, `_deny`, `_leave`, `_update` | out / in | зал ожидания link-звонка (раздел 10.3) |
 | `reminder`, `bcall_*` | in | серверные напоминания; семейство business-call (раздел 11) |
+| `transfer` (+ `transfer_deliver`, `TransferAck`), `dual_camera` | out / in | передача звонка между устройствами (раздел 20.3); состояние двойной камеры (`dual_camera_state`, `DualCameraAck`) (2.27.2.2, found строки; назначение inferred) |
 | `dtmf`, `duration`, `connect_stat`, `group_call_duration`, `group_call_tos_accepted` | out | сериализаторы есть в движке |
 
-Теги, видимые в Java в `sendCallStanza` (found): `offer`, `accept`, `reject`, `terminate`, `video`, `enc_rekey`, `lobby`, `link_join`, `link_query`, `link_create`; любой другой тег идёт по стандартному пути отправки.
+Теги, видимые в Java в `sendCallStanza` (found): `offer`, `accept`, `reject`, `terminate`, `video`, `enc_rekey`, `lobby`, `link_join`, `link_query`, `link_create`; любой другой тег идёт по стандартному пути отправки. (изменено в 2.27.2.2: `OutgoingSignalingHandler` также диспетчеризует `transfer` в `sendTransferStanza`, всего 11 тегов; found. Java-список action-тегов voip `X/FCM` дополнительно содержит `bcall_update/end/join/leave/notify`, `waiting_room_update`, `raise_hand`, `screen`, `user_action`, `reconfigure_bot`, `relay_info_update`, `offer_notice`, `call_relay`, `mute_v2`; `dtmf`, `cancel_offer`, `hbh_key`, `group-jid` нет ни в одном smali-файле, только в нативных строках.)
 
 Таблица числовых id сообщений (85 типов), разделение по механизмам (child / ack / receipt / internal) и фиксированные длины заголовков: в этой сборке не найдены. Движок экспонирует теги и сериализаторы по тегам, а не enum id, видимый в строках. Любую таблицу id для Android считать unknown.
 
@@ -188,8 +193,9 @@
 | `messageContextInfo` | **10** | MessageContextInfo | обогащение для каждого пира через `AbstractC30999De0` (содержимое не прослежено) |
 | `callEntryPoint` | **11** | uint32 | флаг **24935**, только при начальном fanout (`i == 0`) |
 | `callReason` | **12** | string | есть в proto, в этом пути не задаётся |
+| `reasonForCalling` | **13** | InThreadSurveyOption (`callId` 1 string, `revision` 2 uint32, `reason` 3 string) | (2.27.2.2, found в извлечённом proto; впервые есть в proto 2.26.49.6 в research archive, отсутствует в 2.26.47.6 / 2.26.48.10 и в таблице 2.26.41.6 этого отчёта; в прослеженном пути ключа звонка не задаётся, смысл inferred из имени: ответ на опрос во время звонка) |
 
-`Message.call` — поле **10** в `Message` (`C30628DTw`), класс `Message.Call` = `C25827BCl`. Для начального offer флаг **520** добавляет контекст атрибуции рекламы из CTWA-резолвера (`C35832FfR`; inferred). Fanout выполняется с `i == 0` для offer и `i == 1` для rekey. Шифрование блокирующее, с путём отмены; блокировка свыше 5000 мс логируется как `voip_e2e_encryption_blocked`.
+`Message.call` — поле **10** в `Message` (`C30628DTw`), класс `Message.Call` = `C25827BCl` (2.27.2.2: `Message.Call` = `DA6`, поля 1–13 как в этой таблице, номера полей не изменились; found). Для начального offer флаг **520** добавляет контекст атрибуции рекламы из CTWA-резолвера (`C35832FfR`; inferred). Fanout выполняется с `i == 0` для offer и `i == 1` для rekey. Шифрование блокирующее, с путём отмены; блокировка свыше 5000 мс логируется как `voip_e2e_encryption_blocked`.
 
 Проводная форма для одного устройства (found, `AbstractC33466EhY.A03/A09`): `<enc v="<version>" type="msg|pkmsg|skmsg|frskmsg|msmsg" [count="<retry>"] [mediatype] [session_type="pq"] [bucket]>CIPHERTEXT</enc>`. `session_type="pq"` помечает постквантовую сессию Signal; `count` опускается, когда равен 0. Ключи звонков в этом пути никогда не являются групповыми сообщениями sender-key (тип `skmsg` принимается хелпером, но ни один путь звонка его не порождает; inferred).
 
@@ -219,9 +225,9 @@
 |-------|---------------|------------|
 | v2 unicast | `sendReKeyStanza` (Java) | движок выдаёт `<enc_rekey call-id call-creator transaction-id><enc count=N>RAW KEY</enc></enc_rekey>`; Java заменяет дочерний элемент на зашифрованный через Signal `<enc>` для целевого устройства (found) |
 | v2 fanout | `sendReKeyFanoutStanza` | цель — группа; дочерний `<destination><to jid><enc/></to>...`; каждая запись шифруется отдельно (found) |
-| v3 | нативные строки `handle_enc_rekey_v3`, `make_and_send_rekey_v3`, `ext_rekey: ...` | payload — protobuf с повторяющимися `wa.voip.RekeyKeyEntry` (тип ключа + ключ); ключи каждого типа имеют фиксированную длину (`key type %d has unexpected length`); выбирается при keygen 3; требует поддержки расширений (`kCallExtensionMV1`); переход v3 -> v2 логируется |
+| v3 | нативные строки `handle_enc_rekey_v3`, `make_and_send_rekey_v3`, `ext_rekey: ...` (2.27.2.2: `handle_enc_rekey_v3`, `make_and_send_rekey_v3`, `RekeyKeyEntry`, `key type %d has unexpected length`, `v3 keygen selected but v3 keys not initialized; skipping rekey`, `Unsupported keygen ver %d` подтверждены повторно в `libwhatsapp.so`, found; является ли «v3» атрибутом `ver` у `enc_rekey` или значением `keygen` и где Java его выдаёт: unknown) | payload — protobuf с повторяющимися `wa.voip.RekeyKeyEntry` (тип ключа + ключ); ключи каждого типа имеют фиксированную длину (`key type %d has unexpected length`); выбирается при keygen 3; требует поддержки расширений (`kCallExtensionMV1`); переход v3 -> v2 логируется |
 
-Правила, видимые в строках: rekey несут id транзакции; ранние, старые или равные id игнорируются (`ignore old rekey msg with transaction id`); в звонке один-на-один входящий `enc_rekey` игнорируется (`ignore rekey msg in one to one call`); `request_keys` просит создателя или расширение переслать ключи (только v3; `request_keys with unexpected keygen` игнорируется). Какая сторона начинает rekey в групповом звонке и точный триггер не выяснены.
+Правила, видимые в строках: rekey несут id транзакции; ранние, старые или равные id игнорируются (`ignore old rekey msg with transaction id`); в звонке один-на-один входящий `enc_rekey` игнорируется (`ignore rekey msg in one to one call`); `request_keys` просит создателя или расширение переслать ключи (только v3; `request_keys with unexpected keygen` игнорируется; 2.27.2.2: на Android это атрибут `action="request_keys"`, обрабатываемый в Java классом `X/F6r`, который затем требует дочерние элементы `registration`, `keys`, `identity`/`skey`, то есть он не пуст; `enc_rekey` без `request_keys` от JID типа расширения (префикс user `01`) отклоняется; ограничен ли `request_keys` устройствами-расширениями: unknown; новая нативная строка `ext_rekey: no local cohost consent, not sending keys`: повторная отправка ключа звонка зависит от согласия соведущего, found). Какая сторона начинает rekey в групповом звонке и точный триггер не выяснены.
 
 ---
 
@@ -247,6 +253,8 @@
 | ключ SFrame | метка `e2e sframe key` | шифрование кадров в групповых / SFU звонках и канал данных hop-by-hop (`wa_sframe_encrypt`, `sframe_keyprovider_set_chainkey`) |
 | hop-by-hop SRTP / SRTCP | выданный relay `hbh_key` (раздел 8.2) с метками `hbh ...` | только участок клиент — relay |
 | ключ WARP MI | метка `warp auth key` | тег целостности сообщений пакетов WARP (`warp_mi_tag_len`) |
+
+(2.27.2.2: все метки, имена функций и слоты ключей выше подтверждены повторно в `libwhatsapp.so`, кроме `derive_and_update_warp_mi_keys` (0 совпадений, переименовано или переформулировано: unknown), плюс новые `e2e sframe key hbh dc` и `warp auth salt`; обработка hop-by-hop мастер-ключа SRTP перенесена в реестр (`hbh_srtp_registrar.cc`: `_get_hbh_info`, `_set_master_key`, `_set_warp_mi_tag_len`, рефакторинг inferred); метки без изменений; found строки, роль inferred.)
 
 Раскладки ключей (какие из 46 байт — ключ или salt, по направлениям), содержимое строки `info` и точные цепочки HKDF для SFrame / hop-by-hop не восстановлены: вызывающий код находится в нативном коде, который декомпилировать не удалось. Device-qualified JID в качестве `info` правдоподобен, но не подтверждён (**unknown**).
 
@@ -299,7 +307,7 @@
 | Назначение | обычные звонки приложение-приложение | взаимодействие с веб-клиентом (`set_peer_is_web`, `handle_transport_web_p2p`); inferred |
 | Стек TLS | статически слинкованный mbedTLS (`mbedtls_ssl_*`, `mbedtls_gcm_*`, `mbedtls_hkdf`) | тот же |
 
-Групповые звонки используют SFU с подписками (`RxSubscriptions`, `SenderSubscriptions`, protobuf `wa.voip.*` внутри канала данных), а не пути для каждого пира; оценка пропускной способности работает по каждому пути (`wa_warp_sfu_*`, "one side BWE").
+Групповые звонки используют SFU с подписками (`RxSubscriptions`, `SenderSubscriptions`, protobuf `wa.voip.*` внутри канала данных), а не пути для каждого пира; оценка пропускной способности работает по каждому пути (`wa_warp_sfu_*`, "one side BWE"; форма символа в 2.27.2.2: `wa_one_side_bwe_*`).
 
 ---
 
@@ -320,7 +328,7 @@
 - `group_update` и `terminate` группового звонка несут id транзакций; устаревшие или пришедшие не по порядку игнорируются; `kInitialGroupTransactionId` = -1 (found).
 - Групповой offer не несёт ключа звонка для каждого устройства; ключи повторно раздаются для каждого устройства через `enc_rekey` (inferred из `sendReKeyFanoutStanza`).
 - Действия звонка и состава: `invite`, `inviteToGroupCall`, `cancelInviteToGroupCall`, повторный звонок (`rering_ts`, `make_and_send_cancel_offer_for_participants`), `sendRaiseHand`, `sendMutePeerRequestInGroupCall`, `sendRemoveRequest`; `lobby` — шаг присоединения к идущему групповому звонку (`joinOngoingCall`).
-- Расширения: `add_extension` / `remove_extension` подключают к звонку второй медиаэндпоинт (`wa_call_extension_jid_*`, ключи owner и extension в 7.2, `kCallExtensionMV1`; Java особо обрабатывает JID расширений с префиксом user `01`, 6.1). Класс устройства не выяснен (inferred: спаренное носимое устройство, приложение содержит `libsmartglasses-bundle.so` и `Voip.sendWearableAttribution`).
+- Расширения: `add_extension` / `remove_extension` подключают к звонку второй медиаэндпоинт (`wa_call_extension_jid_*`, ключи owner и extension в 7.2, `kCallExtensionMV1`; Java особо обрабатывает JID расширений с префиксом user `01`, 6.1). Класс устройства не выяснен (inferred: спаренное носимое устройство, приложение содержит `libsmartglasses-bundle.so` и `Voip.sendWearableAttribution`; 2.27.2.2: `sendWearableAttribution` подтверждён повторно, protobuf звонков хоста носимых устройств — в разделе 20.3).
 
 ---
 
@@ -338,6 +346,8 @@
 | состояния ссылки | `kCallLinkState`: None 0, QuerySent 1, QueryAcked 2, JoinSent 3, JoinAcked 4 |
 | `CallLinkInfo` | creatorJid, token, videoEnabled, eventStartTsSec, isGuestEligible, linkState, waitingRoomState, self |
 | события nack | `linkCreateNacked`, `linkQueryNacked`, `linkJoinNacked`, `linkEditNacked` с кодом ошибки ack |
+
+(2.27.2.2 подтверждено повторно, found: `Voip.kCallLinkTokenLength` 22, `kCallLinkState*` 0–4, хост в манифесте `call.whatsapp.com`.)
 
 Станзы ссылок адресуются JID домена звонков (Rust-парсер JID перечисляет `callDomainJID` и `callJID`; соответствующий ему тип JID, принимаемый `C0DZ.A0R`, не выяснен).
 
@@ -369,11 +379,11 @@
 | `masterKey` | **3** | bytes | обязателен: отсутствие ключа бросает `bcall message doesn't have master key` |
 | `caption` | **4** | string | необязательно |
 
-`Message.bcallMessage` = поле **72** (класс `DSA`); обработчик `F2V` (`FMessageBCallProtobuf`) сопоставляет его с типом сообщения 91 с id сессии, типом медиа (0 unknown, 1 audio, 2 video), подписью и байтами master key. `master key` — ключ, доставляемый внутри сквозно зашифрованного чат-сообщения; что именно он шифрует (inferred: медиа business-звонка), не прослежено. События движка `bCallCreated(callId, key, ...)`, `bCallJoined`, `bCallEnded`, `bCallAudienceUpdated`, `bCallCreateFailed`; `CallState.BCALL_STARTING`; входящие дочерние элементы `<call>` с именами `bcall_*` получают пустой call id (3.2). Нативные строки `bcall_start`, `bcall_notify` существуют.
+`Message.bcallMessage` = поле **72** (класс `DSA`); обработчик `F2V` (`FMessageBCallProtobuf`) сопоставляет его с типом сообщения 91 с id сессии, типом медиа (0 unknown, 1 audio, 2 video), подписью и байтами master key. `master key` — ключ, доставляемый внутри сквозно зашифрованного чат-сообщения; что именно он шифрует (inferred: медиа business-звонка), не прослежено. События движка `bCallCreated(callId, key, ...)`, `bCallJoined`, `bCallEnded`, `bCallAudienceUpdated`, `bCallCreateFailed`; `CallState.BCALL_STARTING`; входящие дочерние элементы `<call>` с именами `bcall_*` получают пустой call id (3.2). Нативные строки `bcall_start`, `bcall_notify` существуют. (изменено в 2.27.2.2: этих строк в нижнем регистре в `libwhatsapp.so` нет; есть CamelCase `BCallStart`, `BCallNotify`, `BCallJoin`, `BCallStartAck`, `BCallJoinAck`, `BCallLeaveAck`, `BCallEndAck`, `BCallStarting` и `EVENT: BCall start notify`; Java-литералы `bcall_update/end/join/leave/notify` находятся в `X/FCM`; found.)
 
 ### 11.2 Звонки ботов и HTTP / TEE-сигнализация
 
-Звонки ботов: `CallInfo.isBotCall`, узлы `<bot>` в `group_info`, `verifyIncomingBotIdentityKey`, `reconfigure_bot` (`req_id`), процесс bot TOS (nack 488); offer объединяется с кэшированным построителем payload. Контекст: [WA_META_AI.md](WA_META_AI.md). Отдельно, `SignalingHttpCallback.sendMsg` позволяет движку обмениваться непрозрачными байтами сигнализации через `TeeRequestHandler` вместо chatd (`handle_http_tee_start_session_response`, `handle_http_create_extension_response`); типы запросов voice session и codec avatar. Условия допуска и формат payload **unknown** (inferred: сессии ботов и аватаров).
+Звонки ботов: `CallInfo.isBotCall`, узлы `<bot>` в `group_info`, `verifyIncomingBotIdentityKey`, `reconfigure_bot` (`req_id`), процесс bot TOS (nack 488); offer объединяется с кэшированным построителем payload. Контекст: [WA_META_AI.md](WA_META_AI.md). Отдельно, `SignalingHttpCallback.sendMsg` позволяет движку обмениваться непрозрачными байтами сигнализации через `TeeRequestHandler` вместо chatd (`handle_http_tee_start_session_response`, `handle_http_create_extension_response`); типы запросов voice session и codec avatar. Условия допуска и формат payload **unknown** (inferred: сессии ботов и аватаров). 2.27.2.2 добавляет третий, подписанный носитель для звонков ИИ-агенту («Muse», раздел 20.3).
 
 ---
 
@@ -388,6 +398,8 @@
 | `durationSecs` | **3** | int64 | |
 | `callType` | **4** | enum | REGULAR 0, SCHEDULED_CALL 1, VOICE_CHAT 2 |
 | `participants` | **5** | repeated `CallParticipant` | `jid` 1 (string), `callOutcome` 2 (тот же enum) |
+
+(2.27.2.2: поля `Message` 61 / 65 / 69 / 72, а также номера и типы полей `CallLogMessage` (1–5), `CallParticipant` (1, 2), `ScheduledCallCreationMessage` (1–3), `ScheduledCallEditMessage` (1, 2) и `BCallMessage` (1–4) подтверждены повторно без изменений в извлечённом proto, found; списки значений enum в этом извлечении отсутствуют и повторно не проверялись.)
 
 Построитель `C53129Nna` (found): результат журнала звонка от движка (`Voip.kCallLog*`) сопоставляется так.
 
@@ -424,6 +436,8 @@
 | `kScreenShareVersion*` | Legacy 0, 1 to 4 |
 | `kNetworkHealth*` | Measuring 0, NoNetwork 1, Poor 2, Average 3, Good 4 |
 
+(2.27.2.2: каждая константа `Voip` в этой таблице перечитана в `Voip.smali` и не изменилась, found, включая значения `kStatus*` и 15 значений `CallState`; добавлены `kScreenShareVersionInvalid` -1, `kServerReminderMax` 7.)
+
 Целые `kCallEndReason` — то, что видит UI; строки, помещаемые на провод при terminate, среди строк библиотеки отсутствуют (14.3).
 
 ---
@@ -457,6 +471,8 @@ Ack на offer с ошибками вызывает `callOfferNacked(errors[])`.
 | 538 | | id 35 |
 | другие | id по умолчанию (видео 8 / 0) | assertion `Unknown error code` |
 
+(2.27.2.2, found: `callOfferNacked` по-прежнему особо обрабатывает 304 / 400 / 432; `handleFatalOfferNack` обрабатывает 401, 403–406, 411, 412, 426–429, 431, 432, 460, 463, 488; `handleNonFatalOfferNack` обрабатывает 404, 427, 428, 431, 435, 467–469, 488, 500, 502, 538 и иначе логирует `Unknown error code`; набор кодов не изменился; id причин повторно не сопоставлялись.)
+
 В декомпилированной фатальной ветке часть return потеряна, поэтому id лишь ориентировочные; список кодов и разделение на фатальные / нефатальные надёжны. Значения кодов помимо реакции клиента определяются на стороне сервера (**unknown**). После nack на полный offer движок не отправляет ни одной станзы звонка, кроме `terminate` (found строка).
 
 ### 14.2 Причины reject (found, `Voip.REJECT_REASON_*`)
@@ -471,14 +487,14 @@ Ack на offer с ошибками вызывает `callOfferNacked(errors[])`.
 | `enc` | не удалось расшифровать ключ звонка |
 | `server_conf_corrupted` | конфигурация сервера непригодна |
 
-`rejectCall(callId, reason, int)` и `rejectPendingCall` — точки входа; `callRejectReceived` обрабатывает входящие причины. Причины reject сопоставляются с локальными результатами звонка (`reject_reason_to_call_result`, `set_call_term_reason_from_received_call_reject_reason`).
+(2.27.2.2: все семь строк `Voip.REJECT_REASON_*` перечитаны без изменений, found.) `rejectCall(callId, reason, int)` и `rejectPendingCall` — точки входа; `callRejectReceived` обрабатывает входящие причины. Причины reject сопоставляются с локальными результатами звонка (`reject_reason_to_call_result`, `set_call_term_reason_from_received_call_reject_reason`; 2.27.2.2: `reject_reason_to_call_result` и `get_handled_elsewhere_outcome_from_terminate_reason` подтверждены повторно, длинное имя `set_call_term_reason_...` не найдено, строка `call_term_reason` есть).
 
 ### 14.3 Terminate (found строки)
 
 - `terminate` несёт id транзакции и узел `call_summary` (состояния пользователей, длительность); offer для завершённого звонка несёт `terminate_hint` с `terminate_reason`, `call_summary` и id транзакции. Есть ли у самого `terminate` атрибут `terminate_reason`, не выяснено.
 - Terminate от companion-устройства движком игнорируется; основное устройство рассылает terminate multi-device пирам (`fanout_terminate_if_peer_is_md`).
 - Terminate при переключении устройства в неверном состоянии игнорируется; исходы "handled elsewhere" выводятся из причины (`get_handled_elsewhere_outcome_from_terminate_reason`), а конфликтующие исходы для одного call id игнорируются.
-- RTCP BYE на медиапути также завершает звонок (`rtcp_bye_terminate_delay`), как и удаление расширения сервером (`extension terminated by server`).
+- RTCP BYE на медиапути также завершает звонок (`rtcp_bye_terminate_delay`), как и удаление расширения сервером (`extension terminated by server`; форма в 2.27.2.2: `%s: extension %.*s terminated by server, destroying locally`).
 - Java отправляет `terminate` с повтором (очередь сохраняется между переподключениями), когда флаг **8003** включён, а звонок не является звонком бота и не находится в состоянии lonely; иначе без повтора (ветка частично неясна в декомпилированном выводе).
 - Строковые значения `reason` в terminate (и любое сопоставление с `kCallEndReason`) не найдены ни в строках библиотеки, ни в других местах APK (**unknown**).
 
@@ -505,6 +521,8 @@ Ack на offer с ошибками вызывает `callOfferNacked(errors[])`.
 | **3094** | int mask | бит 8 = асинхронные события звонка (`kFlagEnableCallEventAsync`); в паре с **9210** (bool) |
 | **7481** | bool | состояние уведомления о заглушении группового звонка для связанных групповых звонков |
 | **13630** / **13804** | int / bool | выборка для метрики расшифровки (inferred) |
+
+Повторная проверка в 2.27.2.2 (слабое свидетельство: числовой id присутствует как константа в классе звонков, места вызова не прослежены): 9257 и 9432 (`X/EMY`), 9431, 8003, 15125, 30890, 30891 (значение по умолчанию 3000 мс перечитано), 24935 (`OutgoingSignalingHandler`), 20605 / 20606 (`X/EU7`, `X/Eu3`), 24063, 13630, 13804 (класс расшифровки `X/ERV`), 4217 (`X/F6r`), 3094, 9210 (`VoiceServiceEventCallback`), 7481 (`X/ESe`, `X/F5Z`). Повторно не найдены: **32651** (число попыток ping теперь читается через объект конфигурации, литерального id в месте вызова нет), **31086** (в классах звонков не найден), **520** (литерал встречается только в `WamCall` и `CallsHistoryFragment`, не в пути ключа звонка). Имена остаются невыясненными.
 
 Параметры движка (`p->enable_sframe_tx`, `tp->web_p2p_bitmap`, `tp->enable_e2e_bind_probe_bitmap`, `options.wa_log_time_series`, ...) приходят из серверного `voip_settings` и читаются через `Voip.getVoipParam`; их имена — строки в библиотеке, значения определяются сервером.
 
@@ -600,7 +618,57 @@ Ack на offer с ошибками вызывает `callOfferNacked(errors[])`.
 
 ---
 
-## 20. Неизвестное
+## 20. Изменения 2.27.2.2
+
+Свидетельства: потребительское дерево apktool 2.27.2.2 (smali, уровень Java, строки и константы), извлечённый `libwhatsapp.so` (только наличие строк, без декомпиляции в этом отчёте), извлечённый proto `2.27.2.2/whatsapp-deobfuscated.proto` и разделы 2.27.2.2 `Protocols/call-signaling` в research archive. Только статика; ничего не тестировалось. Business 2.27.2.2: классы Hera / wearable и поля wearable из раздела 20.3 отсутствуют (`rg` по research archive); Muse и transfer там не проверялись.
+
+### 20.1 Сводка повторной проверки
+
+| Область | Результат в 2.27.2.2 | Уровень |
+|---------|----------------------|---------|
+| Атрибуты конверта `<call>`, ack, строки обработки `enc` (3.1–3.3, 6.2) | без изменений; id классов изменились (20.2) | found |
+| Токены словаря (3.4) | id первичного словаря выше ~60 и вторичного 0 выше ~76 сдвинулись; `enc` — токен; исправлено в 3.4 | found |
+| Теги, видимые в Java (4) | + `transfer` (11 тегов) | found |
+| `Message.Call` (6.1) | + `reasonForCalling` 13; номера 1–12 без изменений | found |
+| Константы `Voip`, `CallState`, наборы кодов nack, причины reject (13, 14) | без изменений | found |
+| JNI-поверхность `Voip` (1) | 171 метод `native` (было 148) | found |
+| `callLogMesssage`, `bcallMessage`, сообщения о запланированных звонках (10.2, 11.1, 12.1) | номера полей без изменений | found |
+| ID feature-флагов (15) | 17 из 20 id присутствуют как константы в классах звонков; 3 не найдены повторно | found (слабо) |
+| Утверждения о нативных строках (7.2, 8, 14) | присутствуют, кроме `derive_and_update_warp_mi_keys`, `bcall_start`, `bcall_notify` (исправлено на месте) | found |
+| Сопоставление построителя журнала звонков (12.1), столбцы БД (12.2), детали CTWA и `AbstractC30999De0` (6.1), внутренности пути ack (3.3) | повторно не проверялись | - |
+| Нативное расписание ключей, байты capability, коды `net medium`, подтипы транспорта | повторно не проверялись; по-прежнему unknown | unknown |
+
+### 20.2 Id классов, найденные по строкам в 2.27.2.2
+
+| Роль | id 2.26.41.6 | id 2.27.2.2 (dex) | Найдено по |
+|------|--------------|-------------------|------------|
+| `CallStanzaHandler` | `C40641lA` | `X/1nc` (`smali_classes2`) | `CallStanzaHandler/handleStanza tag=`, `CallStanza from invalid jid` |
+| `CallStanza` (запись / проверка конверта) | `C27410BtV` | `X/DwR` (`smali_classes8`) | `CallStanza:Wrong jid type: ` |
+| Расшифровка ключа звонка (`C83`) | `C83` | `X/ERV` | `decrypt-stanza, duplicate <enc>`, `invalid retry count`, `unrecognized ciphertext type` |
+| Класс таймаута доставки | `CIX` | `X/Eht` | `Call stanza delivery timed out after ` |
+| Обработчик `bcall` | `F2V` | `X/En2` | `bcall message doesn't have master key` |
+| Словарь токенов | `AbstractC40911lb` | `X/1o7` (`smali_classes2`) | обход index-register в `<clinit>` |
+| Обработчик `enc_rekey` | - | `X/F6r` | `request_keys`, `unexpected non-request_keys enc_rekey from extension jid` |
+| Java-список action-тегов voip | - | `X/FCM` | `bcall_update`, `waiting_room_update`, `relay_info_update` |
+| `OutgoingSignalingHandler` | то же имя | то же имя, теперь `smali_classes8` | имя пакета |
+| proto `Message.Call` | `C25827BCl` | `DA6` | извлечённый proto |
+| Подписант offer Muse | - | `X/EcA` | `MuseOfferSigner/signCallStanza ...` |
+
+Прочие id в разделах 2–15 (`C0DZ.A0R`, `CIX`, `HandlerThreadC21920sG`, `BQU`, `C28120CKj`, `RunnableC29343CoU`, `AbstractC24816AmW`, `C36591ch`, `AbstractC47181wT`, `C30628DTw`, `C49434Loq`, `C53129Nna`, `DSA`, `F2V`) повторно не определялись и остаются id 2.26.41.6.
+
+### 20.3 Новые или впервые описанные факты
+
+| Элемент | Факты (found, если не указано иное) | Уровень |
+|---------|-------------------------------------|---------|
+| Muse (подписанный offer для звонка ИИ-агенту) | Java: `Voip.registerMuseStanzaSigningCallback(MuseStanzaSigningCallback)` / `unregister...`, `registerMuseAckCallback` / `unregisterMuseAckCallback`; колбэк `signCallStanza(VoipStanzaChildNode)` возвращает `MuseSignedStanza{payloadB64, signatureB64}`. Реализация `MuseOfferSigner` (`X/EcA`): требует подготовленного ключевого материала, отказывает для станзы, уже несущей `t`, отказывает для станзы без `<offer>`, кодирует узел бинарным кодировщиком XMPP, Base64 (без переносов) для payload, проверяет 64-байтную подпись. Нативно: `muse_call.cc`, `call_websocket_signaler.cc`, `send_muse_call_offer_msg`, `sign_muse_stanza_msg` (отказывает для станзы, содержащей ключ звонка), `handle_muse_call_offer_response`; строки лога `offer sent to Jarvis`, `Jarvis relayed the offer's reply`; лог старта звонка печатает `is_muse_call`, `muse_caller_only`. Java `MuseCallControllerImpl` (`X/EcF`, `X/F52`) имеет `startEmbodimentRender` и «видео агента». Два новых экспорта `register/unregisterMuseStanzaSigningCallback` — единственные добавления `Java_*` в экспорты `libwhatsapp.so` в этой сборке. | found; «offer ИИ-агенту через WebSocket-сигнализатор» inferred из имён; подписываемые байты, ключ, алгоритм и серверные проверки unknown |
+| Передача звонка между устройствами | Java `OutgoingSignalingHandler.sendTransferStanza`, `Voip.transferCallStart(String, DeviceJid, DeviceJid, String, boolean, boolean, boolean)`. Нативно: модуль станз `stanzas::transfer`, `deserialize_transfer` (требует `<enc>`, `<voip_settings>`, `<switch_info key>`, метаданные пира), `deserialize_transfer_ack` (`<relay>` с пригодными relay, `<participant>`, `<voip_settings>`), `handle_transfer_ack`, `handle_transfer_deliver`, `handle_transfer_rejected`, `hand_over_to_transferred_segment`, вывод ключа `call_transfer_derive_key` (HKDF-SHA256, метка `WhatsApp Call Transfer Key`), настройки `enable_1on1_call_transfer_entry_point`, `enable_1on1_call_transfer_switchable`, `enable_call_transfer_auto_switch`. Экспорт `transferCallStart` уже есть в списке экспортов 2.26.49.6 в research archive. В более ранних разделах этого отчёта отсутствует. | found строки; поведение (передать звонок 1:1 другому устройству аккаунта, новый сегмент заменяет старый) inferred; структура на проводе unknown |
+| Повторная отправка ключа звонка зависит от согласия соведущего | нативная строка `ext_rekey: no local cohost consent, not sending keys` (нова в 2.27.2.2 относительно diff 2.26.49.6 в research archive) | found; семантика inferred |
+| Прочие нативные добавления | реестр hop-by-hop SRTP (`hbh_srtp_registrar.cc`), подключение кодировщика SVT-AV1 / WZ AV1, tap пакетов Opus, `getCallingRustMigrationScope1Bitmap`; 292 экспорта `libwhatsapp.so` (304 в 2.26.49.6), 5 нативных методов `WebpUtils` перенесены в `librust.so` | found строки; назначение inferred |
+| Protobuf хоста носимых устройств (умные очки) | Не на плоскости станз `<call>`: protobuf встроенного движка звонков Hera (`com.whatsapp.hera.HeraWhatsAppHostCallEngine`), который хостит звонки, совершённые или отражённые на спаренном носимом устройстве. Дельты 2.27.2.2: callcore `Call` **19** `hfpGatewayMac` и **20** `hfpCompanionMac` (bytes); дельта звонка (`X/DAM`) **16** / **17** те же два поля; запрос start-call (`X/DAB`) **14** `calleeIdType` (открытый enum, int32; Java игнорирует, ключ JSON `phone_number` намекает на id в виде номеров телефонов); start-call `D6I` **3** `predefinedCallId` (string; непустое значение заменяет локально сгенерированный call id и сохраняется в карте id); payload включения codec-avatar (`X/D9N`) **7** `hostRestoresCamera` (bool). Java никогда не записывает четыре поля MAC; ни в одном извлечённом `.so` совпадений нет. `Message.call` этим не меняется. Только потребитель. | поля found; назначение inferred из имён; доступность на боевых аккаунтах и флаги unknown |
+
+---
+
+## 21. Неизвестное
 
 | Элемент | Статус |
 |---------|--------|
@@ -614,4 +682,5 @@ Ack на offer с ошибками вызывает `callOfferNacked(errors[])`.
 | Тип JID link-звонка, связь запланированного звонка с токеном | не выяснены |
 | Payload и допуск TEE / HTTP-сигнализации | не выяснены |
 | Поведение сервера (обогащение, семантика nack, выбор relay) | на стороне сервера |
+| Вход / алгоритм подписи Muse, структура transfer на проводе, заполнение `hfp*Mac`, набор значений `calleeIdType`, использование `reasonForCalling` | не выяснены (2.27.2.2) |
 | Трафик | ничего не перехвачено |

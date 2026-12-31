@@ -1,4 +1,4 @@
-<!-- src-sha1: b2ac7dbf48489274b14d9be53feb100201882f2a -->
+<!-- src-sha1: 2eedaebb4fd2d9bfa89362d8275d24780bda371d -->
 # WhatsApp Çağrı Bağlantıları — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-11-02
 **Kapsam:** Misafir çağrı bağlantıları (`call.whatsapp.com/{voice|video}/{token}`): `link_query` / `link_join` el sıkışması, bekleme odası, misafir katılımcı / JID tahsis modeli ve misafire kabul anında verilen röle ve anahtar materyali. Bu rapor sadece bağlantı/bekleme-odası/misafir katmanını kapsar; genel `<call>` zarf dilbilgisi, offer/accept/terminate, çağrı anahtarı, röle seçim mantığı ve medya yolu [WA_CALL_SIGNALING.md](WA_CALL_SIGNALING.md) içinde ele alınır ve burada sadece referans verilir, tekrar edilmez.
@@ -47,7 +47,7 @@ Gerçekten hesapsız bir tarayıcı oturumundan (önceden hiç WhatsApp girişi 
 | Native çağrı | `Voip.createCallLink(isVideo, eventStartTimeSec, waitingRoomEnabled)` | sadece 3 parametre — Java imzasında ne token ne de açık `media`/`guest` argümanı yok |
 | Stanza derlemesi | native (`wa_call_link_create_v2`) | `link_create` IQ'nun kendisi, diğer tüm çağrı stanza'ları gibi (WA_CALL_SIGNALING.md §2) JNI sınırının altında oluşturulur |
 | Sonuç | `CallLinkInfo` (creatorJid, token, videoEnabled, eventStartTsSec, isGuestEligible, linkState, waitingRoomState, self), native bir geri çağırmadan doldurulur | token geri okunur, sağlanmaz |
-| URL | `AbstractC227619sp.A01(token, isVideo)`: `Uri.Builder().scheme("https").authority("call.whatsapp.com").appendPath(isVideo?"video":"voice").appendPath(token)` | istemci paylaşım URL'sini geri aldığı token etrafında şablonlar |
+| URL | `AbstractC227619sp.A01(token, isVideo)` (2.26.41.6; sınıf kimliği döndü, 2.27.2.2'de aynı oluşturucu `X/Nmf.A01(String, boolean)`'dır): `Uri.Builder().scheme("https").authority("call.whatsapp.com").appendPath(isVideo?"video":"voice").appendPath(token)` | istemci paylaşım URL'sini geri aldığı token etrafında şablonlar |
 
 `kCallLinkTokenLength` veya `createCallLink`'in yakınında hiçbir `SecureRandom`/base62 üretici kodu yok, ve native kütüphane decompile edilemedi. **Unknown**: 22 karakterlik token'ın istemci tarafında üretilip `link_create`'de gönderildiği mi, yoksa sunucu tarafından atanıp ack'te döndürüldüğü mü — istemci-görünür çağrı noktasının token argümanı taşımaması sunucu-atanmışı destekler, ama bu kanıtlanmış değil, **inferred**'dir. `connected-limit` (`group_info`'da görülür, §6) sadece sunucu tarafından döndürülür; istemci tarafı setter bulunamadı. Bağlantı oluşturmada istemci tarafı hız sınırı bulunamadı.
 
@@ -346,7 +346,7 @@ Yukarıdaki iki tarayıcı oturumunun çözemediği şey: `guest_reg`'in HTTP ya
 
 ### 15.1 `guest_reg` yanıtı ve login `ClientPayload`'ı, canlı bir istemci katılımıyla çözüldü (tested)
 
-Üçüncü bir kaynak bu boşluğu kapatıyor: velowa (bu deponun rapor örneklerinin yazıldığı aktif istemci projesi — bkz. CLAUDE.md'deki "Conventions") §14-§15'te tarif edilen misafir akışını uyguluyor ve gerçek, kendi oluşturduğu bir çağrı bağlantısına karşı canlı olarak çalıştırıldı — kendi `guest_reg` çağrısı, kendi Noise girişi, kendi `link_query`/`link_join`'i, aynı istemci tarafından şifresi çözülüp decode edildi (§2'nin yakalamalarıyla aynı "tested" ölçütü: kendi oturumunu okuyan bir istemci, dinleme değil). Yukarıdaki tarayıcı yakalamalarının gösteremediği iki gerçek:
+Üçüncü bir kaynak bu boşluğu kapatıyor: velowa (bu deponun rapor örneklerinin yazıldığı aktif istemci projesi) §14-§15'te tarif edilen misafir akışını uyguluyor ve gerçek, kendi oluşturduğu bir çağrı bağlantısına karşı canlı olarak çalıştırıldı — kendi `guest_reg` çağrısı, kendi Noise girişi, kendi `link_query`/`link_join`'i, aynı istemci tarafından şifresi çözülüp decode edildi (§2'nin yakalamalarıyla aynı "tested" ölçütü: kendi oturumunu okuyan bir istemci, dinleme değil). Yukarıdaki tarayıcı yakalamalarının gösteremediği iki gerçek:
 
 - **`guest_reg`'in yanıt gövdesi**, bir `200`'de, JSON'dır: `{ "ent_access_token": "<token>", "ent_canonical_fbid": "<digits>", "lid": "<digits>@lid", "status": "ok" }`. `lid`, misafirin kendi JID numarasıdır — §14'ün (bu gövdeyi hiç görmemiş olan tek tarayıcı yakalamasından çalışarak) varsaymak zorunda kaldığı gibi sadece çağrı kabulünde değil, **`guest_reg` anında atanır**. §16'nın buna ilişkin açık sorusu, zamanlama açısından çözülmüş durumda; `ent_access_token`/`ent_canonical_fbid`, Graph API şeklinde görünüyor (§2'deki `graphql/` çağrısındaki `access_token=WA|...` ile karşılaştırın), ama bir misafir istemcisinin bunlarla ne yapması gerektiği, eğer bir şey yapması gerekiyorsa, denenmedi.
 - **Login `ClientPayload`'ının, o `lid`'in numarasına ayarlanmış bir `username`'e gereksinimi var.** Sadece `accountType = GUEST` / `product = WHATSAPP_LID` (§15'in döküm literali, ki — kaynak kodda kısmi bir nesne olduğundan, tam yük değil — hikayenin tamamı olmadığı ortaya çıkıyor) ile giriş yapmak Noise el sıkışmasını normal şekilde tamamlıyor, ama sunucu bundan hemen sonra WebSocket'i doğrudan kapatıyor (close frame yok, anormal kapanış). `username = <guest_reg lid'inin numarası>` eklemek bunu düzeltti: bağlantı açık kalıyor ve `link_query`/`link_join` ondan başarılı oluyor.
@@ -372,6 +372,36 @@ Aynı çalıştırmalardan, WhatsApp protokolünün kendisiyle ilgisi olmayan, a
 | Bir misafirin hiç `enc_rekey` veya herhangi bir Signal-sarmalanmış çağrı anahtarı alıp almadığı | çözüldü (§15.1): evet — bir misafir onu alır, şifresini çözer ve anahtar medya motoruna kurulur; röle/medya bağlantısı onunla ayağa kalkar |
 | `<relay>` altındaki `<participant pid jid>` eşleştirmesi | bu 2-taraflı yakalamada yok; misafirli grup çağrılarının onu kullanıp kullanmadığı unknown |
 | `<key>`/`<hbh_key>`'de çift base64 kodlamasının amacı, ham `<token>`/`<auth_token>`'a kıyasla | unknown |
-| `connected-limit`'in istemci tarafından ayarlanabilir bir sınır mı yoksa her zaman sunucu tarafından mı atandığı | istemci tarafı setter bulunamadı (found: sadece sunucu tarafından döndürülür) |
+| `connected-limit`'in istemci tarafından ayarlanabilir bir sınır mı yoksa her zaman sunucu tarafından mı atandığı | istemci tarafı setter bulunamadı (found: sadece sunucu tarafından döndürülür); 2.27.2.2'de de aynı (§17) |
 | Bağlantı oluşturma veya misafir katılımlarında hız sınırları / kötüye kullanım kontrolleri | istemci tarafında hiçbir şey bulunamadı; sunucu davranışı unknown |
 </content>
+
+---
+
+## 17. 2.27.2.2 yeniden doğrulaması (statik, tüketici + Business)
+
+2.27.2.2 apktool ağaçlarına ve çıkarılmış `libwhatsapp.so`'ya karşı kontrol edildi (yalnızca string varlığı, native tarafta hiçbir şey decompile edilmedi, hiçbir şey çalıştırılmadı). Kapsam: §1 ve §3'ün APK tarafı (**found**) iddiaları. §4-§15'in tel biçimleri önceki sürümlerin ve bir web istemcisinin yakalamalarından gelir ve **yeniden test edilmedi**; başlık 2.26.41.6'da kalır. Araştırma arşivinin çağrı-sinyalleşme yeniden doğrulamasında bağlantı yolu için tel sözlüğü değişikliği bulunmadı (yalnızca sınıf kimlikleri döndü).
+
+| İddia | 2.27.2.2 sonucu | Katman |
+|-------|-----------------|------|
+| `Voip.createCallLink(isVideo, eventStartTimeSec, waitingRoomEnabled)`, token argümanı yok | değişmedi: `Voip` içinde `native createCallLink(ZJZ)V` (tüketici ve Business); `VoipNativeImpl` onu iletir | found |
+| `Voip.kCallLinkTokenLength` = 22 | değişmedi (`0x16`, tüketici ve Business) | found |
+| `CallLinkInfo` alanları (creatorJid, token, videoEnabled, eventStartTsSec, isGuestEligible, linkState, waitingRoomState, self) | değişmedi, aynı 8 alan; ayrıca sabit `DEFAULT_CALL_LINK_CALL_ID` = `"default"` | found |
+| Giriş noktaları `CreateCallLinkBottomSheet`, `EventCallLinkManager.createCallLink`; log etiketi `CallLinkManager/actionCreateCallLink` / `...ForEvent` | mevcut (`CreateCallLinkBottomSheet`, `EventCallLinkManager$createCallLink$3`; iki log string'i `X/F4Y` ve `X/Ofu` içinde durur) | found |
+| Paylaşım URL oluşturucusu | `X/Nmf.A01`'e döndü (§3 satırı); `kCallLinkTokenLength` ve URL biçimi değişmedi | found |
+| Native `link_create`'i oluşturur (`wa_call_link_create_v2`) | string hâlâ `libwhatsapp.so` içinde (log `wa_call_link_create_v2 bad start time %lu`); kardeş `wa_call_link_edit` de mevcut | found |
+| `link_create` / `link_query` / `link_join` Java'da dağıtılan çağrı-stanza etiketleridir | `OutgoingSignalingHandler` (dex `smali_classes9`'dan `smali_classes8`'e taşındı) hâlâ `link_create`, `link_query`, `link_join` const-string'lerini içerir | found |
+
+### 17.1 §4-§7'yi doğrulayan native string'ler (found string'ler; tel semantiği o bölümlerdeki gibi kalır)
+
+| `libwhatsapp.so` içindeki string | Alaka |
+|----------------------------|-----------|
+| `serialize_link_query`, `make_and_send_link_query` | native `link_query` stanza'sını oluşturur (§4.1) |
+| `call-creator`, `link-token`, `call-id`, `media` niteliklerini adlandıran `fill_waiting_room` hataları, ayrıca `fill_waiting_room_user` (`jid`) | `<waiting_room>` ack'inin native ayrıştırıcısı tam olarak bu nitelikleri okur (§4.2) |
+| `make_and_send_waiting_room_admit` / `_deny` / `_leave`, `waiting_room_toggle` ack logu (bağlantı token'ı, çağrı oluşturucu, çağrı kimliği), `waiting_room_timeout`, `waiting_room_receipt` | §5'in heartbeat'inin ötesinde native host/misafir bekleme odası eylemleri vardır; tel biçimleri gözlemlenmedi (**unknown**) |
+| `vp->guest_calling_logging_enabled`, `is_guest_participant`, `call_has_guest`, `num_connected_guest_participants`, `send_update_lid_display_info_event_for_guests` | native tarafı misafir işleme; voip-param adı §7'nin `fs` anahtarıyla eşleşir |
+| `Handle MESSAGE CriticalGroupUpdate ... connected_limit: %d, link_token: %s ...`, `wa_call_group_get_connected_limit`, `max connected limit exceeded %d` | `connected-limit` (§3, §16) grup güncellemesinden ayrıştırılır ve yalnızca native olarak okunur; hâlâ istemci setter'ı yok (**found**: string/smali'de yokluk, yokluğun kanıtı değil) |
+
+İstemci tarafı misafir arayüzü: `GuestCallingLinkNuxBottomSheet` ve paylaşılan-tercih bayrağı `has_seen_guest_calling_nux` (**found**, smali). `GuestMetaConfigFetchMutation` (kimliksiz Meta yapılandırma çekimi, araştırma arşivinin dev-beta taramasına göre) her iki uygulamada da bulunur; misafir-çağrı yolunun onu kullanıp kullanmadığı **unknown**.
+
+Diğer 2.27.2.2 çağrı değişiklikleri (bir sinyalleşme WebSocket'i üzerinden Muse imzalı çağrı teklifleri, HBH SRTP registrar, Hera giyilebilir protoları) bağlantı yolunda **gösterilmez**; `link_join`'in Muse imzalı yolu kullanıp kullanamayacağı **unknown**.

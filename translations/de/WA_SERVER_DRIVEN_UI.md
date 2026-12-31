@@ -1,4 +1,4 @@
-<!-- src-sha1: 193c35598b4e82f9c32a0c5d2cee4dbf2d708588 -->
+<!-- src-sha1: a6b6b4ac6ea870438f94f66dbd3948f873b9e978 -->
 # WhatsApp Server-Driven UI — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-10-23
 **Umfang:** Server-gesteuerte Screens und Aktionen auf Android: Phoenix/FCS-Action-State-Machine (IQ `xmlns="phoenix"`, State-Typen, Choice-Operatoren, Resource-Registry), Bloks-Screens (GraphQL-Fetch, Doc-IDs und app-id-Routing, JSON-Payload, Lispy-Funktions-IDs, Action-Namespaces, Component-Queries, Caches), Native Flow Messages (NFM-Button-Registry), WhatsApp Flows (WebView-Bridge, SecureWebView-Host-Policy, Flow-JSON), AI Rich Response und FMX-Card (was nicht server-gesteuert ist), In-App-Browser-Skripte (iabjs-Bridge und Nonce), Sandboxing und Feature-Flags, Relevanz für Baileys
@@ -7,7 +7,7 @@
 
 ## 1. Was es ist (technisch)
 
-WhatsApp Android hat keine einzelne Server-Driven-UI-Engine. Es gibt vier unabhängige Mechanismen; jeder holt eine Beschreibung von einem Server (oder liest sie aus einer Nachricht) und steuert damit nativen Code. Alle Aussagen stammen aus der statischen Analyse der dekompilierten APK; nichts wurde auf der Leitung mitgeschnitten. Tiers: **found** = in Code oder Daten gelesen, **inferred** = abgeleitet, **unknown** = nicht aufgelöst. Obfuskierte Namen gelten pro Build und wurden in 2.26.41.6 neu aufgelöst.
+WhatsApp Android hat keine einzelne Server-Driven-UI-Engine. Es gibt vier unabhängige Mechanismen; jeder holt eine Beschreibung von einem Server (oder liest sie aus einer Nachricht) und steuert damit nativen Code. Alle Aussagen stammen aus der statischen Analyse der dekompilierten APK; nichts wurde auf der Leitung mitgeschnitten. Tiers: **found** = in Code oder Daten gelesen, **inferred** = abgeleitet, **unknown** = nicht aufgelöst. Obfuskierte Namen gelten pro Build und wurden in 2.26.41.6 neu aufgelöst; Klassen-IDs in diesem Report sind 2.26.41.6-IDs und wurden in 2.27.2.2 erneut rotiert (Aussagen wurden dort stichprobenartig per String, Feldname und Verhalten geprüft; die Re-Verifikation für 2.27.2.2 steht im iabjs-Abschnitt 5.3, in der Flag-Tabelle 8 und in den mit 2.27.2.2 markierten Hinweisen).
 
 | Mechanismus | Beschreibt | Träger | Renderer / Executor | Einsatz |
 |-------------|------------|--------|---------------------|---------|
@@ -137,7 +137,7 @@ Nur im Manifest stehende Namen (kein Registry-Eintrag in diesem Build): `error_r
 
 ### 2.7 Capability-Manifest
 
-`assets/versioning/phoenix-features.json` (1.218 B, identisch mit der Kopie aus 2.26.34.4): Top-Level `pass`, `choice` (21 Operatoren), `resource` (12 IDs plus `input_selector`, `parameters`, `result_selector`, `result_path`), `succeed`, `fail`. Seine Nutzung zur Laufzeit wurde nicht gefunden (keine String-Referenz); als Namensliste behandeln. Der Code ist maßgeblich (2.4, 2.5).
+`assets/versioning/phoenix-features.json` (1.218 B, identisch mit der Kopie aus 2.26.34.4): Top-Level `pass`, `choice` (21 Operatoren), `resource` (12 IDs plus `input_selector`, `parameters`, `result_selector`, `result_path`), `succeed`, `fail`. Seine Nutzung zur Laufzeit wurde nicht gefunden (keine String-Referenz); als Namensliste behandeln. Der Code ist maßgeblich (2.4, 2.5). (2.27.2.2: Datei byte-identisch, 1.218 B; die registrierten Resource-IDs sind unter rotierten Klassennamen unverändert; die vier nur im Manifest stehenden IDs `native_flow_npci_common_library`, `native_p2m_lite_compliance`, `native_p2m_lite_hpp_checkout`, `open_bloks_screen_static` haben weiterhin keinen String-Konsumenten, `found`.)
 
 ---
 
@@ -224,7 +224,7 @@ Die `\t(...)`-Textform in `ft` und in Ausdrucks-Strings ist eine andere Serialis
 
 Capability-Aushandlung (inferred): die 64-Hex-`bloks-versioning-id` wird mit jedem Request gesendet; die Tabelle enthält 50 `bk.versioning.*`-Capability-Namen (zum Beispiel `SupportsFunctionTables`, `TemplatePayloads`, `AsyncComponentBatchedWireProtocol`, `SupportsLispySignatureMinification`). Dass der Hash dieses Capability-Set identifiziert, ist inferred.
 
-Ausgelieferte Assets (`assets/json/bloks_screen_template.json`, `bloks_bottomsheet_template.json`, `bloks_cds_base_screen_template.json`, 9.028 / 9.124 / 11.443 B, identisch mit 2.26.34.4): Root-Template mit einem Spinner-`tree`, einem `component_queries`-Eintrag mit Ziel `genScreenContent` und einem Fehler-Fallback in `embedded_payloads` (`Something went wrong` / `Please try again later` in zwei der drei). Es sind Gerüste; Produkt-Screens kommen aus dem Query-Ergebnis.
+Ausgelieferte Assets (`assets/json/bloks_screen_template.json`, `bloks_bottomsheet_template.json`, `bloks_cds_base_screen_template.json`, 9.028 / 9.124 / 11.443 B, identisch mit 2.26.34.4): Root-Template mit einem Spinner-`tree`, einem `component_queries`-Eintrag mit Ziel `genScreenContent` und einem Fehler-Fallback in `embedded_payloads` (`Something went wrong` / `Please try again later` in zwei der drei). Es sind Gerüste; Produkt-Screens kommen aus dem Query-Ergebnis. (2.27.2.2: alle drei in der Größe byte-identisch, 9.028 / 9.124 / 11.443 B; die sieben Doc-IDs aus 3.2 sind weiterhin unverändert im Smali vorhanden, `found`.)
 
 ### 3.5 Action-Namespaces (found, `AbstractC111054pC`)
 
@@ -346,7 +346,7 @@ Die FMX-Card (`LE7`, View-Model-Factory `fmxViewModelFactory`, Avatar-Tag `fmx-c
 
 ### 5.3 In-App-Browser-Skripte (iabjs)
 
-`res/raw/iabjs_*` enthält in 2.26.41.6 15 Skripte (vier mehr als im Set von 2.26.34.4): `autofill_execute_callback`, `autofill_language_detect`, `autofill_payment_detection`, `otp_autofill` sind neu. Host `WaInAppBrowsingActivity` (exported false).
+`res/raw/iabjs_*` enthält in 2.26.41.6 15 Skripte (vier mehr als im Set von 2.26.34.4); 16 im Consumer-Build 2.27.2.2 (eines mehr: `iabjs_global_privacy_control`, 236 B) und 11 in Business 2.27.2.2, alle byte-identisch mit den Consumer-Kopien (`found`, Research archive `Protocols/in-app-browser-scripts`): `autofill_execute_callback`, `autofill_language_detect`, `autofill_payment_detection`, `otp_autofill` sind neu. Host `WaInAppBrowsingActivity` (exported false).
 
 | Element | Wert (found) |
 |---------|--------------|
@@ -358,6 +358,12 @@ Die FMX-Card (`LE7`, View-Model-Factory `fmxViewModelFactory`, Avatar-Tag `fmx-c
 | Legacy-Fallback | `addJavascriptInterface` hat keinen Filter pro Origin (Plattformverhalten, inferred) |
 
 Acht der 11 älteren Skripte sind byte-identisch mit den Kopien aus 2.26.34.4; `detect_login_forms`, `navigation_performance_logger_android`, `iabjs_bridge_init` haben sich geändert (453 B vs 433 B beim Bridge-Init).
+
+Geändert in 2.27.2.2 (`found`, Strings und Smali; Klassen-IDs sind 2.27.2.2-IDs):
+
+- Bridge-Handler: `iabjs_unified_bridge` ist in `X/TKL` (`addWebMessageListener`) und `X/Txm` (`addJavascriptInterface`-Fallback) registriert; der Nonce-Vergleich liegt in `X/TRM` (JSON-`nonce` per `optString` gelesen, `equals` gegen einen gespeicherten String, bei Abweichung wird `invalid_nonce` annotiert). `X/Txm` baut den Nonce pro Seite aus einem `java.util.UUID`-String (ob es `randomUUID` ist und damit seine Entropie, wurde nicht gelesen; `unknown`).
+- `iabjs_autofill_payment_detection` ruft beim Absenden des Formulars auch `formSubmitted` mit `{fields:[{autocomplete,value}]}` auf, also mit Feldwerten, nicht nur mit der Klassifikation. Die native Nutzung dieses Aufrufs wurde nicht verfolgt.
+- `iabjs_navigation_performance_logger_android` (21.828 B) fragt zuerst das native Interface ab (`enableLoafReporting()`, `enableSubresourceLogging()`); beide liefern im registrierten Objekt konstant false, LoAF- und Subresource-Hash-Logging sind auf diesem Pfad also statisch aus. Ob die Sperre schon in 2.26.49.6 existierte: `unknown`.
 
 ---
 
@@ -393,7 +399,7 @@ Bloks-Component-Queries: Memory + Disk, TTL über `cache_ttl_expr` (3.6). Phoeni
 
 | ID | Typ | Default | Gelesen in | Wirkung |
 |----|-----|---------|------------|---------|
-| **549** | bool | false | `AbstractC40195HfH.A03` | Hängt `?_emp=1` an die GraphQL-URL an (außer bei `C0GD.A02()`) |
+| **549** | bool | false | `AbstractC40195HfH.A03` | Hängt `?_emp=1` an die GraphQL-URL an (außer bei `C0GD.A02()`). 2.27.2.2: Research archive nennt diese Prop `BLOKS_IS_EMPLOYEE_ANDROID` (`inferred`, Name; vom Bloks-URL-Builder gelesen, Default false) |
 | **7153** | string | `https://flows.whatsapp.net/flows` | `C35814Ff9` | Flows-Preload-URL |
 | **6060** | string | gleich | `EP6`, `C33350Efe` | Flows-Basis für `/json/<id>` |
 | **7125** | string | `.../flows/cache_management/` | `C39066GzF` | URL des Flows-Cache-Cleaners |
@@ -404,8 +410,9 @@ Bloks-Component-Queries: Memory + Disk, TTL über `cache_ttl_expr` (3.6). Phoeni
 | **24781** | bool | false | `FlowsWebBottomSheetContainer` | Ohne ihn schließt sich ein wiederhergestelltes Sheet selbst |
 | **14222** | bool | false | `C31338Djl` | Gate im Flows-Startpfad (genaue Wirkung unknown) |
 | **5333**, **1319** | bool | false / false | `C45J` Flows-Variante | Beide an: Flows-Layout-Fehler werden als `extensions-layout-unexpected-error` gemeldet |
+| **17586** | bool | true | Bloks-Debug-Fehlerpfad (`X/92U`, 2.27.2.2) | `BLOKS_ENABLE_DEBUG_ERROR_NOTIFICATION` (Name `inferred`); ausgelieferter Default true; Wirkung über den Namen hinaus nicht gelesen (`inferred`) |
 
-Flag-IDs nutzen den numerischen Raum von `WA_AB_PROPS.md`.
+Flag-IDs nutzen den numerischen Raum von `WA_AB_PROPS.md`. (2.27.2.2: die IDs 549, 1319, 5333, 6060, 7125, 7126, 7153, 8552, 14222, 14825, 22787, 24781 sind weiterhin in der Default-Tabelle vorhanden; stichprobenartig geprüft: 7126 Default 1382400; die Flows-URL-Strings `.../flows`, `.../flows/cache_management/`, `.../flows-app/catalog` stehen in der Default-Tabelle; die Zuordnung URL zu ID wurde nur für 7125 geprüft, `found`. Die Read-Site-Klassennamen oben sind 2.26.41.6-IDs.)
 
 ---
 

@@ -1,4 +1,4 @@
-<!-- src-sha1: 09dd00f496c4831ec33afbfd78f4db63a78bf014 -->
+<!-- src-sha1: f13082ea0c201e0e199f5f418322286936ce9cbb -->
 # WhatsApp Denúncias — Full RE Report
 **Versão:** 2.26.41.6 | **Data:** 2026-10-17
 **Escopo:** denúncia de usuário/contato, grupo, canal, status, chamada e mensagem — stanzas `spam` do SMAX, `spam_list`, tipos de denúncia, pontos de entrada `spam_flow`, tokens de relatório, upload de conteúdo, UI de denúncia/bloqueio, denúncia para admin, stanza de bloqueio e listas de motivo, erros de servidor, sinais de abuso do lado do cliente, Baileys
@@ -11,24 +11,24 @@ Uma denúncia é um IQ `set` para `s.whatsapp.net` no namespace `spam`. Ela carr
 
 Todas as afirmações são análise estática do APK decompilado. Tier: **found** = lido em código, **inferred** = deduzido do código, **unknown** = não resolvido. Nada aqui foi capturado no wire.
 
-| Entidade | Nome na 2.26.41.6 | Papel |
-|--------|----------------|------|
-| Construtor de IQ (multi-propósito, `$t` seleciona o formato) | `C9EN` | constrói todo IQ de denúncia (tipos 0, 18-23) e muitos outros IQs não relacionados |
-| Nó de motivo/ponto de entrada | `C9E2` | `spam_list` com `spam_flow`, `wi_trace_id`, `is_known_chat`, ... (`xmlns="spam"`) |
-| Filho de configuração de grupo | `C9E1` | `allow_admin_reports` / `not_allow_admin_reports` |
-| Wrapper de conteúdo | `C31080DfY` | `raw`, `content_validation`, `reporting_token`, `reporting_token_key` |
-| Nós diversos | `C31084Dfc`, `C31085Dfd` | flags (`multicast`, `url_text`, ...), `biz_opt_out`, `reporting` |
-| Serializador ("ReportRpcUtils") | `C33446EhE` | `getMessageMixin` / `getMessageRaw`, montagem do token |
-| Gerenciador SMAX | `SpamRPCManager` | `A01`-`A06`, um por tipo de denúncia (nome do pacote não obfuscado) |
-| Repositório | `SpamReportRepo` | roteia por classe de JID, efeitos colaterais locais |
-| Wrappers RPC | `IndividualSpamReportRpc`, `GroupSpamReportRpc`, `NewsletterSpamReportRpc`, `StatusSpamReportRpc`, `ChannelStatusSpamReportRpc`, `EventSpamReportRpc` | pacote `com.whatsapp.reportinfra.rpc` |
-| Lista de permissão de origem | `C9ZJ` | valida o ponto de entrada (78 valores) |
+| Entidade | Nome na 2.26.41.6 | Nome na 2.27.2.2 | Papel |
+|--------|----------------|----------------|------|
+| Construtor de IQ (multi-propósito, `$t` seleciona o formato) | `C9EN` | `X/DQd` | constrói todo IQ de denúncia (tipos 0, 18-23; 2.27.2.2: tipos smax 19-24, seção 2.1) e muitos outros IQs não relacionados |
+| Nó de motivo/ponto de entrada | `C9E2` | `X/BHh` | `spam_list` com `spam_flow`, `wi_trace_id`, `is_known_chat`, ... (`xmlns="spam"`) |
+| Filho de configuração de grupo | `C9E1` | `X/II7` | `allow_admin_reports` / `not_allow_admin_reports` |
+| Wrapper de conteúdo | `C31080DfY` | `X/DQB` | `raw`, `content_validation`, `reporting_token`, `reporting_token_key` |
+| Nós diversos | `C31084Dfc`, `C31085Dfd` | não re-resolvido | flags (`multicast`, `url_text`, ...), `biz_opt_out`, `reporting` |
+| Serializador ("ReportRpcUtils") | `C33446EhE` | `X/ETk` | `getMessageMixin` / `getMessageRaw`, montagem do token |
+| Gerenciador SMAX | `SpamRPCManager` | `SpamRPCManager` (`smali_classes16`) | `A01`-`A06`, um por tipo de denúncia (nome do pacote não obfuscado; mapeamento A01-A06 para tipo inalterado) |
+| Repositório | `SpamReportRepo` | `SpamReportRepo` | roteia por classe de JID, efeitos colaterais locais |
+| Wrappers RPC | `IndividualSpamReportRpc`, `GroupSpamReportRpc`, `NewsletterSpamReportRpc`, `StatusSpamReportRpc`, `ChannelStatusSpamReportRpc`, `EventSpamReportRpc` | os mesmos seis mais `CallSpamReportRpc` (sete; alterado na 2.27.2.2) | pacote `com.whatsapp.reportinfra.rpc` |
+| Lista de permissão de origem | `C9ZJ` | `X/Bd3` | valida o ponto de entrada (78 valores; **93 entradas aceitas na 2.27.2.2**, seção 7) |
 | UI | `ReportSpamDialogFragment` (+ `reportAsSpam$1`, `triggerExtraAction$2`, `ReportSpamDialogViewModel`) | diálogo de denúncia, bloqueio/saída opcional |
 | Executor de bloqueio | `C227489sZ` → `C34631Yx` | IQ `blocklist` |
 | Denúncia para admin | `RtaXmppClient` | fila de relatórios `w:g2` |
 | Armazenamento de token | `C23070uA` | tabelas `reporting_info`, `reporting_info_content` |
 
-Os nomes diferem por build; todo nome obfuscado acima foi resolvido na 2.26.41.6 a partir de strings estáveis (`spam_list`, `spam_flow`, `reporting_token_key`, `GET_REPORTING_INFO_LIST`, `blocklist`).
+Os nomes diferem por build; todo nome obfuscado acima foi resolvido na 2.26.41.6 a partir de strings estáveis (`spam_list`, `spam_flow`, `reporting_token_key`, `GET_REPORTING_INFO_LIST`, `blocklist`). A coluna da 2.27.2.2 foi re-resolvida a partir das mesmas strings (ids de builder/motivo/conteúdo/toggle de admin da re-verificação do research archive; `X/ETk` a partir das strings de log `ReportRpcUtils/...` mais `MissingFkAtReport`; `X/Bd3` a partir de `Invalid BlockSpamReportOrigin value`). Todos os demais ids obfuscados abaixo (`C227489sZ`, `C34631Yx`, `C23070uA`, `H2U`, classes de resposta, ...) são nomes da 2.26.41.6 e não foram re-resolvidos.
 
 **Re-verificado na 2.26.45.10** (found): `com.whatsapp.reportinfra.rpc.*` (os seis wrappers RPC) e
 `com.whatsapp.reportinfra.repo.SpamReportRepo` estão inalterados — mesmas seis classes, mesmo roteamento por classe de JID, mesmas
@@ -36,6 +36,21 @@ chamadas `SpamRPCManager.A01`-`A06`, mesmas strings de erro/log (verificação a
 nova superfície de denúncia; é o mesmo pacote documentado acima, apenas re-confirmado. O hook de métrica de performance WAM
 (`wam_spam_report_perf`, seção 11.3) agora visivelmente trafega através de um helper nomeado `ReportSpamPerfMetric$Companion`
 uma camada mais próxima de `SpamReportRepo` — mesma telemetria, nenhum campo novo.
+
+**Re-verificado na 2.27.2.2** (found, smali do apktool; consumer, Business verificado por amostragem pelo research archive; nada testado em servidor real). Modelo de wire inalterado: `spam_list`/`spam_flow`/`wi_trace_id` (exatamente 24 caracteres)/`is_known_chat`, tipos `content_validation` `e2e_proto_message`/`mms_retry`/`plaintext_v3`, `reporting_token`/`reporting_token_key`, denúncia para admin `w:g2` com smax id **385**, nós de toggle de admin, `WCMMessageSecretAPIUsecaseCreateDerived` nativo via `JniBridge`, `ReportingTokenInfo` (`reportingTag` **1**, `reportingTagTimestamp` **2**; `Message.reportingTokenInfo` **62**), fallback de 5 motivos para anúncio de status, strings de motivo de bloqueio, colunas/tabelas de DB. Alterado na 2.27.2.2:
+
+| Mudança | Detalhe |
+|--------|--------|
+| Ids obfuscados rotacionados | tabela na seção 1 |
+| Ordinais `$t` dos tipos de denúncia smax deslocados em +1 | evento 19, grupo 20, usuário 21, newsletter 22, status 23, channel-status V2 24; denúncia para admin (mensagem única) é `$t=1`, `$t=0` é um ctor não relacionado (seção 2.1, 4.1) |
+| Enum `spam_flow` 97 → **109** valores, lista de permissão 78 → **93** entradas aceitas | seção 7 |
+| Wrappers RPC: sete classes | `CallSpamReportRpc` adicionada (ctor vazio, dois campos, nenhuma chamada a `SpamRPCManager`, instanciada a partir de `X/Aop`; se é nova nesta build é unknown) |
+| Validador de ponto de entrada lança `IllegalStateException` | era `IllegalArgumentException` na 2.26.41.6 (seção 7) |
+| Classes de jid denunciado | grupo `X/1vQ`, newsletter `X/1wG`, status `X/2f5` são o primeiro argumento do ctor de A04/A03/A05; os antigos `C34081Zf`/`C34831as`/`C193388Py` são nomes da 2.26.41.6 |
+
+Verificação por amostragem de flags na 2.27.2.2 (literal presente, semântica do gate não relida): **22256** em `X/ETk`, **5718** em `X/ClF`, **20085** em `X/Cdc` (área de `handleUserReport`), **36386** em `SpamReportRepo$triggerReportCall$2`, **25218** e **6145** em `ReportSpamDialogFragment$triggerExtraAction$2`. Não localizadas: **25818**, **14249**, **12987**/**12990**, **6578** (a classe de gate do diálogo de conclusão `X/Bz8` não contém literal de flag, então os gates foram movidos ou são passados como parâmetro).
+
+O `Querys/graphql-diff-2.26.49.6-to-2.27.2.2.md` do research archive não tem nenhuma op nova, removida ou rotacionada relacionada a denúncia (ops de denúncia Business P2B/catálogo ainda presentes).
 
 ---
 
@@ -45,7 +60,7 @@ uma camada mais próxima de `SpamReportRepo` — mesma telemetria, nenhum campo 
 
 `SpamReportRepo.A02(contact, status, entryPoint, wiTraceId, messages, includeCallLogs)` se ramifica pela classe de JID:
 
-| JID denunciado | Classe RPC | `SpamRPCManager` | Construtor `$t` | Classe de resposta | Rótulo de log |
+| JID denunciado | Classe RPC | `SpamRPCManager` | Construtor `$t` (2.26.41.6) | Classe de resposta (2.26.41.6) | Rótulo de log |
 |--------------|-----------|------------------|--------------|----------------|-----------|
 | objeto de status selecionado (`AbstractC31014DeU` não-nulo) em um JID de newsletter | `ChannelStatusSpamReportRpc` | `A02` | 23 | `C43535Iyq` | StatusReportV2 |
 | usuário (PN, LID, interop) | `IndividualSpamReportRpc` | `A01` | 20 | `C43534Iyp` | IndividualReport |
@@ -56,7 +71,9 @@ uma camada mais próxima de `SpamReportRepo` — mesma telemetria, nenhum campo 
 | qualquer outra coisa | nenhum | nenhum | nenhum | nenhum | `SpamReportRepo: unrecognized jid` lançado, retornado como falha |
 | chat de bot | nenhum (ver 3.3) | nenhum | nenhum | nenhum | `C214999If` |
 
-Outros formatos de `C9EN` que não são denúncias de spam: `$t=0` denúncia para admins e `$t=1` toggle de configuração de grupo (seção 9), `$t=2` sugestões de subgrupo, `$t=24/25/26` nós `status`. O RPC de evento é chamado de lambdas coroutine (`AYs`, `Aaa`); a UI de origem é unknown (pontos de entrada de evento `event_home_report` / `event_info_report` existem, então denúncias de evento são inferidas).
+(Alterado na 2.27.2.2: todo `$t` smax acima é +1 — evento **19**, grupo **20**, usuário **21**, newsletter **22**, status **23**, channel-status V2 **24**; `$t` é um índice de switch do R8, não um valor de wire; mapeamento `A01`-`A06` para tipo e roteamento por classe de JID inalterados; ids das classes de resposta não re-resolvidos. `EventSpamReportRpc` é novamente uma classe de nome simples em `smali_classes7`, caminho de evento `A06` chamado de `X/Ccs`/`X/Zub`.)
+
+Outros formatos de `C9EN` que não são denúncias de spam: `$t=0` denúncia para admins e `$t=1` toggle de configuração de grupo (seção 9; alterado na 2.27.2.2: o ctor `reports`/`report`/`message_id` é `$t=1`, `$t=0` é um ctor `remove`/`linked_groups`, novo ordinal do toggle de configuração não re-mapeado), `$t=2` sugestões de subgrupo, `$t=24/25/26` nós `status`. O RPC de evento é chamado de lambdas coroutine (`AYs`, `Aaa`); a UI de origem é unknown (pontos de entrada de evento `event_home_report` / `event_info_report` existem, então denúncias de evento são inferidas).
 
 ### 2.2 Denúncias de chamada são denúncias de usuário (found)
 
@@ -125,7 +142,7 @@ Os RPCs não emitem dois irmãos `spam_list`. O `spam_list` principal (jid, mens
 
 Evidência: os construtores de `C9EN` para 18-23 chamam `C9E2.A00(iq, reasonNode)` = `iq.A04(node)`; o case 5 de `C9E2` constrói `iq{to, xmlns="spam"} > spam_list{wi_trace_id, spam_flow}`; `C19380nJ.A00.getServer() = "s.whatsapp.net"`. O `id` do IQ vem de `MessageClientSmaxWrapper.A01()` (`n<hex counter>`, `C10140Tq.A0H`). Timeout de envio de 32000 ms (`A0F(node, id, cont, type, 32000, ...)`); uma resposta nula (timeout/falha de entrega) se torna `C216549Uq`.
 
-Os tipos 0 e 1 definem `xmlns="w:g2"` e `to=<group>` literalmente; os tipos 18-23 constroem `<iq type="set">` e dependem da mesclagem para `to` e `xmlns`. O id de tipo passado ao remetente é **98** (grupo, newsletter, evento) e **385** (denúncia para admin).
+Os tipos 0 e 1 definem `xmlns="w:g2"` e `to=<group>` literalmente; os tipos 18-23 constroem `<iq type="set">` e dependem da mesclagem para `to` e `xmlns`. (Alterado na 2.27.2.2: os literais `w:g2` ficam nos ctors `$t`=0-3 — `$t=1` é o ctor de denúncia para admin, os demais são operações de grupo como `sub_group_suggestions_action` e `remove`/`linked_groups`; os ctors de denúncia smax 19-24, inclusive o de denúncia de grupo, não carregam literal `xmlns`/`w:g2` e ainda dependem da mesclagem; o xmlns no wire dos tipos smax continua inferred a partir da mesclagem.) O id de tipo passado ao remetente é **98** (grupo, newsletter, evento) e **385** (denúncia para admin).
 
 ### 4.2 Irmãos opcionais mesclados em `spam_list`
 
@@ -259,6 +276,18 @@ Quem emite o `reporting_tag` e como o servidor verifica o token: do lado do serv
 
 97 valores (found, `C9E2` case 5, ordem = ordem do array). O argumento `flow` passa por `C9ZJ.A00`, que aceita **78** deles e lança `IllegalArgumentException("Invalid BlockSpamReportOrigin value")` caso contrário. Todos os seis wrappers RPC o chamam, e `SpamReportRepo.A02` captura a exceção e retorna uma falha (erro do lado do cliente, nenhuma stanza enviada). Os 78 são um subconjunto estrito dos 97. Os 19 valores rejeitados: `account_info, account_info_report_as_guest_user, block_dialog, call_log, call_spam_dialog_block, channel_status_report, chat_fmx_card_report_as_guest_user, chat_list_context_menu_block, chat_list_swipe_delete_block_upsell, chat_list_swipe_delete_report_upsell, ent_client, frx, group_chatlist_swipe_leave_report_upsell, group_info, guest_call_participant_report, guest_call_report, overflow_menu, overflow_menu_community_report, payment_transaction_report`. Esses são provavelmente origens apenas-bloqueio ou de outro RPC (inferido). `channel_status_report` está no enum mas é rejeitado por `C9ZJ`; qual flow o chamador de status-de-canal passa é unknown.
 
+**Alterado na 2.27.2.2** (found; enum `X/BHh`, `new-array` de tamanho 0x6d; validador `X/Bd3`):
+
+| Item | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| Tamanho do enum `spam_flow` | 97 | **109**: todos os 97 valores antigos mantidos, 12 adicionados (abaixo) |
+| Validador aceita | 78 | **93** entradas: 91 valores do enum + 2 aliases reescritos para um valor de wire (`payments_home_consumer` → `payment_transaction_report`, `chat_fmx_intro_card` → `user_controls_stop_block`; as duas entradas alias não são valores do enum) |
+| Valores do enum rejeitados | 19 | **18**: os 19 acima menos `call_spam_dialog_block` (agora aceito); `payment_transaction_report` só é alcançável pelo alias |
+| Tipo de falha | `IllegalArgumentException` | `IllegalStateException` (mesma mensagem, montada por `X/2JB.A0s`); `SpamReportRepo` ainda captura `Exception` e retorna uma falha |
+| Chamadores | todos os seis wrappers | `Individual`, `Group`, `Newsletter`, `Status` (dois pontos), `ChannelStatus` o chamam diretamente; `X/Ccs` (chamador do caminho de evento segundo o research archive, vínculo inferred) também o referencia; `CallSpamReportRpc` não tem chamada |
+
+Os 12 valores adicionados, todos aceitos por `X/Bd3`: Chamadas `call_history_likely_spam_intervention_block`, `call_info_likely_spam_education_block`, `post_spam_call_feedback_inside_app_block`, `post_spam_call_feedback_outside_app_block`; cards FMX `chat_fmx_card_v2_block`, `chat_fmx_card_v2_block_suspicious`; chat `chat_theme_screen_overflow_menu_report`; alertas de golpe no dispositivo (grupos) `odml_scam_alert_group_banner_exit`, `odml_scam_alert_group_banner_trust`, `odml_scam_alert_group_blocker_exit`, `odml_scam_alert_group_card_exit`, `odml_scam_alert_group_card_trust`. Qual build adicionou cada um é unknown. A tabela de superfícies acima é a lista de 97 valores da 2.26.41.6; os 12 valores se encaixam nas linhas de superfície citadas aqui.
+
 | Superfície | Valores |
 |---------|--------|
 | Chat / 1:1 | `chat`, `message_menu`, `overflow_menu`, `overflow_menu_report`, `overflow_menu_block`, `block_dialog`, `block_header_chat`, `chat_list_block`, `chat_list_context_menu_block`, `chat_list_noinsub_block`, `chat_list_swipe_delete_block_upsell`, `chat_list_swipe_delete_report_upsell`, `triggered_block`, `notification_block`, `missed_call_notification_block`, `feedback_not_interested_block`, `user_controls_stop_block`, `media_viewer`, `view_once_viewer`, `account_info`, `account_info_block`, `account_info_report`, `account_info_report_as_guest_user`, `album_media_menu_report`, `iab_menu_report`, `extension_menu_report`, `comment_actions_bottom_sheet`, `payment_transaction_report` |
@@ -321,7 +350,7 @@ Apenas anúncios de empresa têm uma lista selecionável. `ReportReasonListFragm
 <!-- response: report{message_id} > reporter{jid, timestamp} x1..19999 -->
 ```
 
-Nenhum conteúdo, token ou `spam_flow` é enviado; apenas o id da mensagem. Erros só logam `Rta::<op>/onError: <code>` ou `/onDeliveryFailure: Network Failure`.
+(Re-verificado na 2.27.2.2: `RtaXmppClient` `reportMessageToAdmin` / `getReportedMessages`, smax id 385 `0x181`, ctor do builder `$t=1`.) Nenhum conteúdo, token ou `spam_flow` é enviado; apenas o id da mensagem. Erros só logam `Rta::<op>/onError: <code>` ou `/onDeliveryFailure: Network Failure`.
 
 ### 9.2 Toggle de denúncia por membro (found)
 
@@ -405,7 +434,7 @@ Tanto `wi_trace_id` quanto `is_known_chat` são opcionais no construtor; se o se
 
 | Sintoma | Causa | Tier |
 |---------|-------|------|
-| toast `str3bf8`, nada enviado | `C9ZJ` rejeitou o valor de `flow` (`Invalid BlockSpamReportOrigin value`) | found |
+| toast `str3bf8`, nada enviado | `C9ZJ` rejeitou o valor de `flow` (`Invalid BlockSpamReportOrigin value`; 2.27.2.2: `X/Bd3`, `IllegalStateException`) | found |
 | falha `unrecognized jid` | o JID do chat não é nenhum de usuário/grupo/status/newsletter | found |
 | a denúncia "falha" sem toast | erro 548 do servidor: `C9ZI.A00` retorna o mesmo objeto de resultado sem-erro do caminho de bot | found |
 | toast de falha genérico | 400/403/429/500/501, ou timeout (32 s) → `C216549Uq` | found |
@@ -420,7 +449,7 @@ Tanto `wi_trace_id` quanto `is_known_chat` são opcionais no construtor; se o se
 |----------------|------|
 | `spam_list@source` | o denunciante. É o usuário que adicionou o denunciante ao grupo |
 | `spam_list@subject` (grupo, canal) | um motivo. É o nome do grupo/canal |
-| `spam_flow` | um motivo de denúncia. É a superfície de UI que disparou a denúncia (97 valores) |
+| `spam_flow` | um motivo de denúncia. É a superfície de UI que disparou a denúncia (97 valores; 109 na 2.27.2.2) |
 | denúncia (xmlns `spam`) | bloqueio (xmlns `blocklist`), denúncia para admin (xmlns `w:g2`), opt-out de marketing (xmlns `optoutlist`, `C31105Dfx`, não analisado mais a fundo) |
 | dois nós `spam_list` | um único `spam_list` mesclado (atributos e filhos combinados) |
 | spam de chamada | spam de evento. Denúncias de chamada são tipo 20 com um item `call`; tipo 18 é `event_id` |
@@ -470,7 +499,7 @@ Tanto `wi_trace_id` quanto `is_known_chat` são opcionais no construtor; se o se
 | Verificação de token do lado do servidor, emissão de `reporting_tag`, como `server_flagged` é decidido | lógica do servidor, não no APK |
 | Origem de `wi_trace_id` | gerador não localizado no decompile |
 | Gatilho de UI de denúncia de evento, formato de wire da denúncia de chat de bot | apenas chamadores lambda (`AYs`, `Aaa`) / `reportUgc` não rastreado além de `C33437Eh4` |
-| String de flow que o chamador de denúncia de status-de-canal passa | `channel_status_report` é rejeitado por `C9ZJ` |
+| String de flow que o chamador de denúncia de status-de-canal passa | `channel_status_report` é rejeitado por `C9ZJ` (ainda rejeitado por `X/Bd3` na 2.27.2.2) |
 | Corte da limpeza de `reporting_info*` | chamador de `FP7` case 6 não rastreado |
 | Upload do registro local de varredura de scam | nenhum consumidor encontrado |
 | Schema por entrada do filho `reporting` por mensagem e propósito da chamada da flag 20085 | construído a partir de linhas do BD, lógica do consumidor não lida |

@@ -1,4 +1,4 @@
-<!-- src-sha1: 09dd00f496c4831ec33afbfd78f4db63a78bf014 -->
+<!-- src-sha1: f13082ea0c201e0e199f5f418322286936ce9cbb -->
 # WhatsApp Raporlama — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-17
 **Kapsam:** Kullanıcı/kişi, grup, kanal, status, çağrı ve mesaj raporlama — SMAX `spam` stanza'ları, `spam_list`, rapor tipleri, `spam_flow` giriş noktaları, reporting token'ları, içerik yüklemesi, rapor/engelleme UI'si, yöneticiye-bildirme, engelleme stanza'sı ve neden listeleri, sunucu hataları, istemci-tarafı istismar sinyalleri, Baileys
@@ -11,24 +11,24 @@ Bir rapor, `s.whatsapp.net`'e, `spam` namespace'inde bir IQ `set`'tir. Bir `spam
 
 Tüm ifadeler decompile edilmiş APK'nın statik analizidir. Kademe: **found** = kodda okundu, **inferred** = koddan çıkarıldı, **unknown** = çözülmedi. Burada hiçbir şey wire üzerinde yakalanmadı.
 
-| Varlık | 2.26.41.6 adı | Rol |
-|--------|----------------|------|
-| IQ builder'ı (çok-amaçlı, `$t` şekli seçer) | `C9EN` | her rapor IQ'sunu (tipler 0, 18-23) ve birçok ilgisiz IQ'yu inşa eder |
-| Neden/giriş-noktası node'u | `C9E2` | `spam_flow`, `wi_trace_id`, `is_known_chat`, ... ile `spam_list` (`xmlns="spam"`) |
-| Grup ayarı çocuğu | `C9E1` | `allow_admin_reports` / `not_allow_admin_reports` |
-| İçerik wrapper'ı | `C31080DfY` | `raw`, `content_validation`, `reporting_token`, `reporting_token_key` |
-| Çeşitli node'lar | `C31084Dfc`, `C31085Dfd` | flag'ler (`multicast`, `url_text`, ...), `biz_opt_out`, `reporting` |
-| Serileştirici ("ReportRpcUtils") | `C33446EhE` | `getMessageMixin` / `getMessageRaw`, token montajı |
-| SMAX yöneticisi | `SpamRPCManager` | `A01`-`A06`, rapor türü başına bir (paket adı obfuscated değil) |
-| Repo | `SpamReportRepo` | JID sınıfına göre yönlendirir, yerel yan etkiler |
-| RPC wrapper'ları | `IndividualSpamReportRpc`, `GroupSpamReportRpc`, `NewsletterSpamReportRpc`, `StatusSpamReportRpc`, `ChannelStatusSpamReportRpc`, `EventSpamReportRpc` | paket `com.whatsapp.reportinfra.rpc` |
-| Origin whitelist'i | `C9ZJ` | giriş noktasını doğrular (78 değer) |
+| Varlık | 2.26.41.6 adı | 2.27.2.2 adı | Rol |
+|--------|----------------|---------------|------|
+| IQ builder'ı (çok-amaçlı, `$t` şekli seçer) | `C9EN` | `X/DQd` | her rapor IQ'sunu (tipler 0, 18-23; 2.27.2.2: smax tipleri 19-24, bölüm 2.1) ve birçok ilgisiz IQ'yu inşa eder |
+| Neden/giriş-noktası node'u | `C9E2` | `X/BHh` | `spam_flow`, `wi_trace_id`, `is_known_chat`, ... ile `spam_list` (`xmlns="spam"`) |
+| Grup ayarı çocuğu | `C9E1` | `X/II7` | `allow_admin_reports` / `not_allow_admin_reports` |
+| İçerik wrapper'ı | `C31080DfY` | `X/DQB` | `raw`, `content_validation`, `reporting_token`, `reporting_token_key` |
+| Çeşitli node'lar | `C31084Dfc`, `C31085Dfd` | yeniden çözülmedi | flag'ler (`multicast`, `url_text`, ...), `biz_opt_out`, `reporting` |
+| Serileştirici ("ReportRpcUtils") | `C33446EhE` | `X/ETk` | `getMessageMixin` / `getMessageRaw`, token montajı |
+| SMAX yöneticisi | `SpamRPCManager` | `SpamRPCManager` (`smali_classes16`) | `A01`-`A06`, rapor türü başına bir (paket adı obfuscated değil; A01-A06 → tür eşlemesi değişmedi) |
+| Repo | `SpamReportRepo` | `SpamReportRepo` | JID sınıfına göre yönlendirir, yerel yan etkiler |
+| RPC wrapper'ları | `IndividualSpamReportRpc`, `GroupSpamReportRpc`, `NewsletterSpamReportRpc`, `StatusSpamReportRpc`, `ChannelStatusSpamReportRpc`, `EventSpamReportRpc` | aynı altısı artı `CallSpamReportRpc` (yedi; 2.27.2.2'de değişti) | paket `com.whatsapp.reportinfra.rpc` |
+| Origin whitelist'i | `C9ZJ` | `X/Bd3` | giriş noktasını doğrular (78 değer; **2.27.2.2'de 93 kabul edilen girdi**, bölüm 7) |
 | UI | `ReportSpamDialogFragment` (+ `reportAsSpam$1`, `triggerExtraAction$2`, `ReportSpamDialogViewModel`) | rapor dialog'u, opsiyonel engelle/ayrıl |
 | Engelleme yürütücüsü | `C227489sZ` → `C34631Yx` | `blocklist` IQ'su |
 | Yöneticiye-bildirme | `RtaXmppClient` | `w:g2` rapor kuyruğu |
 | Token deposu | `C23070uA` | tablolar `reporting_info`, `reporting_info_content` |
 
-İsimler build-başına değişir; yukarıdaki her obfuscated ad, stabil string'lerden (`spam_list`, `spam_flow`, `reporting_token_key`, `GET_REPORTING_INFO_LIST`, `blocklist`) 2.26.41.6'da çözülmüştür.
+İsimler build-başına değişir; yukarıdaki her obfuscated ad, stabil string'lerden (`spam_list`, `spam_flow`, `reporting_token_key`, `GET_REPORTING_INFO_LIST`, `blocklist`) 2.26.41.6'da çözülmüştür. 2.27.2.2 sütunu aynı string'lerden yeniden çözülmüştür (builder/neden/içerik/admin-toggle id'leri research archive yeniden doğrulamasından; `X/ETk`, `ReportRpcUtils/...` log string'lerinden artı `MissingFkAtReport`; `X/Bd3`, `Invalid BlockSpamReportOrigin value`'dan). Aşağıdaki diğer tüm obfuscated id'ler (`C227489sZ`, `C34631Yx`, `C23070uA`, `H2U`, yanıt sınıfları, ...) 2.26.41.6 adlarıdır ve yeniden çözülmemiştir.
 
 **2.26.45.10'da yeniden doğrulandı** (found): `com.whatsapp.reportinfra.rpc.*` (altı RPC wrapper'ı) ve
 `com.whatsapp.reportinfra.repo.SpamReportRepo` değişmemiştir — aynı altı sınıf, aynı JID-sınıfı yönlendirmesi, aynı
@@ -36,6 +36,21 @@ Tüm ifadeler decompile edilmiş APK'nın statik analizidir. Kademe: **found** =
 rapor yüzeyi değildir; yukarıda belgelenen aynı pakettir, sadece yeniden doğrulanmıştır. WAM perf-metrik hook'u
 (`wam_spam_report_perf`, bölüm 11.3), artık `SpamReportRepo`'ya bir katman daha yakın, adlandırılmış bir
 `ReportSpamPerfMetric$Companion` yardımcısı üzerinden görünür şekilde yönlendirilir — aynı telemetri, yeni alan yok.
+
+**2.27.2.2'de yeniden doğrulandı** (found, apktool smali; consumer, Business research archive tarafından spot-check edildi; canlı sunucuda hiçbir şey tested değil). Wire modeli değişmedi: `spam_list`/`spam_flow`/`wi_trace_id` (tam olarak 24 karakter)/`is_known_chat`, `content_validation` tipleri `e2e_proto_message`/`mms_retry`/`plaintext_v3`, `reporting_token`/`reporting_token_key`, smax id **385** ile `w:g2` yöneticiye-bildirme, admin toggle node'ları, `JniBridge` üzerinden native `WCMMessageSecretAPIUsecaseCreateDerived`, `ReportingTokenInfo` (`reportingTag` **1**, `reportingTagTimestamp` **2**; `Message.reportingTokenInfo` **62**), status-ad 5-neden fallback'i, engelleme-nedeni string'leri, DB kolonları/tabloları. 2.27.2.2'de değişenler:
+
+| Değişiklik | Ayrıntı |
+|--------|--------|
+| Obfuscated id'ler döndü | bölüm 1'deki tablo |
+| smax rapor tiplerinin `$t` ordinal'leri +1 kaydı | event 19, group 20, user 21, newsletter 22, status 23, channel-status V2 24; yöneticiye-bildirme (tek mesaj) `$t=1`'dir, `$t=0` ilgisiz bir ctor'dur (bölüm 2.1, 4.1) |
+| `spam_flow` enum'u 97 → **109** değer, whitelist 78 → **93** kabul edilen girdi | bölüm 7 |
+| RPC wrapper'ları: yedi sınıf | `CallSpamReportRpc` eklendi (boş ctor, iki alan, `SpamRPCManager` çağrısı yok, `X/Aop`'tan örneklenir; bu build'de yeni olup olmadığı unknown) |
+| Giriş-noktası doğrulayıcısı `IllegalStateException` fırlatır | 2.26.41.6'da `IllegalArgumentException` idi (bölüm 7) |
+| Raporlanan-jid sınıfları | group `X/1vQ`, newsletter `X/1wG`, status `X/2f5`, A04/A03/A05'in ilk ctor argümanıdır; eski `C34081Zf`/`C34831as`/`C193388Py` 2.26.41.6 adlarıdır |
+
+2.27.2.2'de flag spot-check'i (literal mevcut, gate semantiği yeniden okunmadı): `X/ETk`'de **22256**, `X/ClF`'de **5718**, `X/Cdc`'de **20085** (`handleUserReport` alanı), `SpamReportRepo$triggerReportCall$2`'de **36386**, `ReportSpamDialogFragment$triggerExtraAction$2`'de **25218** ve **6145**. Bulunamadı: **25818**, **14249**, **12987**/**12990**, **6578** (tamamlanma-dialog gate sınıfı `X/Bz8` hiçbir flag literal'i içermez, yani gate'ler taşındı veya dışarıdan geçirilir).
+
+Research archive `Querys/graphql-diff-2.26.49.6-to-2.27.2.2.md` dosyasında rapor ile ilgili yeni, kaldırılmış veya dönmüş op yoktur (Business P2B/katalog rapor op'ları hâlâ mevcut).
 
 ---
 
@@ -45,7 +60,7 @@ rapor yüzeyi değildir; yukarıda belgelenen aynı pakettir, sadece yeniden do�
 
 `SpamReportRepo.A02(contact, status, entryPoint, wiTraceId, messages, includeCallLogs)`, JID sınıfına göre dallanır:
 
-| Raporlanan JID | RPC sınıfı | `SpamRPCManager` | Builder `$t` | Yanıt sınıfı | Log etiketi |
+| Raporlanan JID | RPC sınıfı | `SpamRPCManager` | Builder `$t` (2.26.41.6) | Yanıt sınıfı (2.26.41.6) | Log etiketi |
 |--------------|-----------|------------------|--------------|----------------|-----------|
 | bir newsletter JID'inde seçilen status nesnesi (`AbstractC31014DeU` null-olmayan) | `ChannelStatusSpamReportRpc` | `A02` | 23 | `C43535Iyq` | StatusReportV2 |
 | kullanıcı (PN, LID, interop) | `IndividualSpamReportRpc` | `A01` | 20 | `C43534Iyp` | IndividualReport |
@@ -56,7 +71,9 @@ rapor yüzeyi değildir; yukarıda belgelenen aynı pakettir, sadece yeniden do�
 | başka herhangi bir şey | yok | yok | yok | yok | `SpamReportRepo: unrecognized jid` fırlatılır, başarısızlık olarak döndürülür |
 | bot sohbeti | yok (bkz 3.3) | yok | yok | yok | `C214999If` |
 
-Rapor olmayan diğer `C9EN` şekilleri: `$t=0` yöneticilere bildirme ve `$t=1` grup ayarı toggle'ı (bölüm 9), `$t=2` alt-grup önerileri, `$t=24/25/26` `status` node'ları. Event RPC'si coroutine lambda'larından (`AYs`, `Aaa`) çağrılır; kaynak UI unknown'dır (event giriş noktaları `event_home_report` / `event_info_report` mevcuttur, bu yüzden event raporları inferred'dir).
+(2.27.2.2'de değişti: yukarıdaki her smax `$t` +1'dir — event **19**, group **20**, user **21**, newsletter **22**, status **23**, channel-status V2 **24**; `$t` bir R8 switch indeksidir, wire değeri değil; `A01`-`A06` → tür eşlemesi ve JID-sınıfı yönlendirmesi değişmedi; yanıt sınıfı id'leri yeniden çözülmedi. `EventSpamReportRpc`, `smali_classes7`'de yine düz adlı bir sınıftır, event yolu `A06`, `X/Ccs`/`X/Zub`'dan çağrılır.)
+
+Rapor olmayan diğer `C9EN` şekilleri: `$t=0` yöneticilere bildirme ve `$t=1` grup ayarı toggle'ı (bölüm 9; 2.27.2.2'de değişti: `reports`/`report`/`message_id` ctor'u `$t=1`'dir, `$t=0` bir `remove`/`linked_groups` ctor'udur, ayar toggle'ının yeni ordinal'i yeniden eşlenmedi), `$t=2` alt-grup önerileri, `$t=24/25/26` `status` node'ları. Event RPC'si coroutine lambda'larından (`AYs`, `Aaa`) çağrılır; kaynak UI unknown'dır (event giriş noktaları `event_home_report` / `event_info_report` mevcuttur, bu yüzden event raporları inferred'dir).
 
 ### 2.2 Çağrı raporları kullanıcı raporlarıdır (found)
 
@@ -125,7 +142,7 @@ RPC'ler iki `spam_list` sibling'i yaymaz. Ana `spam_list` (jid, mesajlar) ve ned
 
 Kanıt: 18-23 için `C9EN` constructor'ları `C9E2.A00(iq, reasonNode)` = `iq.A04(node)`'u çağırır; `C9E2` durumu 5, `iq{to, xmlns="spam"} > spam_list{wi_trace_id, spam_flow}`'u inşa eder; `C19380nJ.A00.getServer() = "s.whatsapp.net"`. IQ `id`'si `MessageClientSmaxWrapper.A01()`'den gelir (`n<hex counter>`, `C10140Tq.A0H`). Gönderme timeout'u 32000 ms (`A0F(node, id, cont, type, 32000, ...)`); bir null yanıt (timeout/teslimat başarısızlığı), `C216549Uq` olur.
 
-Tipler 0 ve 1, `xmlns="w:g2"` ve `to=<group>`'u literal olarak ayarlar; tipler 18-23, `<iq type="set">`'i inşa eder ve `to` ve `xmlns` için birleştirmeye güvenir. Gönderene geçirilen tip id'si **98**'dir (grup, newsletter, event) ve **385** (yöneticiye-bildirme).
+Tipler 0 ve 1, `xmlns="w:g2"` ve `to=<group>`'u literal olarak ayarlar; tipler 18-23, `<iq type="set">`'i inşa eder ve `to` ve `xmlns` için birleştirmeye güvenir. (2.27.2.2'de değişti: `w:g2` literal'leri `$t=0`-`3` ctor'larındadır — `$t=1` yöneticiye-bildirme ctor'udur, diğerleri `sub_group_suggestions_action` ve `remove`/`linked_groups` gibi grup op'larıdır; grup raporu dahil smax rapor ctor'ları 19-24 hiçbir `xmlns`/`w:g2` literal'i taşımaz ve hâlâ birleştirmeye güvenir; smax tipleri için wire üzerindeki xmlns birleştirmeden inferred olarak kalır.) Gönderene geçirilen tip id'si **98**'dir (grup, newsletter, event) ve **385** (yöneticiye-bildirme).
 
 ### 4.2 `spam_list`'e birleştirilen opsiyonel sibling'ler
 
@@ -259,6 +276,18 @@ Medya dosyaları bu stanza tarafından yeniden yüklenmez; serileştirilmiş mes
 
 97 değer (found, `C9E2` durumu 5, sıra = dizi sırası). `flow` argümanı, bunların **78**'ini kabul eden ve aksi halde `IllegalArgumentException("Invalid BlockSpamReportOrigin value")` fırlatan `C9ZJ.A00`'dan geçer. Altı RPC wrapper'ının tümü onu çağırır ve `SpamReportRepo.A02`, exception'ı yakalar ve bir başarısızlık döndürür (istemci-tarafı hata, gönderilen stanza yok). 78, 97'nin sıkı bir alt-kümesidir. Reddedilen 19 değer: `account_info, account_info_report_as_guest_user, block_dialog, call_log, call_spam_dialog_block, channel_status_report, chat_fmx_card_report_as_guest_user, chat_list_context_menu_block, chat_list_swipe_delete_block_upsell, chat_list_swipe_delete_report_upsell, ent_client, frx, group_chatlist_swipe_leave_report_upsell, group_info, guest_call_participant_report, guest_call_report, overflow_menu, overflow_menu_community_report, payment_transaction_report`. Bunlar muhtemelen sadece-engelleme veya diğer-RPC origin'leridir (inferred). `channel_status_report`, enum'da mevcuttur ama `C9ZJ` tarafından reddedilir; channel-status çağıranının hangi flow'u geçirdiği unknown'dır.
 
+**2.27.2.2'de değişti** (found; enum `X/BHh`, `new-array` boyutu 0x6d; doğrulayıcı `X/Bd3`):
+
+| Öğe | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| `spam_flow` enum boyutu | 97 | **109**: 97 eski değerin hepsi korundu, 12 eklendi (aşağıda) |
+| Doğrulayıcı kabul eder | 78 | **93** girdi: 91 enum değeri + bir wire değerine yeniden yazılan 2 alias (`payments_home_consumer` → `payment_transaction_report`, `chat_fmx_intro_card` → `user_controls_stop_block`; iki alias girdisi enum değeri değildir) |
+| Reddedilen enum değerleri | 19 | **18**: yukarıdaki 19 eksi `call_spam_dialog_block` (artık kabul edilir); `payment_transaction_report` yalnızca alias üzerinden erişilebilir |
+| Hata tipi | `IllegalArgumentException` | `IllegalStateException` (aynı mesaj, `X/2JB.A0s` tarafından inşa edilir); `SpamReportRepo` hâlâ `Exception`'ı yakalar ve bir başarısızlık döndürür |
+| Çağıranlar | altı wrapper'ın tümü | `Individual`, `Group`, `Newsletter`, `Status` (iki yer), `ChannelStatus` onu doğrudan çağırır; `X/Ccs` (research archive'e göre event yolu çağıranı, inferred bağlantı) ona da başvurur; `CallSpamReportRpc` çağrı yapmaz |
+
+Eklenen 12 değer, hepsi `X/Bd3` tarafından kabul edilir: Çağrılar `call_history_likely_spam_intervention_block`, `call_info_likely_spam_education_block`, `post_spam_call_feedback_inside_app_block`, `post_spam_call_feedback_outside_app_block`; FMX kartları `chat_fmx_card_v2_block`, `chat_fmx_card_v2_block_suspicious`; sohbet `chat_theme_screen_overflow_menu_report`; cihaz-üstü scam uyarıları (gruplar) `odml_scam_alert_group_banner_exit`, `odml_scam_alert_group_banner_trust`, `odml_scam_alert_group_blocker_exit`, `odml_scam_alert_group_card_exit`, `odml_scam_alert_group_card_trust`. Her birinin hangi build'de eklendiği unknown'dır. Yukarıdaki yüzey tablosu, 97 değerli 2.26.41.6 listesidir; 12 değer burada adı geçen yüzey satırlarına uyar.
+
 | Yüzey | Değerler |
 |---------|--------|
 | Sohbet / 1:1 | `chat`, `message_menu`, `overflow_menu`, `overflow_menu_report`, `overflow_menu_block`, `block_dialog`, `block_header_chat`, `chat_list_block`, `chat_list_context_menu_block`, `chat_list_noinsub_block`, `chat_list_swipe_delete_block_upsell`, `chat_list_swipe_delete_report_upsell`, `triggered_block`, `notification_block`, `missed_call_notification_block`, `feedback_not_interested_block`, `user_controls_stop_block`, `media_viewer`, `view_once_viewer`, `account_info`, `account_info_block`, `account_info_report`, `account_info_report_as_guest_user`, `album_media_menu_report`, `iab_menu_report`, `extension_menu_report`, `comment_actions_bottom_sheet`, `payment_transaction_report` |
@@ -321,7 +350,7 @@ Sadece business reklamları seçilebilir bir listeye sahiptir. `ReportReasonList
 <!-- response: report{message_id} > reporter{jid, timestamp} x1..19999 -->
 ```
 
-Hiçbir içerik, token veya `spam_flow` gönderilmez; sadece mesaj id'si. Hatalar sadece `Rta::<op>/onError: <code>` veya `/onDeliveryFailure: Network Failure`'ı loglar.
+(2.27.2.2'de yeniden doğrulandı: `RtaXmppClient` `reportMessageToAdmin` / `getReportedMessages`, smax id 385 `0x181`, builder ctor `$t=1`.) Hiçbir içerik, token veya `spam_flow` gönderilmez; sadece mesaj id'si. Hatalar sadece `Rta::<op>/onError: <code>` veya `/onDeliveryFailure: Network Failure`'ı loglar.
 
 ### 9.2 Üye-raporu toggle'ı (found)
 
@@ -405,7 +434,7 @@ Hem `wi_trace_id` hem `is_known_chat`, builder'da opsiyoneldir; sunucunun icat e
 
 | Belirti | Neden | Kademe |
 |---------|-------|------|
-| toast `str3bf8`, hiçbir şey gönderilmedi | `C9ZJ`, `flow` değerini reddetti (`Invalid BlockSpamReportOrigin value`) | found |
+| toast `str3bf8`, hiçbir şey gönderilmedi | `C9ZJ`, `flow` değerini reddetti (`Invalid BlockSpamReportOrigin value`; 2.27.2.2: `X/Bd3`, `IllegalStateException`) | found |
 | `unrecognized jid` başarısızlığı | sohbet JID'i kullanıcı/grup/status/newsletter'dan hiçbiri değil | found |
 | rapor hiçbir toast olmadan "başarısız oluyor" | sunucu hatası 548: `C9ZI.A00`, bot yoluyla aynı hata-olmayan sonuç nesnesini döndürür | found |
 | genel başarısızlık toast'ı | 400/403/429/500/501, veya timeout (32 s) → `C216549Uq` | found |
@@ -420,7 +449,7 @@ Hem `wi_trace_id` hem `is_known_chat`, builder'da opsiyoneldir; sunucunun icat e
 |----------------|------|
 | `spam_list@source` | raporlayan. Raporlayanı gruba ekleyen kullanıcıdır |
 | `spam_list@subject` (grup, kanal) | bir neden. Grup/kanal adıdır |
-| `spam_flow` | bir rapor nedeni. Raporu tetikleyen UI yüzeyidir (97 değer) |
+| `spam_flow` | bir rapor nedeni. Raporu tetikleyen UI yüzeyidir (97 değer; 2.27.2.2'de 109) |
 | rapor (xmlns `spam`) | engelleme (xmlns `blocklist`), yöneticiye-bildirme (xmlns `w:g2`), pazarlama opt-out'u (xmlns `optoutlist`, `C31105Dfx`, daha fazla analiz edilmedi) |
 | iki `spam_list` node'u | bir birleşmiş `spam_list` (attribute'lar ve çocuklar birleştirilmiş) |
 | çağrı spam'i | event spam'i. Çağrı raporları, bir `call` öğeli tip 20'dir; tip 18 `event_id`'dir |
@@ -470,7 +499,7 @@ Hem `wi_trace_id` hem `is_known_chat`, builder'da opsiyoneldir; sunucunun icat e
 | Sunucu-tarafı token doğrulaması, `reporting_tag` yayını, `server_flagged`'in nasıl belirlendiği | sunucu mantığı, APK'da değil |
 | `wi_trace_id`'nin kökeni | üreteç decompile'de bulunamadı |
 | Event rapor UI tetikleyicisi, bot-sohbet raporu wire formu | sadece lambda çağıranlar (`AYs`, `Aaa`) / `reportUgc`, `C33437Eh4`'ün ötesinde izlenmedi |
-| Channel-status rapor çağıranının geçirdiği flow string'i | `channel_status_report`, `C9ZJ` tarafından reddediliyor |
+| Channel-status rapor çağıranının geçirdiği flow string'i | `channel_status_report`, `C9ZJ` tarafından reddediliyor (2.27.2.2'de `X/Bd3` tarafından hâlâ reddediliyor) |
 | `reporting_info*` temizliğinin kesim noktası | `FP7` durumu 6'nın çağıranı izlenmedi |
 | Yerel dolandırıcılık-tarama kaydının yüklemesi | tüketici bulunamadı |
 | Mesaj-başına `reporting` çocuğunun girdi-başına schema'sı ve flag 20085 çağrısının amacı | DB satırlarından inşa edilmiş, tüketici mantığı okunmadı |

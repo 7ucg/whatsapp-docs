@@ -1,4 +1,4 @@
-<!-- src-sha1: b8f7c5d44373d4a7bc19be29e7bd26af81a86f85 -->
+<!-- src-sha1: c11ff9d5acd8a8c0134ea5ed3570ae7ed920728b -->
 # WhatsApp Mesaj Sırları — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** mesaj-başına `messageSecret` (üretim, `MessageContextInfo`, yerel depo, geçmiş senkronizasyonu), kullanım-senaryosu key türetimi (HKDF), AES-GCM IV / AAD, şifreli eklentiler (`encReactionMessage`, `pollUpdateMessage`, `encEventResponseMessage`, `encCommentMessage`, `secretEncryptedMessage` düzenlemeleri), gönderen / hedef kimlik bağlama ve LID / PN retry, yetimler ve eksik-sır fallback'leri, `<message>` stanza eklentileri (attribute'lar, `<enc>` attribute'ları, `<meta>`, `<biz>`, `<bot>`, `<hsm>`, `<reporting>`, `<cap>`, padding, companion desteği kontrolü), feature flag'leri, Baileys karşılaştırması
@@ -8,6 +8,8 @@
 ## 1. Teknik olarak ne
 
 Daha sonra şifreli bir takip alabilecek her mesaj, kendi uçtan-uca şifreli payload'unda (`MessageContextInfo.messageSecret`) rastgele 32-byte'lık bir sır taşır. Bir takip (tepki, anket oyu, etkinlik yanıtı, yorum, düzenleme), o sırdan, orijinal mesajın id'sinden, orijinal gönderenden ve modifier'dan türetilen bir key ile şifrelenir. Sunucu takibi sıradan bir E2E mesajı olarak relay eder ama GCM doğrulamasını bozmadan onu okuyamaz veya başka bir hedefe, kullanıcıya veya kullanım senaryosuna taşıyamaz. Tüm ifadeler decompile edilmiş APK'nın statik analizidir; hiçbir şey wire üzerinde yakalanmamıştır. Kademeler: **found** = kodda okundu, **inferred** = koddan çıkarıldı, **unknown** = çözülmedi. Obfuscated isimler 2.26.41.6'da stabil string'lerden yeniden çözülmüştür (`MessageSecretCryptoHelper/`, `MessageEncUtils/`, kullanım-senaryosu string'leri, `FMessage*Protobuf/`, `SecretEncryptedMessagePreProcessor/`, `CompanionSupportVerifier/`).
+
+**2.27.2.2 yeniden doğrulandı (spot check, yalnızca statik):** şema 2.26.49.6 / 2.26.41.6 ile karşılaştırıldığında değişmedi (kullanım-senaryosu literal'leri, `secretEncryptedMessage` düzeni, `SecretEncType` eşlemesi, HKDF / AES-GCM / AAD yapısı, 12-baytlık IV, 32-baytlık sır, kill-switch flag id'leri). Bu raporda geçen tüm obfuscate sınıf id'leri **2.26.41.6** id'leridir ve 2.27.2.2'de döndürülmüştür; yeniden çözülen id'ler bölüm 3.5'tedir. Başlıktaki sürüm 2.26.41.6'da bırakıldı, çünkü 10-15. bölümler (stanza eklentileri) yalnızca string düzeyinde kontrol edildi, çağrı noktası başına yeniden okunmadı (bkz. bölüm 21).
 
 Aynı release ayrıca `<message>` stanza eklentilerini de tanımlar (bölüm 10'dan itibaren): bir mesajı sınıflandıran ve yönlendiren ama içeriğini taşımayan attribute'lar ve çocuk node'lar. Burada gruplanmıştır çünkü `<meta polltype>` / `<meta event_type>`, sır-şifreli payload'la (7.4) uyuşmalıdır.
 
@@ -53,6 +55,15 @@ Aynı release ayrıca `<message>` stanza eklentilerini de tanımlar (bölüm 10'
 | `reportingTokenVersion` | **8** | uint32 | bu mesajın reporting token versiyonu |
 | `messageAddOnExpiryType` | **9** | enum | eklenti süresi dolumu |
 | `messageAssociation` | **10** | mesaj | ilişki |
+| `capiCreatedGroup` / `supportPayload` | **11** / **12** | bool / string | secret ile ilgili değil (2.27.2.2 proto, 2.26.49.6'ya göre değişmedi) |
+| `limitSharing` / `limitSharingV2` | **13** / **14** | mesaj | secret ile ilgili değil (aynı) |
+| `threadIds` / `weblinkRenderConfig` | **15** / **16** | repeated mesaj / mesaj | secret ile ilgili değil (aynı) |
+| `teeBotMetadata` / `accountEncryptionAttestation` | **17** / **18** | bytes / mesaj | bot / TEE bağlamı (aynı) |
+| `associatedPrimaryIdentityKey` / `teeContextAnchorMessageId` | **19** / **20** | bytes / string | secret ile ilgili değil (aynı) |
+| `acp2Setting` / `chatModeFutureProof` | **21** / **23** | mesaj | secret ile ilgili değil (aynı); alan 22 yok |
+
+
+2.27.2.2 (found, proto `C0258DAx`): yukarıdaki 1-10 alanları ad, numara ve tipte değişmedi; 11-21 ve 23 alanları mevcut (2.26.49.6'da zaten vardı, daha önce burada listelenmemişti). Bu mesaj ağacındaki tek 2.27.2.2 değişikliği `botMetadata.streamPhase` **48**'dir (yeni enum `DdE`: `UNSPECIFIED` 0, `FIRST` 1, `INNER` 2, `LAST` 3, enum initializer'da `found`; bunu `responsePartMetadata.morePartsExpected` **46** yanında çok-parçalı akışlı bot yanıt fazı olarak okumak `inferred`'dir). `messageSecret` ile ilgili değil.
 
 Geçmiş-senkronizasyonu taşıyıcısı `WebMessageInfo` (`C30626DTu`), yeni bir companion'a mesajlar dışa aktarıldığında kullanılan (bölüm 2.4) kendi `messageSecret` alanı **49**'a sahiptir (found).
 
@@ -143,6 +154,27 @@ AAD = UTF8(keyId) ‖ 0x00 ‖ UTF8(modifier.raw)                              /
 
 `C33364Efs.A06` ve `C33421Ego`, `JniBridge.WCMMessageSecretAPIUsecaseCreateDerived(secret, stanzaId, sender, receiver, 5)`'i çağırır: native nesne, kullanım-senaryosu id **5** için key'i türetir; Java tarafı sadece JID ham string'lerini geçirir. `Report Token` string'i native kütüphanede mevcuttur; id 5'in o string'e eşlemesi inferred'dir. Token ve yükleme: [WA_REPORTING.md](./WA_REPORTING.md).
 
+### 3.5 2.27.2.2 yeniden çözümleme (found; id'ler her build'de döner)
+
+2.27.2.2 consumer smali'sinde (`smali_classes8/X`) string'lerle çözüldü. Bu id'leri başka bir build'e taşımayın.
+
+| Rol | 2.26.41.6 id | 2.27.2.2 id | Kullanılan tutamak |
+|-----|--------------|-------------|--------------------|
+| Decrypt helper (`MessageSecretCryptoHelper`) | `C33285Eeb.A04` | `EPi` | `message secret missing or invalid`, `target message not found`, `Poll Vote` / `Event Response` AAD seçimi |
+| Encrypt yolu | `C33285Eeb.A03` | `FB2` | `Encryption using iJniBridge failed`, `encryption values are invalid`, `WASA info jid must be a UserJid (hatch_jid)` |
+| Key türetme (WASA dahil) | `AbstractC33322EfC.A02` | `EQf` | `Bot Message`, `WASA` |
+| Anket oyu | `DUA` | `DCL` | `Poll Vote`, `poll_update_tc_drop`, `poll_update_past_end_time`, `unstamped` |
+| Reaction | `DU8` | `DCJ` (gönderme), `Emw` (alma) | `Enc Reaction` |
+| Etkinlik yanıtı | `DU9` | `DCK` (gönderme), `Emw` (alma) | `Event Response`, `event_type`, `response` |
+| Yorum | `F3W` | `EoW` | `Enc Comment` |
+| Secret-şifreli düzenlemeler | `F3Y` | `EoZ` | `Message Edit`, `Poll Edit`, `Poll Add Option`, `Event Edit`, `Message Yourself edit unwrapped` |
+| `SecretEncType` enum'u | `E2Q` | `Ddk` | forNumber 0, 1, 2, 4, 5 |
+| Companion support verifier | `C34757F6a` | `EuR` | `CompanionSupportVerifier/isSupportedMessageOnCompanion: unsupported child node=` / `unsupported message type=`, `received peer broadcast message on companion-mode` |
+| Proto `MessageContextInfo` | `C30624DTs` | `C0258DAx` | proto extractor ad haritası |
+
+2.27.2.2'de çağrı-noktası sabitleri olarak doğrulanan flag id'leri (adlandırılan sınıfta hex sabit, `found`): **17811** (`0x4593`, `EoZ`), **24886** (`0x6136`, `EoZ`), **25758** (`0x649e`, `EoZ`), **15791** (`0x3daf`, `EPi`), **31593** (`0x7b69`, `DCL`). **6772**, **37948**, **35457**, **8860**, **24741**, **36091**, **11282**, **16656**, **13537**, **20605**, **20606**, **8311**, **9209**, **3142**-**3146**, **2200**, **11104**, **19303** sabitleri 2.27.2.2 `X` sınıflarında hâlâ geçer; çağrı noktaları yeniden izlenmedi, bu yüzden oradaki semantik 2.26.41.6'dan taşınmıştır. Varsayılanlar unknown'dır. `Report Token` hâlâ yalnızca native `libwhatsapp.so`'da bulunur, smali'de yoktur (`found`; reporting-token info string'i olarak rolü `inferred` kalır).
+
+
 ---
 
 ## 4. AEAD düzeni
@@ -174,7 +206,7 @@ Anket-oyu retry'i: oy zaten IV ve payload'u tutuyorsa (`C30957Dd6.A03` / `A04`),
 | `reactionMessage` **46** | `DSH` | plaintext form | düz tepki |
 | `conditionalRevealMessage` **120** | n/a | mesaj-sırrı şeması değil (bölüm 14.1) | zamanlanmış mesajlar |
 
-`SecretEncType` (`E2Q`): `UNKNOWN` 0, `EVENT_EDIT` **1**, `MESSAGE_EDIT` **2**, `POLL_EDIT` **4**, `POLL_ADD_OPTION` **5**. Değer 3 bu build'de mevcut değildir (`forNumber(3)` null döndürür, bilinmeyen olarak ele alınır ve reddedilir).
+`SecretEncType` (`E2Q`): `UNKNOWN` 0, `EVENT_EDIT` **1**, `MESSAGE_EDIT` **2**, `POLL_EDIT` **4**, `POLL_ADD_OPTION` **5**. Değer 3 bu build'de mevcut değildir (`forNumber(3)` null döndürür, bilinmeyen olarak ele alınır ve reddedilir). (2.27.2.2: değişmedi; enum `Ddk`'dir, `forNumber` hâlâ yalnızca 0, 1, 2, 4, 5'i eşler; taşıyıcı `secretEncryptedMessage` = alan **82**, 1-4 alanları yukarıdaki gibi, sınıf `D84`; `encReactionMessage` **56**, `encCommentMessage` **71**, `encEventResponseMessage` **76**, `pollUpdateMessage` **50**, `commentMessage` **77**, `conditionalRevealMessage` **120**, `WebMessageInfo.messageSecret` **49** 2.27.2.2 proto'sunda doğrulandı, `found`.)
 
 `MessageKey` (`BD5`): `remoteJid` **1**, `fromMe` **2**, `id` **3**, `participant` **4**.
 
@@ -549,5 +581,8 @@ Koddan okunan sonuç: Baileys, aldığı takipleri çözebilir ama okunan dosyal
 | `acp="2"`'nin anlamı, serileştirme flag'i `A09`, ikinci anket-seçenek-ekleme stanza alanı | çözülmedi |
 | Ayrıştırılan zarfta `decrypt-fail="hide"`'ın tüketicisi | flag zarfa taşındı, etki izlenmedi |
 | Kalıcı olarak çözülemeyen bir eklentinin kullanıcıya-görünür sonucu | hiçbir fallback metni bulunamadı |
-| `unavailable`, `bypassed` | 2.26.41.6'da yeniden doğrulanmadı |
+| `unavailable`, `bypassed` | 2.26.41.6 veya 2.27.2.2'de yeniden doğrulanmadı |
+| 2.27.2.2'de 2.2, 2.3, 6-9, 10-15, 17. bölümlerin çağrı-noktası başına iddiaları | yalnızca string / sabit varlığı kontrol edildi (ör. `polltype`, `add_option`, `event_type`, `decrypt-fail`, `client_capping_ready`, `tee_routing_token`, `scheduled_message`, `nested_secret_encrypted_message`, `poll_add_option_stanza_invalid`, `wam_message_secret_errors`, `Received enc message for newsletters`, `genai_sticker`, `1p_sticker`, `user_created_sticker` gibi mediatype string'leri); mantık ve `mediatype` / `<meta>` değer sayıları yeniden sayılmadı |
+| Business 2.27.2.2 build'i, Baileys karşılaştırması (bölüm 17), native GCM bayt davranışı | kontrol edilmedi |
+| `streamPhase` çalışma zamanı kullanımı | unknown (yazıcı / okuyucu izlenmedi) |
 | `deprecated_lid_session` | 2.26.45.10 itibarıyla yokluğu doğrulandı (kapsamlı grep, hem WhatsApp hem WA Business ağaçları); kaldırma vs. yeniden adlandırma `inferred`'dir, kanıtlanmamış |

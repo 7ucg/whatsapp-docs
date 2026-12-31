@@ -1,13 +1,13 @@
-<!-- src-sha1: aacd3c372c813b12cfe335ddb7b3323c8eed3863 -->
+<!-- src-sha1: f3a416c7b3a6d41453b66bc90112e7976b315d56 -->
 # WhatsApp Agente de IA Hatch/Muse — Full RE Report
-**Versão:** 2.26.41.6 | **Data:** 2026-11-15
+**Versão:** 2.27.2.2 | **Data:** 2026-12-31
 **Escopo:** internos do agente de IA Hatch/Muse — transporte de VM via gateway Noise atestado, atestação nativa de carrier + SEV-SNP, control plane e onboarding WAFFLE, stream noVNC do agent-browser, workspace (spaces, feed, goals, ideas, artifacts, approvals, tarefas agendadas, conectores), armazenamento seguro de credenciais, recuperação de identidade/PIN CVM (`hatch/cvm`, Vesta OPAQUE), tier de assinatura paga, veredito de alcançabilidade, por que Baileys/velowa não conseguem implementá-lo
 
 ---
 
 ## 1. O que é Hatch/Muse
 
-**Hatch** é o codinome interno para o subsistema de agente de IA do WhatsApp; **Muse** é o nome voltado ao usuário do próprio agente (`str29b7` "Muse manages emails, books tables, and more."). O agente não é apenas uma persona de chat (isso é o Meta AI, coberto em `WA_META_AI.md`): ele controla uma **VM confidencial remota ("CVM")** que pode navegar na web, executar tarefas agendadas, manter seu próprio sistema de arquivos, e chamar serviços de terceiros em nome do usuário. Tudo neste relatório é análise estática `found`/`inferred` da 2.26.41.6 (`WA-APK-BETA/WhatsApp_2.26.41.6/`), com uma subárea corrigida (§6, o sistema de identidade `hatch/cvm`) re-verificada contra smali da 2.26.45.10. **Nada neste relatório é `tested`** — nenhuma execução em dispositivo/Frida sustenta nada disso; lacunas de confirmação dinâmica estão sinalizadas inline.
+**Hatch** é o codinome interno para o subsistema de agente de IA do WhatsApp; **Muse** é o nome voltado ao usuário do próprio agente (`str29b7` "Muse manages emails, books tables, and more."; 2.27.2.2: string ainda presente, recurso `0x7f123352`, mais uma variante `0x7f12334f` "Muse manages emails, books tables and more. Meta AI becomes read-only on %1$s."). O agente não é apenas uma persona de chat (isso é o Meta AI, coberto em `WA_META_AI.md`): ele controla uma **VM confidencial remota ("CVM")** que pode navegar na web, executar tarefas agendadas, manter seu próprio sistema de arquivos, e chamar serviços de terceiros em nome do usuário. Tudo neste relatório é análise estática `found`/`inferred` da 2.26.41.6 (`WA-APK-BETA/WhatsApp_2.26.41.6/`), com uma subárea corrigida (§6, o sistema de identidade `hatch/cvm`) re-verificada contra smali da 2.26.45.10. **Re-verificado contra a 2.27.2.2 (2026-12-31)** na árvore apktool do app consumer (`WA-APK-BETA/2.27.2.2/apktool-base`) mais os deltas do research archive: todo literal de path/flag/op/string abaixo foi buscado com grep; afirmações que mudaram carregam uma tag inline `(2.27.2.2: ...)`, fatos novos estão no §13. Ids ofuscados (`C57830PwR`, `CQ4`, `HF1`, `JA9`, `str…`) são ids da 2.26.41.6 e rotacionam a cada build; onde o id da 2.27.2.2 foi re-resolvido ele aparece na tag, caso contrário o id antigo é mantido como referência da 2.26.41.6. **Nada neste relatório é `tested`** — nenhuma execução em dispositivo/Frida sustenta nada disso; lacunas de confirmação dinâmica estão sinalizadas inline.
 
 ### 1.1 Entidades principais
 
@@ -16,7 +16,7 @@
 | Hatch | Codinome interno para todo o subsistema de agente (VM, workspace, armazenamento de credenciais, camada de identidade/PIN) |
 | Muse | Nome/persona do agente voltado ao usuário |
 | CVM | "Cloud VM" / "VM confidencial" — o ambiente de computação remoto do agente (AMD SEV-SNP) |
-| `HatchVmEndpoint` (`C57830PwR`) | Struct de conexão de VM resolvido: host, `auth_token`, expiração, token validado, mapa de parâmetros `notary_token` |
+| `HatchVmEndpoint` (`C57830PwR`) | Struct de conexão de VM resolvido: host, `auth_token`, expiração, token validado, mapa de parâmetros `notary_token` (2.27.2.2: `X/YwS`, `toString` `HatchVmEndpoint(bearerExpiresAtMs=…, confidential=…)`; novo campo `confidential` = `X/YuE`, duas strings, `toString` `HatchCvmTarget`, `found`) |
 | Noise gateway | Uma sessão Noise atestada separada para um "noise gateway" da Meta, carregada sobre Tigon, distinta da sessão principal Noise_XX/chatd do WA |
 | Agent spaces | Mini web apps que o agente constrói e hospeda dentro da CVM, com proxy reverso para uma WebView no telefone |
 | Connector | Um vínculo registrado entre o agente e um serviço de terceiros (Gmail, calendário, rede de pagamento, endpoint personalizado) |
@@ -25,7 +25,7 @@
 
 ### 1.2 Relação com o chat do Meta AI
 
-Muse é acessado pela mesma superfície de chat que o Meta AI, e compartilha parte da infraestrutura (divulgação de capability no JID do bot — ver §7) e o canal de metadados JSON do Hatch documentado em `WA_META_AI.md` §5 (`HF1`/`HatchMetadataRequestManager`, `ProtocolMessage.aiMetadataOperation`). Mas o sistema de agent-browser/VM/workspace coberto por este relatório é um **subsistema separado, muito maior**: ele não trafega na sessão chatd/Noise_XX de forma alguma, tem seu próprio transporte nativo, e persiste seu próprio estado (goals, feed, artifacts, approvals) do lado do servidor na CVM. O Private Processing / o cluster TEE (o Meta AI respondendo perguntas sobre seus próprios chats, Private Search) é um **terceiro sistema, distinto** — ver §11 para a desambiguação completa.
+Muse é acessado pela mesma superfície de chat que o Meta AI, e compartilha parte da infraestrutura (divulgação de capability no JID do bot — ver §7) e o canal de metadados JSON do Hatch documentado em `WA_META_AI.md` §5 (`HF1`/`HatchMetadataRequestManager`, `ProtocolMessage.aiMetadataOperation`; 2.27.2.2: classe com nome real `com/whatsapp/bot/infra/message/aimetadata/HatchMetadataRequestManager`, `found`). Mas o sistema de agent-browser/VM/workspace coberto por este relatório é um **subsistema separado, muito maior**: ele não trafega na sessão chatd/Noise_XX de forma alguma, tem seu próprio transporte nativo, e persiste seu próprio estado (goals, feed, artifacts, approvals) do lado do servidor na CVM. O Private Processing / o cluster TEE (o Meta AI respondendo perguntas sobre seus próprios chats, Private Search) é um **terceiro sistema, distinto** — ver §11 para a desambiguação completa.
 
 ---
 
@@ -39,7 +39,7 @@ Todas as activities Hatch/agente são `android:exported="false"` — nenhum pont
 |---------|------|
 | `com.whatsapp.hatch.vm` (`p085vm`) | Control plane/ciclo de vida da VM: `HatchVmLifecycleCoordinator`, `HatchVmApiClient`, `HatchVmWaker`, `HatchVmLeaseGate`, `GraphQlHatchAbraTokenProvider`, `HatchAbraTokenRevoker` |
 | `com.whatsapp.hatch.onboarding` | `HatchWaffleOnboarding`, `HatchPairingAuthBrowsingActivity`, `HatchMuseConnectionActivator` |
-| `com.whatsapp.hatch.computer` / `.conversation.browser` / `.conversation.approval` | `HatchComputerActivity` (desktop completo da VM), `HatchBrowserStreamActivity` (navegador ao vivo dentro do chat), `HatchBrowserPreviewActivity` (approval gate) |
+| `com.whatsapp.hatch.computer` / `.conversation.browser` / `.conversation.approval` | `HatchComputerActivity` (desktop completo da VM), `HatchBrowserStreamActivity` (navegador ao vivo dentro do chat), `HatchBrowserPreviewActivity` (approval gate) (alterado na 2.27.2.2: `HatchComputerActivity` e `HatchBrowserPreviewActivity` não estão no manifest nem em nenhum arquivo smali; `HatchBrowserStreamActivity` continua sendo uma activity do manifest; o approval gate agora são as views/sheets de `hatch.conversation.approval` (`HatchApprovalBrowserPreviewView`, `HatchApprovalCardView`, `HatchBrowserApprovalBottomSheet`, `HatchApprovalReviewBottomSheet`, `BrowserCheckoutApprovalCardView`, …); o research archive trata `hatch/computer` como uma reestruturação em `hatch/browsertasks`, `inferred`) |
 | `com.whatsapp.hatch.feed/goals/ideas/activity/approvalhistory` | UI do workspace: feed, goals + sub-goals, ideas, histórico de aprovações |
 | `com.whatsapp.hatch.artifacts/media` | Artefatos e arquivos produzidos pelo agente |
 | `com.whatsapp.hatch.connectors(.ui)` | Catálogo de conectores de terceiros, fluxos de conexão, ação de cartão virtual, modo de permissão por conector |
@@ -47,6 +47,7 @@ Todas as activities Hatch/agente são `android:exported="false"` — nenhum pont
 | `com.whatsapp.hatch.scheduledtasks.impl` | UI de tarefa recorrente da VM do agente |
 | `com.whatsapp.hatch.cvm` / `.cvm.pin` | **Não é um cofre** — recuperação de identidade de dispositivo/VM protegida por PIN (Vesta OPAQUE), §6 |
 | `com.whatsapp.hatch.subscription(s).iap` | Fluxo de compra do tier pago, §7 |
+| `com.whatsapp.hatch.m2mconsent` | (2.27.2.2) `MuseM2mConsentStatusRest`, `MuseChannelConsentNux`: aceite/status dos termos de serviço do canal contra `hatch-api.meta.ai`, §6.3 |
 | `com.whatsapp.bot.agentspaces.*` | Host de "Spaces": `HatchSpaceActivity` + proxy reverso `HatchSpaceTunnel`, adaptador `NoiseHatchVmTransport` |
 | `com.whatsapp.bot.agentbrowser.*` | Engine de navegador + transporte de VM: `BrowserSessionController` (WebView noVNC), `NoiseVmConnection`/`WaNoiseChannel`, `agentbrowser.noise.carrier.*` (JNI nativo) |
 | `com.whatsapp.bot.securecredentials.*` | `SecureCredentialVault` — armazenamento de credenciais, do lado do servidor na CVM |
@@ -92,7 +93,9 @@ POST https://hatch-api.meta.ai/hatch/vm/wake
 {"vm_id": "...", "retry_count": N}
 ```
 
-Isso é HTTPS comum, não o canal Noise. A resposta alimenta a lógica de endpoint em cache de `HatchVmLifecycleCoordinator` ("connect cached-endpoint", "invalidateToken failed") e resolve em um `HatchVmEndpoint` (`C57830PwR`): host/URL base, `auth_token`, `bearerExpiresAtMs`, flag de token validado, e um mapa de parâmetros carregando o `notary_token` para `/v1/noise`. `HatchAbraTokenRevoker` trata a invalidação.
+(2.27.2.2: a URL `https://hatch-api.meta.ai/hatch/vm/wake` continua sendo um literal em `X/Znz` e `X/YyX`; o campo `vm_id` existe nos serializers de `hatch/vm` (`ColdLeaseJson`, `ReplaceJson`), mas o literal `retry_count` não foi re-encontrado em nenhum smali de hatch, então o corpo exato do wake não está re-verificado, `unknown`.)
+
+Isso é HTTPS comum, não o canal Noise. A resposta alimenta a lógica de endpoint em cache de `HatchVmLifecycleCoordinator` ("connect cached-endpoint", "invalidateToken failed") e resolve em um `HatchVmEndpoint` (`C57830PwR`; 2.27.2.2 `X/YwS`): host/URL base, `auth_token`, `bearerExpiresAtMs`, flag de token validado, e um mapa de parâmetros carregando o `notary_token` para `/v1/noise`. `HatchAbraTokenRevoker` trata a invalidação.
 
 **Alcançabilidade:** a chamada de wake e a cunhagem do token são HTTPS/GraphQL comuns, em princípio observáveis via MITM em um dispositivo rooteado com bypass de pinning — mas inúteis sem uma conta provisionada via WAFFLE, já que o servidor não entrega um endpoint de VM funcional a um cliente não reconhecido (`inferred`; não confirmado independentemente do lado do servidor).
 
@@ -111,27 +114,28 @@ Esta é a descoberta mais marcante do subsistema: a VM do agent-browser **não**
 | `auth_token` | `HatchVmEndpoint.auth_token` (bearer da VM) |
 | `notary_token` | valor para a chave `/v1/noise` no mapa de parâmetros do endpoint, só se não vazio |
 | `app_id` | constante de app-id do WA (`inferred`, não resolvido por literal) |
-| `app_version` | literal fixo `"2.26.41.6"` |
+| `app_version` | literal fixo `"2.26.41.6"` (2.27.2.2: o literal é `"2.27.2.2"`, `found` em `WaNoiseChannel`; é a versão da build, então rotaciona a cada release) |
 
-Caminho do handshake: **`/v1/noise`**. Timeout do handshake **20000 ms**; orçamento total de abertura do canal **60000 ms** (`NoiseVmConnection`). Breadcrumbs de log: `noise/open-start`, `noise/reused`, `noise/closed reason=...`, `noise/use-once`.
+Caminho do handshake: **`/v1/noise`**. Timeout do handshake **20000 ms**; orçamento total de abertura do canal **60000 ms** (`NoiseVmConnection`). Breadcrumbs de log: `noise/open-start`, `noise/reused`, `noise/closed reason=...`, `noise/use-once`. (2.27.2.2: `0x4e20` = 20000 em `WaNoiseChannel`, `0xea60` = 60000 em `NoiseVmConnection`, e os quatro breadcrumbs re-encontrados, `found`. Alterado: o construtor de query-string `X/YyM` (`auth_token`, caminho `/v1/noise`, `notary_token`) só é usado para endpoints não confidenciais; quando o `HatchVmEndpoint` carrega um alvo `confidential` (`HatchCvmTarget`) e nenhum override é passado, `WaNoiseChannel` retorna o marcador `carrier.confidential_endpoint` em vez de uma URL (`found`); o dial para tais alvos passando por `NoiseCvmDial`/`GuestVmChannel` é `inferred` a partir dos nomes de classe e strings de log ali (os modos `enrollment`/`attach`, uma etapa "cvm private auth peer verified" e uma tag de falha `noise.handshake.chip_pin_rejected` são `found`); o que um alvo confidencial contém além de duas strings é `unknown`. Existe um segundo ponto de dial para viewers de Muse em grupo: `wss://hatch.metaaivm.com/v1/noise?vm_id=` (`GroupMuseMemberSession`), §13.)
 
 ### 4.2 Carrier nativo e atestação (`found`)
 
-`NoiseGatewayCarrier` é um objeto JNI `com.facebook.jni.HybridData` carregado por `NoiseGatewayCarrierSoLoader` como **`libwa-noise-gateway-carrier-jni.so`** — não um arquivo solto em `lib/arm64-v8a/`, ele vem empacotado dentro do blob superpack `libs.so` (nenhuma extração estática byte-exata disponível).
+`NoiseGatewayCarrier` é um objeto JNI `com.facebook.jni.HybridData` carregado por `NoiseGatewayCarrierSoLoader` como **`libwa-noise-gateway-carrier-jni.so`** — não um arquivo solto em `lib/arm64-v8a/`, ele vem empacotado dentro do blob superpack `libs.so` (nenhuma extração estática byte-exata disponível). (2.27.2.2: o nome de `loadLibrary` `wa-noise-gateway-carrier-jni` não mudou, `found`. O dump Ghidra do research archive do `libwhatsappmerged.so` mesclado mostra uma função `register_natives_noise_gateway_carrier` que registra exatamente esses nativos Java (`NoiseGatewayCarrier` x5, `AttestationVerifierHolder` x4, `HatchChipAllowlistVerifier.verifyNative`), então o código do carrier é legível estaticamente ali; o nome da função é uma anotação do research archive, `inferred` a partir das strings de classe/método JNI. O bloqueio de "nenhuma extração estática" portanto não vale mais para a 2.27.2.2, `inferred`.)
 
 Pontos de entrada nativos: `createNative(TigonServiceHolder, NoiseChannelManagerHolder)`, `start(endpoint, ..., byte[32]?, AttestationVerifierHolder, Stream0Listener)`, `sendWebsocketFrameNative`, `stopNative`, `cancelHandshakeNative`. Os callbacks de `Stream0Listener` (`onWebSocketUpgraded`, `onTransportReady`, `onReady(NoiseHandshakeOutcome)`, `onMessage`, `onClose/onFailure`) mostram que o canal é **Noise encapsulado dentro de um WebSocket**.
 
-`AttestationVerifierHolder` tem três construtores nativos:
+`AttestationVerifierHolder` tem três construtores nativos (2.27.2.2: quatro, `found`; `createSnpWithChipBindingNative(String[], byte[])` é o quarto, seu uso é `unknown`, e se ele existia na 2.26.41.6 é `unknown`):
 
 | Variante | Significado |
 |---------|---------|
 | `createNoOpNative()` | Sem atestação — a variante instanciada no caminho decompilado visto nesta passagem |
 | `createSnpNative(bool)` | Atestação de computação confidencial AMD SEV-SNP |
 | `createSnpPinnedToChipsNative(chips[], bool)` | SNP fixado a IDs de chip permitidos específicos |
+| `createSnpWithChipBindingNative(chips[], byte[])` | (2.27.2.2) SNP com um valor de vinculação de chip; `inferred` a partir do nome |
 
-**Qual variante roda em runtime é `unknown`** a partir desta passagem estática. A passagem `hatch/cvm` da 2.26.45.10 (§6) encontrou independentemente os endpoints concretos de control plane que colocam/confirmam IDs de chip SEV-SNP em allowlist (`/hatch/cvm-chip-allowlist`, `/hatch/cvm-chip-selection`), confirmando que o modo de atestação fixada a chip é infraestrutura real, não apenas um caminho de código adormecido.
+**Qual variante roda em runtime é `unknown`** a partir desta passagem estática. A passagem `hatch/cvm` da 2.26.45.10 (§6) encontrou independentemente os endpoints concretos de control plane que colocam/confirmam IDs de chip SEV-SNP em allowlist (`/hatch/cvm-chip-allowlist`, `/hatch/cvm-chip-selection`), confirmando que o modo de atestação fixada a chip é infraestrutura real, não apenas um caminho de código adormecido. (2.27.2.2: `HatchChipAllowlistVerifier.verify` recebe cinco strings e chama `verifyNative(String, byte[]x4, int)` retornando um `HatchChipAllowlistVerdict`; `withChipFloor` rejeita listas com menos de `0x1f40` (8000) chips como `chip_allowlist_too_small`; o ponto de chamada é `HatchCvmChipExchange`; constantes de nome nativas `prod.muse.chip_allowlist`, `staging.hatch.chip_allowlist*`, `found` como strings em `libwhatsappmerged.so`; a assinatura anterior do research archive da 2.26.49.6 tinha dois parâmetros `long` extras que sumiram, propósito `unknown`.)
 
-`NoisePrivateAuthMode.REQUIRED` mais uma chave de 32 bytes é um modo opcional de "autenticação privada" com chave pré-compartilhada (`inferred`: vinculação de canal); não populado no caminho visto, `unknown` se é algum dia usado.
+`NoisePrivateAuthMode.REQUIRED` mais uma chave de 32 bytes é um modo opcional de "autenticação privada" com chave pré-compartilhada (`inferred`: vinculação de canal); não populado no caminho visto, `unknown` se é algum dia usado. (2.27.2.2: `NoiseGatewayCarrier.start(...)` ainda passa `NoisePrivateAuthMode.REQUIRED`, `found`; `NoiseCvmDial` registra "cvm private auth peer verified" e `libwhatsappmerged.so` tem as tags `noise.handshake.private_auth.{invalid_response,decode_failure}`, então a autenticação privada é usada no dial de CVM confidencial, `inferred`.)
 
 ### 4.3 Transporte HTTP-sobre-Noise (`found`)
 
@@ -144,11 +148,13 @@ Uma vez o canal aberto, `WaVmHttpTransportImpl`/`VmHttpClient` enviam requisiç�
 | `CXY(method,url,headers,body,streaming)` | `hatch_vm_request` | requisição em stream (120 s, ou ilimitado quando `streaming`) |
 | `Cly(url,body,…)` | `hatch_vm_subscribe` | subscribe de longa duração SSE/duplex |
 
-`NoiseChannelHolds` conta referências de "holds" abertos; o canal é desmontado após a liberação do último hold (intervalo configurável). Superfície de caminhos HTTP da VM (`found`, literais string): `/v1/noise`, `/api/`, `/api/computer/subscribe`, `/api/artifacts/pin`, `/spaces/`, `/spaces/v2`, `/spaces/cvm/<slug>`, `/spaces/share/`, `/workspace/`, `/home/hatch/`, `/media/raw/`, `/fs/raw/`, mais caminhos de credencial em §5.9.
+(2.27.2.2, re-resolvido em `NoiseHatchVmTransport`: `Cg1(String,String,…)` = `hatch_vm_read`, `AI3(request object,…)` = `hatch_vm_call`, `Cpa(request object,…)` = `hatch_vm_request` com a constante `0x1d4c0` = 120000 ms, `D6G(String,String,…,Function0,Function1)` = `hatch_vm_subscribe`; as quatro tags re-encontradas. Os verbos one-shot e streamed agora recebem um objeto de requisição em vez de argumentos soltos de method/url/headers/body.)
+
+`NoiseChannelHolds` conta referências de "holds" abertos; o canal é desmontado após a liberação do último hold (intervalo configurável). Superfície de caminhos HTTP da VM (`found`, literais string; todos re-encontrados no smali da 2.27.2.2 exceto onde indicado no §5): `/v1/noise`, `/api/`, `/api/computer/subscribe`, `/api/artifacts/pin`, `/spaces/`, `/spaces/v2`, `/spaces/cvm/<slug>`, `/spaces/share/`, `/workspace/`, `/home/hatch/`, `/media/raw/`, `/fs/raw/`, mais caminhos de credencial em §5.9.
 
 ### 4.4 O stream de tela noVNC (`found`)
 
-`assets/vmvnc/` embute um cliente web **noVNC** real (`novnc-rfb.js`, `vnc.html`, `LICENSE.txt` MPL-2.0) — confirmado independentemente presente tanto nas builds 2.26.41.6 quanto 2.26.45.10 (`assets-sweep.md`). `BrowserSessionController` carrega `https://appassets.androidplatform.net/assets/vmvnc/vnc.html` em uma WebView. O HTML define um **`BridgedWebSocket`** sobrescrevendo `window.WebSocket`: o noVNC acredita que abriu `wss://bridge.invalid/` (subprotocolo `binary`), mas todo frame RFB é retransmitido através da bridge JS do Android `window.AndroidVncBridge` (`socketSend`/`socketClose`/`socketOpen`, callbacks `window.__vncBridge.*`). O próprio comentário no HTML embarcado explica por quê: **o endpoint websockify real exige `Authorization: Bearer <jwt>`**, que um WebSocket de WebView não pode definir, então o código nativo possui o socket real (aberto sobre Tigon com o bearer da VM) e o shim JS apenas retransmite frames.
+`assets/vmvnc/` embute um cliente web **noVNC** real (`novnc-rfb.js`, `vnc.html`, `LICENSE.txt` MPL-2.0) — confirmado independentemente presente tanto nas builds 2.26.41.6 quanto 2.26.45.10 (`assets-sweep.md`) e na 2.27.2.2 (`assets/vmvnc/{vnc.html,novnc-rfb.js,LICENSE.txt}`; `BridgedWebSocket`/`bridge.invalid`/`Bearer` re-encontrados em `vnc.html`, `AndroidVncBridge` e `__vncBridge` no smali, `found`). `BrowserSessionController` carrega `https://appassets.androidplatform.net/assets/vmvnc/vnc.html` em uma WebView. O HTML define um **`BridgedWebSocket`** sobrescrevendo `window.WebSocket`: o noVNC acredita que abriu `wss://bridge.invalid/` (subprotocolo `binary`), mas todo frame RFB é retransmitido através da bridge JS do Android `window.AndroidVncBridge` (`socketSend`/`socketClose`/`socketOpen`, callbacks `window.__vncBridge.*`). O próprio comentário no HTML embarcado explica por quê: **o endpoint websockify real exige `Authorization: Bearer <jwt>`**, que um WebSocket de WebView não pode definir, então o código nativo possui o socket real (aberto sobre Tigon com o bearer da VM) e o shim JS apenas retransmite frames.
 
 Resumo: o desktop/navegador da VM é transmitido para o telefone como **RFB (VNC) genuíno sobre um WebSocket autenticado por bearer JWT**, ele próprio tunelado através do gateway Noise atestado; o noVNC renderiza em uma WebView. O controle de entrada (`isViewOnly`, `isInputEnabled`, `isPanModeEnabled`, métodos de zoom/viewport) e dimensionamento (`BrowserViewerJson{width,height,devicePixelRatio}`) são controlados nativamente. `inferred`: frames de "presente"/preview mais leves (`BrowserTaskScreenshotJson`, `BrowserTaskPresentationJson`) sustentam o `HatchBrowserStreamActivity` dentro do chat, com o VNC interativo completo reservado para `HatchComputerActivity`.
 
@@ -183,11 +189,11 @@ Exemplo do mundo real (`inferred`): o usuário diz "monitorar voos para Lisboa a
 
 ### 5.2 Feed e atividade
 
-`HatchFeedApi` decodifica um digest datado de **edições**, cada uma contendo **unidades** (`unit_id, title, kicker, emoji, body_md, days`) — o briefing periódico do agente. Sustentado pela linha do tempo de atividade: `GET /api/activity?limit=200` em registros (`timestamp, type, status, title, subtitle, messageId, taskLabel, details.goal{…}`), vinculando cada registro a uma mensagem de chat e opcionalmente a um goal. O ponto de entrada autônomo do Feed está com gate de debug na 41.6 (`str5508` "[Debug Only] Feed"); a linha do tempo de atividade que o alimenta não está.
+`HatchFeedApi` decodifica um digest datado de **edições**, cada uma contendo **unidades** (`unit_id, title, kicker, emoji, body_md, days`) — o briefing periódico do agente. Sustentado pela linha do tempo de atividade: `GET /api/activity?limit=200` em registros (`timestamp, type, status, title, subtitle, messageId, taskLabel, details.goal{…}`), vinculando cada registro a uma mensagem de chat e opcionalmente a um goal. O ponto de entrada autônomo do Feed está com gate de debug na 41.6 (`str5508` "[Debug Only] Feed"); a linha do tempo de atividade que o alimenta não está. (2.27.2.2: string `0x7f12277f`; o descritor de aba do chat-info `X/58K` (chave `feed`, intent `HatchFeedActivity`) tem `isEnabled()` fixo em `false`, então a aba nunca é exibida nesta build, `found` segundo o g02 do research archive; `HatchFeedActivity` continua sendo uma activity do manifest, `exported=false`.)
 
 ### 5.3 Goals
 
-`HatchGoalsApi`: listar `GET /api/goals?<query>`, detalhe `GET /api/goals/<goal_id>`. Um goal é um objetivo durável: `{goal_id, title, emoji, summary, momentum_status, sub_goals:[…], updates:[{text, effective_at}]}` — um objetivo permanente com um status de saúde e um log de atualizações com timestamp que o agente anexa. A entrada está com gate de debug (`str5511` "[Debug Only] Goals").
+`HatchGoalsApi`: listar `GET /api/goals?<query>`, detalhe `GET /api/goals/<goal_id>`. Um goal é um objetivo durável: `{goal_id, title, emoji, summary, momentum_status, sub_goals:[…], updates:[{text, effective_at}]}` — um objetivo permanente com um status de saúde e um log de atualizações com timestamp que o agente anexa. A entrada está com gate de debug (`str5511` "[Debug Only] Goals"). (2.27.2.2: string `0x7f1227b7`; o descritor de aba `X/58L` (chave `goals`) tem `isEnabled()` constante `false`, igual ao Feed, `found` segundo o g02; as strings de status e os literais `sub_goals`/`momentum_status`/`effective_at` ainda estão presentes.)
 
 ### 5.4 Ideas
 
@@ -212,7 +218,7 @@ Os documentos "sobre mim" do agente são armazenados como **arquivos de texto pu
 
 ### 5.7 Approvals e histórico de aprovações
 
-**Gate ao vivo:** antes de uma ação de risco/irreversível, o agente levanta uma aprovação (`HatchBrowserPreviewActivity`, `str54e1` "Approval required"). **Histórico/auditoria:** `GET /approvals/history?record_schema=snapshot_v1&limit=50`, paginado via `next_cursor`, em um registro estruturado por aprovação: `{approval_id, status, decision, outcome_label, summary_title, purpose_summary, scope_summary, requested_at_ms, permission_question, payload_preview, request_preview_document, display_name, icon_key, blocks, rows, fields, items, links, attachments, version, truncated}`. A entrada está com gate de debug (`str54e8` "[Debug Only] Approval history"), o log subjacente não está.
+**Gate ao vivo:** antes de uma ação de risco/irreversível, o agente levanta uma aprovação (`HatchBrowserPreviewActivity`, `str54e1` "Approval required"). **Histórico/auditoria:** `GET /approvals/history?record_schema=snapshot_v1&limit=50`, paginado via `next_cursor`, em um registro estruturado por aprovação: `{approval_id, status, decision, outcome_label, summary_title, purpose_summary, scope_summary, requested_at_ms, permission_question, payload_preview, request_preview_document, display_name, icon_key, blocks, rows, fields, items, links, attachments, version, truncated}`. A entrada está com gate de debug (`str54e8` "[Debug Only] Approval history"), o log subjacente não está. (Alterado na 2.27.2.2: não existe string "[Debug Only] Approval history" em `strings.xml`; o g02 do research archive lista o histórico de aprovações como uma aba de chat-info de produção (`X/58I`, chave `approvals_history`) com gate pelo nome de flag `ai_hatch_approval_history_enabled`, `found`; `HatchApprovalHistoryActivity` é uma activity do manifest e a classe pager é `HatchApprovalHistoryPager`. `"Approval required"` ainda está presente como `0x7f122549`; `record_schema=snapshot_v1`, `next_cursor` e os literais `purpose_summary`/`outcome_label`/`request_preview_document` foram re-encontrados.)
 
 ### 5.8 Tarefas agendadas — três implementações distintas
 
@@ -222,7 +228,7 @@ Os documentos "sobre mim" do agente são armazenados como **arquivos de texto pu
 | b | Tarefas agendadas de grupo (`com.whatsapp.bot.group.groupinstructions.impl`, novo na 41.6) | MEX simples sobre `whatsapp-android-www` | **`GetMetaAiGroupReminders`** (parâmetro `groupId`), **`DeleteMetaAiGroupReminder`** (`groupId`, `reminderId`) | **Mais ou menos sim** — mesmo raciocínio |
 | c | Tarefas agendadas da VM Hatch (`com.whatsapp.hatch.scheduledtasks.impl`) | VM Noise | execuções recorrentes da VM do agente, canceladas sobre o transporte de VM | Não — apenas nativo |
 
-9a/9b são as **únicas** ops de workspace que um cliente de terceiros poderia plausivelmente alcançar, porque não tocam nem o carrier nativo noise-gateway nem o onboarding WAFFLE. Criar um lembrete parece acontecer do lado do agente (via tool-call do chat do Meta AI), não através de uma mutation visível ao cliente — apenas ops de Get + Delete estão presentes. Os `doc_id`s numéricos de ambos os pares são `unknown` (resolução de persisted-query baseada em nome; não capturados independentemente). A superfície de group-instructions também permite que um admin configure o Meta AI do grupo (regras, documentos de referência, tom) via `CustomizeGroupMetaAiActivity` — UI adjacente, não em si uma op de tarefa agendada.
+9a/9b são as **únicas** ops de workspace que um cliente de terceiros poderia plausivelmente alcançar, porque não tocam nem o carrier nativo noise-gateway nem o onboarding WAFFLE. Criar um lembrete parece acontecer do lado do agente (via tool-call do chat do Meta AI), não através de uma mutation visível ao cliente — apenas ops de Get + Delete estão presentes. Os `doc_id`s numéricos de ambos os pares são `unknown` (resolução de persisted-query baseada em nome; não capturados independentemente). (Alterado na 2.27.2.2: o catálogo `Querys` do research archive lista os ids encontrados no asset embarcado `assets/whatsapp-android-www_client_persist_ids.json`, re-verificados ali: `GetMetaAiReminders` `29408839642106428` (rotacionado de `28346439451700907` na 2.26.49.6; variáveis `statuses`, `first`), `DeleteMetaAiReminder` `27452652767721924`, `GetMetaAiGroupReminders` `28080709051599571`, `DeleteMetaAiGroupReminder` `27900206086345049`; `found` no asset, nunca `tested` contra um servidor; ids rotacionam entre builds. Os pacotes `com/whatsapp/metaai/tasks` (`AiTaskFetchService`) e `groupinstructions/impl` (`CustomizeGroupMetaAiActivity`) ainda existem.) A superfície de group-instructions também permite que um admin configure o Meta AI do grupo (regras, documentos de referência, tom) via `CustomizeGroupMetaAiActivity` — UI adjacente, não em si uma op de tarefa agendada.
 
 ### 5.9 Conectores e o armazenamento seguro de credenciais
 
@@ -240,7 +246,7 @@ Endpoints de credencial (`found`, sobre o canal Noise da VM):
 
 Catálogo de conectores + fluxos de conexão (`found`, sobre o mesmo canal): `GET /api/connectors?surface=settings&icon_cdn=whatsapp` → `{connectors:[{id,name,description,icon,state,is_custom,management_kind,supports_multiple_accounts,consent}]}`; info de conexão por conector (`/connectors/<id>/connect/info`) e caminhos de autenticação específicos por tipo para OAuth, chave de API, usuário/senha (com `two_factor_required`/`attempts_remaining`/`login_timeout_remaining_secs`), **FoA** (contas Family-of-Apps), **companheiro Messenger** (vinculação de chat protegida por PIN), e **link Stripe** (pagamentos). Permissões são por conector (`GET/SET /permissions/connectors/<id>`, string de UI "Agent permissions"). Conectores personalizados carregam um aviso explícito de código não revisado ("Meta doesn't review custom connectors… supervise your agent's use").
 
-Por design, o agente **não vê segredos brutos**: "Securely store passwords for your agent to use", "Shared with your agent without saving". A ação de **cartão virtual** (`HatchConnectorCardActionActivity`) cunha um cartão de uso único que o agente usa para pagamentos, de forma que o número real do cartão nunca é exposto ("The agent will never see your credit card"). `assets/api_key.txt` existe no APK e é tratado como material de credencial conforme o contrato de evidência do brain — não aberto/citado aqui; `inferred` ser uma chave de API de nível cliente/app para o control plane hatch-api/GraphQL, não um segredo por usuário.
+Por design, o agente **não vê segredos brutos**: "Securely store passwords for your agent to use", "Shared with your agent without saving". (2.27.2.2: "Shared with your agent without saving" re-encontrado; o literal "Securely store passwords…" e o serial name `two_factor_required` não foram encontrados, `unknown` se foram reformulados ou removidos; `login_timeout_remaining_secs`, `attempts_remaining`, `replace_existing`, `oauth_bootstrap`, `/v1/credentials/*`, `/v1/custom-connectors/*`, `/api/connectors`, `/permissions/connectors/` re-encontrados. O id de enum `JA9` rotaciona e não foi re-resolvido.) A ação de **cartão virtual** (`HatchConnectorCardActionActivity`) cunha um cartão de uso único que o agente usa para pagamentos, de forma que o número real do cartão nunca é exposto ("The agent will never see your credit card"; 2.27.2.2: re-encontrado como `0x7f1228aa` "Link will create a virtual card that your agent can use for this purchase. The agent will never see your credit card."). `assets/api_key.txt` existe no APK e é tratado como material de credencial conforme o contrato de evidência do research archive — não aberto/citado aqui; `inferred` ser uma chave de API de nível cliente/app para o control plane hatch-api/GraphQL, não um segredo por usuário. (Alterado na 2.27.2.2: nenhum `assets/api_key.txt` na listagem `apktool-base/assets` do consumer e nenhuma referência smali ao nome; removido ou movido, `unknown` qual.)
 
 **Alcançabilidade para todo o §5:** apenas nativo. Todo literal de caminho acima é recuperável do APK; nada disso é operável, observável (está criptografado dentro do túnel Noise), ou imitável a partir de um cliente de terceiros, porque cada uma dessas chamadas precisa do transporte atestado do §4 mais uma VM provisionada via WAFFLE.
 
@@ -261,7 +267,7 @@ Criticamente, esse tráfego é **HTTPS simples para `hatch-api.meta.ai`** — o 
 
 ### 6.2 A superfície nativa
 
-`com.facebook.vesta.VestaClient` carrega **`libvesta_client_jni.so`** (novo na 2.26.45.10). Todos os 19 métodos nativos declarados nele implementam um **PAKE OPAQUE com PIN-como-senha, adicionalmente embrulhado com uma camada de KEM/assinatura pós-quântica**, mais uma etapa de validação de "chave HSM" vinculada ao dispositivo:
+`com.facebook.vesta.VestaClient` carrega **`libvesta_client_jni.so`** (novo na 2.26.45.10). Todos os 19 métodos nativos declarados nele implementam um **PAKE OPAQUE com PIN-como-senha, adicionalmente embrulhado com uma camada de KEM/assinatura pós-quântica**, mais uma etapa de validação de "chave HSM" vinculada ao dispositivo (alterado na 2.27.2.2: `VestaClient` declara 26 assinaturas nativas = 19 nomes distintos, novo nome `pqWrapKeyIdNative()I`, mais `finishLoginWithServerKeyNative` e `finishRegisterProtoWithServerKeyNative`; **apenas 10 estão registrados em `libvesta_client_jni.so`** (`beginLogin`, `beginRegister`, `finishLogin`, `finishLoginWithServerKey`, `finishRegisterProto`, `finishRegisterProtoWithServerKey`, `getApiVersion`, `getProtocolVersion`, `unpackLoginPayloadProto`, `validateHsmKey`, todos `...Native`), e as declarações `pq*`, `finishRegisterNative`, `unpackLoginPayloadNative`, `validateHsmKeysWithOtaBundleNative` e `verifyRestoreHistoryNative` não têm nenhum ponto de chamada `VestaClient;->` em lugar algum do smali da 2.27.2.2, `found`. Então o papel de "wrap pós-quântico" das linhas `pq*` abaixo é `inferred` apenas pelos nomes; o shim registrado encaminha para exports `vesta_client_*` de `librust.so`, onde a lógica vive e que não foi relido para a 2.27.2.2):
 
 | método nativo | papel |
 |---|---|
@@ -274,7 +280,7 @@ Criticamente, esse tráfego é **HTTPS simples para `hatch-api.meta.ai`** — o 
 | `pqWrapFinishLoginNative` / `pqWrapFinishRegisterNative` / `pqUnwrapFinishLoginResponseNative` | empacotar/desempacotar pós-quântico de payloads de login/registro |
 | `pqWrapSchemeNative` | qual esquema PQ está em uso (valor de retorno `unknown` — precisa de Frida) |
 
-`libvesta_client_jni.so` está, assim como o carrier do noise-gateway, empacotado dentro do blob opaco SUPERPACK — nenhuma extração estática byte-exata foi possível nesta passagem. `libvoprf-ed25519.so` (presente na mesma build) é consistente com um primitivo OPRF/VOPRF (o bloco de construção central do OPAQUE) mas **não** foi vinculado independentemente a `VestaClient` — registrado como uma biblioteca adjacente plausível, não provado ser a mesma implementação (`unknown`).
+`libvesta_client_jni.so` está, assim como o carrier do noise-gateway, empacotado dentro do blob opaco SUPERPACK — nenhuma extração estática byte-exata foi possível nesta passagem. (2.27.2.2: o research archive mantém uma cópia extraída, 18.320 B, byte-idêntica à da 2.26.49.6 exceto pelo GNU build-id de 20 bytes, então o shim não mudou; ele não contém criptografia, apenas marshalling JNI. `librust.so`, que contém a lógica da Vesta, mudou (6.485.704 -> 6.350.592 B), então api version 6 / protocol version 1 e os detalhes do opaque-ke não estão re-verificados, `unknown`. As afirmações "não pode ser extraído estaticamente" nos §6.5, §8 e §9 aplicam-se ao comportamento da lógica Rust, não ao shim, nesta build.) `libvoprf-ed25519.so` (presente na mesma build) é consistente com um primitivo OPRF/VOPRF (o bloco de construção central do OPAQUE) mas **não** foi vinculado independentemente a `VestaClient` — registrado como uma biblioteca adjacente plausível, não provado ser a mesma implementação (`unknown`).
 
 ### 6.3 Endpoints de wire — HTTPS simples para `hatch-api.meta.ai`
 
@@ -292,16 +298,19 @@ Criticamente, esse tráfego é **HTTPS simples para `hatch-api.meta.ai`** — o 
 | `POST /hatch/cvm-chip-selection` | confirmar a seleção/lance de chip |
 | `GET /hatch/onboarding_statuses` | verificação de status de onboarding |
 | `POST /hatch/vm/wake` | despertar/retomar a CVM (também §3.3) |
+| `POST /hatch/accept-channel-tos` | (2.27.2.2) literal de corpo `{"tos_name":"whatsapp_channel_dma"}` (`MuseM2mConsentStatusRest`); papel `inferred` a partir do nome: aceitar um termo de serviço do canal |
+| `GET /hatch/channel-tos-status?tos_name=whatsapp_channel_dma` | (2.27.2.2) status desse aceite de termos (`ChannelTosStatusJson`) |
+| `/hatch/destroy_and_release_vm`, `/hatch/destroy_env_and_replace_with_new_env` | (2.27.2.2) literais de URL no código `hatch/vm`; formato da requisição e uso `unknown`. Estas quatro linhas não estão na tabela de endpoints da 2.26.45.10 do research archive; se são novas desde a 2.26.45.10 é `unknown` |
 
-Nenhum desses toca `/v1/noise` ou os verbos `hatch_vm_*` — confirmando a correção do §6.1. `/hatch/cvm-chip-allowlist` e `/hatch/cvm-chip-selection` são a primeira **evidência concreta de wire** para o modo de atestação SEV-SNP "fixado a IDs de chip específicos" que o §4.2 encontrou apenas como assinatura de construtor nativo.
+Nenhum desses toca `/v1/noise` ou os verbos `hatch_vm_*` — confirmando a correção do §6.1. (2.27.2.2: os doze paths originais re-encontrados como literais; `/hatch/cvm-chip-allowlist` aparece tanto com quanto sem `?env_id=`.) `/hatch/cvm-chip-allowlist` e `/hatch/cvm-chip-selection` são a primeira **evidência concreta de wire** para o modo de atestação SEV-SNP "fixado a IDs de chip específicos" que o §4.2 encontrou apenas como assinatura de construtor nativo.
 
-DTOs de wire (campos de serial-name `kotlinx.serialization`, não nomes de campo Java obfuscados) incluem a própria nomenclatura de troca de três mensagens **L1/L2/L3** do OPAQUE (`base64url_encoded_opaque_l1/l2/l3`, mais variantes `_sig`), **chaves públicas RSA/Ed25519 de "island"** vinculadas ao dispositivo (proveniência `unknown` — HSM/Keystore vs. um formato interno da Vesta), e um journal local (`HatchCvmJournal`: `candidate_chip_ids`, `accepted_chip_ids`, enum `bid_state` `PENDING/ACCEPTED/RETIRED`, `abra_user_id` — a mesma identidade bearer de `GraphQlHatchAbraTokenProvider`).
+DTOs de wire (campos de serial-name `kotlinx.serialization`, não nomes de campo Java obfuscados) incluem a própria nomenclatura de troca de três mensagens **L1/L2/L3** do OPAQUE (`base64url_encoded_opaque_l1/l2/l3`, mais variantes `_sig`), **chaves públicas RSA/Ed25519 de "island"** vinculadas ao dispositivo (proveniência `unknown` — HSM/Keystore vs. um formato interno da Vesta), e um journal local (`HatchCvmJournal`: `candidate_chip_ids`, `accepted_chip_ids`, enum `bid_state` `PENDING/ACCEPTED/RETIRED`, `abra_user_id` — a mesma identidade bearer de `GraphQlHatchAbraTokenProvider`; 2.27.2.2: literais `candidate_chip_ids`, `accepted_chip_ids`, `bid_state`, `abra_user_id`, `base64url_encoded_opaque_l1` e `island` re-encontrados, valores do enum não relidos).
 
 ### 6.4 O que o PIN realmente protege
 
-`HatchCvmKeyService.A00` (o caminho de recuperação): (1) executa login OPAQUE (`begin-login` depois `finish-login`, matemática nativa); (2) só em caso de sucesso, `HatchCvmKeyProviderImpl` deriva/restaura o material de chave local real a partir do payload de login custodiado; (3) existe um caminho de wipe para incompatibilidade de chave de dispositivo ou reset explícito. **Um PIN correto é necessário para completar uma troca OPAQUE cliente↔servidor real** — o servidor só libera o payload custodiado em um finish-login correto, limitado por taxa e verificado do lado do servidor (`attempts_remaining`, `login_timeout_remaining_secs` em toda resposta). Um atacante com o dispositivo mas sem o PIN não pode forçar isso localmente. O segredo protegido é **o material de chave de identidade de CVM/dispositivo necessário para retomar a sessão de VM confidencial deste usuário** — não uma credencial de pagamento.
+`HatchCvmKeyService.A00` (o caminho de recuperação; 2.27.2.2: a classe `HatchCvmKeyService` existe, o id de método `A00` não foi re-resolvido): (1) executa login OPAQUE (`begin-login` depois `finish-login`, matemática nativa); (2) só em caso de sucesso, `HatchCvmKeyProviderImpl` deriva/restaura o material de chave local real a partir do payload de login custodiado; (3) existe um caminho de wipe para incompatibilidade de chave de dispositivo ou reset explícito. **Um PIN correto é necessário para completar uma troca OPAQUE cliente↔servidor real** — o servidor só libera o payload custodiado em um finish-login correto, limitado por taxa e verificado do lado do servidor (`attempts_remaining`, `login_timeout_remaining_secs` em toda resposta). Um atacante com o dispositivo mas sem o PIN não pode forçar isso localmente. O segredo protegido é **o material de chave de identidade de CVM/dispositivo necessário para retomar a sessão de VM confidencial deste usuário** — não uma credencial de pagamento.
 
-Separadamente, `HatchCvmPinReminder` usa uma chave AES/GCM **apenas local** (alias `hatch:pin-reminder:v1:...`) puramente para criptografar um estado de notificação "lembre-me de definir um PIN" — não relacionado à troca Vesta e a única peça de criptografia não observável no wire deste subsistema.
+Separadamente, `HatchCvmPinReminder` usa uma chave AES/GCM **apenas local** (alias `hatch:pin-reminder:v1:...`; 2.27.2.2: literal re-encontrado) puramente para criptografar um estado de notificação "lembre-me de definir um PIN" — não relacionado à troca Vesta e a única peça de criptografia não observável no wire deste subsistema.
 
 ### 6.5 Veredito de alcançabilidade para o §6
 
@@ -313,14 +322,14 @@ O schema de wire é totalmente recuperável (acima); o transporte é HTTPS simpl
 
 Um cluster de assinatura da era 2.26.45.10 adiciona um tier real e cobrado para o Muse. O fluxo de compra (cadeia `inferred`, cada etapa `found` individualmente):
 
-1. O cliente verifica a feature flag **`ai_hatch_in_app_subscriptions_enabled`** (log: "`ai_hatch_in_app_subscriptions_enabled` is off"). Nenhum ID numérico de flag foi encontrado para ela — ela é referenciada apenas por nome.
+1. O cliente verifica a feature flag **`ai_hatch_in_app_subscriptions_enabled`** (log: "`ai_hatch_in_app_subscriptions_enabled` is off"). Nenhum ID numérico de flag foi encontrado para ela — ela é referenciada apenas por nome. (Alterado na 2.27.2.2: o nome é mapeado para a AB prop **39115** (`0x98cb`) via `X/Pef` (`A1J(0x98cb)`), padrão compilado `false` no mapa de defaults `X/07U` (`found`); `X/0wi` também a lê por nome e `X/RgV` registra "`ai_hatch_in_app_subscriptions_enabled` is off".)
 2. Constante de tier **`NME_SUBSCRIPTION`**; detalhes do produto buscados por tier (`HatchSubscriptionPurchase$launch$2`, log "Fetching product details for tier"; nome do tier interpolado, não um SKU fixo).
-3. Verificação de compliance: **`WamoSubGetComplianceInfo`** (`whatsapp-android-mex`, baseado em nome, nenhum campo de entrada definido no ponto de chamada — escopo apenas de sessão/identidade).
-4. Cunhagem de token de pagamentos: **`HatchGenFrlPaymentsAccessTokenMutation`** (`GraphQlHatchFrlPaymentsTokenProvider`, namespace `whatsapp-android-www`; expansão de "FRL" não encontrada em nenhuma string nesta passagem — `unknown`).
+3. Verificação de compliance: **`WamoSubGetComplianceInfo`** (`whatsapp-android-mex`, baseado em nome, nenhum campo de entrada definido no ponto de chamada — escopo apenas de sessão/identidade; 2.27.2.2: doc_id `25390091053909083` em `assets/whatsapp-android-mex_client_persist_ids.json`, chamador `DcpSubComplianceRepository`, `found`).
+4. Cunhagem de token de pagamentos: **`HatchGenFrlPaymentsAccessTokenMutation`** (`GraphQlHatchFrlPaymentsTokenProvider` (2.27.2.2: `com/whatsapp/hatch/subscription/iap/`), namespace `whatsapp-android-www`, doc_id `28082251558121402` no asset embarcado, `found`; expansão de "FRL" não encontrada em nenhuma string nesta passagem — `unknown`).
 5. Lançamento do Google Play Billing (`HatchManageSubscriptionViewModel$openBilling$1`) — `BillingClient` Android padrão via um SDK de comércio compartilhado da Meta (`com.facebook.payments.dcp.xapp.*`), marcado `app="WHATSAPP"`.
-6. Na compra, reconciliação de cumprimento do lado do servidor (`HatchSubscriptionPurchaseReconciler`), provavelmente via **`DCPFulfillIAPTransactionsMutation`** (`pay_dcp_fulfill_iap_transactions`, requisição Pando direta, campos `platform`/`app`/`purchase_tokens`/`subscription_purchase_tokens`/`upl_session_id`, todos obrigatórios neste ponto de chamada) — não confirmado independentemente ser exatamente a chamada que este reconciliador usa (`unknown`).
+6. Na compra, reconciliação de cumprimento do lado do servidor (`HatchSubscriptionPurchaseReconciler`), provavelmente via **`DCPFulfillIAPTransactionsMutation`** (`pay_dcp_fulfill_iap_transactions`, requisição Pando direta, campos `platform`/`app`/`purchase_tokens`/`subscription_purchase_tokens`/`upl_session_id`, todos obrigatórios neste ponto de chamada) — não confirmado independentemente ser exatamente a chamada que este reconciliador usa (`unknown`). (2.27.2.2: o nome da op tem um chamador smali, `GraphQLIapTransactionTransport`; se o reconciliador chega a ele continua `unknown`. Novo no catálogo desde o diff da 2.26.49.6: `HatchSubscriptionCatalogGetMutation` (www, doc_id rotacionado `29523179280646986` -> `40764483286529243`, chamador `X/Rgw`), `found`.)
 
-Quatro operações adicionais declaradas apenas no catálogo de persisted-query (`IACQueryProductInfo`, `IACQuoteDisplay`, `IACSandboxPlatformMode`, `DCPInternalSandboxCreateSessionMutation`) **não têm nenhuma classe chamadora encontrada em lugar algum no smali** — `unknown` se isso é código morto/futuro, um gate de servidor/flag, ou um ponto de chamada concatenado por string que um grep simples não detecta.
+Quatro operações adicionais declaradas apenas no catálogo de persisted-query (`IACQueryProductInfo`, `IACQuoteDisplay`, `IACSandboxPlatformMode`, `DCPInternalSandboxCreateSessionMutation`) **não têm nenhuma classe chamadora encontrada em lugar algum no smali** — `unknown` se isso é código morto/futuro, um gate de servidor/flag, ou um ponto de chamada concatenado por string que um grep simples não detecta. (2.27.2.2: ainda nenhum chamador encontrado para nenhuma das quatro; doc_id de `IACQuoteDisplay` rotacionado `28658992247114414` -> `29192923743740052`, `found` no catálogo.)
 
 **Alcançabilidade:**
 
@@ -341,8 +350,8 @@ Quatro operações adicionais declaradas apenas no catálogo de persisted-query 
 | Agent spaces, feed/atividade, goals, ideas, artifacts, mídia/arquivos do workspace, documentos de identidade, approvals+histórico, tarefas agendadas da VM Hatch, conectores (todos os fluxos), armazenamento seguro de credenciais | Canal de VM Noise atestado (§4) | carrier nativo noise-gateway `.so` + onboarding WAFFLE | **Não** |
 | Control plane (despertar da VM, token Abra, URL de pareamento) | HTTPS simples para `hatch-api.meta.ai` | provisionamento com gate WAFFLE (o servidor não emite uma VM funcional sem ele) | **Não** (schema observável via MITM; não operável independentemente) |
 | Recuperação de identidade/PIN CVM (`hatch/cvm`, Vesta OPAQUE) | HTTPS simples para `hatch-api.meta.ai` | matemática OPAQUE + pós-quântica nativa em `libvesta_client_jni.so` | **Não** — bloqueador criptográfico, não de transporte atestado |
-| Lembretes 1:1 — `GetMetaAiReminders` / `DeleteMetaAiReminder` | MEX simples, `whatsapp-android-www` | nenhum encontrado | **Mais ou menos sim** (doc_id `unknown`) |
-| Lembretes de grupo — `GetMetaAiGroupReminders` / `DeleteMetaAiGroupReminder` | MEX simples, `whatsapp-android-www` | nenhum encontrado | **Mais ou menos sim** (doc_id `unknown`) |
+| Lembretes 1:1 — `GetMetaAiReminders` / `DeleteMetaAiReminder` | MEX simples, `whatsapp-android-www` | nenhum encontrado | **Mais ou menos sim** (doc_id `unknown`; 2.27.2.2: ids encontrados no asset embarcado, §5.8, nunca `tested`) |
+| Lembretes de grupo — `GetMetaAiGroupReminders` / `DeleteMetaAiGroupReminder` | MEX simples, `whatsapp-android-www` | nenhum encontrado | **Mais ou menos sim** (doc_id `unknown`; 2.27.2.2: ids encontrados no asset embarcado, §5.8, nunca `tested`) |
 | Info de compliance de assinatura — `WamoSubGetComplianceInfo` | MEX simples, `whatsapp-android-mex` | nenhum encontrado | **Sim, em princípio** |
 | Cunhagem de token de pagamentos — `HatchGenFrlPaymentsAccessTokenMutation` | GraphQL simples, `whatsapp-android-www` | nenhum no nível de transporte; valor prático do token em outro lugar unknown | **Alcançável no transporte** |
 | Cumprimento IAP — `DCPFulfillIAPTransactionsMutation` | GraphQL Pando simples, `whatsapp-schema` | precisa de um token de Play Billing genuinamente assinado | **Não** (nada verdadeiro para enviar) |
@@ -373,8 +382,8 @@ O que a velowa (ou qualquer cliente de protocolo) *conseguiria* alcançar sem to
 
 | Sintoma | Causa | Nota |
 |---|---|---|
-| "Computer is turned off on this VM" | VM não provisionada/desperta para a superfície completa do desktop | string de `HatchComputerActivity` |
-| "Approval required" nunca se resolve em uma ação | o usuário não confirmou o approval gate | por design — humano-no-loop |
+| "Computer is turned off on this VM" | VM não provisionada/desperta para a superfície completa do desktop | string de `HatchComputerActivity` (2.27.2.2: nem a string nem a classe da activity existem, §2.1) |
+| "Approval required" nunca se resolve em uma ação | o usuário não confirmou o approval gate | por design — humano-no-loop (2.27.2.2: string re-encontrada) |
 | "This idea isn't available anymore." / "This idea is already running." | cartão de idea substituído ou já em execução | `HatchIdeaDetailBottomSheet` |
 | "No goals yet" / "No ideas right now. Check back later." / "No approvals yet" | seções de workspace vazias, não um erro | |
 | "Couldn't load your agent's files" | chamada `/fs/library` ou `/fs/raw/` falhou sobre o túnel Noise | |
@@ -420,7 +429,7 @@ O que a velowa (ou qualquer cliente de protocolo) *conseguiria* alcançar sem to
     │  → HatchVmEndpoint{host, auth_token, notary_token, ...}
     ▼
 [Noise-gateway handshake]  native libwa-noise-gateway-carrier-jni.so over Tigon
-    │  GET …<vmhost>…?auth_token&notary_token&app_id&app_version=2.26.41.6
+    │  GET …<vmhost>…?auth_token&notary_token&app_id&app_version=2.26.41.6   (2.27.2.2: the literal is "2.27.2.2"; confidential targets take the NoiseCvmDial path, §4.1)
     │  path /v1/noise, 20s handshake timeout, attestation verifier (noOp/SNP/SNP-pinned)
     ▼
 [Attested Noise channel open]  (60s budget, ref-counted "holds")
@@ -463,3 +472,50 @@ Separadamente (não parte da mesma sessão, MEX/GraphQL simples, sem transporte 
     ▼
 [WA server]  reminder removed
 ```
+
+---
+
+## 13. Reverificação e deltas da 2.27.2.2
+
+Alvos: WhatsApp consumer 2.27.2.2 (`WA-APK-BETA/2.27.2.2/apktool-base`, grep de smali/res/assets) e os deltas do research archive (`Protocols/meta-ai`, `native-libs/libvesta_client_jni.so`, `native-libs/libwhatsappmerged.so`, `Querys/graphql-diff-2.26.49.6-to-2.27.2.2.md`, `Etc/dev-beta-features-2.27.2.2/deep/{g02,g19,g37,g40}.md`). Apenas estático; nada é `tested`. A build Business 2.27.2.2 não foi relida para este relatório (o research archive observa que ela carrega as mesmas 50 activities hatch no manifest, todas `exported=false`).
+
+### 13.1 Re-verificado sem mudança (`found`)
+
+| Afirmação | Resultado na 2.27.2.2 |
+|---|---|
+| Todos os literais de path de VM/workspace dos §4.3 e §5 (`/v1/noise`, `/api/computer/subscribe`, `/api/artifacts/pin`, `/spaces/v2`, `/spaces/share/`, `/spaces/cvm/`, `/fs/{library,raw,thumbnail,delete,read,write}`, `/approvals/history`, `/api/activity`, `/api/goals`, `/api/connectors`) | todos presentes |
+| Handshake 20000 ms / orçamento de abertura 60000 ms; breadcrumbs `noise/*`; tags `hatch_vm_*`; `x-noise-connection-id`, `hatch:space:query-invalidated`, `http.res/end/err` | presentes (§4.1, §4.3) |
+| Endpoints `hatch-api.meta.ai` dos §3.3 e §6.3 | presentes, mais quatro linhas novas no §6.3 |
+| Nomes de op `WamoSubGetComplianceInfo`, `HatchGenFrlPaymentsAccessTokenMutation`, `DCPFulfillIAPTransactionsMutation`, `IAC*`, `DCPInternalSandboxCreateSessionMutation`, as quatro ops de lembrete, nome de flag `ai_hatch_in_app_subscriptions_enabled`, tier `NME_SUBSCRIPTION` | presentes; doc_ids nos §5.8, §7 |
+| JID do bot `1807055946647697` (BotJid, servidor `bot`), flag `ai_hatch_integration_enabled` = prop 26189 | confirmado pela re-verificação do Meta AI feita pelo research archive |
+| Classes do cluster TEE do §11 (`ClusterFetchPrekeyBundleConnection`, `IplsdHandshakeExecutor`, `PsiSearchToolHandler`, `TeePrefixCacheAnchor`, `PrivateSearchSessionManager`) e extras de `AiQuizViewerActivity` | presentes |
+| Gate de flag: dispositivos companion precisam de `ai_hatch_integration_enabled` no conjunto `primary_features`, depois AB 26189 (`X/0wi.A07`), padrão compilado `false`; 50 activities no manifest, todas `exported=false` | `found` (g37 do research archive) |
+
+### 13.2 Alterado ou removido desde que o corpo do relatório foi escrito
+
+| Item | 2.27.2.2 |
+|---|---|
+| `HatchComputerActivity`, `HatchBrowserPreviewActivity`, suas strings | sumiram; a UI de aprovação agora são views e sheets `hatch.conversation.approval.*` (§2.1) |
+| `[Debug Only] Approval history` | sumiu; o histórico de aprovações é uma aba normal (§5.7); as abas de debug Feed e Goals estão desabilitadas de forma fixa (§5.2, §5.3) |
+| literal de `app_version` | `"2.27.2.2"` (§4.1) |
+| `HatchVmEndpoint` | `X/YwS` com um novo campo `confidential` `HatchCvmTarget` (§1.1, §4.1) |
+| `AttestationVerifierHolder` | 4 construtores nativos (§4.2) |
+| `libvesta_client_jni.so` | apenas rebuild; 10 de 26 nativos declarados registrados; nativos `pq*` não registrados e não chamados (§6.2) |
+| `assets/api_key.txt` | não está nos assets do consumer (§5.9) |
+| `doc_id`s de lembretes | encontrados no asset; `GetMetaAiReminders` rotacionado (§5.8) |
+
+### 13.3 Novo na 2.27.2.2 (segundo o research archive; visto pela primeira vez após a base 2.26.41.6 do relatório)
+
+| Item | Evidência |
+|---|---|
+| **Perfil Noise em `libwhatsappmerged.so`**: o padrão híbrido `Noise_NXhfs+skem1_448+MLKEM768_AESGCM_SHA512` (2.26.49.6) é substituído por `Noise_NX1mlkem_MLKEM768+P521_AESGCM_SHA512` e `Noise_NX1mlkem_MLKEM1024+P521_AESGCM_SHA512`; labels `hatch.noise-auth.hybrid.{attestation,key,proof}.v1` -> `.v2`, novos `hatch.noise-auth.client-proof.v1`, `hatch:cvm-host-data:v1`; o verificador SEV-SNP migrou de um crate Rust para C++ sobre mbedtls embutido | `found` (strings), significado `inferred`; se o carrier do gateway usa esses perfis é `unknown`, o research archive só os vincula ao transcript de prova do hatch |
+| **Agente Muse em grupo**: um membro do grupo pode adicionar seu Muse; viewers fazem dial em `wss://hatch.metaaivm.com/v1/noise?vm_id=` e em um host de viewer `https://<vm>.metaaivm.com`; ops `WassCreateGroupMuseMemberTicketMutation` (`29620145307624878`), `WassGetGroupMuseTrainingQuery` (`30687837567471875`), `WassSetGroupMuseTrainingMutation` (`29696597649956323`), todas novas no diff 2.26.49.6 -> 2.27.2.2; o gate de acesso de membro `X/2ML.A08` precisa de AB `0x9386`, `0xa701`, `0xa864`, `0xb8a9` e (um booleano DI falso ou `0xaa98`), todos entregues como `false` | `found` (g40 do research archive, hosts re-encontrados no smali); desligado por padrão |
+| **Onboarding por código de convite do Muse**: `HatchMuseInviteCodeGetMutation` (`28800490139628192`, nova), URL de setup padrão `https://muse.ai/?source=whatsapp_linking` (AB `0x9643`), recusas de elegibilidade incl. menor de 18, app business, dispositivo companion | `found` (g40 do research archive); desligado por padrão |
+| **Bindings AB do Hatch**: `ai_hatch_ideas_enabled` 37223, `..._theme_...` 38652, `..._response_ux_parity_...` 38773, `..._browser_...` 37854, `..._vm_capability_sync_...` 39093, `..._approval_notification_...` 36472, `..._revoke_...` 36027, `..._avatar_working_video_...` 39137, `..._in_app_activation_...` 39167; todas as nove são `false` em release (36472 e 36027 têm padrão `true` em debug, dado morto em release); outros 25 nomes de feature não têm descritor AB e são lidos do conjunto `primary_features` do telefone primário (`inferred`) | `found` (dark-features do research archive); as props irmãs `AI_HATCH_INTEGRATION_TAB_ENABLED` 0x6adc, `..._COMMANDS_...` 0x6c0c, `..._FORWARDING_HTML_...` 0x6ce4 têm padrão `false` |
+| **Deep links** `whatsapp://hatch/link`, `hatch-link`, `hatch-start-onboarding`; `hatch-link`/`hatch/link` são rejeitados com o motivo `hatch_disabled` quando o gate é false, as rotas apenas-host `hatch` e `hatch-start-onboarding` não têm gate em `Hsh` | `found` (g37 do research archive) |
+| Novos pacotes de superfície presentes no smali: `hatch.m2mconsent` (ToS do canal), `hatch.peers`, `hatch.shopping`, `hatch.failurestate`, views `MuseCall*` em `hatch.conversation`, `HatchCvmUpgradeCoordinator`, `HatchCvmProvisioningClient`, `HatchCvmReadOnlyState`, `MuseUpiPayActivity` | `found` como nomes de classe/pacote; quais deles são novos em relação à 2.26.45.10 é `unknown` (sem árvore 45.10 para diff), função `inferred` apenas pelos nomes |
+| Envs de chip allowlist (`prod.muse.chip_allowlist`, `prod.muse.revocation_list`, `staging.hatch.chip_allowlist{,.dev,.alpha,.beta}`) são constantes de nome compiladas, não endpoints selecionáveis | strings `found`, propósito `inferred` (nomes no estilo transparency-log) |
+
+### 13.4 Não re-verificado para a 2.27.2.2
+
+Formatos JSON de resposta e requisição além dos literais nomeados acima (unidades de feed, goals, catálogo de conectores, registro de snapshot de aprovação completo), a blocklist de headers de `HatchSpaceTunnel` além de `x-forwarded-*`/`x-real-ip`/`x-noise-connection-id`, os sub-paths de autenticação de conectores (FoA, companion do Messenger, link Stripe), o caminho de tarefa agendada via VM Noise (linha 5.8 c), a semântica dos campos de `BrowserControl*`, a lista de campos dos DTOs OPAQUE e os valores de `HatchCvmBidState`, o envelope da requisição de metadados do Hatch (o research archive re-verificou separadamente no escopo de `WA_META_AI`), a build Business, e qualquer comportamento em runtime. Ids ofuscados não re-resolvidos: `JA9`, `HF1`, `HatchCvmKeyService.A00`, ids de recurso `str…` (os ids de recurso da 2.27.2.2 têm a forma `0x7f12xxxx`).

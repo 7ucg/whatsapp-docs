@@ -1,4 +1,4 @@
-<!-- src-sha1: c5c8167f5f63dd1f7ebd54c8de9af837baefe4aa -->
+<!-- src-sha1: 030f7346d25d15c9a2e07bc5baa04567a7bc6ee4 -->
 # WhatsApp Almacenamiento Local — Full RE Report
 **Versión:** 2.26.41.6 | **Fecha:** 2026-10-23
 **Alcance:** bases de datos SQLite (nombres, ubicación, motor, versionado, framework de tablas), tablas y columnas clave de msgstore.db y wa.db, axolotl.db, sync.db y las bases de datos más pequeñas, backups crypt15 y archivos de claves de backup, reglas de auto-backup de Android y el content provider de migración, factory de SharedPreferences e inventario de claves, estructura de archivos y caché, archivos de log y telemetría, qué eliminan logout / unregister / reregister / la eliminación de cuenta
@@ -7,7 +7,7 @@
 
 ## 1. Qué se guarda y dónde
 
-Todas las afirmaciones son análisis estático del APK decompilado y sus bibliotecas nativas incluidas. No se leyó ningún dato de dispositivo. Nivel: **found** = leído en código, manifest o cadenas nativas; **inferred** = deducido del código; **unknown** = no resuelto. Los nombres ofuscados son los que muestra JADX para 2.26.41.6 y cambian en cada build.
+Todas las afirmaciones son análisis estático del APK decompilado y sus bibliotecas nativas incluidas. No se leyó ningún dato de dispositivo. Nivel: **found** = leído en código, manifest o cadenas nativas; **inferred** = deducido del código; **unknown** = no resuelto. Los nombres ofuscados son los que muestra JADX para 2.26.41.6 y cambian en cada build; no se volvieron a resolver para 2.27.2.2 (delta de 2.27.2.2: sección 17).
 
 ### 1.1 Mapa de almacenamiento
 
@@ -52,26 +52,28 @@ Los nombres de archivo son literales (`getDatabasePath(...)` / constructores de 
 | Archivo | Helper / módulo (2.26.41.6) | Versión / migración | Clases de tabla | Rol | Nivel |
 |------|-----------------------------|---------------------|---------------|------|------|
 | `msgstore.db` | `C06980Hc` (factory `C0HH`) | `user_version` de SQLite fijo en 1; huella del esquema en `props` (2.4) | 306 (factory `C1S0`) | mensajes, chats, JIDs, recibos, llamadas, newsletters, integridad, IA, TEE | found / atribución del conjunto inferred |
-| `wa.db` | `C12650bW` | **95** (`creating contacts database version 95`) | 88 (implementadores de `C8ZL`) | contactos, listas de bloqueo, perfiles de empresa, tokens de contacto de confianza, señales de integridad | found |
-| `axolotl.db` | `C44861sL`, tablas `AbstractC11250Yd` | **40** | 15 | sesiones Signal, prekeys, sender keys, colas de stanzas | found |
+| `wa.db` | `C12650bW` | **95** (`creating contacts database version 95`; mismo literal en 2.27.2.2) | 88 (implementadores de `C8ZL`) | contactos, listas de bloqueo, perfiles de empresa, tokens de contacto de confianza, señales de integridad | found |
+| `axolotl.db` | `C44861sL`, tablas `AbstractC11250Yd` | **40** (2.27.2.2: `0x28` en ambos helpers de axolotl) | 15 (dispositivo 49.6: 17, nuevas `pq_session_upgrade_device_state`, `stanza_sts`) | sesiones Signal, prekeys, sender keys, colas de stanzas | found |
 | `sync.db` | `AbstractC12530bK` (helper `X.1sK`) | migraciones `ALTER` escalonadas hasta al menos v50; downgrade = reset | 10 | sincronización de app-state, history sync, mensajes entre pares | found, versión unknown |
-| `status.db` | `C41891nD` | **2** (`StatusDbHelper creating status database version 2`) | 29 (`AbstractC11620Zo`) | publicaciones de estado e interacciones | found |
+| `status.db` | `C41891nD` | **2** (`StatusDbHelper creating status database version 2`; mismo literal en 2.27.2.2) | 29 (`AbstractC11620Zo`) | publicaciones de estado e interacciones | found |
 | `backup.db` | `C44881sN` | **1** | `backups`, `backup_props` | contabilidad de backup; `backup_props` guarda `wa_db_schema_version` | found |
 | `chatsettings.db` | `C11200Xy("chatsettings.db")` | unknown | `settings` (inferred) | mute, fijado, tono, fondo de pantalla, tema por chat | nombre found, tabla inferred |
 | `stickers.db` | módulo `AbstractC149676Ty` | unknown | 18 (el módulo también registra `offloaded_media*`, `backups`, `backup_props`) | paquetes de stickers | found |
 | `offloaded-media.db` | `CMN` (componente de backup) | unknown | `offloaded_media`, `offloaded_media_staging` (atribución inferred) | índice de medios descargados | found / inferred |
 | `payments.db` | helper anónimo `C1S0`, `AbstractC22520tH` | **5** | `contacts`, `methods`, `receipts`, `tmp_transactions` | métodos de pago | found |
 | `commerce.db` | `C27743C3e` | unknown | unknown | datos de comercio; tiene una variante de backup `commerce_backup.db` | nombre found |
-| `companion_devices.db` | `C48701zE` | **27** | `devices` (+ otras) | dispositivos vinculados tal como los ve el primario | found |
+| `companion_devices.db` | `C48701zE` | **27** (2.27.2.2: la constante `0x1b` sigue presente) | `devices` (+ otras) | dispositivos vinculados tal como los ve el primario | found |
 | `paa.db` | `ManagedAccountDbHelper` (`AbstractC197088a3`) | migraciones V1 a V7 | `paa_connection`, `contact_metadata`, `group_metadata` | datos de cuenta administrada (cuenta aprobada por los padres) | found |
 | `daily_metrics.db` | `AbstractC16650iN` | unknown | `poll_event_logging`, `poll_daily_participant`, `comments_event_logging`, `pnh_daily_event_logging`, `community_home_action_logging`, `snapl_payload` | contadores diarios de eventos | found |
 | `qp_payload.db`, `location.db`, `fa_events.db`, `media.db`, `account_switcher.db` | getters de ruta (`C23985AVo`, `C33961Wh`) | unknown | unknown | promociones rápidas, ubicación en vivo, analítica federada, trabajos de medios (inferred), lista de cuentas | nombre found |
 | `sqlite_vec.db` | `MessageEmbeddingsStore` | unknown | tablas de vectores (unknown) | embeddings de mensajes en el dispositivo; presente solo si está habilitado | found |
-| `emojidictionary.db`, `hsmpacks.db`, `events.db` | `C8JP`, `C6UR` | unknown | unknown | diccionario de emojis, paquetes de plantillas, eventos | nombre found |
+| `emojidictionary.db`, `hsmpacks.db`, `events.db` | `C8JP`, `C6UR` | unknown | unknown; `events.db` en un dispositivo 49.6 contiene `event`, `event_invitee`, `event_invitee_list`, `event_invite_link_token`, `event_creator_push_name`, `cover_image_url`, `props` (found, nuevo respecto al análisis de 2.26.41.6) | diccionario de emojis, paquetes de plantillas, eventos/invitaciones | nombre found; el literal `events.db` sigue en el smali de 2.27.2.2 |
 | `wa-backup.db`, `msgstore.db-backup` | `CMN` / `C26042BNa`, `C0KE` | n/a | n/a | copias de seguridad locales de wa.db / msgstore | found |
 | `migration_prefetcher.db`, `migration_import_metadata.db`, `migration_export_metadata.db` | `C23985AVo` | unknown | unknown | estado de transferencia de chats / migración de SO; `migration_prefetcher.db` es eliminado por `C28152CMi` | nombre found |
 | `androidx.work.workdb` | WorkManager (`no_backup/`) | Room | estándar | cola de trabajos | inferred a partir de las clases de Room (`room_master_table`) |
 
+
+(changed after 2.26.41.6: un pull de dispositivo 2.26.49.6 muestra 332 tablas de usuario en `msgstore.db`, +24 nuevas y ninguna eliminada respecto al volcado de 306 tablas, y 31 tablas existentes ganaron columnas, found; los nombres nuevos incluyen `ai_scheduled_task_info` y `call_spam_caller_state`, ambos aún literales smali en 2.27.2.2. Los conteos de tablas de 2.27.2.2 son `unknown`: no se leyó ninguna raíz de datos de 2.27.2.2. Otros conteos de 49.6: `wa.db` 107, `status.db` 33, `daily_metrics.db` 12, `stickers.db` 13.)
 ### 2.2 En qué base de datos están las tablas citadas en otros reports
 
 | Tabla | Archivo de BD | Clase de tabla | Evidencia | Report |
@@ -312,6 +314,7 @@ DDL actual (últimas variantes en `C44861sL`, tablas registradas por `AbstractC1
 | `sender_keys` | `_id`, `group_id`, `device_id`, `record`, `timestamp`, `sender_account_id`, `sender_account_type`, `bucket_id` | sender keys de grupo |
 | `message_base_key` | `_id`, `msg_key_remote_jid`, `msg_key_from_me`, `msg_key_id`, `recipient_id`, `recipient_type`, `device_id`, `last_alice_base_key`, `timestamp` | |
 | `chat_stanza_queue`, `e2ee_stanza_queue`, `unordered_stanza_queue`, `preacks`, `stanza_sts` | `stanza_id`, `stanza_key` UNIQUE, `stanza_class`, `chat_jid`, `sender_jid`, `stanza_payload`, ... | persistencia de stanzas entrantes antes de descifrar |
+| `fast_ratchet_sender_keys`, `pq_session_upgrade_device_state` (2.27.2.2: ambos nombres presentes como literales smali; presentes en un `axolotl.db` de dispositivo 49.6) | columnas no leídas | estado post-cuántico / fast-ratchet (nombres found; rol inferred a partir de los nombres) |
 
 La capa Java del store de Signal es código al estilo `signal_protocol_store` sobre estas tablas. Las prefs de cripto a nivel de cuenta viven en `keystore.xml` y `wacrypto.xml` (8.3), no aquí. Ver 5.1 para el algoritmo de descifrado de `keystore.xml` y una migración tested de las filas de esta tabla hacia un estado de auth estilo Baileys.
 
@@ -499,7 +502,7 @@ El cifrado, el KDF y el layout del MAC del ciphertext no se leyeron aquí (unkno
 | Archivo | Clave | Tipo / uso |
 |------|-----|-----------|
 | `startup_prefs` | `registration_state` | int; predicados de `C06810Gk`: 0/1 inicial, 3, 4, 5, 8 (flash verify), 12, 15, 17 (OTP por email), 20, 23 |
-| | `startup_migrated_version` | int; objetivo **20**, `WaStartupSharedPreferences` ejecuta las migraciones por debajo de ese valor |
+| | `startup_migrated_version` | int; objetivo **20** en 2.26.41.6, **21** en 2.27.2.2 (changed in 2.27.2.2: `WaStartupSharedPreferences` compara el valor almacenado con `0x15`; registra `upgrade from: N to: 21` y ejecuta la lista de migraciones por debajo del objetivo) |
 | | `push_name` | nombre de visualización propio |
 | | `force_db_check`, `force_wadb_check` | fuerza la verificación de integridad de msgstore / wa.db (se limpia en `C0HS.BoJ`, `C12650bW.onCreate`) |
 | | `pending_repair_db_name`, `pending_repair_db_file_id`, `pending_repair_corruption_type`, `pending_repair_attempt_count`, `pending_repair_request_id`, `pending_repair_timestamp`, `pending_repair_gate_suppressed` | cola de reparación de base de datos |
@@ -530,10 +533,10 @@ El cifrado, el KDF y el layout del MAC del ciphertext no se leyeron aquí (unkno
 | `me` | registro `Me` serializado en Java (`C9V.A01`, campos que incluyen `cc`, `number`); foto de perfil `me.jpg` / `me_old.jpg` |
 | `rc2` | valor aleatorio de 160 bits cifrado con AES/OFB, generado en el primer uso para dos entradas de cadena (`K49.A0v`, `C00L.A0G`; inferred: código de país y número); el propósito es inferred (secreto de registro). Lo eliminan los runnables de wipe `RunnableC29329CoG`, `RunnableC46625KYz` |
 | `backup_token`, `foa_backup_token`, `encrypted_backup.key*`, `vault_backup.key` | sección 7.3 |
-| `invalid_numbers`, `login_failed`, `customTSValues`, `emoji` | archivos de estado pequeños (`IJU`, `C06850Go`) |
+| `invalid_numbers`, `login_failed`, `customTSValues`, `emoji` | archivos de estado pequeños (`IJU`, `C06850Go`); en el dispositivo 49.6 `customTSValues` y `emoji` estaban ausentes (found; el código los nombra, que los archivos se creen bajo demanda es inferred) |
 | `statistics.json`, `network_statistics.json` | contadores de rx / tx (`C17B`, `C17J`; claves `statistics`, `bytes`, `timestamp`, `rx_data`, `tx_data`) |
 | `Logs/` | archivos de log (10.1) |
-| `decompressed/libs.spo/` (+ `.superpack_version`) | bibliotecas desempaquetadas en runtime por `C0EE`; **excluido de todo wipe** |
+| `decompressed/libs.spo/` (+ `.superpack_version`) | bibliotecas desempaquetadas en runtime por `C0EE`; **excluido de todo wipe**. Cantidad de bibliotecas: 84 `.so` en un dispositivo 49.6 (igual al conjunto distribuido); el APK 2.27.2.2 distribuye 89 (changed in 2.27.2.2: +`libar-bundle6`, `libar-bundle7`, `libavif_utils_wa`, `libdgw-tigon-service`, `libmlock`, `libtranscription_executorch`; -`libwa_sandboxed_gifimage`). Que el `libs.spo` en dispositivo de 2.27.2.2 sea igual al conjunto distribuido es `unknown` |
 | `mobileconfig/` | `mc_overrides.json`, `id_name_mapping.json` (`C053409d`) y el store de configuración |
 | `falco/`, `wam/` | motores de telemetría (10) |
 | `Stickers/`, `Drafts/`, `GroupHistory/`, `Payment Backgrounds/`, `Wallpapers/`, `.trash/`, `biz_directory/`, `privacy_disclosure/<version>/`, `downloadable/`, `NetworkResource/`, `MNSResolverCache/`, `app_state/` | cachés de funcionalidades (`C0I1`, `C58398QKk`, `C27574Bxe`, `MNSStreamRuntime`, `C06110Cn`) |
@@ -552,9 +555,9 @@ Otros directorios privados nombrados por el switch de configuración de almacena
 
 Un solo archivo; el **nombre de archivo mismo es la clave de la caché**: base64 de `<sni>#<port>#<tls-cipher-suite>`. Instancia observada: un host `media-*.cdn.whatsapp.net`, puerto `443`, cifrado `TLS_AES_128_GCM_SHA256` (TLS 1.3). "watls" = **WhatsApp TLS**.
 
-Contenido del archivo (JSON): `{"sni", "port", "cipher", "psks": ["<base64>"]}`. `psks[0]` decodifica a un objeto Java serializado anidado; el único nombre de clase totalmente calificado encontrado en este análisis es `com.whatsapp.net.WatCache$WsPsk` — confirma que el mecanismo es código propio de WhatsApp (`com.whatsapp.net.*`), no código de la biblioteca de transporte compartida de Meta, y que su nombre interno es literalmente "WatCache".
+Contenido del archivo (JSON): `{"sni", "port", "cipher", "psks": ["<base64>"]}`; 2.27.2.2 también lee y escribe un array `certs` de objetos `{type, data}` (changed in 2.27.2.2, found: la captura 2.26.34.4 no tiene la clave `certs`). `psks[0]` decodifica a un objeto Java serializado anidado; el único nombre de clase totalmente calificado encontrado en el análisis de 2.26.34.4 es `com.whatsapp.net.WatCache$WsPsk` — confirma que el mecanismo es código propio de WhatsApp (`com.whatsapp.net.*`), no código de la biblioteca de transporte compartida de Meta. (changed in 2.26.49.6/2.27.2.2: la clase PSK es `com.whatsapp.net.tls13.WtCachedPsk`, `serialVersionUID` 0x5084d15; no queda ninguna cadena `WatCache` en el smali de 2.27.2.2; el código de caché registra como `WtPersistentSessionCacheImpl/{readSession,putSession,removeSession,getCacheDir}`.)
 
-Campos de `WsPsk` (found, a partir de constantes de cadena embebidas): `sni`, `cipher`, `psk` (bytes crudos del secreto PSK), `certsIssuer`, `maxEarlyDataSize`, `ticketAgeAddend`, `ticketIssueTime`, `ticketLifetime`, `useTestTime` — el conjunto de campos de `NewSessionTicket` de RFC 8446 §4.6.1.
+Campos de `WsPsk` (found, a partir de constantes de cadena embebidas, 2.26.34.4): `sni`, `cipher`, `psk` (bytes crudos del secreto PSK), `certsIssuer`, `maxEarlyDataSize`, `ticketAgeAddend`, `ticketIssueTime`, `ticketLifetime`, `useTestTime` — el conjunto de campos de `NewSessionTicket` de RFC 8446 §4.6.1. Campos de `WtCachedPsk` (changed in 2.27.2.2, found, lista de campos smali): `sni`, `cipher`, `pskVal` (byte[]), `ticket` (byte[], nuevo), `certsID` (byte, reemplaza a `certsIssuer`), `maxEarlyDataSize`, `ticketAgeAdd`, `ticketIssuedTime`, `ticketLifetime`, `useTestTime`. Si cambiaron el nombre de archivo y el layout del contenido en disco es `unknown` (sin datos de dispositivo 2.27.2.2).
 
 | Caché | Alcance | Respaldo |
 |---|---|---|
@@ -563,7 +566,7 @@ Campos de `WsPsk` (found, a partir de constantes de cadena embebidas): `sni`, `c
 
 Dos cachés independientes de reanudación de sesión TLS corren en paralelo en el mismo cliente: el store propio del transporte compartido Tigon/Fizz de Meta, y este, específico de WhatsApp, para la ruta de fetch del CDN de medios. Ninguna parte anterior de este reporte cubrió el estado de reanudación de sesión TLS.
 
-**Nivel**: found — esquema de nombre de archivo como clave, wrapper JSON, nombre de clase, nombres de campo, ambas instancias de caché. Los bytes crudos del secreto `psk` y el objeto decodificado completo no se transcribieron (material de clave en vivo); no probado de forma independiente.
+**Nivel**: found (captura 2.26.34.4; nombre de clase y campos releídos en el smali de 2.27.2.2, ver arriba) — esquema de nombre de archivo como clave, wrapper JSON, nombre de clase, nombres de campo, ambas instancias de caché. Los bytes crudos del secreto `psk` y el objeto decodificado completo no se transcribieron (material de clave en vivo); no probado de forma independiente.
 
 ### 9.3 Cuentas secundarias (found)
 
@@ -594,30 +597,32 @@ Dos cachés independientes de reanudación de sesión TLS corren en paralelo en 
 | `files/falco/` | logger de eventos en `libffsingletonmerged.so` | cadenas nativas abajo |
 | `files/mobileconfig/` | store de Mobile Config | `C053409d` |
 
-Archivo SQLite de Falco `FFLogger.sql` (ubicación inferred: Java crea `files/falco/`, el nombre de archivo es una cadena en la lib nativa): tablas presentes en las cadenas del esquema nativo (found): `event`, `buffer_event`, `upload` (`request_data`, `num_events`, `is_compressed`, `compression_method`), `claim` (`principal_subject_hash`, `claim`, `expires_at`), `collection_constraint`, `event_config` (`event_config_hash` UNIQUE, `event_name`, `sampling_rate`, `collection_constraint_ref`, `is_deidentified`), `checksum`, `amendment_outbox`, índice `event_0` sobre `event(requested_latency)`; `batch` se une por `identities_hash`. `fflogger_health_counters.bin` guarda contadores de autoinstrumentación (`mobile_health_counters`). El lado Java solo crea el directorio.
+Archivo SQLite de Falco `FFLogger.sql` (ubicación inferred: Java crea `files/falco/`, el nombre de archivo es una cadena en la lib nativa): tablas presentes en las cadenas del esquema nativo (found): `event`, `buffer_event`, `upload` (`request_data`, `num_events`, `is_compressed`, `compression_method`), `claim` (`principal_subject_hash`, `claim`, `expires_at`), `collection_constraint`, `event_config` (`event_config_hash` UNIQUE, `event_name`, `sampling_rate`, `collection_constraint_ref`, `is_deidentified`), `checksum`, `amendment_outbox`, índice `event_0` sobre `event(requested_latency)`; `batch` se une por `identities_hash`. (corrected in the 2.27.2.2 refresh: `amendment_outbox` no es una tabla de `FFLogger.sql`. Es una cadena de un store de outbox separado de request-stream de bladerunner (`xplat/bladerunner/requeststream/outbox/SqliteAmendmentOutboxStore.cpp`, `rs_amendment_outbox`) en la misma lib nativa y está ausente de un `FFLogger.sql` de un dispositivo 49.6; si ese store persiste en un archivo es `unknown`. El `FFLogger.sql` de un dispositivo 49.6 tiene además SQLite user_version 18, columnas extra `device_timezone`, `device_utc_offset_sec`, `clock_offset_*` en `event`/`buffer_event`, e índices `event_1`, `event_2`. En 2.27.2.2 el conjunto de cadenas `CREATE`/`ALTER` de `libffsingletonmerged.so` (2,419,144 B) es idéntico al de 49.6, found.) `fflogger_health_counters.bin` guarda contadores de autoinstrumentación (`mobile_health_counters`). El lado Java solo crea el directorio.
 
 #### 10.2a `files/lacrima/` — caché de flags de experimento Lacrima (nuevo, found; acotado a 2.26.34.4, captura de dispositivo del 2026-08-28)
 
-Un segundo mecanismo de flags de experimento en el dispositivo, mucho más pequeño que `ab-props` (8.3), respaldado por código nativo (`decompressed/libs.spo/liblacrimajni.so`, 191 KB) y un archivo contador de nivel superior complementario `lacrima_boot_count`.
+Un segundo mecanismo de flags de experimento en el dispositivo, mucho más pequeño que `ab-props` (8.3), respaldado por código nativo (`decompressed/libs.spo/liblacrimajni.so`, 191 KB en la captura 2.26.34.4; 163,144 B en `Libs/` de 2.27.2.2, changed in 2.27.2.2) y archivos complementarios de nivel superior `lacrima_boot_count`, `lacrima_poison_flag`, `lacrima_divergence_count` (los dos últimos vistos como literales smali en 2.27.2.2, con variantes `.tmp`; found). El archivo se escribe de forma atómica mediante `experiments.bin.tmp` y, si falla el rename atómico, por escritura directa. En 2.27.2.2 un nuevo `libmlock.so` (42,048 B, found) respalda `MLockedFile.mlockBuffer/munlockBuffer`, y el código recurre a un archivo mapeado simple cuando falla la inicialización de mlock ("fija el buffer en RAM" es inferred a partir de los nombres).
 
-`files/lacrima/experiments.bin` (59 B) + `experiments.bin.lock` (0 B, vacío). Layout de bytes (found, lectura completa del archivo):
+`files/lacrima/experiments.bin` (59 B) + `experiments.bin.lock` (0 B, vacío). Layout de bytes (found, lectura completa del archivo, captura 2.26.34.4). **Lectura corregida (changed in 2.27.2.2, found: el lector de 2.27.2.2 comprueba el magic `0x4c455850`, exige el byte de versión 1, lee un `short` de cantidad y `short` de longitudes de nombre, valores tipados y un trailer CRC32, y elimina el archivo ante "CRC mismatch"; los bytes capturados encajan exactamente con este parseo):** la lectura anterior como u16 little-endian de los offsets 4-7 era errónea.
 
 | Offset | Bytes | Significado |
 |---|---|---|
-| 0-3 | `"LEXP"` (ASCII) | magic, probablemente "Lacrima EXPeriments" |
-| 4-5 | `0x0001` (u16 LE) | versión de formato/esquema = 1 |
-| 6-7 | `0x0002` (u16 LE) | cantidad de entradas = 2 |
-| 8 | `0x12` (18) | prefijo de longitud para el siguiente nombre |
+| 0-3 | `"LEXP"` (ASCII) | magic (`0x4c455850`), probablemente "Lacrima EXPeriments" |
+| 4 | `0x01` | versión de formato = 1 (un solo byte) |
+| 5-6 | `0x0002` (u16 BE) | cantidad de entradas = 2 |
+| 7-8 | `0x0012` (u16 BE) | longitud del nombre 18 |
 | 9-26 | `"wa_lacrima_enabled"` | nombre del flag (18 B ASCII) |
-| 27-29 | `00 00 00` | campo de valor/estado, en cero |
-| 30 | `0x16` (22) | prefijo de longitud para el siguiente nombre |
+| 27 | `0x00` | byte de tipo de valor (el lector admite valores byte / short / int / long; que el tipo `0` sea un valor de 1 byte es inferred a partir de este archivo) |
+| 28 | `0x00` | valor (cero) |
+| 29-30 | `0x0016` (u16 BE) | longitud del nombre 22 |
 | 31-52 | `"wa_lacrima_keep_legacy"` | nombre del flag (22 B ASCII) |
-| 53-54 | `00 00` | campo de valor, en cero |
-| 55-58 | `56 65 2f 5d` | bytes finales, no decodificados (posiblemente un checksum) |
+| 53 | `0x00` | byte de tipo de valor |
+| 54 | `0x00` | valor (cero) |
+| 55-58 | `56 65 2f 5d` | trailer CRC32 (changed in 2.27.2.2: el lector verifica el checksum; la nota anterior de "no decodificados" queda superada; el rango de cobertura del CRC no se recalculó aquí) |
 
-Ambos flags se leen como no configurados/deshabilitados en la cuenta capturada (campos de valor todos en cero). Distinto de `ab-props` (8.3): aquí un blob binario pequeño, con magic y por nombre, con 2 entradas, frente a miles de filas con código numérico allí; no se confirmó ninguna convención de nombres ni formato de wire compartido entre ambos.
+Ambos flags se leen como no configurados/deshabilitados en la cuenta capturada (todos los valores en cero). Distinto de `ab-props` (8.3): aquí un blob binario pequeño, con magic y por nombre, con 2 entradas, frente a miles de filas con código numérico allí; no se confirmó ninguna convención de nombres ni formato de wire compartido entre ambos.
 
-**Nivel**: found (lectura completa del archivo de 59 bytes). Desconocido: el propósito de los 4 bytes finales, y si un estado de flag distinto de cero usa un ancho de campo de valor diferente al caso todo-ceros observado aquí.
+**Nivel**: found (lectura completa del archivo de 59 bytes; layout contrastado con el smali de 2.27.2.2). Desconocido: el significado de cada código de tipo de valor (solo se observó el tipo `0`) y el rango de cobertura del CRC.
 
 ### 10.3 Automedición
 
@@ -726,7 +731,7 @@ Una sesión de Baileys no tiene equivalente de la tabla `message`; eliminar su e
    │
    ▼
  SharedPreferencesFactory ── shared_prefs/<name>.xml
-   │         startup_prefs: registration_state, startup_migrated_version (20)
+   │         startup_prefs: registration_state, startup_migrated_version (20; 21 in 2.27.2.2)
    ▼
  DB helpers open (WAL, requery SQLite, no cipher)
    ├─ msgstore.db   user_version 1 ── props.msgtore_db_schema_version (hash) ── CREATE IF NOT EXISTS
@@ -769,3 +774,45 @@ Una sesión de Baileys no tiene equivalente de la tabla `message`; eliminar su e
 | Propósito de `files/rc2`, `files/key` | `rc2` inferred; `key` no resuelto |
 | Si el logout primario por sí solo elimina datos locales | no rastreado |
 | Comportamiento en runtime, tamaños de archivo, contenido del WAL | solo análisis estático |
+
+
+---
+
+## 17. Delta de 2.27.2.2 y reverificación
+
+Actualización frente a WhatsApp 2.27.2.2 (consumer; versionCode 270200200), solo estática, nada probado en vivo. Fuentes: las secciones de reverificación de `Protocols/local-storage-{schema,prefs,cache,telemetry}` del research archive (2026-12-30), un pull de estructura de un dispositivo 2.26.49.6 (solo nombres de archivos/tablas/columnas) y comprobaciones directas de smali/`strings` en el árbol apktool de 2.27.2.2. Los ids de clase de las secciones 1-16 son de 2.26.41.6 y rotan en cada build; no se volvieron a resolver. La cabecera del report se mantiene en 2.26.41.6: las tablas, listas de columnas e ids de clase de las secciones 2-4 y 6-7 no se releyeron frente a 2.27.2.2, por lo que cada afirmación afectada lleva una etiqueta en línea. No existe raíz de datos de 2.27.2.2, por lo que los conteos, tamaños y contenidos de directorios son `unknown` para este build.
+
+### 17.1 Cambiado en 2.27.2.2 (o desde 2.26.41.6)
+
+| Elemento | Report 2.26.41.6 | 2.27.2.2 / más reciente | Nivel |
+|------|------------------|------------------|------|
+| Objetivo de `startup_migrated_version` | 20 | 21 (comparación `0x15` en `WaStartupSharedPreferences`) | found |
+| Clase PSK de reanudación TLS | `WatCache$WsPsk` (34.4) | `com.whatsapp.net.tls13.WtCachedPsk`; array `certs` añadido al JSON | found |
+| Layout de `experiments.bin` | versión/cantidad u16 LE, bytes finales sin decodificar | byte de versión, cantidad y longitudes u16 BE, trailer CRC32 | found |
+| Tamaño de `liblacrimajni.so` | 191 KB (34.4) | 163,144 B | found |
+| Nuevo `libmlock.so` (42,048 B) | ausente | respalda `MLockedFile` para el archivo mapeado de Lacrima | found; propósito inferred |
+| Bibliotecas nativas distribuidas | 79 (34.4) / 84 (49.6) | 89 | found |
+| Sellos de sincronización de reloj de Falco (`libffsingletonmerged.so`, 2,419,144 B) | n/a | `clocksync.stamp.v2.{boot,tag}`, `stamp_hash_failed`, referencias a `javax/crypto/Mac` y `SecretKeySpec` eliminadas; añadidos `meta.bootidentity.v1.{boot_id,boot_start,process_id,tag}`, `stamp_boot_identity_mismatch`, `stamp_boot_start_outside_tolerance`, `stamp_taken_near_boot`, `setClockSyncInBackground`; añadidos los motivos `edge_transport_*` `_cancelled`, `_network_changed`, `_not_ready`, `_request_refused`, `_retry_refused`, `_timed_out`. Si la etiqueta del sello sigue siendo con clave es `unknown` | found (solo cadenas); interpretación unknown |
+| Conteos de tablas de msgstore / otras | 306 clases | 332 tablas en un dispositivo 49.6 (+24, ninguna eliminada); `wa.db` 107, `status.db` 33, `axolotl.db` 17 | found (dispositivo 49.6) |
+| `amendment_outbox` | listada como tabla de `FFLogger.sql` | store de outbox separado, ausente del `FFLogger.sql` del dispositivo 49.6 | found / persistencia unknown |
+| Archivos nuevos o cambiados en un dispositivo 49.6 (no estaban en el análisis de 2.26.41.6) | n/a | `events.db`; entradas de `files/` `DATA_ServerControlledParametersManager.data.v1.com.whatsapp`, `SavedClientParameters.data.cs`, `dynamic_string_bundle.langpack`, `dynamic_string_bundle.adopted.langpack` (los literales `dynamic_string_bundle.langpack` están en el smali de 2.27.2.2), `encrypted_backup.key`, `password_data.key` (Java serializado); una segunda cuenta bajo `accounts/<id>/`; directorio de datos `mobileconfig` con una sola generación | found (dispositivo 49.6); layout 2.27.2.2 unknown |
+
+### 17.2 Reverificado sin cambios en 2.27.2.2
+
+| Afirmación | Evidencia (2.27.2.2) | Nivel |
+|-------|---------------------|------|
+| `wa.db` versión 95, `status.db` versión 2, `axolotl.db` versión 40, `companion_devices.db` versión 27 | literales y constantes de versión hallados en los helpers de DB | found |
+| El opener de msgstore establece `PRAGMA synchronous=NORMAL` y `cache_size` desde el flag **20777** (`0x5129`); cadena `enable-secure-delete/error/not-enabled` presente | smali del helper de msgstore | found |
+| Tamaño de `thumb_decoded_cache` 52428800 (50 MiB) | constante `0x3200000` junto al nombre de la caché | found |
+| Nombres axolotl post-cuánticos (`kyber_prekeys`, `next_kyber_prekey_id`, `last_resort_key`, `direct_distribution`, `message_base_key`, `sender_keys`, `signed_prekeys`) | literales smali | found |
+| Tablas de msgstore `group_root_key_mapping`, `feature_key_store`, `message_quarantine`, `tee_chat_request_table`, `tee_message_info_table`; claves de props `msgtore_db_schema_version`, `MessagesDBHelper_*` | literales smali | found |
+| Nombres de archivos de backup/claves `encrypted_backup.key(_id)`, `password_data.key`, `vault_backup.key`, `prf_derived_root_key`, `secret_code.key`, `chat_transfer_settings.json`, `msgstore-increment-`; cadenas de error `has-jid-user-mismatch`, `backup-file-crypt15/prefix null` | literales smali | found |
+| Claves de prefs `thread_user_secret`, `force_wadb_check`, `pending_repair_gate_suppressed`, `client_static_keypair_pwd_enc`, `signed_prekey_id_seed_migration_completed`, `previously_logged_out_from_primary`, `ohai_key_config`, `critical_event_client_prefs`, claves de `syncd_prefs`, campos `media_conn` de `route_selector_prefs` | literales smali (los literales de claves de syncd y ToS se movieron a otras clases, comportamiento sin cambios) | found |
+| Nombres de rutas de wipe `deleteaccountconfirm`, `FilesDeletionUtility`, `removeLoggedOutAccountWithCleanup`, `account_switching`; literal de cabecera de log `==== logfile version=` | literales smali | found |
+| `sqlite_vec.db`, `wa_storage_monitoring_data` | literales smali | found |
+| `FFLogger.sql` / `fflogger_health_counters.bin` de Falco pertenecen a `libffsingletonmerged.so`; el conjunto de tablas de FFLogger no cambió frente a 49.6 | cadenas nativas | found |
+| Los artefactos de estilo WAEnhancer (`wae_stanzas`, `com_waenhancer`, `Unobfuscator*`, `devtrace_logs`) no están en el APK stock | ausencia de las cadenas en el smali y los assets de 2.27.2.2 (solo ausencia) | found |
+
+### 17.3 No reverificado para 2.27.2.2
+
+Listas de columnas de las secciones 3, 4 y 6; los conteos de clases 306 / 422 / 88; los números de campo de `BackupPrefix` y `BackupMetadata` de 7.2 (los campos proto no tienen literales de cadena; el diff de proto de 2.27.2.2 no lista cambios de backup); la constante de descifrado de `keystore.xml` `C0UI.A0X` de 5.1 (específica de versión, probada solo en 2.26.36.1); los ids de clase de wipe de la sección 11; tamaños de archivo, contenido de `libs.spo` y contenido de directorios en una instalación 2.27.2.2.

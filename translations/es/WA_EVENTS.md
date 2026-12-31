@@ -1,13 +1,13 @@
-<!-- src-sha1: c9f42e3645bee848584358bb7a4660a293218e2e -->
+<!-- src-sha1: a60e4666ae14effdb6eb07973fb59382aa0e57bc -->
 # WhatsApp Eventos — Full RE Report
-**Versión:** 2.26.41.6 | **Fecha:** 2026-11-01
+**Versión:** 2.27.2.2 | **Fecha:** 2026-12-31
 **Alcance:** Eventos tipo calendario (`eventMessage`, `eventInviteMessage`, `eventCoverImage`), RSVP cifrado (`encEventResponseMessage` / `EventResponseMessage`), subsistema de app "Events v2" (`com.whatsapp.eventsv2.*`: DB local, sincronización GraphQL, notificaciones push MEX, pipeline de imagen de portada, enlace de invitación/QR), ciclo de vida (crear/editar/cancelar/eliminar/salir), estados de RSVP, reglas de visibilidad de invitados/ubicación, contexto de grupo vs 1:1 vs comunidad, restricción de dispositivo vinculado, catálogo de operaciones GraphQL, recordatorios
 
 ---
 
 ## 1. Qué es
 
-Un "Evento" es un objeto tipo calendario (nombre, descripción, ventana horaria, ubicación, enlace opcional de videollamada/llamada de voz) que puede publicarse en un chat 1:1, un grupo, o compartirse mediante un enlace/QR independiente, con invitados que pueden responder RSVP (Going / Maybe / Not going). La función se transporta por dos superficies de red a la vez: un mensaje de chat ordinario cifrado E2E (`Message.eventMessage` / `Message.eventInviteMessage`) que renderiza la tarjeta de invitación en la transcripción, y un plano de control paralelo GraphQL + push MEX (`com.whatsapp.eventsv2.*`, paquete nuevo en 2.26.41.6) que mantiene una base de datos local de eventos sincronizada de forma independiente al historial del chat. La criptografía del RSVP (caso de uso HKDF "Event Response", AES-GCM) se comparte con reacciones/encuestas/comentarios y está documentada en `WA_MESSAGE_SECRETS.md`; este informe cubre solo la capa de modelo de evento y ciclo de vida.
+Un "Evento" es un objeto tipo calendario (nombre, descripción, ventana horaria, ubicación, enlace opcional de videollamada/llamada de voz) que puede publicarse en un chat 1:1, un grupo, o compartirse mediante un enlace/QR independiente, con invitados que pueden responder RSVP (Going / Maybe / Not going). La función se transporta por dos superficies de red a la vez: un mensaje de chat ordinario cifrado E2E (`Message.eventMessage` / `Message.eventInviteMessage`) que renderiza la tarjeta de invitación en la transcripción, y un plano de control paralelo GraphQL + push MEX (`com.whatsapp.eventsv2.*`, paquete nuevo en 2.26.41.6, todavía presente en 2.27.2.2) que mantiene una base de datos local de eventos sincronizada de forma independiente al historial del chat. La criptografía del RSVP (caso de uso HKDF "Event Response", AES-GCM) se comparte con reacciones/encuestas/comentarios y está documentada en `WA_MESSAGE_SECRETS.md`; este informe cubre solo la capa de modelo de evento y ciclo de vida.
 
 | Entidad | Campo de `Message` | Tipo (obf.) | Rol |
 |--------|-----------------|-------------|------|
@@ -19,6 +19,8 @@ Un "Evento" es un objeto tipo calendario (nombre, descripción, ventana horaria,
 | `eventAdditionalMetadata` | **64**, mismo host | `EventAdditionalMetadata` | un único bool `isStale` |
 
 Todos los campos del proto y los campos de texto plano del RSVP a continuación se releyeron directamente de las clases de 2.26.41.6 (`DRP`, `DRN`, `DU9`, `E2D`, `C9T8` — **found**) y se verificaron contra el contenedor `Message` de nivel superior en `Tools/proto-extractor/research/2.26.41.6/whatsapp-deobfuscated.proto`. Niveles: **found** = leído en código/cadenas, **inferred** = deducido, **unknown** = no resuelto.
+
+**Reverificado en 2.27.2.2 (2026-12-31, solo estático, sin prueba en vivo; found).** Capa del wire sin cambios: los campos `Message` 75/76/85/122 y los campos de sincronización de historial 61/64 conservan sus números, `EventMessage` sigue con 12 campos, `EventInviteMessage` sigue con 13 campos, y la disposición de campos de `EncEventResponseMessage`/`EventResponseMessage` es idéntica (`Tools/proto-extractor/research/2.27.2.2/whatsapp-deobfuscated.proto`). Cambios en 2.27.2.2 respecto al texto de 2.26.41.6: 8 de los 16 `doc_id` de GraphQL listados en §6 rotaron (vistos por primera vez en 2.26.48.10, dos rotaron de nuevo en 2.26.49.6), existen 3 ops más de Events y un tercer esquema push MEX (§6, §6.1), y el enum `EventInviteMessage.status` ahora está recuperado (§3). Los ids de clase ofuscados (`DRN`, `DRP`, `DTQ`, `DU9`, `E2D`, `C9T6`/`C9T8`/`C9U0`, `C213509Ao`, ...) y los ids de recurso `strNNNN` de abajo son ids de 2.26.41.6; rotan por build y no se trasladaron a 2.27.2.2 salvo donde se nombra explícitamente un id de 2.27.2.2.
 
 ---
 
@@ -45,9 +47,9 @@ Sin cambios respecto al catálogo de la era 2.26.35.2; sigue teniendo 12 campos 
 
 ---
 
-## 3. `EventInviteMessage` (campo 122, obf. `DTQ`) — invitación "Events v2"
+## 3. `EventInviteMessage` (campo 122, obf. `DTQ` en 2.26.41.6, `DA7` en 2.27.2.2) — invitación "Events v2"
 
-Creció de 9 a 13 campos entre versiones; 2.26.41.6 trae los 13. **Corrección al material de partida**: el `Messages/eventInviteMessage/info.md` ya incorporado (capturado en 2.26.35.2) se detiene en el campo 9 (`callLink`) y le faltan los campos 10–13, confirmados presentes en este build mediante lectura directa de `DTQ`:
+Creció de 9 a 13 campos entre versiones; 2.26.41.6 trae los 13, y 2.27.2.2 sigue trayendo exactamente los mismos 13 (nombres y números sin cambios, found en `DA7`). **Corrección al material de partida**: el `Messages/eventInviteMessage/info.md` ya incorporado (capturado en 2.26.35.2) se detiene en el campo 9 (`callLink`) y le faltan los campos 10–13, confirmados presentes en este build mediante lectura directa de `DTQ`:
 
 | Campo | # | Tipo | Añadido | Notas |
 |-------|---|------|-------|-------|
@@ -65,7 +67,9 @@ Creció de 9 a 13 campos entre versiones; 2.26.41.6 trae los 13. **Corrección a
 | `lastUpdatedTsUsec` | 12 | int64 | 2.26.38.10 | microsegundos; avanza con cada `UpdateEvent` |
 | `status` | 13 | int32 (enum abierto) | **2.26.41.6** | estado a nivel de evento; clase del enum no recuperable estáticamente |
 
-`status` (13) es el único campo nuevo en el wire en esta versión. Los nombres de sus miembros de enum son **unknown** a nivel de proto — jadx no pudo recuperar la clase subyacente para este int32 de enum abierto. Sin embargo, el vocabulario de estado orientado a GraphQL usado para las variables relacionadas `rsvp_status`/`UpdateEvent.status` se recuperó de forma independiente (§6) y es un candidato plausible pero no confirmado para la misma semántica; no está probado que los dos compartan una representación en el wire.
+`status` (13) es el único campo nuevo en el wire en la versión 2.26.41.6. En 2.26.41.6 los nombres de sus miembros de enum eran **unknown** a nivel de proto (jadx no pudo recuperar la clase subyacente para este int32 de enum abierto).
+
+**Cambiado en 2.27.2.2 (found):** el enum subyacente es recuperable. `DA7` parsea el campo 13 mediante `X/DeB.forNumber(int)`, y `DeB` trae `UNKNOWN=0, ACTIVE=1, CANCELED=2, SUSPENDED=3, DELETED=4, LEFT_EVENT=5, REMOVED_FROM_INVITE_LIST=6` (constantes smali leídas directamente; el `.proto` extraído sigue mostrando solo un stub sintetizado `DeB_UNSET`). Es un estado de ciclo de vida del evento/invitación: coincide con las acciones de cancelar/suspender/eliminar/salir/quitar invitado de §8 y es un vocabulario distinto de los enums de RSVP de §5.3 (sin GOING/MAYBE). Si el servidor lo rellena en cada invitación o solo en los cambios de estado es **unknown**; los ids `DA7`/`DeB` son específicos de 2.27.2.2. La variable GraphQL `UpdateEvent.status` (§6) es un análogo plausible pero no confirmado del mismo conjunto de estados; no se ha probado una representación compartida en el wire.
 
 ---
 
@@ -90,7 +94,7 @@ Events v2 también admite imágenes de portada **preestablecidas** (`EventPreset
 | | `timestampMs` | 2 | int64 |
 | | `extraGuestCount` | 3 | int32 |
 
-Valores de `E2D` (found, `E2D.java`): **0 UNKNOWN, 1 GOING, 2 NOT_GOING, 3 MAYBE**.
+Valores de `E2D` (found, `E2D.java`): **0 UNKNOWN, 1 GOING, 2 NOT_GOING, 3 MAYBE**. (2.27.2.2, found: el mismo enum es `DdK`, tipo proto `EventResponseType`, con miembros y valores idénticos; `EventResponseMessage` sigue siendo `response`=1, `timestampMs`=2, `extraGuestCount`=3, con `extraGuestCount` de tipo `int32`.)
 
 Esto confirma directamente `WA_MESSAGE_SECRETS.md` §"encEventResponseMessage **76**" y resuelve un conflicto en el dump de proto auto-extraído (`Etc/whats-new-2.26.41.6/deep/social-and-messaging.md`, que — debido a un bug de recuperación de nombre de campo señalado en su propio texto, "missing name slot at field #3" — lista `EventResponseMessage` como `timestampMs=1, extraGuestCount=2, field3=3`). La lectura directa de la clase (la cadena de orden de campos `BUILD_MESSAGE_INFO` de `DRP` y las constantes `RESPONSE_FIELD_NUMBER=1`/`TIMESTAMP_MS_FIELD_NUMBER=2`/`EXTRA_GUEST_COUNT_FIELD_NUMBER=3`) lo resuelve: **`response` es el campo 1, no el 3.**
 
@@ -109,7 +113,9 @@ Además del enum en el wire `E2D` y su mirror `C9T8`, la app define al menos otr
 | `C9T6` | 0 GOING, 1 NOT_GOING, 2 MAYBE, 3 NO_RESPONSE | ordenamiento `dbValue` local (`EventRsvpBottomSheet`, DB local), **sin slot UNKNOWN**, tiene `NO_RESPONSE` en su lugar |
 | `C9U0` | strings de `serverValue`: `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `GOING`, `MAYBE`, `NOT_GOING`, `NO_RESPONSE` | variable GraphQL `rsvp_status` (`UpdateEventRsvp`, `JoinEventViaLink`) |
 
-Esto resuelve en parte la brecha "enum RSVP unknown" señalada para la superficie GraphQL en `Etc/whats-new-2.26.41.6/deep/social-and-messaging.md`: la variable **GraphQL** `rsvp_status` toma los strings literales `GOING` / `MAYBE` / `NOT_GOING` / `NO_RESPONSE` (found, `C9U0.serverValue`, consumidor `C207188s3.B2x()` que lee la clave `"rsvp_status"`). El enum en el wire-proto `EventInviteMessage.status` (campo 13, §3) permanece sin recuperar y **no está probado** que comparta este vocabulario.
+Esto resuelve en parte la brecha "enum RSVP unknown" señalada para la superficie GraphQL en `Etc/whats-new-2.26.41.6/deep/social-and-messaging.md`: la variable **GraphQL** `rsvp_status` toma los strings literales `GOING` / `MAYBE` / `NOT_GOING` / `NO_RESPONSE` (found, `C9U0.serverValue`, consumidor `C207188s3.B2x()` que lee la clave `"rsvp_status"`). El enum en el wire-proto `EventInviteMessage.status` (campo 13, §3) estaba sin recuperar en 2.26.41.6 y **no está probado** que comparta este vocabulario; en 2.27.2.2 se recupera como el enum de ciclo de vida `DeB` (§3), que no lo comparte.
+
+(2.27.2.2, found: el enum local `C9T6` no cambia, `GOING=0, NOT_GOING=1, MAYBE=2, NO_RESPONSE=3` con un campo `dbValue`, ahora `X/N4H`; el enum de strings GraphQL `rsvp_status` con `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`/`GOING`/`MAYBE`/`NOT_GOING`/`NO_RESPONSE` existe en dos copias, `X/N67` y `X/N68`; sin cambios de miembros.)
 
 Un quinto conjunto separado de valores enteros de "etiqueta de estado" (found, `C2115191e.A00`, usado para el chip de reenvío/vista previa en el chat) mapea `1 GOING, 2 GOING_WITH_GUEST, 3 NOT_GOING, 4 MAYBE, 5 NOT_RESPONDED, 6 CANCELED, default CREATOR` — un conjunto de etiquetas de UI de depuración/visualización, no un valor del wire.
 
@@ -117,9 +123,9 @@ Un quinto conjunto separado de valores enteros de "etiqueta de estado" (found, `
 
 ## 6. Superficie GraphQL de Events v2 (esquema `www`, doc_ids found)
 
-Existen 16 operaciones persistidas en el `whatsapp-android-www_client_persist_ids.json` distribuido; las variables se recuperaron de los puntos de llamada en la APK (documentadas en `Querys/www/guides/events.md`, que este informe verificó de forma cruzada en lugar de re-derivar).
+Existían 16 operaciones persistidas (15 `www` + 1 `mex`) en el `whatsapp-android-www_client_persist_ids.json`/catálogo mex de 2.26.41.6; 2.27.2.2 tiene 19 (18 `www` + 1 `mex`, ver la tabla de 2.27.2.2 más abajo); las variables se recuperaron de los puntos de llamada en la APK (documentadas en `Querys/www/guides/events.md`, que este informe verificó de forma cruzada en lugar de re-derivar).
 
-| Op | doc_id | Op | doc_id |
+| Op | doc_id (2.26.41.6) | Op | doc_id (2.26.41.6) |
 |----|--------|----|--------|
 | `CreateEvent` | `27122934507384369` | `UpdateEvent` | `27442441785378771` |
 | `DeleteEvent` | `24671535952543811` | `UpdateEventRsvp` | `27592470423757790` |
@@ -130,11 +136,32 @@ Existen 16 operaciones persistidas en el `whatsapp-android-www_client_persist_id
 | `JoinEventViaLink` | `27669318929396727` | `RotateEventInviteLink` | `27134834146102810` |
 | `ValidateCachedEventIDs` | `27508030125525954` | mex `LogEventInviteCreate` | `27409709725288255` |
 
-Variables clave recuperadas (found): `CreateEvent`/`UpdateEvent` toman `chat_jid`, `description`, `max_additional_guests`, `is_group_based_event`, `is_shareable`, `cover_image_handle`/`cover_image_blob`/`is_preset_image`, `location_address`/`location_web_url`, `call_link_media_type`, `call_link_waiting_room_enabled`; `UpdateEvent` toma además `clear_location`, `clear_location_coordinates`, `hide_invitee_list`, `link_id`, `status`. `UpdateEventRsvp`/`JoinEventViaLink` toman `event_id`/`link_token`, `rsvp_status`, `extra_guest_count`. El transporte es `inferred` (POST de `doc_id` persistido, mismo patrón que otras ops `www`); no se capturó tráfico.
+**Cambiado en 2.27.2.2 (found, leído de los assets `client_persist_ids` distribuidos y reverificado en `Querys/www/research/<version>/`):** los `doc_id` de 8 ops rotaron; los otros 8 no cambian. La rotación se vio por primera vez en 2.26.48.10 (ninguna en 2.26.45.10/47.6); `GetEvent` y `JoinEventViaLink` rotaron de nuevo en 2.26.49.6; 2.27.2.2 es igual a 2.26.49.6 en todas las ops de Events. Los `doc_id` persistidos nunca se `tested` contra un servidor en vivo.
+
+| Op | doc_id (2.27.2.2) | Estado vs 2.26.41.6 |
+|----|--------|-----|
+| `CreateEvent` | `29727161516972974` | rotado |
+| `GetEvent` | `30061625710097374` | rotado (dos veces) |
+| `GetEventLinkPreview` | `29125143903844645` | rotado (dos veces) |
+| `JoinEventViaLink` | `40372299142415213` | rotado (dos veces) |
+| `ListEvents` | `29170478519276516` | rotado |
+| `AddEventInvitations` | `29376320798686684` | rotado |
+| `RemoveEventInvitations` | `29504337342536946` | rotado |
+| `UpdateEventRsvp` | `29926921576891681` | rotado |
+| `UpdateEvent`, `DeleteEvent`, `GetEventCoverImage`, `GetOrCreateEventInviteLink`, `RemoveSelfEventInvitation`, `RotateEventInviteLink`, `ValidateCachedEventIDs`, mex `LogEventInviteCreate` | como en la tabla de 2.26.41.6 | sin cambios |
+| `CreateEventGroupChat` | `29983411581263470` | **nuevo** (visto por primera vez en 2.26.45.10; `doc_id` rotado en 48.10 y 49.6) |
+| `NotifyEventHostPushName` | `40572844648981290` | **nuevo** (visto por primera vez en 2.26.45.10) |
+| `SendEventInviteSms` | `28445289165145593` | **nuevo** (visto por primera vez en 2.26.48.10) |
+
+Las tres ops nuevas (literales de string de los puntos de llamada leídos en 2.27.2.2, found; no se trazó el anidamiento exacto de variables, así que las listas de variables son referencias, no un esquema verificado): `CreateEventGroupChat` (campo de respuesta `xwa_event_create_group_chat`; literales `event_id`, `group_name`, `members`, `disappearing_messages_duration_sec` y un bloque de ajustes con `admin_approval_required`, `history_sharing`, `members_can_add_members`, `members_can_edit_settings`, `members_can_invite_via_link`, `members_can_send_messages`; la respuesta transporta `event_id`, `event_last_updated_ts_usec`, `invitation_last_updated_ts_usec`; clase del punto de llamada `X/Oqk` en 2.27.2.2) crea un grupo de chat vinculado a un evento; `NotifyEventHostPushName` (`xwa_event_notify_host_push_name`: `event_id`, `push_name`, `target_recipient_lid`, flag de éxito; `X/CbU`) informa a un invitado del nombre visible del host; `SendEventInviteSms` (`xwa_event_send_invite_sms`: `event_id`, `invite_code`, `participants`, `pushname`, `entry_point`, respuesta `server_sent_sms`; misma clase `X/CbU`) pide al servidor enviar una invitación por SMS a un participante que no está en WhatsApp. Qué hace cada op es **inferred** a partir de nombres y literales de variables; no se capturó ninguna petición ni respuesta.
+
+Variables clave recuperadas (found): `CreateEvent`/`UpdateEvent` toman `chat_jid`, `description`, `max_additional_guests`, `is_group_based_event`, `is_shareable`, `cover_image_handle`/`cover_image_blob`/`is_preset_image`, `location_address`/`location_web_url`, `call_link_media_type`, `call_link_waiting_room_enabled`; `UpdateEvent` toma además `clear_location`, `clear_location_coordinates`, `hide_invitee_list`, `link_id`, `status`. `UpdateEventRsvp`/`JoinEventViaLink` toman `event_id`/`link_token`, `rsvp_status`, `extra_guest_count`. Las listas de variables de este párrafo provienen de puntos de llamada de 2.26.41.6 (no se releyeron en 2.27.2.2; la clase del punto de llamada de `CreateEvent` era `C24618ArU`). El transporte es `inferred` (POST de `doc_id` persistido, mismo patrón que otras ops `www`); no se capturó tráfico.
 
 ### 6.1 Notificaciones push MEX (found, distintas del pull GraphQL anterior)
 
-`DefaultEventsNotificationRepository` parsea dos esquemas de payload push **MEX** — `xwa2_notify_event_on_invite` y `xwa2_notify_event_on_update` (nombres de nodo literales en excepciones lanzadas, found) — que transportan `start_ts_sec`, `cover_image.handle`/`cover_image.uri`, ubicación, y campos de enlace de llamada, y los inserta directamente en la DB local de eventos (`DefaultLocalEventsDataSource.upsertEvents`). Esto significa que un evento puede aparecer en la lista local de Events de un dispositivo **sin** que el dispositivo haya recibido jamás el plano de mensaje de chat (`eventMessage`/`eventInviteMessage`) para él — el servidor empuja activamente notificaciones de invitación/actualización vía MEX de forma independiente a la entrega del chat. En la primera invitación, el estado RSVP local por defecto es `NO_RESPONSE` (`C9T6.A05.dbValue`).
+`DefaultEventsNotificationRepository` parsea dos esquemas de payload push **MEX** — `xwa2_notify_event_on_invite` y `xwa2_notify_event_on_update` (nombres de nodo literales en excepciones lanzadas, found; en 2.27.2.2 el literal `on_invite` sigue en `DefaultEventsNotificationRepository` y `on_update` está en `X/OkA`) — que transportan `start_ts_sec`, `cover_image.handle`/`cover_image.uri`, ubicación, y campos de enlace de llamada, y los inserta directamente en la DB local de eventos (`DefaultLocalEventsDataSource.upsertEvents`). Esto significa que un evento puede aparecer en la lista local de Events de un dispositivo **sin** que el dispositivo haya recibido jamás el plano de mensaje de chat (`eventMessage`/`eventInviteMessage`) para él — el servidor empuja activamente notificaciones de invitación/actualización vía MEX de forma independiente a la entrega del chat. En la primera invitación, el estado RSVP local por defecto es `NO_RESPONSE` (`C9T6.A05.dbValue`).
+
+**Nuevo en 2.27.2.2 (found):** un tercer esquema push MEX, `xwa2_notify_event_on_host_push_name_publish`, es parseado por el mismo repositorio (`upsertCreatorPushNameFromMex`; los errores de validación nombran `published_ts_usec` y `push_name`, p. ej. "push_name is blank") y escribe el push name del creador del evento en la DB local. Se empareja con la op `NotifyEventHostPushName` (§6). El texto de 2.26.41.6 conocía dos esquemas; no se comprobó si el tercero existía en 41.6.
 
 ---
 
@@ -156,6 +183,8 @@ Variables clave recuperadas (found): `CreateEvent`/`UpdateEvent` toman `chat_jid
 | **Remove guest** | host | elimina al invitado; **restablece el enlace de invitación** (`RotateEventInviteLink`) | "Guest removed and event link reset" — medida explícita anti-reingreso para que la copia del enlace de ese invitado eliminado deje de funcionar; eliminar a un invitado que se unió vía enlace **no** invalida retroactivamente a otros que ya usaron ese enlace |
 | **Report event** | invitado | envía reporte a WhatsApp | "No one in the event will know about this report."; también puede desencadenar la salida del evento |
 | **Suspend** (moderación) | del lado del servidor (aplicación de políticas) | distinto de la cancelación | "Event suspended", "can't be changed right now"; un estado bloqueado del cual el host no puede editar para salir |
+
+(2.27.2.2, found/inferred: los estados de ciclo de vida de `DeB` (§3: ACTIVE, CANCELED, SUSPENDED, DELETED, LEFT_EVENT, REMOVED_FROM_INVITE_LIST) reflejan estas acciones una a una; el mapeo de acción al valor de estado exacto escrito en el wire es **inferred**. Además, un host puede crear un grupo de chat para el evento (`CreateEventGroupChat`) y disparar una invitación por SMS para invitados que no están en WhatsApp (`SendEventInviteSms`), ver §6; ambos son nuevos respecto al texto de 2.26.41.6.) Los strings de UI de 2.26.41.6 de arriba se comprobaron puntualmente y siguen presentes en el `strings.xml` de 2.27.2.2 (textos de update/cancel/delete/leave/remove-guest/report/suspend).
 
 Eliminar invitados individualmente (`RemoveEventInvitations`) es distinto de eliminar a un invitado que ya se unió (`RemoveEventGuestUseCase`); `AddEventInvitations`/`RemoveSelfEventInvitation` completan la gestión de la lista de invitación.
 
@@ -212,7 +241,9 @@ La clasificación de soporte de dispositivo vinculado de `eventMessage` (`WA_MES
 
 ## 13. Feature flags
 
-No se recuperaron IDs numéricos de feature-flag que condicionen el comportamiento de Events v2 en este pase — a diferencia de los puntos de llamada aislados de gatekeeper booleano/int de `WA_MESSAGE_SECRETS.md`, los accesores de inyección de dependencias del paquete `eventsv2.*` (`C05T.A00(NNNNN)`, `C05Z.A00(NNNNN)`) son ids de búsqueda de componente/singleton, no lecturas de flag, y no se encontró ningún chequeo booleano estilo `AbstractC...Gatekeeper` ligado a un flag numérico que condicione la creación de eventos, el RSVP, o la redirección de companion. Los dos flags ya documentados para la ruta criptográfica RSVP compartida siguen siendo los relevantes: **15791** (conversión LID→PN del modificador event-response en chats 1:1) y la maquinaria de allowlist de companion/clasificador de tipo de mensaje en `WA_MESSAGE_SECRETS.md` §15–16. Se desconoce si un kill-switch separado condiciona la UI de Events v2 en sí misma.
+No se recuperaron IDs numéricos de feature-flag que condicionen el comportamiento de Events v2 en este pase — a diferencia de los puntos de llamada aislados de gatekeeper booleano/int de `WA_MESSAGE_SECRETS.md`, los accesores de inyección de dependencias del paquete `eventsv2.*` (`C05T.A00(NNNNN)`, `C05Z.A00(NNNNN)`) son ids de búsqueda de componente/singleton, no lecturas de flag, y no se encontró ningún chequeo booleano estilo `AbstractC...Gatekeeper` ligado a un flag numérico que condicione la creación de eventos, el RSVP, o la redirección de companion. Los dos flags ya documentados para la ruta criptográfica RSVP compartida siguen siendo los relevantes: **15791** (conversión LID→PN del modificador event-response en chats 1:1; 2.27.2.2, found: llamado `LID_ONE_TO_ONE_MIGRATION_EVENT_RESPONSE_FORCE_PN_JID`, por defecto `false`, referenciado desde el despachador de casos de uso `EPi`) y la maquinaria de allowlist de companion/clasificador de tipo de mensaje en `WA_MESSAGE_SECRETS.md` §15–16. Se desconoce si un kill-switch separado condiciona la UI de Events v2 en sí misma.
+
+**Adiciones de 2.27.2.2 (found, del barrido dev-beta del research archive, `Etc/dev-beta-features-2.27.2.2/`):** el router de deep links `DeepLinkActivity` tiene un motivo de rechazo `event_link_disabled` (motivo int 35), por lo que los enlaces de evento pueden desactivarse en la capa de deep links (no se trazó el prop que lo controla); y el AB prop **38517** (bool, distribuido `false`, depuración `true`) figura como referenciado por `EventInviteLinkActivity` (+1 clase más). No volví a resolver 38517 dentro de `EventInviteLinkActivity` en sí (la constante aparece en clases auxiliares), y lo que conmuta el prop es **inferred** (comportamiento de la UI del enlace de invitación), no leído.
 
 ---
 
@@ -238,8 +269,9 @@ No se encontró manejo de envío o recepción de `eventMessage`/`eventInviteMess
 | Falta la ubicación/lista de invitados para un invitado | aún no respondió RSVP (ubicación condicionada), o el invitado no está en los contactos/historial de chat del espectador (lista de invitados limitada) | §10 |
 | Un invitado eliminado todavía puede hacer RSVP vía enlace antiguo | la eliminación del invitado restablece el enlace solo para el registro de *ese* invitado pero otros poseedores del enlace ya compartido no se ven afectados | §8, `str19ed` |
 | "Can't change event" / evento bloqueado | el evento está suspendido por motivos de política, no simplemente cancelado | §8 |
+| El evento muestra un estado de ciclo de vida que la tabla de §8 del informe no listaba (2.27.2.2) | `EventInviteMessage.status` (13) transporta `DeB` (ACTIVE/CANCELED/SUSPENDED/DELETED/LEFT_EVENT/REMOVED_FROM_INVITE_LIST) | §3 |
 | El dispositivo vinculado no puede abrir el evento | la interacción de Events v2 es solo para el dispositivo primario aunque el stanza en sí sea entregable a companion | §11 |
-| `EventInviteMessage.status` (13) no se puede parsear/producir con precisión | clase de enum no recuperable estáticamente; **no probado** que sea idéntico al vocabulario GraphQL `rsvp_status`/`status` | §3, §5.3 |
+| `EventInviteMessage.status` (13) no se puede parsear/producir con precisión (2.26.41.6) | clase de enum no recuperable en 2.26.41.6; recuperada en 2.27.2.2 como `DeB` (§3); no es el vocabulario GraphQL `rsvp_status` | §3, §5.3 |
 
 ---
 
@@ -247,14 +279,14 @@ No se encontró manejo de envío o recepción de `eventMessage`/`eventInviteMess
 
 | Esto | No esto |
 |---|---|
-| `eventMessage` (campo 75, base, 12 campos, sin cambios desde antes de 41.6) | `eventInviteMessage` (campo 122, `DTQ`, 13 campos, la tarjeta activa de "Events v2") |
+| `eventMessage` (campo 75, base, 12 campos, sin cambios desde antes de 41.6 y en 2.27.2.2) | `eventInviteMessage` (campo 122, `DTQ`, 13 campos, la tarjeta activa de "Events v2") |
 | `encEventResponseMessage` (eco de RSVP cifrado E2E en el chat) | `UpdateEventRsvp`/`JoinEventViaLink` (RSVP GraphQL en texto plano, visible para el servidor) |
 | Cancel (establece `isCanceled`, cierra el RSVP, el evento sigue visible) | Delete (se elimina de la lista del host; las invitaciones del chat permanecen, marcadas como eliminadas) |
 | Delete (iniciado por el host, afecta la copia del host + marca como eliminado para otros) | Leave (iniciado por el invitado, el invitado deja de ver futuras actualizaciones) |
 | Suspend (bloqueo de moderación del servidor) | Cancel (acción del host) |
 | Remove guest + reset link (host, invalida la copia del enlace de *ese* invitado) | Remove invitation (host, antes de que el invitado se haya unido) |
 | Enum RSVP mirror del wire `E2D`/`C9T8` (GOING=1, NOT_GOING=2, MAYBE=3, UNKNOWN=0) | Enum de DB local `C9T6` (GOING=0, NOT_GOING=1, MAYBE=2, NO_RESPONSE=3) — ordenamiento distinto, mismo concepto |
-| Enum de string `rsvp_status` GraphQL `C9U0` (`GOING`/`MAYBE`/`NOT_GOING`/`NO_RESPONSE`) | Enum int32 abierto del wire `EventInviteMessage.status` (campo 13) — no recuperado, no probado que coincida |
+| Enum de string `rsvp_status` GraphQL `C9U0` (`GOING`/`MAYBE`/`NOT_GOING`/`NO_RESPONSE`) | Enum del wire `EventInviteMessage.status` (campo 13) `DeB` en 2.27.2.2 (ciclo de vida del evento: ACTIVE/CANCELED/SUSPENDED/DELETED/LEFT_EVENT/REMOVED_FROM_INVITE_LIST), no recuperado en 2.26.41.6 |
 | Visibilidad de la lista de invitados (limitada a los contactos del espectador) | Visibilidad del evento vía enlace/QR (abierta a cualquiera que posea el enlace) |
 
 ---
@@ -290,10 +322,10 @@ No se encontró manejo de envío o recepción de `eventMessage`/`eventInviteMess
 
 | Ítem | Estado |
 |---|---|
-| Nombres de miembros del enum `EventInviteMessage.status` (campo 13) | no recuperable estáticamente; los strings GraphQL `rsvp_status`/`status` (§5.3) son un análogo plausible pero no confirmado |
+| Nombres de miembros del enum `EventInviteMessage.status` (campo 13) | resuelto en 2.27.2.2 (`DeB`, found, §3); era no recuperable en 2.26.41.6; la relación con los strings GraphQL de `UpdateEvent.status` sigue sin confirmarse |
 | Segundos exactos de `reminderOffsetSec` por opción del selector | inferred (0/900/1800/3600/86400), pool de constantes no resuelto |
-| Formato de URL del enlace de unión / QR (`chat.whatsapp.com/event/...` o similar) | no encontrado en strings ni en los filtros de intent del manifiesto en este pase |
-| IDs numéricos de feature-flag que condicionen la creación/RSVP/redirección de companion de Events v2 | no encontrado (ver §13) |
-| Relación exacta entre `EventInviteMessage.status` y los enums de app locales `C9T6`/`C9T8` | no trazado |
+| Formato de URL del enlace de unión / QR (`chat.whatsapp.com/event/...` o similar) | no encontrado en strings ni en los filtros de intent del manifiesto en este pase (no se volvió a comprobar en 2.27.2.2) |
+| IDs numéricos de feature-flag que condicionen la creación/RSVP/redirección de companion de Events v2 | no encontrado en 2.26.41.6; 2.27.2.2 solo añade el prop 38517 del enlace de invitación (rol inferred) y el rechazo de deep link `event_link_disabled` (ver §13) |
+| Relación exacta entre `EventInviteMessage.status` y los enums de app locales `C9T6`/`C9T8` | no trazado; `DeB` (2.27.2.2) tiene un conjunto de miembros distinto de `C9T6`/`C9T8`, así que no son el mismo enum |
 | Comportamiento de "Require approval to join" (`str1a34`) | string encontrado; ruta de código no trazada |
 | Si los campos de sincronización de historial `eventResponses`(61)/`eventAdditionalMetadata`(64) se completan en la sincronización de historial saliente, entrante, o ambas | no trazado |

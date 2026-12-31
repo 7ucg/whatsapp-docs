@@ -1,4 +1,4 @@
-<!-- src-sha1: 5428e0461d6ea8f961256e4ead0fe3df30ea4164 -->
+<!-- src-sha1: 7e0dd0775bb28b92eb5eaa48409999c7da2f1047 -->
 # WhatsApp Sansür Aşma — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** chatd engellendiğinde Android bağlantı yedekleri: kullanıcı tarafından yapılandırılan WhatsApp Proxy (ayar arayüzü, depolama, paylaşım bağlantısı, chatd ve medya kullanımı), sunucu güdümlü proxy servisi (Psiphon tüneli, Voltron modülü, bölge ve VPN kapıları, PROXY v2 başlıklı SOCKS tüneli), yedek IP listesi (`<ib><fbip>`, `fbips` dosyası), engel kaldırma push'u (`fbips`, `unblocking_props`, `psl`), DNS yedek zinciri, kayıt röle sağlayıcıları ve yeniden deneme stratejileri, Tigon ve DGW rolleri, bağlantı durumu takibi ve tanılama, yeniden deneme etkileşimi, feature flag'ler, bulunmayan mekanizmalar, Baileys karşılaştırması
@@ -7,7 +7,7 @@
 
 ## 1. Bu derlemede bulunanlar
 
-Tüm ifadeler derlenmiş APK'nın statik analizinden gelir; hiçbir şey ağ üzerinde yakalanmadı. Katmanlar: **found** = kodda veya kaynaklarda okundu, **inferred** = çıkarım yapıldı, **unknown** = çözümlenemedi. Gizlenmiş (obfuscated) adlar derlemeye özeldir ve 2.26.41.6 içinde yeniden çözümlendi. chatd taşıması, el sıkışma, host merdiveni ve backoff [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) içindedir ve burada tekrarlanmaz.
+Tüm ifadeler derlenmiş APK'nın statik analizinden gelir; hiçbir şey ağ üzerinde yakalanmadı. Katmanlar: **found** = kodda veya kaynaklarda okundu, **inferred** = çıkarım yapıldı, **unknown** = çözümlenemedi. Gizlenmiş (obfuscated) adlar derlemeye özeldir ve 2.26.41.6 içinde yeniden çözümlendi; bu raporda etiketlenmedikçe sınıf kimlikleri 2.26.41.6 kimlikleridir. Kısmi 2.27.2.2 yeniden kontrolü: dokunulan bölümler satır içinde etiketlenmiştir, geçerliliğini koruyan tanıtıcılar 17. bölümde listelenir. chatd taşıması, el sıkışma, host merdiveni ve backoff [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) içindedir ve burada tekrarlanmaz.
 
 | Mekanizma | Durum | Giriş noktaları | Katman |
 |-----------|-------|-----------------|--------|
@@ -132,7 +132,7 @@ Proxy host'un akışla ne yaptığı istemci tarafında görünmez. Bir WhatsApp
 
 ### 4.2 Yapılandırma kaynağı `res/raw/proxyservice_config.json` (found)
 
-2.26.34.4'ten beri değişmedi. `C42448IfJ.getPsiphonConfig` tarafından okunur; `ClientVersion` biçim yer tutucusu uygulama versionCode'u (`264100600`) ile doldurulur.
+`C42448IfJ.getPsiphonConfig` tarafından okunur; `ClientVersion` biçim yer tutucusu uygulama versionCode'u ile doldurulur (2.26.41.6'da `264100600`; 2.27.2.2'de `270200200`). 2.26.34.4'ten beri değişen: `LightProxyLimitDestinationAddresses` 2.26.49.6'da kaldırıldı ve 2.27.2.2'de hâlâ yok (17 üst düzey anahtar, 6775 bayt, tüketici ve Business 2.27.2.2'de bayt bayt aynı; diğer tüm değerler eşit, found). Ham kaynak kimliği `proxyservice_config` = 2.27.2.2'de 0x7f14005b (2.26.49.6'da 0x7f14005a).
 
 | Alan | Değer / kullanım |
 |------|------------------|
@@ -142,7 +142,8 @@ Proxy host'un akışla ne yaptığı istemci tarafında görünmez. Bir WhatsApp
 | `Emit*` (istemci adresi, tanılama bildirimleri, ağ parametreleri), `DisableServerEntriesReporter` | hepsi true; `onClientAddress`, `onDiagnosticMessage` besler |
 | `ConnectionWorkerPoolSize`, `EstablishTunnelTimeoutSeconds` | 30, 0 |
 | `TransformHostNameProbability`, `TLSFragmentClientHelloProbability` | 0.9, 0.5 (native motor için DPI karşıtı ayarlar; etki adlardan çıkarıldı) |
-| `EnableLightProxy`, `LightProxyLimitDestinationAddresses` | true; 80, 443, 5222 portlarında `g.whatsapp.net` ve `g-fallback.whatsapp.net` |
+| `EnableLightProxy` | true (2.27.2.2: değişmedi) |
+| `LightProxyLimitDestinationAddresses` | 2.26.41.6'da 80, 443, 5222 portlarında `g.whatsapp.net` ve `g-fallback.whatsapp.net` (2.27.2.2'de değişti: anahtar JSON'da yok; hedef izin listesinin başka yerde uygulanıp uygulanmadığı unknown) |
 
 Çalışma zamanı değişiklikleri: flag **23879** (giriş öncesi flag kaynağı) veya **23846** (normal kaynak) kaynaklı bir JSON nesnesi anahtar anahtar dosyanın üzerine birleştirilir. PSL içe aktarma modu (`C42448IfJ.A03`) `DisableTunnels=true`, `EnableLightProxy=false` zorlar. Gömülü sunucu girdileri flag **23730** / **23731** açıkken `assets/proxyservice/voltron_meta_embedded_server_entries` (veya modül zip'i) içinden okunur; biçim: big-endian int32 adet, ardından adet kadar (int32 uzunluk, bayt), her girdi hex kodlu, satır başına bir (`C45480Jst.A01`).
 
@@ -441,7 +442,7 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 |------------|---------|
 | Kullanıcı proxy'si ve proxy servisi | kullanıcı proxy'si = seçilen host, 12. adım, sonlandırıcı, paylaşım bağlantısı; proxy servisi = 5 ve 13. adımlar için sunucu güdümlü Psiphon SOCKS tüneli; birbirlerini dışlarlar |
 | `C48201yM` ve 12. adım | `C48201yM` proxy servisinin SOCKS tünel soketidir; 12. adım kullanıcı proxy'sidir ve düz veya TLS soket kullanır |
-| Hafif proxy ve ağır tünel | hafif proxy listelenen altı `g` / `g-fallback` hedefiyle sınırlıdır; ağır tünel tam Psiphon oturumudur |
+| Hafif proxy ve ağır tünel | hafif proxy 2.26.41.6'da listelenen altı `g` / `g-fallback` hedefiyle sınırlıdır (2.27.2.2'de değişti: hedef anahtarı yapılandırmada yok, uygulanma durumu unknown); ağır tünel tam Psiphon oturumudur |
 | `fbip` ve `fbips` push ve `fallback_*` | `<ib><fbip>` ve push `fbips` chatd yedek IP'lerini verir; `fallback_hostname` / `fallback_ip*` `media_conn` öznitelikleridir (Noise raporu bölüm 16) |
 | Kayıt rölesi ve chatd | sağlayıcı listesi sohbet dizisini asla beslemez |
 | WhatsApp Proxy ve sistem proxy'si | sistem proxy'si chatd için okunmaz |
@@ -486,3 +487,21 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 | `DeepLinkActivity` öncesinde gelen `wa.me/proxy` yönlendirmesi (manifest filtreleri `wa.me`'yi kapsar) | etkinliğin ötesinde izlenmedi |
 | Java tarafı DGW yedek yapılandırmasının native'de kapalı kalıp kalmadığı ve yalnızca native bir yedek olup olmadığı | unknown |
 | Psiphon etkin bir çalıştırmada 8. adım girdilerinin davranışı | doğrudan olduğu inferred |
+| 2.27.2.2'de hafif proxy hedef izin listesinin yapılandırma dışında uygulanıp uygulanmadığı | unknown |
+| 17'deki yeniden doğrulanmayan öğeler: DNS UDP hedefleri 8.8.8.8 / 8.8.4.4 (2.27.2.2 smali içinde metin değişmezi bulunamadı; sayısal olabilir), sabit kodlu host tablosu sayıları, adım atlama tablosu, flag varsayılanları | yeniden doğrulanmadı |
+
+---
+
+## 17. 2.27.2.2 yeniden kontrolü (kısmi)
+
+Tüketici ağacının (versionCode 270200200) ve Business ağacının statik örnek kontrolü, ayrıca beynin Psiphon yapılandırması için 2.27.2.2 yeniden doğrulaması. Katmanlar `IMPORTANT.md`'ye göredir; canlı test yapılmadı. Raporun tamamı yeniden doğrulanmadığı için başlık 2.26.41.6'da kalır.
+
+| İddia | Sonuç | Katman |
+|-------|-------|--------|
+| Yapılandırma alanları, değerleri, üç genel anahtar, 5300 karakterlik `AdditionalParameters` | kaldırılan hafif proxy anahtarı (bölüm 4.2) dışında 2.26.41.6 ile aynı; tüketici ve Business JSON'u aynı | found |
+| ABI başına `libgojni.so` karma ile listelenen Voltron modülü `proxyservice`; `ca.psiphon.PsiphonTunnel` `gojni` yükler; `psi.Psi` teslim edilir | doğrulandı; Psiphon Java yapıştırıcısı artık `smali_classes15` içinde, gomobile `Psi$proxy*` katmanları `smali_classes16` içinde | found |
+| Alan röle sağlayıcıları (`amazon`, `google` şablonları ve host'ları), iki satırlık TSV | değişmedi | found |
+| Flag kimlikleri 2784, 4020, 4073, 4074, 13545, 18724, 18725, 18871-18875, 19067, 19144, 19372, 19613, 19905, 19906, 23630, 23730, 23731, 23846, 23879, 24067, 24068, 24645, 25452, 25539, 25850, 26334, 28186, 28189, 29362, 34525, 36306, 36980, 26734, 26735 | sayısal değişmezler 2.27.2.2 smali içinde hâlâ mevcut, tüketicileri beklenen alanlarda (prober, bölge kapısı, yapılandırma bekleme, çözücü maskesi, deep link); roller yeniden izlenmedi; 24645 tüketicisi bulunamadı | found (yalnızca varlık) |
+| Dize tanıtıcıları: `user_proxy_setting_pref`, `ConnectionSequence/socketConfigForUserProxy`, `proxy_has_segments`, `chatTLS`, `unblocking_props`, `unblocking`, `wfac_ban`, `Cold-importing push payload`, `proxy_service_update`, `good_direct_chatd_session`, `ProxyHeaderWriter` (TLV baytı `E8`), `using-wa-proxy-service`, `WATigonProxyObserver`, `DomainFrontingManager/probe-regd`, `executePostWithRetry/applying backoff`, `primary dns resolver failed`, `gateway.facebook.com` DGW alanı | hepsi mevcut | found |
+
+Sınıf kimlikleri döndü. Dizeye göre yeniden çözülen 2.27.2.2 sahipleri (yukarıdaki 2.26.41.6 kimlikleri yerine bunları kullanın): orkestratör `X/0h7` (prober, `country_check`, `has_external_connectivity`), yapılandırma sahibi `X/MTq`, bağlantı sırası `X/1UD` / `X/1TF`, `X/1Tt` (`proxy_service_update`, `good_direct_chatd_session`), PROXY v2 yazıcısı `X/1a3`, HTTP sarmalayıcı `X/0vP`, Tigon gözlemcisi `X/0hB`, unblocking ayrıştırıcısı `X/O3E`, PSL soğuk içe aktarma `X/OkD`, kayıt probu `X/Oh7`, çözücü `X/WuY`. `SettingsUserProxyActivity`, `DeepLinkActivity` ve `RetryingHttpClient` adlarını korur. Yeniden çözülmeyenler: `K09`, `C12660bX` / `C12690ba`, `C45421Jrl`, `C37151de`, `AbstractC47101wK` ve kalan 2.26.41.6 kimlikleri.

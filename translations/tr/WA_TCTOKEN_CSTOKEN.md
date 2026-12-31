@@ -1,4 +1,4 @@
-<!-- src-sha1: abf07b893763b0d9ab0f43cb7e9b4dab51809e14 -->
+<!-- src-sha1: 62071cf183e3443f17e5624ba4ea1a6020e7837a -->
 # WhatsApp TCToken & CSToken — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-17
 **Kapsam:** TCToken ve CSToken — ne oldukları, nasıl çalıştıkları, Android APK iç yapısı, Baileys implementasyonu
@@ -18,6 +18,8 @@ Her iki token da spam karşıtı sinyaldir. Sunucunun bunlarla ne yaptığı ist
 
 Tüm token'lar, inferred / not re-verified olarak işaretlenmedikçe kanıt seviyesi **found**'dır (2.26.41.6'nın statik JADX okuması). Hiçbir şey çalışma zamanında tested edilmemiştir.
 
+**2.27.2.2 (seçici yeniden doğrulama, başlık güncellenmedi):** aşağıda yeniden kontrol edilen mantık, flag id'leri, SQL şeması, stanza dizeleri ve proto numaraları 2.26.41.6'ya göre değişmemiştir; yalnızca obfuske sınıf id'leri döndü (harita bölüm 10'da). 2.27.2.2 etiketi taşıyan iddialar, 2.27.2.2 smali ağacında dizeler / flag literalleri ve research archive'in 2.27.2.2 proto'su üzerinden yeniden çözümlenmiştir; etiketsiz iddialar hâlâ 2.26.41.6'dadır. Hiçbir şey tested değildir.
+
 ---
 
 ## 2. TCToken (Trusted Contact Token)
@@ -30,7 +32,7 @@ Tüm token'lar, inferred / not re-verified olarak işaretlenmedikçe kanıt sevi
 
 **Job:** `GeneratePrivacyTokenJob` — job adı `"generate-tc-token"`. Token taşımaz: sunucudan yeni bir tane (yeniden) vermesini ister (bkz. 2.4).
 
-**Manager:** `PrivacyTokenSendManager` (`C230709y3`)
+**Manager:** `PrivacyTokenSendManager` (`C230709y3`; 2.27.2.2: `X/C51`, aynı `A01`..`A05` yapısı, flag'ler 996 / 4063 / 14303 ve `privacy_token_last_batch_time_sec` anahtarı içinde doğrulandı)
 
 **Tetikleme mantığı (found):**
 - Giriş noktaları `C230709y3.A01(C14080dr, UserJid)`, `A02(UserJid)`, `A04(UserJid)`; `A05` uçuştaki (in-flight) istekler için tekilleştirme kümesidir (`A03` buradan siler).
@@ -46,6 +48,7 @@ if (c9oI == null || c9oI.A00 < this.A04.A02()) return null;  // expired or missi
 return c9oI.A01;
 ```
 Geçerlilik kapısı `C14830fL` (TokenBucketValidity):
+- (2.27.2.2: kapı = `X/0me`; `A00`/`A01`/`A02`, flag'ler 996/997 ve 865/909 ile 15724800 s alt sınırı (`0xEFF100`) doğrulandı)
 - `A02()` (alınan token'lar) = `A00(len=flag 865, validBuckets=flag 909)`
 - `A01()` (gönderilen zaman damgası geçerliliği) = `min(A00(flag 996, flag 997), A02())`
 - `A00(len, n)` = `max((now/len − (n−1)) * len, now − 15724800)` (15724800 s = 182 gün sert alt sınır).
@@ -74,7 +77,9 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 ```
 (`jid` sütunu / birincil anahtar için sütun tipleri okunan iki şema sınıfında görünmüyor; `jid` sütunu tüm sorgularda anahtar olarak kullanılıyor. Kesin DDL tipleri inferred.)
 
-**Depolama yöneticisi:** `PrivacyTokenStore` (`C14820fK`), DB erişimi `C14840fM` üzerinden
+(2.27.2.2: aynı iki tablo ve üç index `X/CO3` (`wa_trusted_contacts`) ve `X/CO4` (`wa_trusted_contacts_send`) içinde oluşturulur; sütunlar ve index adları değişmedi.)
+
+**Depolama yöneticisi:** `PrivacyTokenStore` (`C14820fK`), DB erişimi `C14840fM` üzerinden (2.27.2.2: depo `X/0md`, önbellek adı `privacytokendatacache`, `UPDATE_RECEIVED_TOKEN_IF_NEWER`, flag'ler 865 / 3802 / 22012 / 15491 mevcut; metot harfleri döndü ve yeniden eşlenmedi, bu nedenle aşağıdaki `A0x` adları 2.26.41.6'ya aittir)
 - Bellek içi önbellek: `C12420b9(10, "privacytokendatacache")`
 - Ana metotlar:
   - `A0P(UserJid, byte[], long)` — alınan token'ı saklar; yalnızca yeni zaman damgası daha yeniyse üzerine yazar ("UPDATE_RECEIVED_TOKEN_IF_NEWER")
@@ -99,9 +104,9 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 </iq>
 ```
 
-`A0W(callback, node, id, 299, 32000L)` ile gönderilir (`C10140Tq`, `MessageClient`): zaman aşımı **32,000 ms** (found). `299`, IQ istek-tipi int'idir: `A0A` bunu `MessageClient/sendIqWithCallbackInternal ... type=` olarak loglar ve bekleyen callback ile birlikte saklar (found). Birçok IQ çağrı noktasının paylaştığı, istek türü başına bir id'dir (aynı slot 1, 2, 14, 114, 237, 254, 264, 415 gibi değerler taşır), feature flag değildir. Hangi değerin hangi isteği adlandırdığı istemcide listelenmez. Job yeniden denemesi: `A0O`, hata node kodu 4xx olmadıkça yeniden dener. Geçerli bir saklanmış token zaman damgası yoksa job iptal olur ("Token timestamp ... missing or too old to send").
+(2.27.2.2: job sınıfı adıyla değişmedi; `299` (`0x12b`) ve `32000` (`0x7d00`) literalleri artık doğrudan `GeneratePrivacyTokenJob` içinde.) `A0W(callback, node, id, 299, 32000L)` ile gönderilir (`C10140Tq`, `MessageClient`): zaman aşımı **32,000 ms** (found). `299`, IQ istek-tipi int'idir: `A0A` bunu `MessageClient/sendIqWithCallbackInternal ... type=` olarak loglar ve bekleyen callback ile birlikte saklar (found). Birçok IQ çağrı noktasının paylaştığı, istek türü başına bir id'dir (aynı slot 1, 2, 14, 114, 237, 254, 264, 415 gibi değerler taşır), feature flag değildir. Hangi değerin hangi isteği adlandırdığı istemcide listelenmez. Job yeniden denemesi: `A0O`, hata node kodu 4xx olmadıkça yeniden dener. Geçerli bir saklanmış token zaman damgası yoksa job iptal olur ("Token timestamp ... missing or too old to send").
 
-**Gelen (found, `C1S0` case 4888, handler `X.0vv`)** — sözlük token'ı **234** için kayıtlı (`"privacy_token"`, tablo `AbstractC32331E9w`):
+**Gelen (found, `C1S0` case 4888, handler `X.0vv`)** — sözlük token'ı **234** için kayıtlı (`"privacy_token"`, tablo `AbstractC32331E9w`; 2.27.2.2: alıcı = `X/14q`, `tokens` / `token` / `type` / `trusted_contact` / `sender_lid` / `t` / `required token element to contain data` dizeleri doğrulandı; 234 numarası 2.27.2.2'de yeniden türetilmedi):
 
 ```xml
 <notification from="[contact-jid]" sender_lid="[lid]?" t="[t]">
@@ -116,10 +121,10 @@ Yalnızca `type="trusted_contact"` olan çocuklar saklanır; içerik yoksa "requ
 
 | Nerede | Sınıf | Şekil |
 |--------|-------|-------|
-| 1:1 mesaj stanza'sı | `PrivacyTokenMessageSendStanzaContributor` (`F6I`) | `<tctoken>[bytes]</tctoken>` çocuğu; beklenip eksikse `expected token, but missing` loglar ve `C99E.A07` nedenini raporlar. Flag **20605** cihazın kullanıcı JID'sine geçirir |
-| Multi-device fanout | `AbstractC33466EhY.A01` | `<tctoken>` kullanıcı başına bir kez, ilk `<to jid=...>` cihaz node'u içine eklenir; flag **20605** (bool) ve flag **20606** (stanza başına maks. kullanıcı) ile sınırlıdır |
-| Profil resmi IQ'su `w:profile:picture` | `C197098a4.A00` | `<picture ...><tctoken>` çocuğu |
-| Presence subscribe | `HandlerThreadC21920sG` case 12 / `C18320lY.A07` | `<presence type="subscribe"><tctoken>` |
+| 1:1 mesaj stanza'sı | `PrivacyTokenMessageSendStanzaContributor` (`F6I`; 2.27.2.2: `X/Eu3`, flag 20605 ve 120 baytlık sınır doğrulandı) | `<tctoken>[bytes]</tctoken>` çocuğu; beklenip eksikse `expected token, but missing` loglar ve `C99E.A07` nedenini raporlar. Flag **20605** cihazın kullanıcı JID'sine geçirir |
+| Multi-device fanout | `AbstractC33466EhY.A01` (2.27.2.2: `X/EU7`, `tctoken` dizesi ve flag'ler 20605 / 20606) | `<tctoken>` kullanıcı başına bir kez, ilk `<to jid=...>` cihaz node'u içine eklenir; flag **20605** (bool) ve flag **20606** (stanza başına maks. kullanıcı) ile sınırlıdır |
+| Profil resmi IQ'su `w:profile:picture` | `C197098a4.A00` (2.27.2.2: `X/ApE`, `w:profile:picture` + `tctoken` dizeleri) | `<picture ...><tctoken>` çocuğu |
+| Presence subscribe | `HandlerThreadC21920sG` case 12 / `C18320lY.A07` (2.27.2.2: `X/0zM`, `presence` / `subscribe` / `tctoken` dizeleri) | `<presence type="subscribe"><tctoken>` |
 
 ### 2.5 GraphQL entegrasyonu
 
@@ -134,6 +139,8 @@ query_input.put("privacy_token", node);
 
 Alanlar: `tctoken` (token, Base64 / string kodlu), `timestamp`; `privacy_token` altında iç içe. 2.26.41.6'daki çağıranlar: BizIntegritySignals, IntegrityFeaturesContext (`use_case INTEGRITY_FEATURES_CONTEXT`), `C229259vZ`, `C23694AKh`, `C20L`.
 
+2.27.2.2'de yeniden bulunan çağıranlar (found; her birinde `privacy_token` + `tctoken` + `timestamp` dizeleri, istemci `whatsapp-android-mex`): `BizIntegritySignalsGraphQLFetcher`, `IntegrityFeaturesContextFetcher` (`IntegrityFeaturesContextQuery`, `use_case INTEGRITY_FEATURES_CONTEXT`), `X/CUv` (`StartChatContextIntegrityQuery`, `use_case`), `X/C7G` (metin durumu listesi yanıtı), `X/RQd` (`include_integrity_signals` ile kullanıcı bilgisi sorgusu). `C229259vZ` / `C23694AKh` / `C20L` kimliklerinin bunlarla eşlenmesi yapılmadı (2.27.2.2'de değişti: çağıran kümesi yukarıdaki listedir, 2.26.41.6 id'leri değil). Okunmayan diğer `privacy_token` sahipleri: `X/RIu`, `X/CWL`, `X/P9B`, `X/DbD`, `X/DmW`.
+
 ### 2.6 Proto tanımı
 
 `JidGroupInfo` mesajında değil: 2.26.41.6'da bu adda bir sınıf yok. Kalıcı token alanları `Conversation` proto'sundadır (`BD1`, `id` = 1, `messages` = 2) (found, `*_FIELD_NUMBER` sabitleri):
@@ -141,9 +148,11 @@ Alanlar: `tctoken` (token, Base64 / string kodlu), `timestamp`; `privacy_token` 
 | Alan | Numara | Tip |
 |------|--------|-----|
 | `tcToken` | **21** | bytes |
-| `tcTokenTimestamp` | **22** | int64 |
+| `tcTokenTimestamp` | **22** | uint64 (2.27.2.2 / deobfuske proto; önceki metin int64 diyordu) |
 | `contactPrimaryIdentityKey` | **23** | bytes |
-| `tcTokenSenderTimestamp` | **28** | int64 |
+| `tcTokenSenderTimestamp` | **28** | uint64 (aynı düzeltme) |
+
+(2.27.2.2: 21 / 22 / 23 / 28 numaraları değişmedi; taşıyıcı sınıf `X/DAd`, `*_FIELD_NUMBER` = `0x15` / `0x16` / `0x17` / `0x1c`; business proto aynı.)
 
 2.26.26.4'teki `JidGroupInfo.tcToken = 8` / `contactPrimaryIdentityKey = 9` iddiası bu build için geçerli değildir.
 
@@ -159,6 +168,7 @@ Alıcı JID dizesi üzerinde, hesap genelindeki bir salt (`nctSalt`) ile anahtar
 ```
 cstoken = HMAC-SHA256(key=nctSalt, data=utf8(recipientJid.toString()))
 ```
+(2.27.2.2: contributor `X/Eu1`, HMAC yardımcısı `X/1l9` (`Mac.getInstance("HmacSHA256")` ile); alıcı dizesi `Jid.getRawString()`; davranış değişmedi.)
 Çıktı: 32 bayt, ham. Kod yalnızca dizenin boş olmadığını kontrol eder (log: `NctTokenGenerator/ recipient LID is empty`); bu, alıcının bir LID olduğunu düşündürür (inferred). Kesin `<user>@lid` girdi biçimi, 2.26.26.4 raporundaki yalnızca WA Web'e ait bir ifadedir; Android için geçerli değildir ve APK'dan kontrol edilemez.
 
 ### 3.2 NctSalt — nereden gelir
@@ -175,17 +185,19 @@ if (salt == null) {
     putLong("nct_salt_last_sync_ts", 0L);
 }
 ```
+(2.27.2.2: sağlayıcı `X/4ih`, aynı oluşturma / yükleme / companion-atlama logları; `nct_salt` ayrıca `X/08H` ve `X/DL8` içinde.)
 Depolama `C2X8`: SharedPrefs anahtarı `"nct_salt"`, Base64 (`NO_WRAP`). Yani kaynak, birincil cihazdaki yerel `SecureRandom`'dır (found); sunucu üretimi değildir.
 
 **Tetikleyici (found, `NewChatMessageCappingAsyncInit` = `C2AE`)**: uygulama foreground'a geldiğinde / async-init'te:
+- (2.27.2.2: zamanlayıcı `X/58g`, `sync skipped, interval not elapsed` / `NCT salt ready, scheduling SyncD push` logları; 24915 ve 26897 flag literalleri doğrulandı.)
 - Flag **24915** (bool): NCT salt oluşturmayı ve senkronizasyonu etkinleştirir.
 - `nct_salt_last_sync_ts == 0` ise veya flag **26897** (int, saniye) > 0 ve geçen süre >= bu aralık ise: yeni `nct_salt_last_sync_ts` yazılır ve bir SyncD push zamanlanır (`C3MD` case 36 → `SyncdUpdateHelperImpl/syncNctSalt`).
 
-**Senkronizasyon mutasyonu (found, `NctSaltSyncMutation` = `C52032Bk`)**: ham `byte[]` salt taşır, action `EnumC24865AnN.A0x` (`"NctSaltSyncAction"`, anahtar `"nct_salt_sync"`), `SyncActionValue` alan **80**'e sarılır. `C12440bB.A0U/A0O` ile companion'lara push edilir.
+**Senkronizasyon mutasyonu (found, `NctSaltSyncMutation` = `C52032Bk`)**: ham `byte[]` salt taşır, action `EnumC24865AnN.A0x` (`"NctSaltSyncAction"`, anahtar `"nct_salt_sync"`), `SyncActionValue` alan **80**'e sarılır. `C12440bB.A0U/A0O` ile companion'lara push edilir. (2.27.2.2: mutasyon `X/DKr`, `NctSaltSyncMutation{` loglar; sync enum'u `X/P9L`, anahtar `nct_salt_sync`; sarmalayıcı `SyncActionValue` = `X/PXV`, `NCT_SALT_SYNC_ACTION_FIELD_NUMBER` = `0x50` (80), `NctSaltSyncAction` = `X/D3K`.)
 
-**Companion'da alma (found, `C0XG` içindeki `NctSaltSyncMutationHandler`)**: companion üzerindeyken `A0S`, salt'ı `C2X8.A03` ile saklar ("Received NCT salt from primary, storing"). Handler flag **25253** (bool) ile etkinleştirilir.
+**Companion'da alma (found, `C0XG` içindeki `NctSaltSyncMutationHandler`)**: companion üzerindeyken `A0S`, salt'ı `C2X8.A03` ile saklar ("Received NCT salt from primary, storing"). Handler flag **25253** (bool) ile etkinleştirilir. (2.27.2.2: handler `X/DFy`, flag `0x62a5` = 25253 ve log dizesi doğrulandı.)
 
-**HistorySync (found, `CMP`)**: `HistorySync.nctSalt` (`C25838BCy.nctSalt_`, presence biti 512) `C2X8.A03` ile saklanır ("stored NCT salt from history sync"). Alan numarası **19** (`C25838BCy.NCT_SALT_FIELD_NUMBER`, found).
+**HistorySync (found, `CMP`)**: `HistorySync.nctSalt` (`C25838BCy.nctSalt_`, presence biti 512) `C2X8.A03` ile saklanır ("stored NCT salt from history sync"). Alan numarası **19** (`C25838BCy.NCT_SALT_FIELD_NUMBER`, found). (2.27.2.2: `HistorySync` = `X/DAY` (`NCT_SALT_FIELD_NUMBER` = `0x13`), işlemci `X/EUK` `stored NCT salt from history sync` loglar.)
 
 ### 3.3 Proto alanları
 
@@ -217,7 +229,7 @@ DB: `"nct_salt"` sütunu `wa.db` şemasında kayıtlı (`C09E`, girdi `C33501Un(
 | HMAC-SHA256 hesabı | **Java'da found** (`AbstractC38971i1`, `javax.crypto.Mac`) | JavaScript |
 | Token'ın stanza'ya eklenmesi | **Java'da found** (`NctTokenMessageSendStanzaContributor` = `F6G`) | `<cstoken>` node'u |
 
-**Stanza contributor (found, `F6G.ASY`)**, sırasıyla:
+**Stanza contributor (found, `F6G.ASY`; 2.27.2.2: `X/Eu1`, sıra ve log dizeleri değişmedi, flag literalleri 24941 / 18639 doğrulandı)**, sırasıyla:
 ```
 flag 24941 off                    → nothing
 recipient not a 1:1 user JID      → skip ("not a 1:1 user JID")
@@ -394,6 +406,8 @@ NctSaltSyncAction nctSaltSyncAction = 80;
 | **14303** / **15491** | bool | Manager / depodaki PN/LID normalizasyon davranışı |
 | `wa_nct_token_send_enabled` | AB-prop (Web) | Yalnızca WA Web CSToken gönderim kapısı; Android için geçerli değil (dize APK'da yok; Android kapısı flag 24941) |
 
+2.27.2.2: 996, 997, 865, 909, 4063, 3802, 22012, 14303, 15491, 20605, 20606, 24915, 26897, 24941, 18639, 25253 flag literallerinin tümü aynı tür çağrı noktalarında yeniden bulundu (found); anlamlar değişmedi, canlı değerler unknown. Yeni satır, yalnızca Business: AB flag **22648** `SMB_DIRECT_TRANSFER_PRIVACY_TOKEN_TABLES` (research archive'in 2.27.2.2 flag taramasında varsayılan `true`; ad/varsayılan olarak found, işlev addan inferred: Business doğrudan aktarımında privacy-token tabloları). Aynı flag id'sine tüketici referansları ağaçta mevcut; rolü okunmadı.
+
 Flag anlamları kullanımdan okunmuştur; canlı sunucu değerleri unknown.
 
 ---
@@ -407,7 +421,7 @@ Flag anlamları kullanımdan okunmuştur; canlı sunucu değerleri unknown.
 | Android logu `recipient LID is empty` | Üreticiye boş JID dizesi geçirildi | Alıcı JID'sinin çözümlendiğinden emin olun |
 | Gönderimden sonra sunucu `463` hatası | LID dize biçimi yanlış | (2.26.26.4, not re-verified; 2.26.41.6'nın mesaj gönderimi, `F6G`, `AbstractC38971i1` veya privacy-token job yollarında 463 handler'ı yok. Bulunan tek uygulama düzeyi 463 dalı `NewGroup` içindeki grup oluşturma `onError`'dır, ilgisiz) |
 | `GeneratePrivacyTokenJob` başarısız | Sunucudan 4xx yeniden denenmez; diğer hatalar yeniden denenir | Bucket döndükten sonra yeniden isteyin |
-| Saklanan token yok sayıldı | `C14830fL.A02()` değerinden eski veya bucket süresi dolmuş | Yeni `privacy_token` notification'ını bekleyin |
+| Saklanan token yok sayıldı | `C14830fL.A02()` (2.27.2.2: `X/0me`) değerinden eski veya bucket süresi dolmuş | Yeni `privacy_token` notification'ını bekleyin |
 
 ---
 
@@ -453,3 +467,37 @@ Flag anlamları kullanımdan okunmuştur; canlı sunucu değerleri unknown.
 | `wa_nct_token_send_enabled`, WA Web sütunu | iddia edilmişti | Yalnızca Web, Android için geçerli değil; Android kapısı flag 24941 |
 | `463` | iddia edilmişti | gönderim yolunda kod noktası yok; doğrulanmadı |
 | ACSToken | "string not found" | ACS yapılandırma sınıfı `C31991Nz` found (`acs.whatsapp.com/graphql`); Privacy Pass açıklaması yalnızca Web/doğrulanmadı |
+
+---
+
+## 10. Değişiklikler 2.26.41.6 → 2.27.2.2 (seçici yeniden doğrulama, 2026-12-31)
+
+Net sonuç (found): tctoken/cstoken yolunda davranış değişikliği yok; sınıf id'leri döndü. Dönen sınıfların içindeki metot adları da döndü ve yeniden eşlenmedi. Business 2.27.2.2 proto'su aynı alan numaralarını taşır. Hiçbir şey tested değil.
+
+| Rol | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| PrivacyTokenSendManager | `C230709y3` | `X/C51` |
+| Bucket-geçerlilik kapısı | `C14830fL` | `X/0me` |
+| PrivacyTokenStore | `C14820fK` | `X/0md` |
+| `wa_trusted_contacts` / `_send` DDL | `C23627AHs` / `C23628AHt` | `X/CO3` / `X/CO4` |
+| Batch-zaman pref'i `privacy_token_last_batch_time_sec` | `C230709y3` / `AHP` | `X/C51`, `X/CNH` |
+| Gelen token alıcısı | `X.0vv` | `X/14q` |
+| `<tctoken>` mesaj contributor'ı | `F6I` | `X/Eu3` |
+| `<tctoken>` fanout | `AbstractC33466EhY` | `X/EU7` |
+| Profil resmi IQ'su / presence subscribe | `C197098a4` / `C18320lY` | `X/ApE` / `X/0zM` |
+| cstoken contributor'ı | `F6G` | `X/Eu1` |
+| HMAC yardımcısı | `AbstractC38971i1` | `X/1l9` |
+| Salt sağlayıcı / yeniden senkronizasyon zamanlayıcısı | `C67592to` / `C2AE` | `X/4ih` / `X/58g` |
+| Salt senkronizasyon mutasyonu / handler / action enum'u | `C52032Bk` / `C0XG` | `X/DKr` / `X/DFy` / `X/P9L` |
+| `SyncActionValue` / `NctSaltSyncAction` | `C49639Lse` / `C49554LrH` | `X/PXV` / `X/D3K` |
+| `HistorySync` / işlemci | `C25838BCy` / `CMP` | `X/DAY` / `X/EUK` |
+| `Conversation` | `BD1` | `X/DAd` |
+
+| Öğe | Değişiklik |
+|------|-----------|
+| GraphQL `privacy_token` çağıranları | çağıran kümesi yeniden bulundu (bölüm 2.5); eski id'ler eşlenmedi |
+| `GeneratePrivacyTokenJob` | 32000 ms ve 299 literalleri doğrudan job sınıfında bulundu (found); 299'un anlamı IQ istek-tipi id'si olarak kalır (inferred) |
+| `tcTokenTimestamp` / `tcTokenSenderTimestamp` | çıkarılan proto'da uint64 tipli (rapor int64 diyordu; wire değişikliği değil, 2.26.41.6 proto'su zaten uint64'tü) |
+| ACS token'ları | `WAACSTokenUtils` yok; `ACSTokenProviderImpl`, `AcsTokenRepository`, `SnaplAcsTokenWarmer` mevcut; `C31991Nz` yeniden çözümlenmedi; cstoken'dan ayrım inferred olarak kalır |
+| Sözlük token'ı 234 / `privacy_token` | `tctoken`, `cstoken`, `privacy`, `token` dizeleri `X/1oK` sabit tablosunda bir arada; 234 numarasının kendisi yeniden türetilmedi (unknown) |
+| Native kütüphaneler | tctoken/cstoken iddiası yapılmadı; incelenmedi |

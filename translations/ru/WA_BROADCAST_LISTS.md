@@ -1,4 +1,4 @@
-<!-- src-sha1: e4fe5d62fca781d0449295a5d549413929d95191 -->
+<!-- src-sha1: e44f3e1a318cec4da8b586a3394a9acc5e358428 -->
 # WhatsApp Списки рассылки — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-23
 **Область:** классические списки рассылки и status-рассылки на Android: модель JID `@broadcast` (list / status / location), создание списка, лимиты участников и правила получателей, IQ `w:b` (получение списков, удаление списка, квота), app-state `business_broadcast_list`, миграция на LID, локальное хранилище, клонирование для каждого получателя при вставке, stanza отправки (sender-key fan-out, `phash`, `bucketing`, `<cap>`, эфемерные настройки по получателям), агрегация ack и receipt, месячная квота рассылок, баны за spam-warning, GAP, публикация в `status@broadcast` (`SendE2eStatusJob`, части, ручные buckets), режимы приватности status, близкие друзья и пользовательские аудитории, ответ на status / реакция / упоминание / notify, таблицы status, feature-флаги, сравнение с Baileys
@@ -17,6 +17,24 @@
 | Псевдопользователь собственного status | `status_me` (локальный) | 11 | `C0Dh` | локальный алиас, не JID на проводе (роль inferred) |
 
 Вне области: newsletters (`SendNewsletterStatusJob` — отдельная задача), кампании и аналитика Business, Android OS broadcasts.
+
+### 1.1 Перепроверка в 2.27.2.2 (found, статически; заголовок оставлен на 2.26.41.6)
+
+Проверено по дереву apktool потребительского приложения 2.27.2.2 и proto 2.27.2.2; research archive: `Protocols/broadcast-lists/info.md` "2.27.2.2 re-verification (2026-12-30)". Результат: ни в чём из проверенного нет изменения поведения для классических списков и `status@broadcast`; id классов ротировались, поэтому каждый id класса в этом отчёте — имя 2.26.41.6, если нет тега 2.27.2.2. На живом сервере ничего не tested.
+
+| Утверждение | 2.27.2.2 | Заново определённый хэндл (2.27.2.2) |
+|-------|----------|-------------------------------|
+| Выделение id (2.2), 1..20 цифр, первая `1`..`9`, сервер `broadcast`, тип 3 | подтверждено | аллокатор `X.0iX`, класс JID `X.2MX` (было `C0YJ.A0E` / `C99P`) |
+| IQ `w:b` получения списков / удаления (3.3) | подтверждено | `BroadcastXmppMethods` = `X.0oX` (было `C18240lQ`), обработчик результата получения `X.3ZO` (было `AKU`); строки `sendGetBroadcastLists`, `sendDeleteBroadcastList` без изменений |
+| IQ квоты `w:b`, `smax_id` 143, `type="get"` (5.1) | подтверждено | построитель запроса `X.DQd`; `BroadcastListQuotaProtocol` читает `limits` / `is_heavy_sender` / `messages_left` / `total_limit` / `timeframe` (`start_ts_s`, `end_ts_s`, `reset_ts_s`), верхняя граница `messages_left` 300 (`0x12c`), коды ошибок 400 / 401 / 403 / 500 сопоставлены как в 5.1 |
+| App-state `business_broadcast_list`, ordinal 62, коллекция `regular`, apiVersion 7, поле `SyncActionValue` **69** (3.4) | подтверждено | enum `X.P9L` (было `EnumC24865AnN`), мутация `X.DKw` (было `C26057BNq`); proto `BusinessBroadcastListAction` поля 1..6 и `BroadcastListParticipant` 1..2 идентичны, записи в proto-diff нет |
+| Поле `status_privacy` **44**, `StatusPrivacyAction` 1..6, поля custom-list 1..5, `statusNotificationMessage` 98 (`responseMessageKey` 1, `originalMessageKey` 2, `type` 3), `statusMentionMessage` 87, `groupStatusMentionMessage` 92, `groupStatusMessage` 96, `groupStatusMessageV2` 103, `statusQuestionAnswerMessage` 105, `statusQuotedMessage` 109, `statusStickerInteractionMessage` 110 (6.3, 6.5) | подтверждено | proto 2.27.2.2; сообщение custom-list теперь называется `CustomList` в деобфусцированном proto (было `StatusCustomList`), те же пять полей |
+| Значения `status_setting` `allowlist` / `closefriends` / `contacts` / `customlist` / `denylist` (6.1) | подтверждено | набор значений в `X.DQY` (было `C9E2`); enum типов задач `X.DZw`: `STATUS` 0, `STATUS_ADD_ON` 1, `STATUS_NOTIFY` 2 |
+| Коды spam-warning **101**..**106** (5.2) | подтверждено | switch в `SpamWarningActivity` покрывает 0x65..0x6a |
+| Строки в 3.2, 3.5, 4.4, 5.1, 6.1, 6.4 (`missing_pn_lid_mapping_for_broadcast`, `lid-broadcast-filtered-participants`, `broadcast_would_be_cleared`, `received peer broadcast message on companion-mode`, `refresh_broadcast_lists`, `message_broadcast_ephemeral`, `buildBroadcastListEphemeralSettings`, `BroadcastCloneOnInsertProcessor`, `broadcast-statusdowngrade`, `nosuchmessage for broadcast`, `message-table-scan`, `no ack within 300000ms`, `Unknown manual SKB audience name`, `manual_user_group_bucket`, `status_send_part`, `status_receipt_device`, `StatusEmptyAudienceGuard`, `threebuckets`, `primcomp`) | присутствуют | строки без изменений |
+| Строка по умолчанию конфигурации **20278**, id флагов **13537 16585 16656 13818 15515 19790 26867 30111 16731 28183 28184 28185 28199 34545 28731 27031 29113 23463 23639 23874 14837** (7) | id всё ещё присутствуют как константы в местах вызова и в таблицах значений по умолчанию `X.0E0` / `X.07U`; значения по умолчанию заново не читались | строка `20278` `{"max_messages": 10000, "farthest_time_days": 30}` всё ещё в двух таблицах значений по умолчанию (`X.07U`, `X.08k`) без читателя `farthest_time_days` (5.3 без изменений) |
+
+Новое в 2.27.2.2 (found): в `StatusStanzaBuildFailureReason` ещё три константы, `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION`, рядом с восемью, перечисленными в 6.1. Они определены только в enum (других мест использования не найдено); что «ORG» означает цель в стиле организации, выведено (inferred) из имён.
 
 | Компонент | Имя в 2.26.41.6 | Роль |
 |-----------|----------------|------|
@@ -270,7 +288,7 @@ iq get xmlns=w:b smax_id=143
 | Таймаут ack | 300000 мс (`no ack within 300000ms`) |
 | Части | большие аудитории разбиваются: `status_send_part` (`status_row_id`, `part_code`, `is_first_part`, `device_count`, `state`, `sent_timestamp`, `ack_timestamp`, `error_code`, `stanza_devices_hash`); отслеживание устройств в `status_receipt_device` (`uuid`, `receipt_device_jid`, `receipt_device_timestamp`, `primary_device_version`, `part_code`) |
 | Групповой status | `buildGroupStatus called with non-PermanentGroupJid`; `is_group_status`; поля Message 92 / 96 / 103 |
-| Сбои сборки | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN` |
+| Сбои сборки | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN`; 2.27.2.2 добавляет `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION` (1.1) |
 | Сбои задачи | `encryption_limit`, `out_of_memory`, `payload_too_large`, `stanza_error`, `stanza_too_large` (обрабатывается при включённом флаге **29113**), `unrecoverable_error` |
 
 ### 6.2 Аудитория: режимы приватности (found)

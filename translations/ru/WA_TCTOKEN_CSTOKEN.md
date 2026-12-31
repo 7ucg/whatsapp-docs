@@ -1,4 +1,4 @@
-<!-- src-sha1: abf07b893763b0d9ab0f43cb7e9b4dab51809e14 -->
+<!-- src-sha1: 62071cf183e3443f17e5624ba4ea1a6020e7837a -->
 # WhatsApp TCToken и CSToken — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-17
 **Область:** TCToken и CSToken — что это, как работают, внутреннее устройство Android APK, реализация в Baileys
@@ -18,6 +18,8 @@
 
 Все токены относятся к уровню доказательств **found** (статический разбор JADX версии 2.26.41.6), если не помечено inferred / not re-verified. Во время выполнения ничего не tested.
 
+**2.27.2.2 (выборочная повторная проверка, заголовок не обновлён):** логика, id flags, схема SQL, строки stanza и номера proto, перепроверенные ниже, не изменились по сравнению с 2.26.41.6; ротировались только обфусцированные id классов (карта в разделе 10). Утверждения с пометкой 2.27.2.2 заново найдены по строкам / литералам flags в дереве smali 2.27.2.2 и в proto 2.27.2.2 из research archive; утверждения без пометки остаются на уровне 2.26.41.6. Ничего не tested.
+
 ---
 
 ## 2. TCToken (Trusted Contact Token)
@@ -30,7 +32,7 @@
 
 **Job:** `GeneratePrivacyTokenJob` — имя job `"generate-tc-token"`. Он не несёт токен: он просит сервер (пере)выпустить его (см. 2.4).
 
-**Manager:** `PrivacyTokenSendManager` (`C230709y3`)
+**Manager:** `PrivacyTokenSendManager` (`C230709y3`; 2.27.2.2: `X/C51`, та же форма `A01`..`A05`, в нём подтверждены flags 996 / 4063 / 14303 и ключ `privacy_token_last_batch_time_sec`)
 
 **Логика триггера (found):**
 - Точки входа `C230709y3.A01(C14080dr, UserJid)`, `A02(UserJid)`, `A04(UserJid)`; `A05` — набор дедупликации запросов в работе (`A03` удаляет из него).
@@ -46,6 +48,7 @@ if (c9oI == null || c9oI.A00 < this.A04.A02()) return null;  // expired or missi
 return c9oI.A01;
 ```
 Шлюз срока действия `C14830fL` (TokenBucketValidity):
+- (2.27.2.2: шлюз = `X/0me`; подтверждены `A00`/`A01`/`A02`, flags 996/997 и 865/909 и нижняя граница 15724800 s (`0xEFF100`))
 - `A02()` (полученные токены) = `A00(len=flag 865, validBuckets=flag 909)`
 - `A01()` (валидность отправленной временной метки) = `min(A00(flag 996, flag 997), A02())`
 - `A00(len, n)` = `max((now/len − (n−1)) * len, now − 15724800)` (15724800 s = 182 дня, жёсткая нижняя граница).
@@ -74,7 +77,9 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 ```
 (Типы столбцов для `jid` / первичного ключа не показаны в двух прочитанных классах схемы; столбец `jid` используется как ключ во всех запросах. Точные типы DDL — inferred.)
 
-**Менеджер хранилища:** `PrivacyTokenStore` (`C14820fK`), доступ к БД через `C14840fM`
+(2.27.2.2: те же две таблицы и три индекса создаются в `X/CO3` (`wa_trusted_contacts`) и `X/CO4` (`wa_trusted_contacts_send`); столбцы и имена индексов не изменились.)
+
+**Менеджер хранилища:** `PrivacyTokenStore` (`C14820fK`), доступ к БД через `C14840fM` (2.27.2.2: хранилище `X/0md`, имя кэша `privacytokendatacache`, `UPDATE_RECEIVED_TOKEN_IF_NEWER`, присутствуют flags 865 / 3802 / 22012 / 15491; буквы методов ротировались и не сопоставлены заново, поэтому имена `A0x` ниже относятся к 2.26.41.6)
 - Кэш в памяти: `C12420b9(10, "privacytokendatacache")`
 - Ключевые методы:
   - `A0P(UserJid, byte[], long)` — сохранить полученный токен; перезаписывает, только если новая временная метка новее ("UPDATE_RECEIVED_TOKEN_IF_NEWER")
@@ -99,9 +104,9 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 </iq>
 ```
 
-Отправляется через `A0W(callback, node, id, 299, 32000L)` (`C10140Tq`, `MessageClient`): таймаут **32 000 мс** (found). `299` — int типа IQ-запроса: `A0A` пишет его в лог как `MessageClient/sendIqWithCallbackInternal ... type=` и сохраняет вместе с ожидающим callback (found). Это id вида запроса, общий для многих мест вызова IQ (тот же слот несёт значения вроде 1, 2, 14, 114, 237, 254, 264, 415), а не feature flag. Какое значение какому запросу соответствует, в клиенте не перечислено. Повтор job: `A0O` повторяет, если код узла ошибки не 4xx. Job прерывается ("Token timestamp ... missing or too old to send"), если нет ни одной действительной сохранённой временной метки токена.
+(2.27.2.2: класс job по имени не изменился; литералы `299` (`0x12b`) и `32000` (`0x7d00`) теперь находятся в самом `GeneratePrivacyTokenJob`.) Отправляется через `A0W(callback, node, id, 299, 32000L)` (`C10140Tq`, `MessageClient`): таймаут **32 000 мс** (found). `299` — int типа IQ-запроса: `A0A` пишет его в лог как `MessageClient/sendIqWithCallbackInternal ... type=` и сохраняет вместе с ожидающим callback (found). Это id вида запроса, общий для многих мест вызова IQ (тот же слот несёт значения вроде 1, 2, 14, 114, 237, 254, 264, 415), а не feature flag. Какое значение какому запросу соответствует, в клиенте не перечислено. Повтор job: `A0O` повторяет, если код узла ошибки не 4xx. Job прерывается ("Token timestamp ... missing or too old to send"), если нет ни одной действительной сохранённой временной метки токена.
 
-**Входящий (found, `C1S0` case 4888, обработчик `X.0vv`)** — зарегистрирован для токена словаря **234** (`"privacy_token"`, таблица `AbstractC32331E9w`):
+**Входящий (found, `C1S0` case 4888, обработчик `X.0vv`)** — зарегистрирован для токена словаря **234** (`"privacy_token"`, таблица `AbstractC32331E9w`; 2.27.2.2: получатель = `X/14q`, подтверждены строки `tokens` / `token` / `type` / `trusted_contact` / `sender_lid` / `t` / `required token element to contain data`; число 234 в 2.27.2.2 заново не выводилось):
 
 ```xml
 <notification from="[contact-jid]" sender_lid="[lid]?" t="[t]">
@@ -116,10 +121,10 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 
 | Где | Класс | Форма |
 |-----|-------|-------|
-| Stanza сообщения 1:1 | `PrivacyTokenMessageSendStanzaContributor` (`F6I`) | дочерний `<tctoken>[bytes]</tctoken>`; если отсутствует, но ожидался, пишет в лог `expected token, but missing` и сообщает причину `C99E.A07`. Flag **20605** переключает на user JID устройства |
-| Multi-device fanout | `AbstractC33466EhY.A01` | `<tctoken>` добавляется один раз на пользователя внутри первого узла устройства `<to jid=...>`; ограничено flag **20605** (bool) и flag **20606** (максимум пользователей на stanza) |
-| IQ изображения профиля `w:profile:picture` | `C197098a4.A00` | дочерний `<picture ...><tctoken>` |
-| Подписка на presence | `HandlerThreadC21920sG` case 12 / `C18320lY.A07` | `<presence type="subscribe"><tctoken>` |
+| Stanza сообщения 1:1 | `PrivacyTokenMessageSendStanzaContributor` (`F6I`; 2.27.2.2: `X/Eu3`, подтверждены flag 20605 и граница 120 байт) | дочерний `<tctoken>[bytes]</tctoken>`; если отсутствует, но ожидался, пишет в лог `expected token, but missing` и сообщает причину `C99E.A07`. Flag **20605** переключает на user JID устройства |
+| Multi-device fanout | `AbstractC33466EhY.A01` (2.27.2.2: `X/EU7`, строка `tctoken` плюс flags 20605 / 20606) | `<tctoken>` добавляется один раз на пользователя внутри первого узла устройства `<to jid=...>`; ограничено flag **20605** (bool) и flag **20606** (максимум пользователей на stanza) |
+| IQ изображения профиля `w:profile:picture` | `C197098a4.A00` (2.27.2.2: `X/ApE`, строки `w:profile:picture` + `tctoken`) | дочерний `<picture ...><tctoken>` |
+| Подписка на presence | `HandlerThreadC21920sG` case 12 / `C18320lY.A07` (2.27.2.2: `X/0zM`, строки `presence` / `subscribe` / `tctoken`) | `<presence type="subscribe"><tctoken>` |
 
 ### 2.5 Интеграция с GraphQL
 
@@ -134,6 +139,8 @@ query_input.put("privacy_token", node);
 
 Поля: `tctoken` (токен, Base64 / строковая кодировка), `timestamp`, вложены в `privacy_token`. Вызывающие стороны в 2.26.41.6: BizIntegritySignals, IntegrityFeaturesContext (`use_case INTEGRITY_FEATURES_CONTEXT`), `C229259vZ`, `C23694AKh`, `C20L`.
 
+Вызывающие стороны, заново найденные в 2.27.2.2 (found; в каждой строки `privacy_token` + `tctoken` + `timestamp`, клиент `whatsapp-android-mex`): `BizIntegritySignalsGraphQLFetcher`, `IntegrityFeaturesContextFetcher` (`IntegrityFeaturesContextQuery`, `use_case INTEGRITY_FEATURES_CONTEXT`), `X/CUv` (`StartChatContextIntegrityQuery`, `use_case`), `X/C7G` (ответ списка text-status), `X/RQd` (запрос информации о пользователе с `include_integrity_signals`). Сопоставление `C229259vZ` / `C23694AKh` / `C20L` с этими id не выполнялось (изменилось в 2.27.2.2: набор вызывающих сторон — список выше, а не id 2.26.41.6). Прочие держатели `privacy_token`, которые не читались: `X/RIu`, `X/CWL`, `X/P9B`, `X/DbD`, `X/DmW`.
+
 ### 2.6 Определение proto
 
 Не в сообщении `JidGroupInfo`: класса с таким именем в 2.26.41.6 нет. Поля сохраняемого токена находятся в proto `Conversation` (`BD1`, `id` = 1, `messages` = 2) (found, константы `*_FIELD_NUMBER`):
@@ -141,9 +148,11 @@ query_input.put("privacy_token", node);
 | Поле | Номер | Тип |
 |------|-------|-----|
 | `tcToken` | **21** | bytes |
-| `tcTokenTimestamp` | **22** | int64 |
+| `tcTokenTimestamp` | **22** | uint64 (2.27.2.2 / деобфусцированный proto; ранее в тексте было int64) |
 | `contactPrimaryIdentityKey` | **23** | bytes |
-| `tcTokenSenderTimestamp` | **28** | int64 |
+| `tcTokenSenderTimestamp` | **28** | uint64 (то же исправление) |
+
+(2.27.2.2: номера 21 / 22 / 23 / 28 не изменились; класс-носитель `X/DAd`, `*_FIELD_NUMBER` = `0x15` / `0x16` / `0x17` / `0x1c`; proto Business идентичен.)
 
 Утверждение из 2.26.26.4 `JidGroupInfo.tcToken = 8` / `contactPrimaryIdentityKey = 9` не подтверждается для этой сборки.
 
@@ -159,6 +168,7 @@ query_input.put("privacy_token", node);
 ```
 cstoken = HMAC-SHA256(key=nctSalt, data=utf8(recipientJid.toString()))
 ```
+(2.27.2.2: contributor `X/Eu1`, помощник HMAC `X/1l9` через `Mac.getInstance("HmacSHA256")`; строка получателя — `Jid.getRawString()`; поведение не изменилось.)
 Результат: 32 байта, raw. Код проверяет лишь то, что строка не пуста (лог: `NctTokenGenerator/ recipient LID is empty`), что позволяет предположить, что получатель — LID (inferred). Точная форма входа `<user>@lid` — утверждение только для WA Web из отчёта 2.26.26.4; к Android оно не применимо и не проверяется по APK.
 
 ### 3.2 NctSalt — откуда берётся
@@ -175,17 +185,19 @@ if (salt == null) {
     putLong("nct_salt_last_sync_ts", 0L);
 }
 ```
+(2.27.2.2: provider `X/4ih` с теми же логами create / load / пропуск companion; `nct_salt` также в `X/08H` и `X/DL8`.)
 Хранилище `C2X8`: ключ SharedPrefs `"nct_salt"`, Base64 (`NO_WRAP`). Итак, источник — локальный `SecureRandom` на основном устройстве (found), а не генерация сервером.
 
 **Триггер (found, `NewChatMessageCappingAsyncInit` = `C2AE`)**: при переходе приложения на передний план / async-init:
+- (2.27.2.2: планировщик `X/58g`, логи `sync skipped, interval not elapsed` / `NCT salt ready, scheduling SyncD push`; литералы flags 24915 и 26897 подтверждены.)
 - Flag **24915** (bool): включает создание и синхронизацию NCT salt.
 - Если `nct_salt_last_sync_ts == 0` или flag **26897** (int, секунды) > 0 и прошло >= этого интервала: записать новый `nct_salt_last_sync_ts` и запланировать push SyncD (`C3MD` case 36 → `SyncdUpdateHelperImpl/syncNctSalt`).
 
-**Мутация синхронизации (found, `NctSaltSyncMutation` = `C52032Bk`)**: несёт сырой salt `byte[]`, действие `EnumC24865AnN.A0x` (`"NctSaltSyncAction"`, ключ `"nct_salt_sync"`), обёрнуто в поле **80** `SyncActionValue`. Отправляется на companion-устройства через `C12440bB.A0U/A0O`.
+**Мутация синхронизации (found, `NctSaltSyncMutation` = `C52032Bk`)**: несёт сырой salt `byte[]`, действие `EnumC24865AnN.A0x` (`"NctSaltSyncAction"`, ключ `"nct_salt_sync"`), обёрнуто в поле **80** `SyncActionValue`. Отправляется на companion-устройства через `C12440bB.A0U/A0O`. (2.27.2.2: мутация `X/DKr` пишет в лог `NctSaltSyncMutation{`; enum синхронизации `X/P9L`, ключ `nct_salt_sync`; обёртка `SyncActionValue` = `X/PXV`, `NCT_SALT_SYNC_ACTION_FIELD_NUMBER` = `0x50` (80), `NctSaltSyncAction` = `X/D3K`.)
 
-**Приём на companion (found, `NctSaltSyncMutationHandler` в `C0XG`)**: на companion `A0S` сохраняет salt через `C2X8.A03` ("Received NCT salt from primary, storing"). Обработчик включается flag **25253** (bool).
+**Приём на companion (found, `NctSaltSyncMutationHandler` в `C0XG`)**: на companion `A0S` сохраняет salt через `C2X8.A03` ("Received NCT salt from primary, storing"). Обработчик включается flag **25253** (bool). (2.27.2.2: обработчик `X/DFy`, flag `0x62a5` = 25253 и строка лога подтверждены.)
 
-**HistorySync (found, `CMP`)**: `HistorySync.nctSalt` (`C25838BCy.nctSalt_`, бит присутствия 512) сохраняется через `C2X8.A03` ("stored NCT salt from history sync"). Номер поля **19** (`C25838BCy.NCT_SALT_FIELD_NUMBER`, found).
+**HistorySync (found, `CMP`)**: `HistorySync.nctSalt` (`C25838BCy.nctSalt_`, бит присутствия 512) сохраняется через `C2X8.A03` ("stored NCT salt from history sync"). Номер поля **19** (`C25838BCy.NCT_SALT_FIELD_NUMBER`, found). (2.27.2.2: `HistorySync` = `X/DAY` (`NCT_SALT_FIELD_NUMBER` = `0x13`), процессор `X/EUK` пишет в лог `stored NCT salt from history sync`.)
 
 ### 3.3 Поля proto
 
@@ -217,7 +229,7 @@ message HistorySync {
 | Вычисление HMAC-SHA256 | **Found в Java** (`AbstractC38971i1`, `javax.crypto.Mac`) | JavaScript |
 | Внедрение токена в stanza | **Found в Java** (`NctTokenMessageSendStanzaContributor` = `F6G`) | узел `<cstoken>` |
 
-**Contributor stanza (found, `F6G.ASY`)**, по порядку:
+**Contributor stanza (found, `F6G.ASY`; 2.27.2.2: `X/Eu1`, порядок и строки логов не изменились, литералы flags 24941 / 18639 подтверждены)**, по порядку:
 ```
 flag 24941 off                    → nothing
 recipient not a 1:1 user JID      → skip ("not a 1:1 user JID")
@@ -394,6 +406,8 @@ NctSaltSyncAction nctSaltSyncAction = 80;
 | **14303** / **15491** | bool | Поведение нормализации PN/LID в manager / store |
 | `wa_nct_token_send_enabled` | AB-prop (Web) | Шлюз отправки CSToken только для WA Web; к Android не применимо (строки нет в APK; шлюз Android — flag 24941) |
 
+2.27.2.2: литералы flags 996, 997, 865, 909, 4063, 3802, 22012, 14303, 15491, 20605, 20606, 24915, 26897, 24941, 18639, 25253 заново найдены в местах вызова того же рода (found); семантика не изменилась, актуальные значения unknown. Новая строка, только Business: AB flag **22648** `SMB_DIRECT_TRANSFER_PRIVACY_TOKEN_TABLES` (по умолчанию `true` в обходе flags 2.27.2.2 из research archive; found как имя/значение по умолчанию, функция inferred из имени: таблицы privacy-token при прямой передаче Business). В дереве есть ссылки на тот же id flag из consumer-кода; роль не читалась.
+
 Семантика flag считана из использования; актуальные серверные значения unknown.
 
 ---
@@ -407,7 +421,7 @@ NctSaltSyncAction nctSaltSyncAction = 80;
 | Лог Android `recipient LID is empty` | Генератору передана пустая строка JID | Убедиться, что JID получателя разрешён |
 | Ошибка сервера `463` после отправки | Неверный формат строки LID | (2.26.26.4, not re-verified; обработчика 463 нет в путях отправки сообщения, `F6G`, `AbstractC38971i1` и job privacy-token версии 2.26.41.6. Единственная найденная ветка 463 на уровне приложения — `onError` создания группы в `NewGroup`, не связана) |
 | `GeneratePrivacyTokenJob` завершается ошибкой | 4xx от сервера не повторяется; прочие ошибки повторяются | Запросить повторно после смены bucket |
-| Сохранённый токен игнорируется | Старше `C14830fL.A02()` или bucket истёк | Дождаться нового уведомления `privacy_token` |
+| Сохранённый токен игнорируется | Старше `C14830fL.A02()` (2.27.2.2: `X/0me`) или bucket истёк | Дождаться нового уведомления `privacy_token` |
 
 ---
 
@@ -453,3 +467,37 @@ NctSaltSyncAction nctSaltSyncAction = 80;
 | `wa_nct_token_send_enabled`, столбец WA Web | заявлено | только Web, к Android не применимо; шлюз Android — flag 24941 |
 | `463` | заявлено | места в коде на пути отправки нет; не подтверждено |
 | ACSToken | "string not found" | найден класс конфигурации ACS `C31991Nz` (`acs.whatsapp.com/graphql`); описание Privacy Pass только для Web/не подтверждено |
+
+---
+
+## 10. Изменения 2.26.41.6 → 2.27.2.2 (выборочная повторная проверка, 2026-12-31)
+
+Итог (found): поведение пути tctoken/cstoken не изменилось; id классов ротировались. Имена методов внутри ротированных классов тоже ротировались и не сопоставлены заново. Proto Business 2.27.2.2 содержит те же номера полей. Ничего не tested.
+
+| Роль | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| PrivacyTokenSendManager | `C230709y3` | `X/C51` |
+| Шлюз валидности bucket | `C14830fL` | `X/0me` |
+| PrivacyTokenStore | `C14820fK` | `X/0md` |
+| DDL `wa_trusted_contacts` / `_send` | `C23627AHs` / `C23628AHt` | `X/CO3` / `X/CO4` |
+| Pref времени batch `privacy_token_last_batch_time_sec` | `C230709y3` / `AHP` | `X/C51`, `X/CNH` |
+| Получатель входящего токена | `X.0vv` | `X/14q` |
+| Contributor `<tctoken>` сообщения | `F6I` | `X/Eu3` |
+| Fanout `<tctoken>` | `AbstractC33466EhY` | `X/EU7` |
+| IQ изображения профиля / подписка на presence | `C197098a4` / `C18320lY` | `X/ApE` / `X/0zM` |
+| Contributor cstoken | `F6G` | `X/Eu1` |
+| Помощник HMAC | `AbstractC38971i1` | `X/1l9` |
+| Salt provider / планировщик повторной синхронизации | `C67592to` / `C2AE` | `X/4ih` / `X/58g` |
+| Мутация синхронизации salt / обработчик / enum действия | `C52032Bk` / `C0XG` | `X/DKr` / `X/DFy` / `X/P9L` |
+| `SyncActionValue` / `NctSaltSyncAction` | `C49639Lse` / `C49554LrH` | `X/PXV` / `X/D3K` |
+| `HistorySync` / процессор | `C25838BCy` / `CMP` | `X/DAY` / `X/EUK` |
+| `Conversation` | `BD1` | `X/DAd` |
+
+| Элемент | Изменение |
+|---------|-----------|
+| Вызывающие стороны GraphQL `privacy_token` | набор вызывающих сторон найден заново (раздел 2.5); старые id не сопоставлены |
+| `GeneratePrivacyTokenJob` | литералы 32000 мс и 299 найдены в самом классе job (found); смысл 299 остаётся id типа IQ-запроса (inferred) |
+| `tcTokenTimestamp` / `tcTokenSenderTimestamp` | в извлечённом proto типизированы как uint64 (в отчёте было int64; не изменение wire, proto 2.26.41.6 уже был uint64) |
+| Токены ACS | `WAACSTokenUtils` отсутствует; существуют `ACSTokenProviderImpl`, `AcsTokenRepository`, `SnaplAcsTokenWarmer`; `C31991Nz` заново не разрешался; отделённость от cstoken остаётся inferred |
+| Токен словаря 234 / `privacy_token` | строки `tctoken`, `cstoken`, `privacy`, `token` находятся рядом в таблице констант `X/1oK`; само число 234 заново не выводилось (unknown) |
+| Native libs | утверждений о tctoken/cstoken не делается; не исследовались |

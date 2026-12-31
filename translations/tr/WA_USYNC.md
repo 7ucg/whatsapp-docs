@@ -1,4 +1,4 @@
-<!-- src-sha1: 8e15828bcc50ba6f6a9c5388872afeef15451af0 -->
+<!-- src-sha1: 00def5631c86d6f70b826409364848e89133987d -->
 # WhatsApp USync — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** USync IQ (`xmlns="usync"`): mode'lar, context'ler ve sync türleri, istek ve yanıt stanza yapısı, sorgu protokolleri (contact, sidelist, status, text_status, picture, business, devices, disappearing_mode, lid, username), kişi sorgulama ve telefon numarası keşfi, cihaz listesi senkronizasyonu, key-index ve ADV kontrolleri, LID eşlemesi, gizlilik token'ı zenginleştirme, MEX `UsyncQuery` ve protokol bazlı yönlendirme, rate limit'ler ve backoff, istemci tetikleyicileri, feature flag'ler, Baileys karşılaştırması
@@ -7,16 +7,16 @@
 
 ## 1. Nedir (teknik olarak)
 
-USync, toplu "bu kullanıcı kim" sorgusudur. Tek bir IQ bir kullanıcı listesi ve bir protokol (veri türü) listesi taşır; sunucu her kullanıcı ve her protokol için yanıt verir. Aynı stanza yapısı dört işe hizmet eder: rehber yükleme ve indirme, tek telefon numarası sorguları, profil verisi yenileme (status, picture, business, disappearing mode) ve mesaj fan-out için cihaz listesi yenileme. Tüm ifadeler çözülmüş APK'nın statik analizinden gelir; hiçbir şey ağ üzerinde yakalanmadı. Katmanlar: **found** = kodda okundu, **inferred** = çıkarım, **unknown** = çözülmedi. Gizlenmiş (obfuscated) adlar build'e özgüdür ve 2.26.41.6 içinde yeniden çözümlenmiştir.
+USync, toplu "bu kullanıcı kim" sorgusudur. Tek bir IQ bir kullanıcı listesi ve bir protokol (veri türü) listesi taşır; sunucu her kullanıcı ve her protokol için yanıt verir. Aynı stanza yapısı dört işe hizmet eder: rehber yükleme ve indirme, tek telefon numarası sorguları, profil verisi yenileme (status, picture, business, disappearing mode) ve mesaj fan-out için cihaz listesi yenileme. Tüm ifadeler çözülmüş APK'nın statik analizinden gelir; hiçbir şey ağ üzerinde yakalanmadı. Katmanlar: **found** = kodda okundu, **inferred** = çıkarım, **unknown** = çözülmedi. Gizlenmiş (obfuscated) adlar build'e özgüdür ve 2.26.41.6 içinde yeniden çözümlenmiştir; aşağıdaki tablolardaki sınıf id'leri, etiketlenmedikçe 2.26.41.6'da kalır, 2.27.2.2 id'leri bölüm 1.1'dedir.
 
 | Katman | 2.26.41.6 adı | Rol |
 |--------|----------------|-----|
 | Stanza oluşturucu / ayrıştırıcı | `C18670m9` (log etiketi `UniSyncProtocolHelper`): `A06` oluşturma, `A07` gönderme, `CFS` sonuç, `Brt` iq hatası, `Bog` teslim hatası | `<iq xmlns="usync">` oluşturur, `<usync>` sonucunu ayrıştırır |
 | İstek modeli | `A05` (tür + kullanıcılar + seçenekler), `A0A` (kullanıcı bazlı oluşturucu), `C222649hm` (kullanıcı bazlı istek), `C222589hg` (bekleyen istek, iq id başına bir tane) | ne sorulacağı |
-| Sync türü | `EnumC21760rz` (30 değer), `EnumC21770s0` context, `EnumC21780s1` mode, `EnumC21790s3` scope | `mode` / `context` attribute kaynağı |
+| Sync türü | `EnumC21760rz` (30 değer; 2.27.2.2'de 31, bölüm 2.4), `EnumC21770s0` context, `EnumC21780s1` mode, `EnumC21790s3` scope | `mode` / `context` attribute kaynağı |
 | Tekil sorgular | `C23638AId` (`ContactQuerySync`) | telefon numarası, JID, username, LID'den username'e |
 | Toplu senkronizasyon | `C18580m0` (`ContactSyncHelper`), anonim callback `X.0m7` | çoklu protokol senkronizasyonu, MEX ile klasik arasında seçim, backoff pref'leri |
-| Herkese açık giriş noktaları | `C18230lP` (`ContactSyncMethods`), `C21810s5` builder, `C21830s7` istek, `C21820s6` protokol kümesi, `EnumC21800s4` reason (77 değer) | tüm özellikler bunları çağırır |
+| Herkese açık giriş noktaları | `C18230lP` (`ContactSyncMethods`), `C21810s5` builder, `C21830s7` istek, `C21820s6` protokol kümesi, `EnumC21800s4` reason (77 değer; 2.27.2.2'de 81, bölüm 10) | tüm özellikler bunları çağırır |
 | Sonuç uygulayıcı | `N27` (`contactsyncresultupdater`), `C51909N4g` (`ContactSyncDevicesUpdater`) | DB'ye, LID eşlemesine, cihazlara yazar |
 | Cihaz / ADV | `C23310uY` (`DeviceSyncManager`), `SyncDevicesJob`, `C24230w2` (`DeviceADVInfoHandler`) | cihaz yenileme job'ları, key-index doğrulaması |
 | Gizlilik zenginleştirme | `C223659jg` (`ProfilePrivacyEnrichmentFetcher`), `C197138a8`, `C197148a9` | kullanıcı başına tctoken ve ortak grup |
@@ -30,6 +30,25 @@ Belirleyici noktalar:
 - Kullanıcılar `<list>` (normal) veya `<side_list>` (rehber dışı kişiler) içine konur.
 - Profil istekleri kullanıcı başına bir gizlilik kanıtı taşır (kayıtlı tctoken veya ortak bir grup JID'i), bkz. bölüm 7 ve WA_TCTOKEN_CSTOKEN.md.
 - Username sorguları WA_USERNAME.md içinde ele alınır; bu rapor yalnızca ortak stanza parçalarını kaydeder.
+
+### 1.1 2.27.2.2 yeniden doğrulaması ve ad eşlemesi
+
+2.27.2.2 smali'sinin statik olarak yeniden okunması (tüketici `com.whatsapp`; Business'ın eşdeğer bir oluşturucusu var) ve research archive'in 2.27.2.2 USync yeniden doğrulaması ile katalog diff'leri (found; canlı test yok). Sonuç: **stanza sözlüğünde değişiklik yok** (iq / `usync` / `query` / `list` / `side_list`, on protokol çocuğu, `sid`, `index`, `last`, `mode`, `context`; oluşturucuda `bot` / `feature` / `reachability` sabiti yok). Değişiklikler sync türü enum'unda (2.4), yükleme / indirme türlerinin mode string'inde (2.2), MEX doc_id'lerinde (4.5, 8.1) ve reason sayısında (10). Obfuscated id'ler değişti; string / alan adı tutamacıyla çözüldü:
+
+| Rol | 2.27.2.2 id | Tutamaç (found) |
+|------|-------------|----------------|
+| Stanza oluşturucu / ayrıştırıcı (`UniSyncProtocolHelper`) | `X/0on` (Business `X/0oZ`) | `connection/unisynciq/parse/`, protokol sabitleri |
+| Sync türü / context / mode / scope enum'ları | `X/0yw` (31) / `X/0yx` (10) / `X/0yz` (4) / `X/0z0` (7) | enum sabitleri |
+| Reason enum | `X/0z2` (81 değer) | `PERIODIC_FORCE_SYNC`, `COMPANION_*` |
+| `ContactSyncHelper`, anonim hata callback'i | `X/0oj`, `X/0ol` | `ContactSyncHelper/sync_sid_`, `read_route`, `handleSyncContactError` |
+| `ContactQuerySync` | `X/RI1` | `ContactQuerySync/querySyncJid`, `sync_sid_query` |
+| Backoff deposu | `X/0oq` | prefs dosyası `contact_sync_prefs` |
+| MEX yardımcısı (`MexUsyncQueryHelper`) | `X/P9B` | `include_*`, `privacy_token`, `common_group` |
+| `contactsyncresultupdater` / `ContactSyncDevicesUpdater` | `X/P9N` | log etiketleri |
+| `DeviceADVInfoHandler` | `X/14s` | `advTimestampMismatch`, `advListTimestampInvalid`, `filterDeviceWithKeyIndexList` |
+| `MissingLidHandler`, `ContactJidMapObserver` | `X/EMZ`, `X/2KW` | sınıf etiketleri |
+
+2.27.2.2'de yeniden doğrulanan sabitler: `X/RI1` içinde iq bekleme süresi 32000 ms, `X/0oj` içinde 128000 ms, `X/0on` içinde backoff sınırı 3600000 ms ve varsayılan 7200 s, `X/0ol` içinde 503 (`0x1f7`) kodlu global backoff. `<user>` istek modeli `P9H`'dir (smali_classes13); `pin` attribute'u yalnızca string alanı `A0D` boş değilse eklenir (PIN korumalı username'lere bağlanması inferred), `A0H` `sidelist` ve `contact` üzerinde `type="delete"` üretir.
 
 ---
 
@@ -68,36 +87,42 @@ Belirleyici noktalar:
 | `full` | kapsamın tam yeniden senkronizasyonu |
 | `delta` | yalnızca son senkronizasyondan beri değişenler |
 | `query` | listelenen kullanıcıların sorgusu, durum değişikliği yok |
-| `download` | sunucu tarafındaki kişi kümesini çek |
+| `download` | sunucu tarafındaki kişi kümesini çek (2.26.41.6 notları; **2.27.2.2 enum'unda yok**, bkz. `custom`) |
+| `custom` | (2.27.2.2, `X/0yz`; 2.26.49.6'da da var) `CONTACT_DONWLOAD`, `CONTACT_FORCE_UPLOAD`, `CONTACT_UPLOAD`, `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC`, `CONTACT_UPLOAD_SNAPSHOT`, `CONTACT_DOWNLOAD_SNAPSHOT` yükleme / indirme türleri tarafından kullanılır (bölüm 2.4); varsayılan mode izlenmedi |
 
 ### 2.3 Context'ler (found, `EnumC21770s0`)
 
-`metadata`, `registration`, `interactive`, `background`, `notification`, `message`, `add`, `voip`, `snapshot`, `wamo`.
+`metadata`, `registration`, `interactive`, `background`, `notification`, `message`, `add`, `voip`, `snapshot`, `wamo` (2.27.2.2'de aynı, `X/0yx`).
 
-### 2.4 Sync türleri (found, `EnumC21760rz`)
+### 2.4 Sync türleri (found, `EnumC21760rz`; 2.27.2.2 `X/0yw`)
 
-Ad, wire kodu, context / mode / scope. 10-15 ve 17-20 kodları kullanılmıyor. Scope `PB` = telefon rehberi, `SL` = side list, `MP` = çoklu protokol sorgusu. Kod loglanır ve metriklerde tutulur; stanza yalnızca context ve mode taşır.
+Ad, wire kodu, context / mode / scope. Tablo değerleri 2.27.2.2 sabitleridir (2.27.2.2'de değişenler: kişi yükleme / indirme türlerinin mode ve scope'ları, bir yeniden adlandırma, bir yeni tür; 2.26.41.6 tablosu bu türler için `download` / `delta` mode'larını ve `PB` scope'larını listeliyordu, tür tür diff'lenmedi). 10-15 ve 17-20 kodları kullanılmıyor. Scope enum'u (`X/0z0`, 7 değer): `PB` = PHONEBOOK, `SL` = SIDELIST, `PB+SL` = PHONEBOOK_AND_SIDELIST, `MP` = MULTI_PROTOCOLS_QUERY, `WA` = WA_ADDRESSBOOK, `DH-PB` = DHASH_PHONEBOOK, `DH-SL` = DHASH_SIDELIST. Kod loglanır ve metriklerde tutulur; stanza yalnızca context ve mode taşır.
 
 | Adlar (kod) | Context / mode | Scope |
 |-------------|----------------|-------|
 | `REGISTRATION_FULL` (0) | registration / full | PB+SL |
 | `INTERACTIVE_FULL` (1), `INTERACTIVE_DELTA` (2) | interactive / full, delta | PB+SL |
 | `BACKGROUND_FULL` (3), `BACKGROUND_DELTA` (4) | background / full, delta | PB+SL |
-| `NOTIFICATION_CONTACT` (5) | notification / delta | PB |
+| `NOTIFICATION_CONTACT` (5) | notification / delta | DH-PB |
 | `INTERACTIVE_QUERY` (6), `ADD_QUERY` (9) | interactive / query, add / query | PB |
-| `NOTIFICATION_SIDELIST` (7) | notification / query | SL |
+| `NOTIFICATION_SIDELIST` (7) | notification / query | DH-SL |
 | `INTERACTIVE_DELTA_SIDELIST` (8) | interactive / delta | SL |
-| `BACKGROUND_QUERY_PICTURES` (16), `BACKGROUND_MULTI_PROTOCOL_QUERY` (21), `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` (22) | background / query | MP |
+| `BACKGROUND_QUERY_PICTURES` (16), `BACKGROUND_MULTI_PROTOCOL_QUERY` (21), `BACKGROUND_COMPANION_ENTIRE_MULTI_PROTOCOL_QUERY` (22; 2.26.41.6'da `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` adıyla, aynı kod) | background / query | MP |
+| `FOLLOWUP_SUPPLEMENT_BACKGROUND_QUERY` (40, 2.26.41.6 tablosuna göre yeni) | background / query | MP |
 | `REGISTRATION_COMPANION_MULTI_PROTOCOL_QUERY` (23) | registration / query | MP |
 | `INTERACTIVE_MULTI_PROTOCOL_QUERY` (24), `MESSAGE_MULTI_PROTOCOL_QUERY` (25), `VOIP_MULTI_PROTOCOL_QUERY` (26) | interactive, message, voip / query | MP |
 | `NOTIFICATION_MULTI_PROTOCOL_QUERY` (27), `LID_MIGRATION_NOTIFICATION_MULTI_PROTOCOL_QUERY` (28) | notification / query | MP |
 | `LID_MIGRATION_MESSAGE_MULTI_PROTOCOL_QUERY` (29), `WAMO_MULTI_PROTOCOL_QUERY` (38) | message, wamo / query | MP |
-| `CONTACT_DONWLOAD` (30, sic) | background / download | PB |
-| `CONTACT_FORCE_UPLOAD` (31) | metadata / delta | PB+SL |
-| `CONTACT_UPLOAD` (32), `NATIVE_CONTACT_DELTA` (39) | background / delta | PB |
-| `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` (33) | background / full | PB |
-| `CONTACT_UPLOAD_SNAPSHOT` (34), `CONTACT_DOWNLOAD_SNAPSHOT` (35), `CONTACT_FULL_SYNC_SNAPSHOT` (36) | snapshot / delta, download, full | PB, PB, PB+SL |
-| `CONTACT_RESTORE_FULL_SYNC` (37) | background / full | WA rehberi |
+| `CONTACT_DONWLOAD` (30, sic) | background / custom | WA |
+| `CONTACT_FORCE_UPLOAD` (31) | metadata / custom | WA |
+| `CONTACT_UPLOAD` (32) | background / custom | WA |
+| `NATIVE_CONTACT_DELTA` (39) | background / delta | WA |
+| `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` (33) | background / custom | WA |
+| `CONTACT_UPLOAD_SNAPSHOT` (34), `CONTACT_DOWNLOAD_SNAPSHOT` (35) | snapshot / custom | WA |
+| `CONTACT_FULL_SYNC_SNAPSHOT` (36) | snapshot / full | WA |
+| `CONTACT_RESTORE_FULL_SYNC` (37) | background / full | WA |
+
+`FOLLOWUP_SUPPLEMENT_BACKGROUND_QUERY`, Kotlin `FullSyncHandler` (`com.whatsapp.contact.sync.handler`, çağıran `X/23N`, log `FullSyncHandler/execute/build followup`) tarafından, bir full sync sonrasında ikinci istek olarak 14 flag'li bir protokol kümesiyle (`X/0z6`) oluşturulur; kaynak tür full-mode olmalıdır (log `FullSyncHandler/follow-up/requires FULL mode`). 14 flag'in hangi protokolleri seçtiği çözülmedi (unknown).
 
 Yardımcılar: `A00()` = delta, `A01()` = full, `A02()` = full ve registration. Yalnızca `BACKGROUND_QUERY_PICTURES` picture sorgu türünü `image` yapar; diğer her tür `preview` ister.
 
@@ -177,8 +202,8 @@ Korumalar (found): ağ kontrolü (`network_unavailable` sonucu), JID veya numara
 | Yol | Giriş | Tür | Protokoller (`C21820s6`) |
 |-----|-------|-----|--------------------------|
 | Arka plan full sync (yalnızca birincil) | `C18230lP.A0F(reason)` | `BACKGROUND_FULL` | orgs hariç hepsi |
-| Zorlanan full sync | `A01` yardımcı, periyodik job `RunnableC23953AUi` case 23 | `BACKGROUND_FULL`; companion: `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` | contact (`A0J`) veya side list (`A0K`); companion: contact / side list hariç hepsi (`A0D`) |
-| Zorla yükleme, delta yükleme, indirme | `A07(reason)`, `A0G(reason)`, `A0C()` | `CONTACT_FORCE_UPLOAD`, `CONTACT_UPLOAD`, `CONTACT_DONWLOAD` | contact + lid (`A0G`) |
+| Zorlanan full sync | `A01` yardımcı, periyodik job `RunnableC23953AUi` case 23 | `BACKGROUND_FULL`; companion: `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` (2.27.2.2'de `..._ENTIRE_...`) | contact (`A0J`) veya side list (`A0K`); companion: contact / side list hariç hepsi (`A0D`) |
+| Zorla yükleme, delta yükleme, indirme | `A07(reason)`, `A0G(reason)`, `A0C()` | `CONTACT_FORCE_UPLOAD`, `CONTACT_UPLOAD`, `CONTACT_DONWLOAD` (2.27.2.2'de hepsi mode `custom`) | contact + lid (`A0G`) |
 | Yerel kişiler değişti | `A0J(reason, jids)` | `NATIVE_CONTACT_DELTA` | orgs hariç hepsi |
 | Gecikmeli kayıt sonrası sync | `A0L` (pref `registration_contact_sync_delayed`) | `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` | contact + lid |
 | İlk gösterimde side contact | `A0E(contact)` | birincil: `INTERACTIVE_DELTA_SIDELIST`; companion: `INTERACTIVE_MULTI_PROTOCOL_QUERY` | orgs hariç hepsi / contact, side list, orgs hariç hepsi |
@@ -207,9 +232,9 @@ Build'de yeni: Kotlin kişi senkronizasyonu (`com.whatsapp.contact.sync.kmp`, `.
 
 | İşlem | doc_id | Değişkenler (found) | Yanıt |
 |-------|--------|---------------------|-------|
-| `ContactsDeltaSyncMutation` | `28247314474869813` | `context` (`SEARCH`, `OSAB_IMPORT`, `EMAIL_IMPORT`, `QR_SCAN`), `primary_contacts_add[]`, `primary_contacts_remove[]` (`lid`, `modifier` = `BEST_EFFORT_DOWNGRADE_TO_WA_SIDE_CONTACT`, `normalized_phone`), `side_contacts_add[]` | `xwa2_contacts_delta_sync`: `results[]` {`client_cached_lid`, `failed`, `detail` (union: raw_pn / primary_normalized_phone / lid / phone_status; side_status; username_status; email_status; normalized_phone)}, `retry_after_seconds` |
-| `PrimaryContactsFullSyncMutation` | `36963099086669113` | okunmadı | okunmadı |
-| `SideContactsFullSyncMutation` | `26880700761604398` | `context`, `cursor`, `side_contacts[]` (`client_cached_lid`, `normalized_phone`) sayfalı | yukarıdaki gibi `results[]`, `retry_after_seconds` |
+| `ContactsDeltaSyncMutation` | `28484595634556713` (2.27.2.2; 2.26.41.6'da `28247314474869813`, 2.26.45.10'da değişti, o zamandan beri aynı) | `context` (`SEARCH`, `OSAB_IMPORT`, `EMAIL_IMPORT`, `QR_SCAN`), `primary_contacts_add[]`, `primary_contacts_remove[]` (`lid`, `modifier` = `BEST_EFFORT_DOWNGRADE_TO_WA_SIDE_CONTACT`, `normalized_phone`), `side_contacts_add[]` | `xwa2_contacts_delta_sync`: `results[]` {`client_cached_lid`, `failed`, `detail` (union: raw_pn / primary_normalized_phone / lid / phone_status; side_status; username_status; email_status; normalized_phone)}, `retry_after_seconds` |
+| `PrimaryContactsFullSyncMutation` | `28200214626340879` (2.27.2.2; 2.26.41.6'da `36963099086669113`) | katalog değişken adları (2.27.2.2, yalnızca adlar): `context`, `cursor`, `primary_contacts`, `page_index`, `session_id`, `last`, `input` | okunmadı |
+| `SideContactsFullSyncMutation` | `28792183310440938` (2.27.2.2; 2.26.41.6'da `26880700761604398`) | `context`, `cursor`, `side_contacts[]` (`client_cached_lid`, `normalized_phone`) sayfalı; ayrıca `page_index`, `session_id`, `last` (2.27.2.2 katalog adları) | yukarıdaki gibi `results[]`, `retry_after_seconds` |
 
 Bu yolu usync yoluna karşı neyin kapılandırdığı bulunamadı (unknown). `retry_after_seconds`, usync `backoff` değerinin MEX karşılığıdır.
 
@@ -303,7 +328,7 @@ Yalnızca picture veya status isteyen isteklere (AB **9667**, varsayılan true),
 
 ### 8.1 İşlem (found, `C229259vZ.A01`)
 
-`w:mex` işlemi `UsyncQuery`, doc_id `38635300486116501` (persist-id asset), yanıt sınıfı `C2IQ`. Zarf WA_USERNAME.md 2.2'deki gibidir.
+`w:mex` işlemi `UsyncQuery`, doc_id `29124469490552615` (persist-id asset, 2.27.2.2; 2.26.41.6'da `38635300486116501`, 2.26.45.10'da `28545319115167595`'e ve 2.26.47.6'da bu değere değişti, 2.27.2.2'ye kadar aynı), 2.27.2.2'de yardımcı `X/P9B`, yanıt sınıfı `C2IQ` (2.26.41.6). Zarf WA_USERNAME.md 2.2'deki gibidir.
 
 | Değişken | Kaynak |
 |----------|--------|
@@ -341,7 +366,7 @@ Bu build'in varsayılan durumu: 37780 = 0, 33432 = false, 9732 = false, 8421 = f
 
 İstemci mantığında görülen kodlar: `429` (rate limit: sync sonucu 5), `503` (global backoff), `42901`, `42902`.
 
-### 9.2 Backoff deposu (found, prefs dosyası `contact_sync_prefs`, `C18800mM`)
+### 9.2 Backoff deposu (found, prefs dosyası `contact_sync_prefs`, `C18800mM`; 2.27.2.2'de `X/0oq`, `contact_sync_backoff`, `sidelist_sync_backoff`, `delta_sync_backoff`, `reachability_sync_backoff`, `global_backoff_time` key string'leri yeniden doğrulandı)
 
 | Key | Ne zaman yazılır | Değer |
 |-----|------------------|-------|
@@ -365,7 +390,7 @@ Uçuş-içi tekilleştirme: JID başına bir `querySyncJid`, numara başına bir
 
 ## 10. USync'i ne tetikler
 
-Reason = `EnumC21800s4` değeri (istemci etiketi, zamanlama ve metrikler için kullanılır). Tür = sync türü.
+Reason = `EnumC21800s4` değeri (istemci etiketi, zamanlama ve metrikler için kullanılır; 2.27.2.2'de `X/0z2`, 81 değer, 2.26.41.6'da 77; 2.27.2.2 enum'u dört `COMPANION_*` reason içerir: `COMPANION_BOOTSTRAP_REQUEST`, `COMPANION_LID_MAPPING_QUERY`, `COMPANION_CONTACT_FORM_DELETE`, `COMPANION_PENDING_GRAPH_REMOVE_RETRY`; eklenen dört değerin hangileri olduğu diff'lenmedi). Tür = sync türü.
 
 | İstemci özelliği | Reason | Tür | Protokoller |
 |------------------|--------|-----|-------------|
@@ -392,7 +417,9 @@ Reason = `EnumC21800s4` değeri (istemci etiketi, zamanlama ve metrikler için k
 
 ## 11. Feature flag'ler
 
-Çağrı noktalarında okunduğu haliyle AB-prop id'leri; varsayılanlar bu build'in config tablolarından. Flag ID'leri kalın.
+Çağrı noktalarında okunduğu haliyle AB-prop id'leri; varsayılanlar bu build'in config tablolarından (2.26.41.6). Flag ID'leri kalın.
+
+2.27.2.2 yeniden kontrolü (found): aşağıdaki her id hâlâ 2.27.2.2 AB config tablosunda mevcut; çağrı noktaları **5751**, **5839**, **9667**, **20798** (`X/RI1`), **12402**, **21235**, **22410** (`X/0on`) ve **730** (`X/14s`) için yeniden okundu. Varsayılanlar yeniden okunmadı, bu yüzden Varsayılan sütunu 2.26.41.6'da kalır.
 
 | Flag | Tür | Varsayılan | Kontrol ettiği |
 |------|-----|------------|----------------|
@@ -421,7 +448,7 @@ Reason = `EnumC21800s4` değeri (istemci etiketi, zamanlama ve metrikler için k
 | Konu | Baileys | Android 2.26.41.6 |
 |------|---------|-------------------|
 | zarf | `iq to=s.whatsapp.net type=get xmlns=usync` + `usync{context, mode, sid, last="true", index="0"}` | aynı attribute'lar; `to` örtük |
-| mode'lar | `query` (varsayılan), `delta` | ayrıca `full`, `download` |
+| mode'lar | `query` (varsayılan), `delta` | ayrıca `full` ve `custom` (2.27.2.2; 2.26.41.6 notları `download` listeliyordu) |
 | context'ler | `interactive` (varsayılan), `background`, `message`; `voip` backoff kuralında görünür | ayrıca `registration`, `notification`, `add`, `voip`, `metadata`, `snapshot`, `wamo` |
 | protokoller | sorgu çocuğu olarak `bot`, `feature`, `sidelist` ekler | `bot` / `feature` çocuğu yok; sidelist kullanıcıları `<side_list>` içine girer |
 | contact | `<contact>phone</contact>`, `pin` / `lid` ile username, `type` | `+` ile telefon, `type="delete"`, username |
@@ -499,4 +526,6 @@ Reason = `EnumC21800s4` değeri (istemci etiketi, zamanlama ve metrikler için k
 | `contact_sync_backoff`, `global_backoff_time`, `delta_sync_backoff` okuyucuları | string okuyucu bulunamadı |
 | MEX backoff birimleri | `C229259vZ.A00` içinde `* 1000` yok |
 | Üretimde hangi rotanın kazandığı | bu build'de tüm rota flag'leri varsayılan olarak kapalı; sunucu AB değerleri unknown |
+| 2.27.2.2'de AB flag varsayılanları ve yönlendirme durumu | id'ler yeniden doğrulandı, varsayılan değerler yeniden okunmadı (2.27.2.2) |
+| 14 flag'li takip kümesinin (`X/0z6`) seçtiği protokoller | çözülmedi (2.27.2.2) |
 | Gerçek trafik | yalnızca statik analiz |

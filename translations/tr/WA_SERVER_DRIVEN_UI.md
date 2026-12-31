@@ -1,4 +1,4 @@
-<!-- src-sha1: 193c35598b4e82f9c32a0c5d2cee4dbf2d708588 -->
+<!-- src-sha1: a6b6b4ac6ea870438f94f66dbd3948f873b9e978 -->
 # WhatsApp Sunucu Güdümlü Arayüz — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** Android'de sunucu güdümlü ekranlar ve eylemler: Phoenix/FCS eylem durum makinesi (IQ `xmlns="phoenix"`, durum tipleri, choice operatörleri, resource registry), Bloks ekranları (GraphQL fetch, doc id'ler ve app-id yönlendirmesi, JSON payload, Lispy function id'leri, eylem ad alanları, component query'leri, cache'ler), native flow mesajları (NFM button registry), WhatsApp Flows (WebView bridge, SecureWebView host politikası, flow JSON), AI rich response ve FMX kartı (sunucu güdümlü olmayanlar), uygulama içi tarayıcı script'leri (iabjs bridge ve nonce), sandbox ve feature flag'ler, Baileys ile ilgisi
@@ -7,7 +7,7 @@
 
 ## 1. Nedir (teknik olarak)
 
-WhatsApp Android'de tek bir sunucu güdümlü arayüz motoru yoktur. Dört bağımsız mekanizma vardır; her biri bir açıklamayı sunucudan alır (veya bir mesajdan okur) ve native kodu yönlendirir. Tüm ifadeler decompile edilmiş APK'nın statik analizine dayanır; ağ üzerinde hiçbir şey yakalanmadı. Katmanlar: **found** = kodda veya veride okundu, **inferred** = çıkarım, **unknown** = çözülemedi. Obfuscate edilmiş adlar build'e özeldir ve 2.26.41.6 içinde yeniden çözüldü.
+WhatsApp Android'de tek bir sunucu güdümlü arayüz motoru yoktur. Dört bağımsız mekanizma vardır; her biri bir açıklamayı sunucudan alır (veya bir mesajdan okur) ve native kodu yönlendirir. Tüm ifadeler decompile edilmiş APK'nın statik analizine dayanır; ağ üzerinde hiçbir şey yakalanmadı. Katmanlar: **found** = kodda veya veride okundu, **inferred** = çıkarım, **unknown** = çözülemedi. Obfuscate edilmiş adlar build'e özeldir ve 2.26.41.6 içinde yeniden çözüldü; bu raporlardaki class id'leri 2.26.41.6 id'leridir ve 2.27.2.2'de yeniden döndürüldü (iddialar orada string, alan adı ve davranış üzerinden spot-check edildi; 2.27.2.2 yeniden doğrulaması iabjs bölümü 5.3, flag tablosu 8 ve 2.27.2.2 ile işaretli notlardadır).
 
 | Mekanizma | Neyi tanımlar | Taşıyıcı | Renderer / yürütücü | Nerede kullanılır |
 |-----------|---------------|----------|---------------------|-------------------|
@@ -137,7 +137,7 @@ Yalnızca manifestte bulunan adlar (bu build'de registry girdisi yok): `error_re
 
 ### 2.7 Yetenek manifesti
 
-`assets/versioning/phoenix-features.json` (1.218 B, 2.26.34.4 kopyasıyla aynı): üst düzey `pass`, `choice` (21 operatör), `resource` (12 id artı `input_selector`, `parameters`, `result_selector`, `result_path`), `succeed`, `fail`. Runtime'da kullanımı bulunamadı (string referansı yok); ad listesi olarak değerlendirin. Yetkili olan koddur (2.4, 2.5).
+`assets/versioning/phoenix-features.json` (1.218 B, 2.26.34.4 kopyasıyla aynı): üst düzey `pass`, `choice` (21 operatör), `resource` (12 id artı `input_selector`, `parameters`, `result_selector`, `result_path`), `succeed`, `fail`. Runtime'da kullanımı bulunamadı (string referansı yok); ad listesi olarak değerlendirin. Yetkili olan koddur (2.4, 2.5). (2.27.2.2: dosya bayt düzeyinde aynı, 1.218 B; kayıtlı resource id'ler döndürülmüş class adları altında değişmedi; `native_flow_npci_common_library`, `native_p2m_lite_compliance`, `native_p2m_lite_hpp_checkout`, `open_bloks_screen_static` manifest-only id'lerinin hâlâ string tüketicisi yok, found.)
 
 ---
 
@@ -224,7 +224,7 @@ Gönderilen şablonlardan çözülenler (base-36 token, id, tablo adı; found): 
 
 Yetenek müzakeresi (inferred): 64-hex `bloks-versioning-id` her istekle gönderilir; tablo 50 `bk.versioning.*` yetenek adı içerir (örneğin `SupportsFunctionTables`, `TemplatePayloads`, `AsyncComponentBatchedWireProtocol`, `SupportsLispySignatureMinification`). Hash'in bu yetenek kümesini tanımladığı inferred.
 
-Gönderilen assets (`assets/json/bloks_screen_template.json`, `bloks_bottomsheet_template.json`, `bloks_cds_base_screen_template.json`, 9.028 / 9.124 / 11.443 B, 2.26.34.4 ile aynı): spinner `tree` içeren kök şablon, hedefi `genScreenContent` olan bir `component_queries` girdisi ve `embedded_payloads` içinde bir hata yedeği (üçten ikisinde `Something went wrong` / `Please try again later`). Bunlar iskelettir; ürün ekranları query sonucundan gelir.
+Gönderilen assets (`assets/json/bloks_screen_template.json`, `bloks_bottomsheet_template.json`, `bloks_cds_base_screen_template.json`, 9.028 / 9.124 / 11.443 B, 2.26.34.4 ile aynı): spinner `tree` içeren kök şablon, hedefi `genScreenContent` olan bir `component_queries` girdisi ve `embedded_payloads` içinde bir hata yedeği (üçten ikisinde `Something went wrong` / `Please try again later`). Bunlar iskelettir; ürün ekranları query sonucundan gelir. (2.27.2.2: üçü de boyut olarak bayt düzeyinde aynı, 9.028 / 9.124 / 11.443 B; 3.2'deki yedi doc id hâlâ smali içinde değişmeden mevcut, found.)
 
 ### 3.5 Eylem ad alanları (found, `AbstractC111054pC`)
 
@@ -346,7 +346,7 @@ FMX kartı (`LE7`, view-model factory `fmxViewModelFactory`, avatar etiketi `fmx
 
 ### 5.3 Uygulama içi tarayıcı script'leri (iabjs)
 
-`res/raw/iabjs_*` 2.26.41.6'da 15 script içerir (2.26.34.4 kümesinden dört fazla): `autofill_execute_callback`, `autofill_language_detect`, `autofill_payment_detection`, `otp_autofill` yenidir. Host `WaInAppBrowsingActivity` (exported false).
+`res/raw/iabjs_*` 2.26.41.6'da 15 script içerir (2.26.34.4 kümesinden dört fazla); 2.27.2.2 consumer build'inde 16 (bir fazla: `iabjs_global_privacy_control`, 236 B) ve Business 2.27.2.2'de 11, hepsi consumer kopyalarıyla bayt düzeyinde aynı (found, research archive `Protocols/in-app-browser-scripts`): `autofill_execute_callback`, `autofill_language_detect`, `autofill_payment_detection`, `otp_autofill` yenidir. Host `WaInAppBrowsingActivity` (exported false).
 
 | Öğe | Değer (found) |
 |-----|---------------|
@@ -358,6 +358,12 @@ FMX kartı (`LE7`, view-model factory `fmxViewModelFactory`, avatar etiketi `fmx
 | Eski yedek | `addJavascriptInterface` origin başına filtre içermez (platform davranışı, inferred) |
 
 11 eski script'ten sekizi 2.26.34.4 kopyalarıyla bayt düzeyinde aynıdır; `detect_login_forms`, `navigation_performance_logger_android`, `iabjs_bridge_init` değişti (bridge init için 453 B'a karşı 433 B).
+
+2.27.2.2'de değişenler (found, string'ler ve smali; class id'leri 2.27.2.2 id'leridir):
+
+- Bridge handler'ları: `iabjs_unified_bridge` `X/TKL` (`addWebMessageListener`) ve `X/Txm` (`addJavascriptInterface` yedeği) içinde kayıtlı; nonce karşılaştırması `X/TRM` içindedir (JSON `nonce` `optString` ile okunur, saklanan bir string'e `equals`, uyumsuzluk `invalid_nonce` olarak işaretlenir). `X/Txm` sayfa başına nonce'u bir `java.util.UUID` string'inden üretir (bunun `randomUUID` olup olmadığı, dolayısıyla entropisi okunmadı; unknown).
+- `iabjs_autofill_payment_detection` form submit'inde ayrıca `{fields:[{autocomplete,value}]}` ile `formSubmitted` çağırır, yani yalnızca sınıflandırma değil alan değerleri de gönderilir. Bu çağrının native tarafta kullanımı izlenmedi.
+- `iabjs_navigation_performance_logger_android` (21.828 B) önce native arayüze sorar (`enableLoafReporting()`, `enableSubresourceLogging()`); ikisi de kayıtlı nesnede sabit false döner, yani LoAF ve subresource-hash loglaması bu yolda statik olarak kapalıdır. Geçidin 2.26.49.6'da var olup olmadığı: unknown.
 
 ---
 
@@ -393,7 +399,7 @@ Bloks component query'leri: bellek + disk, TTL `cache_ttl_expr` ile (3.6). Phoen
 
 | ID | Tip | Varsayılan | Okunduğu yer | Etki |
 |----|-----|------------|--------------|------|
-| **549** | bool | false | `AbstractC40195HfH.A03` | GraphQL URL'sine `?_emp=1` ekler (`C0GD.A02()` değilse) |
+| **549** | bool | false | `AbstractC40195HfH.A03` | GraphQL URL'sine `?_emp=1` ekler (`C0GD.A02()` değilse). 2.27.2.2: research archive bu prop'u `BLOKS_IS_EMPLOYEE_ANDROID` olarak adlandırır (inferred, ad; Bloks URL builder tarafından okunur, varsayılan false) |
 | **7153** | string | `https://flows.whatsapp.net/flows` | `C35814Ff9` | Flows preload URL'si |
 | **6060** | string | aynı | `EP6`, `C33350Efe` | `/json/<id>` için Flows tabanı |
 | **7125** | string | `.../flows/cache_management/` | `C39066GzF` | Flows cache temizleyici URL'si |
@@ -404,8 +410,9 @@ Bloks component query'leri: bellek + disk, TTL `cache_ttl_expr` ile (3.6). Phoen
 | **24781** | bool | false | `FlowsWebBottomSheetContainer` | Olmadan, geri yüklenen bir sheet kendini kapatır |
 | **14222** | bool | false | `C31338Djl` | Flows başlatma yolunda kapı (tam etki unknown) |
 | **5333**, **1319** | bool | false / false | `C45J` Flows varyantı | İkisi de açık: Flows layout hataları `extensions-layout-unexpected-error` olarak raporlanır |
+| **17586** | bool | true | Bloks debug-error yolu (`X/92U`, 2.27.2.2) | `BLOKS_ENABLE_DEBUG_ERROR_NOTIFICATION` (ad inferred); gönderilen varsayılan true; addan öte etki okunmadı (inferred) |
 
-Flag id'leri `WA_AB_PROPS.md` içindeki sayısal alanı kullanır.
+Flag id'leri `WA_AB_PROPS.md` içindeki sayısal alanı kullanır. (2.27.2.2: 549, 1319, 5333, 6060, 7125, 7126, 7153, 8552, 14222, 14825, 22787, 24781 id'leri varsayılan tabloda hâlâ mevcut; spot-check: 7126 varsayılanı 1382400; Flows URL string'leri `.../flows`, `.../flows/cache_management/`, `.../flows-app/catalog` varsayılan tabloda; id başına URL bağlaması yalnızca 7125 için kontrol edildi, found. Yukarıdaki okuma yeri class adları 2.26.41.6 id'leridir.)
 
 ---
 

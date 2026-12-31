@@ -1,4 +1,4 @@
-<!-- src-sha1: c5c8167f5f63dd1f7ebd54c8de9af837baefe4aa -->
+<!-- src-sha1: 030f7346d25d15c9a2e07bc5baa04567a7bc6ee4 -->
 # WhatsApp Yerel Depolama — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** SQLite veritabanları (adlar, konum, motor, versiyonlama, tablo çerçevesi), msgstore.db ve wa.db'nin anahtar tabloları ve kolonları, axolotl.db, sync.db ve daha küçük veritabanları, crypt15 yedekleri ve yedek anahtar dosyaları, Android auto-backup kuralları ve migration content provider'ı, SharedPreferences factory'si ve anahtar envanteri, dosya ve cache düzeni, log ve telemetri dosyaları, logout / unregister / reregister / hesap silme işlemlerinin ne sildiği
@@ -7,7 +7,7 @@
 
 ## 1. Nerede ne saklanıyor
 
-Tüm ifadeler decompile edilmiş APK'nın ve içine gömülü native kütüphanelerin statik analizine dayanır. Hiçbir cihaz verisi okunmadı. Seviye: **found** = kodda, manifestte veya native string'lerde okundu; **inferred** = koddan çıkarıldı; **unknown** = çözülemedi. Obfuscate edilmiş adlar JADX'in 2.26.41.6 için gösterdiği haliyledir ve her build'de değişir.
+Tüm ifadeler decompile edilmiş APK'nın ve içine gömülü native kütüphanelerin statik analizine dayanır. Hiçbir cihaz verisi okunmadı. Seviye: **found** = kodda, manifestte veya native string'lerde okundu; **inferred** = koddan çıkarıldı; **unknown** = çözülemedi. Obfuscate edilmiş adlar JADX'in 2.26.41.6 için gösterdiği haliyledir ve her build'de değişir; 2.27.2.2 için yeniden çözülmediler (2.27.2.2 delta'sı: bölüm 17).
 
 ### 1.1 Depolama haritası
 
@@ -52,25 +52,27 @@ Dosya adları literal'dir (`getDatabasePath(...)` / helper constructor'ları). T
 | Dosya | Helper / modül (2.26.41.6) | Sürüm / migration | Tablo sınıfı | Rol | Seviye |
 |------|-----------------------------|---------------------|---------------|------|------|
 | `msgstore.db` | `C06980Hc` (factory `C0HH`) | SQLite `user_version` 1'de sabit; `props` içinde schema fingerprint (2.4) | 306 (factory `C1S0`) | mesajlar, sohbetler, JID'ler, receipt'ler, aramalar, newsletter'lar, integrity, AI, TEE | found / set ataması inferred |
-| `wa.db` | `C12650bW` | **95** (`creating contacts database version 95`) | 88 (`C8ZL` uygulayıcıları) | kişiler, blocklist'ler, business profilleri, trusted-contact token'ları, integrity sinyalleri | found |
-| `axolotl.db` | `C44861sL`, tablolar `AbstractC11250Yd` | **40** | 15 | Signal session'ları, prekey'ler, sender key'ler, stanza kuyrukları | found |
+| `wa.db` | `C12650bW` | **95** (`creating contacts database version 95`; 2.27.2.2'de aynı literal) | 88 (`C8ZL` uygulayıcıları) | kişiler, blocklist'ler, business profilleri, trusted-contact token'ları, integrity sinyalleri | found |
+| `axolotl.db` | `C44861sL`, tablolar `AbstractC11250Yd` | **40** (2.27.2.2: her iki axolotl helper'ında `0x28`) | 15 (49.6 cihazı: 17, yeni `pq_session_upgrade_device_state`, `stanza_sts`) | Signal session'ları, prekey'ler, sender key'ler, stanza kuyrukları | found |
 | `sync.db` | `AbstractC12530bK` (helper `X.1sK`) | aşamalı (stepwise) `ALTER` migration'ları en az v50'ye kadar; downgrade = reset | 10 | app-state sync, history sync, peer mesajları | found, sürüm unknown |
-| `status.db` | `C41891nD` | **2** (`StatusDbHelper creating status database version 2`) | 29 (`AbstractC11620Zo`) | status gönderileri ve etkileşimleri | found |
+| `status.db` | `C41891nD` | **2** (`StatusDbHelper creating status database version 2`; 2.27.2.2'de aynı literal) | 29 (`AbstractC11620Zo`) | status gönderileri ve etkileşimleri | found |
 | `backup.db` | `C44881sN` | **1** | `backups`, `backup_props` | yedek defter tutma; `backup_props`, `wa_db_schema_version`'ı tutar | found |
 | `chatsettings.db` | `C11200Xy("chatsettings.db")` | unknown | `settings` (inferred) | sohbet başına mute, pin, ton, duvar kağıdı, tema | isim found, tablo inferred |
 | `stickers.db` | modül `AbstractC149676Ty` | unknown | 18 (modül ayrıca `offloaded_media*`, `backups`, `backup_props`'u da kaydeder) | sticker paketleri | found |
 | `offloaded-media.db` | `CMN` (backup bileşeni) | unknown | `offloaded_media`, `offloaded_media_staging` (atıf inferred) | offload edilmiş medya indeksi | found / inferred |
 | `payments.db` | `C1S0` anonim helper, `AbstractC22520tH` | **5** | `contacts`, `methods`, `receipts`, `tmp_transactions` | ödeme yöntemleri | found |
 | `commerce.db` | `C27743C3e` | unknown | unknown | commerce verisi; bir yedek varyantı var: `commerce_backup.db` | isim found |
-| `companion_devices.db` | `C48701zE` | **27** | `devices` (+ diğerleri) | primary'den görüldüğü haliyle bağlı cihazlar | found |
+| `companion_devices.db` | `C48701zE` | **27** (2.27.2.2: `0x1b` sabiti hâlâ mevcut) | `devices` (+ diğerleri) | primary'den görüldüğü haliyle bağlı cihazlar | found |
 | `paa.db` | `ManagedAccountDbHelper` (`AbstractC197088a3`) | migration'lar V1'den V7'ye | `paa_connection`, `contact_metadata`, `group_metadata` | managed-account (ebeveyn onaylı hesap) verisi | found |
 | `daily_metrics.db` | `AbstractC16650iN` | unknown | `poll_event_logging`, `poll_daily_participant`, `comments_event_logging`, `pnh_daily_event_logging`, `community_home_action_logging`, `snapl_payload` | günlük olay sayaçları | found |
 | `qp_payload.db`, `location.db`, `fa_events.db`, `media.db`, `account_switcher.db` | path getter'ları (`C23985AVo`, `C33961Wh`) | unknown | unknown | quick promotion'lar, canlı konum, federated analytics, medya işleri (inferred), hesap listesi | isim found |
 | `sqlite_vec.db` | `MessageEmbeddingsStore` | unknown | vektör tabloları (unknown) | cihaz üstü mesaj embedding'leri; yalnızca etkinleştirilmişse var | found |
-| `emojidictionary.db`, `hsmpacks.db`, `events.db` | `C8JP`, `C6UR` | unknown | unknown | emoji sözlüğü, şablon paketleri, event'ler | isim found |
+| `emojidictionary.db`, `hsmpacks.db`, `events.db` | `C8JP`, `C6UR` | unknown | unknown; 49.6 cihazındaki `events.db` `event`, `event_invitee`, `event_invitee_list`, `event_invite_link_token`, `event_creator_push_name`, `cover_image_url`, `props` tutar (found, 2.26.41.6 taramasına göre yeni) | emoji sözlüğü, şablon paketleri, event'ler/davetler | isim found; `events.db` literal'i 2.27.2.2 smali'sinde hâlâ var |
 | `wa-backup.db`, `msgstore.db-backup` | `CMN` / `C26042BNa`, `C0KE` | n/a | n/a | wa.db / msgstore'un yerel güvenlik kopyaları | found |
 | `migration_prefetcher.db`, `migration_import_metadata.db`, `migration_export_metadata.db` | `C23985AVo` | unknown | unknown | chat-transfer / OS migration durumu; `migration_prefetcher.db`, `C28152CMi` tarafından silinir | isim found |
 | `androidx.work.workdb` | WorkManager (`no_backup/`) | Room | standart | iş kuyruğu (job queue) | Room sınıflarından inferred (`room_master_table`) |
+
+(2.26.41.6'dan sonra değişti: bir 2.26.49.6 cihaz pull'u 332 `msgstore.db` kullanıcı tablosu gösterir, 306 tablolu dump'a göre +24 yeni ve hiçbiri kaldırılmamış, ve 31 mevcut tablo kolon kazanmış, found; yeni adlar arasında `ai_scheduled_task_info` ve `call_spam_caller_state` var, ikisi de 2.27.2.2'de hâlâ smali literal'idir. 2.27.2.2 tablo sayıları `unknown`: hiçbir 2.27.2.2 data root'u okunmadı. Diğer 49.6 sayıları: `wa.db` 107, `status.db` 33, `daily_metrics.db` 12, `stickers.db` 13.)
 
 ### 2.2 Hangi DB, diğer raporlarda atıf edilen tabloları tutuyor
 
@@ -312,6 +314,7 @@ Geçerli DDL (en son varyantlar `C44861sL`'de, tablolar `AbstractC11250Yd` taraf
 | `sender_keys` | `_id`, `group_id`, `device_id`, `record`, `timestamp`, `sender_account_id`, `sender_account_type`, `bucket_id` | grup sender key'leri |
 | `message_base_key` | `_id`, `msg_key_remote_jid`, `msg_key_from_me`, `msg_key_id`, `recipient_id`, `recipient_type`, `device_id`, `last_alice_base_key`, `timestamp` | |
 | `chat_stanza_queue`, `e2ee_stanza_queue`, `unordered_stanza_queue`, `preacks`, `stanza_sts` | `stanza_id`, `stanza_key` UNIQUE, `stanza_class`, `chat_jid`, `sender_jid`, `stanza_payload`, ... | çözme (decrypt) öncesi gelen stanza'nın kalıcı hale getirilmesi |
+| `fast_ratchet_sender_keys`, `pq_session_upgrade_device_state` (2.27.2.2: iki ad da smali literal'i olarak mevcut; bir 49.6 cihazının `axolotl.db`'sinde mevcut) | kolonlar okunmadı | post-quantum / fast-ratchet durumu (adlar found; rol adlardan inferred) |
 
 Signal store'un Java katmanı, bu tablolar üzerinde `signal_protocol_store` tarzı koddur. Hesap seviyesindeki kripto pref'leri burada değil `keystore.xml` ve `wacrypto.xml`'dedir (8.3). `keystore.xml` decrypt algoritması ve bu tablonun satırlarının Baileys tarzı bir auth state'e tested bir migration'ı için 5.1'e bakın.
 
@@ -499,7 +502,7 @@ Ciphertext'in cipher, KDF ve MAC düzeni burada okunmadı (unknown).
 | Dosya | Anahtar | Tip / kullanım |
 |------|-----|-----------|
 | `startup_prefs` | `registration_state` | int; `C06810Gk` yüklemleri: 0/1 başlangıç, 3, 4, 5, 8 (flash verify), 12, 15, 17 (email OTP), 20, 23 |
-| | `startup_migrated_version` | int; hedef **20**, `WaStartupSharedPreferences` bunun altındaki migration'ları çalıştırır |
+| | `startup_migrated_version` | int; hedef 2.26.41.6'da **20**, 2.27.2.2'de **21** (2.27.2.2'de değişti: `WaStartupSharedPreferences` saklanan değeri `0x15` ile karşılaştırır; `upgrade from: N to: 21` loglar ve hedefin altındaki migration listesini çalıştırır) |
 | | `push_name` | kendi görünen adı |
 | | `force_db_check`, `force_wadb_check` | msgstore / wa.db'nin integrity kontrolünü zorlar (`C0HS.BoJ`, `C12650bW.onCreate` tarafından temizlenir) |
 | | `pending_repair_db_name`, `pending_repair_db_file_id`, `pending_repair_corruption_type`, `pending_repair_attempt_count`, `pending_repair_request_id`, `pending_repair_timestamp`, `pending_repair_gate_suppressed` | veritabanı onarım kuyruğu |
@@ -530,10 +533,10 @@ Ciphertext'in cipher, KDF ve MAC düzeni burada okunmadı (unknown).
 | `me` | Java-serialized `Me` kaydı (`C9V.A01`, alanlar arasında `cc`, `number` var); `me.jpg` / `me_old.jpg` profil fotoğrafı |
 | `rc2` | ilk kullanımda iki string girdi için üretilen AES/OFB şifrelenmiş 160-bit rastgele değer (`K49.A0v`, `C00L.A0G`; inferred: ülke kodu ve numara); amaç inferred (kayıt secret'ı). `RunnableC29329CoG`, `RunnableC46625KYz` wipe runnable'ları tarafından silinir |
 | `backup_token`, `foa_backup_token`, `encrypted_backup.key*`, `vault_backup.key` | bölüm 7.3 |
-| `invalid_numbers`, `login_failed`, `customTSValues`, `emoji` | küçük durum dosyaları (`IJU`, `C06850Go`) |
+| `invalid_numbers`, `login_failed`, `customTSValues`, `emoji` | küçük durum dosyaları (`IJU`, `C06850Go`); 49.6 cihazında `customTSValues` ve `emoji` yoktu (found; kod bunları adlandırır, dosyaların talep üzerine oluşturulduğu inferred) |
 | `statistics.json`, `network_statistics.json` | rx / tx sayaçları (`C17B`, `C17J`; anahtarlar `statistics`, `bytes`, `timestamp`, `rx_data`, `tx_data`) |
 | `Logs/` | log dosyaları (10.1) |
-| `decompressed/libs.spo/` (+ `.superpack_version`) | `C0EE` tarafından çalışma zamanında açılan kütüphaneler; **her wipe'dan hariç tutulur** |
+| `decompressed/libs.spo/` (+ `.superpack_version`) | `C0EE` tarafından çalışma zamanında açılan kütüphaneler; **her wipe'dan hariç tutulur**. Kütüphane sayısı: bir 49.6 cihazında 84 `.so` (gönderilen kümeye eşit); 2.27.2.2 APK'sı 89 gönderir (2.27.2.2'de değişti: +`libar-bundle6`, `libar-bundle7`, `libavif_utils_wa`, `libdgw-tigon-service`, `libmlock`, `libtranscription_executorch`; -`libwa_sandboxed_gifimage`). 2.27.2.2 cihaz üstü `libs.spo`'nun gönderilen kümeye eşit olduğu `unknown`'dır |
 | `mobileconfig/` | `mc_overrides.json`, `id_name_mapping.json` (`C053409d`) ve config store |
 | `falco/`, `wam/` | telemetri motorları (10) |
 | `Stickers/`, `Drafts/`, `GroupHistory/`, `Payment Backgrounds/`, `Wallpapers/`, `.trash/`, `biz_directory/`, `privacy_disclosure/<version>/`, `downloadable/`, `NetworkResource/`, `MNSResolverCache/`, `app_state/` | özellik cache'leri (`C0I1`, `C58398QKk`, `C27574Bxe`, `MNSStreamRuntime`, `C06110Cn`) |
@@ -552,9 +555,9 @@ Storage-config switch'inin (`AbstractC13030c9`) adlandırdığı diğer private 
 
 Bir dosya; **dosya adının kendisi cache anahtarıdır**: `<sni>#<port>#<tls-cipher-suite>`'in base64'ü. Gözlenen örnek: bir `media-*.cdn.whatsapp.net` host'u, port `443`, cipher `TLS_AES_128_GCM_SHA256` (TLS 1.3). "watls" = **WhatsApp TLS**.
 
-Dosya içeriği (JSON): `{"sni", "port", "cipher", "psks": ["<base64>"]}`. `psks[0]`, iç içe geçmiş Java-serialized bir nesneye çözülür; bu taramada bulunan tek tam nitelikli sınıf adı `com.whatsapp.net.WatCache$WsPsk`'dır — bu, mekanizmanın WhatsApp'ın kendi kodu olduğunu (`com.whatsapp.net.*`, paylaşılan Meta transport kütüphane kodu değil) ve iç adının literal olarak "WatCache" olduğunu doğrular.
+Dosya içeriği (JSON): `{"sni", "port", "cipher", "psks": ["<base64>"]}`. 2.27.2.2 ayrıca `{type, data}` nesnelerinden oluşan bir `certs` dizisini okur ve yazar (2.27.2.2'de değişti, found: 2.26.34.4 capture'ında `certs` anahtarı yok). `psks[0]`, iç içe geçmiş Java-serialized bir nesneye çözülür; 2.26.34.4 taramasında bulunan tek tam nitelikli sınıf adı `com.whatsapp.net.WatCache$WsPsk`'dır — bu, mekanizmanın WhatsApp'ın kendi kodu olduğunu (`com.whatsapp.net.*`, paylaşılan Meta transport kütüphane kodu değil) doğrular. (2.26.49.6/2.27.2.2'de değişti: PSK sınıfı `com.whatsapp.net.tls13.WtCachedPsk`'dır, `serialVersionUID` 0x5084d15; 2.27.2.2 smali'sinde `WatCache` string'i kalmamıştır; cache kodu `WtPersistentSessionCacheImpl/{readSession,putSession,removeSession,getCacheDir}` olarak loglar.)
 
-`WsPsk` alanları (found, gömülü string sabitlerinden): `sni`, `cipher`, `psk` (ham PSK secret byte'ları), `certsIssuer`, `maxEarlyDataSize`, `ticketAgeAddend`, `ticketIssueTime`, `ticketLifetime`, `useTestTime` — RFC 8446 §4.6.1 `NewSessionTicket` alan seti.
+`WsPsk` alanları (found, gömülü string sabitlerinden, 2.26.34.4): `sni`, `cipher`, `psk` (ham PSK secret byte'ları), `certsIssuer`, `maxEarlyDataSize`, `ticketAgeAddend`, `ticketIssueTime`, `ticketLifetime`, `useTestTime` — RFC 8446 §4.6.1 `NewSessionTicket` alan seti. `WtCachedPsk` alanları (2.27.2.2'de değişti, found, smali alan listesi): `sni`, `cipher`, `pskVal` (byte[]), `ticket` (byte[], yeni), `certsID` (byte, `certsIssuer`'ın yerini alır), `maxEarlyDataSize`, `ticketAgeAdd`, `ticketIssuedTime`, `ticketLifetime`, `useTestTime`. Diskteki dosya adının ve içerik düzeninin değişip değişmediği `unknown`'dır (2.27.2.2 cihaz verisi yok).
 
 | Cache | Kapsam | Backing |
 |---|---|---|
@@ -563,7 +566,7 @@ Dosya içeriği (JSON): `{"sni", "port", "cipher", "psks": ["<base64>"]}`. `psks
 
 Aynı client üzerinde yan yana çalışan iki bağımsız TLS session-resumption cache'i var: paylaşılan Meta Tigon/Fizz transport'unun kendi store'u, ve medya-CDN fetch yolu için bu WhatsApp'a özgü olanı. Bu raporun daha önceki hiçbir bölümü TLS session-resumption durumunu kapsamadı.
 
-**Seviye**: found — dosya-adı-anahtar şeması, JSON sarmalayıcısı, sınıf adı, alan adları, iki cache örneği. Ham `psk` secret byte'ları ve tam çözülmüş nesne burada yazıya geçirilmedi (canlı anahtar materyali); bağımsız olarak test edilmedi.
+**Seviye**: found (2.26.34.4 capture'ı; sınıf adı ve alanlar 2.27.2.2 smali'sinde yeniden okundu, yukarıya bakın) — dosya-adı-anahtar şeması, JSON sarmalayıcısı, sınıf adı, alan adları, iki cache örneği. Ham `psk` secret byte'ları ve tam çözülmüş nesne burada yazıya geçirilmedi (canlı anahtar materyali); bağımsız olarak test edilmedi.
 
 ### 9.3 İkincil hesaplar (found)
 
@@ -594,30 +597,32 @@ Aynı client üzerinde yan yana çalışan iki bağımsız TLS session-resumptio
 | `files/falco/` | `libffsingletonmerged.so` içindeki event logger | aşağıdaki native string'ler |
 | `files/mobileconfig/` | Mobile Config store'u | `C053409d` |
 
-Falco SQLite dosyası `FFLogger.sql` (konum inferred: Java `files/falco/`'yu oluşturur, dosya adı native kütüphanede bir string'dir): native schema string'lerinde bulunan tablolar (found): `event`, `buffer_event`, `upload` (`request_data`, `num_events`, `is_compressed`, `compression_method`), `claim` (`principal_subject_hash`, `claim`, `expires_at`), `collection_constraint`, `event_config` (`event_config_hash` UNIQUE, `event_name`, `sampling_rate`, `collection_constraint_ref`, `is_deidentified`), `checksum`, `amendment_outbox`, `event(requested_latency)` üzerinde indeks `event_0`; `batch`, `identities_hash` ile join olur. `fflogger_health_counters.bin`, kendi kendini ölçen sayaçları tutar (`mobile_health_counters`). Java tarafı sadece dizini oluşturur.
+Falco SQLite dosyası `FFLogger.sql` (konum inferred: Java `files/falco/`'yu oluşturur, dosya adı native kütüphanede bir string'dir): native schema string'lerinde bulunan tablolar (found): `event`, `buffer_event`, `upload` (`request_data`, `num_events`, `is_compressed`, `compression_method`), `claim` (`principal_subject_hash`, `claim`, `expires_at`), `collection_constraint`, `event_config` (`event_config_hash` UNIQUE, `event_name`, `sampling_rate`, `collection_constraint_ref`, `is_deidentified`), `checksum`, `amendment_outbox`, `event(requested_latency)` üzerinde indeks `event_0`; `batch`, `identities_hash` ile join olur. (2.27.2.2 yenilemesinde düzeltildi: `amendment_outbox` bir `FFLogger.sql` tablosu değildir. Aynı native kütüphanedeki ayrı bir bladerunner request-stream outbox store'unun string'idir (`xplat/bladerunner/requeststream/outbox/SqliteAmendmentOutboxStore.cpp`, `rs_amendment_outbox`) ve bir 49.6 cihazının `FFLogger.sql`'inde yoktur; bu store'un bir dosyaya kalıcı yazıp yazmadığı `unknown`'dır. 49.6 cihazının `FFLogger.sql`'i ayrıca SQLite user_version 18'e, ek `event`/`buffer_event` kolonlarına `device_timezone`, `device_utc_offset_sec`, `clock_offset_*` ve `event_1`, `event_2` indekslerine sahiptir. 2.27.2.2'de `libffsingletonmerged.so`'nun (2.419.144 B) `CREATE`/`ALTER` string kümesi 49.6 ile aynıdır, found.) `fflogger_health_counters.bin`, kendi kendini ölçen sayaçları tutar (`mobile_health_counters`). Java tarafı sadece dizini oluşturur.
 
 #### 10.2a `files/lacrima/` — Lacrima experiment-flag cache'i (yeni, found; 2.26.34.4 ile sınırlı, cihaz capture'ı 2026-08-28)
 
-`ab-props`'tan (8.3) çok daha küçük, native kod tarafından desteklenen (`decompressed/libs.spo/liblacrimajni.so`, 191 KB) ikinci bir cihaz üstü experiment-flag mekanizması, ve ona eşlik eden üst seviye bir sayaç dosyası `lacrima_boot_count`.
+`ab-props`'tan (8.3) çok daha küçük, native kod tarafından desteklenen (`decompressed/libs.spo/liblacrimajni.so`, 2.26.34.4 capture'ında 191 KB; 2.27.2.2 `Libs/`'inde 163.144 B, 2.27.2.2'de değişti) ikinci bir cihaz üstü experiment-flag mekanizması, ve ona eşlik eden üst seviye dosyalar `lacrima_boot_count`, `lacrima_poison_flag`, `lacrima_divergence_count` (son ikisi 2.27.2.2'de `.tmp` varyantlarıyla smali literal'i olarak görüldü; found). Dosya `experiments.bin.tmp` üzerinden atomik olarak yazılır ve atomik rename başarısız olursa doğrudan yazılır. 2.27.2.2'de yeni bir `libmlock.so` (42.048 B, found) `MLockedFile.mlockBuffer/munlockBuffer`'ı destekler ve mlock init başarısız olduğunda kod düz bir mapped dosyaya geri düşer ("buffer'ı RAM'de sabitler" adlardan inferred).
 
-`files/lacrima/experiments.bin` (59 B) + `experiments.bin.lock` (0 B, boş). Byte düzeni (found, tam dosya okuması):
+`files/lacrima/experiments.bin` (59 B) + `experiments.bin.lock` (0 B, boş). Byte düzeni (found, tam dosya okuması, 2.26.34.4 capture'ı). **Düzeltilmiş okuma (2.27.2.2'de değişti, found: 2.27.2.2 reader'ı magic `0x4c455850`'yi kontrol eder, sürüm byte'ının 1 olmasını şart koşar, bir `short` sayı ve `short` ad uzunlukları, tipli değerler ve bir CRC32 trailer okur, "CRC mismatch"te dosyayı siler; yakalanan byte'lar bu parse'a tam uyar):** 4-7 offset'lerinin önceki little-endian u16 okuması yanlıştı.
 
 | Offset | Byte'lar | Anlam |
 |---|---|---|
-| 0-3 | `"LEXP"` (ASCII) | magic, muhtemelen "Lacrima EXPeriments" |
-| 4-5 | `0x0001` (u16 LE) | format/schema sürümü = 1 |
-| 6-7 | `0x0002` (u16 LE) | girdi sayısı = 2 |
-| 8 | `0x12` (18) | sonraki ad için uzunluk prefix'i |
+| 0-3 | `"LEXP"` (ASCII) | magic (`0x4c455850`), muhtemelen "Lacrima EXPeriments" |
+| 4 | `0x01` | format sürümü = 1 (tek byte) |
+| 5-6 | `0x0002` (u16 BE) | girdi sayısı = 2 |
+| 7-8 | `0x0012` (u16 BE) | ad uzunluğu 18 |
 | 9-26 | `"wa_lacrima_enabled"` | flag adı (18 B ASCII) |
-| 27-29 | `00 00 00` | değer/durum alanı, sıfır |
-| 30 | `0x16` (22) | sonraki ad için uzunluk prefix'i |
+| 27 | `0x00` | değer tip byte'ı (reader byte / short / int / long değerleri destekler; tip `0` = 1 byte'lık değer bu dosyadan inferred) |
+| 28 | `0x00` | değer (sıfır) |
+| 29-30 | `0x0016` (u16 BE) | ad uzunluğu 22 |
 | 31-52 | `"wa_lacrima_keep_legacy"` | flag adı (22 B ASCII) |
-| 53-54 | `00 00` | değer alanı, sıfır |
-| 55-58 | `56 65 2f 5d` | sondaki byte'lar, çözülmedi (muhtemelen bir checksum) |
+| 53 | `0x00` | değer tip byte'ı |
+| 54 | `0x00` | değer (sıfır) |
+| 55-58 | `56 65 2f 5d` | CRC32 trailer (2.27.2.2'de değişti: checksum'ı reader doğrular; önceki "çözülmedi" notu geçersizdir; CRC kapsam aralığı burada yeniden hesaplanmadı) |
 
-Yakalanan hesapta her iki flag de kapalı/devre dışı okunuyor (tüm değer alanları sıfır). `ab-props`'tan (8.3) farklıdır: burada küçük, magic-etiketli, isim-indeksli bir binary blob var ve 2 girdisi var, orada binlerce sayısal-kodlu satır var; ikisi arasında paylaşılan bir adlandırma veya wire format doğrulanmadı.
+Yakalanan hesapta her iki flag de kapalı/devre dışı okunuyor (tüm değerler sıfır). `ab-props`'tan (8.3) farklıdır: burada küçük, magic-etiketli, isim-indeksli bir binary blob var ve 2 girdisi var, orada binlerce sayısal-kodlu satır var; ikisi arasında paylaşılan bir adlandırma veya wire format doğrulanmadı.
 
-**Seviye**: found (tam 59 byte'lık dosya okuması). Unknown: sondaki 4 byte'ın amacı, ve sıfır olmayan bir flag durumunun burada gözlenen tüm-sıfır durumdan farklı bir değer-alanı genişliği kullanıp kullanmadığı.
+**Seviye**: found (tam 59 byte'lık dosya okuması; düzen 2.27.2.2 smali'siyle çapraz kontrol edildi). Unknown: her değer-tipi kodunun anlamı (yalnızca tip `0` gözlendi) ve CRC kapsam aralığı.
 
 ### 10.3 Kendi kendini ölçme
 
@@ -726,7 +731,7 @@ Bir Baileys session'ının `message` tablosunun bir karşılığı yoktur; onun 
    │
    ▼
  SharedPreferencesFactory ── shared_prefs/<name>.xml
-   │         startup_prefs: registration_state, startup_migrated_version (20)
+   │         startup_prefs: registration_state, startup_migrated_version (20; 21 in 2.27.2.2)
    ▼
  DB helpers open (WAL, requery SQLite, no cipher)
    ├─ msgstore.db   user_version 1 ── props.msgtore_db_schema_version (hash) ── CREATE IF NOT EXISTS
@@ -769,3 +774,44 @@ Bir Baileys session'ının `message` tablosunun bir karşılığı yoktur; onun 
 | `files/rc2`, `files/key`'in amacı | `rc2` inferred; `key` çözülmedi |
 | Primary logout'un tek başına yerel veriyi silip silmediği | izlenmedi |
 | Runtime davranışı, dosya boyutları, WAL içeriği | yalnızca statik analiz |
+
+---
+
+## 17. 2.27.2.2 delta'sı ve yeniden doğrulama
+
+WhatsApp 2.27.2.2'ye (consumer; versionCode 270200200) karşı yenileme, yalnızca statik, hiçbir şey canlı test edilmedi. Kaynaklar: research archive `Protocols/local-storage-{schema,prefs,cache,telemetry}` yeniden-doğrulama bölümleri (2026-12-30), bir 2.26.49.6 cihaz yapı pull'u (yalnızca dosya/tablo/kolon adları) ve 2.27.2.2 apktool ağacının doğrudan smali/`strings` kontrolleri. 1-16. bölümlerdeki class id'leri 2.26.41.6'dır ve her build'de döner; yeniden çözülmediler. Rapor başlığı 2.26.41.6'da kalır: 2-4 ve 6-7. bölümlerdeki tablolar, kolon listeleri ve class id'leri 2.27.2.2'ye karşı yeniden okunmadı, bu yüzden dokunulan her iddia satır içi bir etiket taşır. Hiçbir 2.27.2.2 data root'u yoktur, bu yüzden sayılar, boyutlar ve dizin içerikleri bu build için `unknown`'dır.
+
+### 17.1 2.27.2.2'de (veya 2.26.41.6'dan beri) değişenler
+
+| Öğe | 2.26.41.6 raporu | 2.27.2.2 / daha yeni | Seviye |
+|------|------------------|------------------|------|
+| `startup_migrated_version` hedefi | 20 | 21 (`WaStartupSharedPreferences`'ta `0x15` karşılaştırması) | found |
+| TLS resumption PSK sınıfı | `WatCache$WsPsk` (34.4) | `com.whatsapp.net.tls13.WtCachedPsk`; JSON'a `certs` dizisi eklendi | found |
+| `experiments.bin` düzeni | u16 LE sürüm/sayı, sondaki byte'lar çözülmemiş | sürüm byte'ı, u16 BE sayı ve uzunluklar, CRC32 trailer | found |
+| `liblacrimajni.so` boyutu | 191 KB (34.4) | 163.144 B | found |
+| Yeni `libmlock.so` (42.048 B) | yok | Lacrima mapped dosyası için `MLockedFile`'ı destekler | found; amaç inferred |
+| Gönderilen native kütüphaneler | 79 (34.4) / 84 (49.6) | 89 | found |
+| Falco clock-sync damgaları (`libffsingletonmerged.so`, 2.419.144 B) | yok | `clocksync.stamp.v2.{boot,tag}`, `stamp_hash_failed`, `javax/crypto/Mac` ve `SecretKeySpec` referansları kaldırıldı; `meta.bootidentity.v1.{boot_id,boot_start,process_id,tag}`, `stamp_boot_identity_mismatch`, `stamp_boot_start_outside_tolerance`, `stamp_taken_near_boot`, `setClockSyncInBackground` eklendi; `edge_transport_*` nedenleri `_cancelled`, `_network_changed`, `_not_ready`, `_request_refused`, `_retry_refused`, `_timed_out` eklendi. Damga tag'inin hâlâ anahtarlı olup olmadığı `unknown`'dır | found (yalnızca string'ler); yorum unknown |
+| msgstore / diğer tablo sayıları | 306 sınıf | bir 49.6 cihazında 332 tablo (+24, hiçbiri kaldırılmamış); `wa.db` 107, `status.db` 33, `axolotl.db` 17 | found (49.6 cihazı) |
+| `amendment_outbox` | bir `FFLogger.sql` tablosu olarak listelenmişti | ayrı outbox store, 49.6 cihazının `FFLogger.sql`'inde yok | found / kalıcılık unknown |
+| Bir 49.6 cihazında yeni veya değişen dosyalar (2.26.41.6 taramasında yok) | yok | `events.db`; `files/` girdileri `DATA_ServerControlledParametersManager.data.v1.com.whatsapp`, `SavedClientParameters.data.cs`, `dynamic_string_bundle.langpack`, `dynamic_string_bundle.adopted.langpack` (`dynamic_string_bundle.langpack` literal'leri 2.27.2.2 smali'sinde var), `encrypted_backup.key`, `password_data.key` (Java-serialized); `accounts/<id>/` altında ikinci bir hesap; tek bir generation'lı `mobileconfig` data dizini | found (49.6 cihazı); 2.27.2.2 düzeni unknown |
+
+### 17.2 2.27.2.2'de değişmediği yeniden doğrulananlar
+
+| İddia | Kanıt (2.27.2.2) | Seviye |
+|-------|---------------------|------|
+| `wa.db` sürüm 95, `status.db` sürüm 2, `axolotl.db` sürüm 40, `companion_devices.db` sürüm 27 | DB helper'larında bulunan sürüm literal'leri ve sabitleri | found |
+| msgstore opener'ı `PRAGMA synchronous=NORMAL` ayarlar ve `cache_size`'ı flag **20777**'den (`0x5129`) alır; `enable-secure-delete/error/not-enabled` string'i mevcut | msgstore helper smali'si | found |
+| `thumb_decoded_cache` boyutu 52428800 (50 MiB) | cache adının yanındaki `0x3200000` sabiti | found |
+| Post-quantum axolotl adları (`kyber_prekeys`, `next_kyber_prekey_id`, `last_resort_key`, `direct_distribution`, `message_base_key`, `sender_keys`, `signed_prekeys`) | smali literal'leri | found |
+| msgstore tabloları `group_root_key_mapping`, `feature_key_store`, `message_quarantine`, `tee_chat_request_table`, `tee_message_info_table`; `msgtore_db_schema_version`, `MessagesDBHelper_*` props anahtarları | smali literal'leri | found |
+| Yedek/anahtar dosya adları `encrypted_backup.key(_id)`, `password_data.key`, `vault_backup.key`, `prf_derived_root_key`, `secret_code.key`, `chat_transfer_settings.json`, `msgstore-increment-`; hata string'leri `has-jid-user-mismatch`, `backup-file-crypt15/prefix null` | smali literal'leri | found |
+| Pref anahtarları `thread_user_secret`, `force_wadb_check`, `pending_repair_gate_suppressed`, `client_static_keypair_pwd_enc`, `signed_prekey_id_seed_migration_completed`, `previously_logged_out_from_primary`, `ohai_key_config`, `critical_event_client_prefs`, `syncd_prefs` anahtarları, `route_selector_prefs` `media_conn` alanları | smali literal'leri (syncd ve ToS anahtar literal'leri başka sınıflara taşındı, davranış değişmedi) | found |
+| Wipe yol adları `deleteaccountconfirm`, `FilesDeletionUtility`, `removeLoggedOutAccountWithCleanup`, `account_switching`; log başlık literal'i `==== logfile version=` | smali literal'leri | found |
+| `sqlite_vec.db`, `wa_storage_monitoring_data` | smali literal'leri | found |
+| Falco `FFLogger.sql` / `fflogger_health_counters.bin` `libffsingletonmerged.so`'ya aittir; FFLogger tablo kümesi 49.6'ya göre değişmedi | native string'ler | found |
+| WAEnhancer tarzı artifact'lar (`wae_stanzas`, `com_waenhancer`, `Unobfuscator*`, `devtrace_logs`) stock APK'da yoktur | 2.27.2.2 smali ve asset'lerinde string'lerin yokluğu (yalnızca yokluk) | found |
+
+### 17.3 2.27.2.2 için yeniden doğrulanmayanlar
+
+3, 4 ve 6. bölümlerin kolon listeleri; 306 / 422 / 88 sınıf sayıları; 7.2'nin `BackupPrefix` ve `BackupMetadata` alan numaraları (proto alanlarının string literal'i yoktur; 2.27.2.2 proto diff'i bir yedek değişikliği listelemez); 5.1'in `keystore.xml` decrypt sabiti `C0UI.A0X` (sürüme özgü, yalnızca 2.26.36.1'de tested); 11. bölümün wipe class id'leri; bir 2.27.2.2 kurulumundaki dosya boyutları, `libs.spo` içeriği ve dizin içerikleri.

@@ -1,4 +1,4 @@
-<!-- src-sha1: 027dcd78f30586adf6c60598bc4e7e224b2f7d33 -->
+<!-- src-sha1: afe67839f82665da3752da3ddae2db74d3612f82 -->
 # WhatsApp رفع الوسائط — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** نقل الوسائط على أندرويد: IQ من نوع `media_conn` (المضيفون، المصادقة، ttl، الدلاء، المضيفون البديلون)، بناء عناوين URL للرفع والتنزيل ومعطيات HTTP، جدول نوع الوسائط بسلاسل معلومات HKDF، توليد واستخلاص مفتاح الوسائط، تشفير AES-CBC + HMAC، `fileSha256` / `fileEncSha256`، `mediaKeyTimestamp`، المسار المباشر، الصور المصغَّرة، سلاسل تدفق جانبية (sidecar) للفيديو/الصوت/الصور التقدمية، الرفع القابل للاستئناف، اختيار المسار، إعادة المحاولة والتأخير التصاعدي، رموز خطأ الرفع والتنزيل، إيصال إعادة محاولة الوسائط وإشعار `mediaretry`، وسائط المرة الواحدة والحالة، وسائط النشرة (القناة)، المسار السريع (express)، التحصين الأصلي من جانب العميل لمحلِّلات الوسائط، مقارنة Baileys
@@ -25,7 +25,9 @@
 | فحص الاستئناف | `HttpResumeCheck` (`C59524QnW`) | يسأل الخادم عن عدد البايتات التي يملكها |
 | إيصال إعادة المحاولة | `SendMediaErrorReceiptJob`، حالتا الكاتب 77 و327 في `HandlerThreadC21920sG` | يطلب إعادة رفع من المُرسِل |
 | إشعار إعادة المحاولة | `MediaRetryNotificationHandler` (`C1S0`، رمز إشعار 97) | يستهلك الإجابة |
-| أصلي | `libwhatsapp.so` (صناديق Rust للوسائط، حاويات RLBox)، `libstatic-webp.so`، `libwa_sandboxed_gifimage.so`، `libdav1d.so` | المحلِّلات ومفكِّكات الترميز |
+| أصلي | `libwhatsapp.so` (صناديق Rust للوسائط، حاويات RLBox)، `libstatic-webp.so`، `libwa_sandboxed_gifimage.so`، `libdav1d.so` (تغيّر في 2.27.2.2: صناديق Rust وإطار wasm2c في `librust.so`، و`libwa_sandboxed_gifimage.so` اختفى، و`libavif_utils_wa.so` جديد؛ القسم 15) | المحلِّلات ومفكِّكات الترميز |
+
+معرّفات الأصناف في هذا الجدول هي من 2.26.41.6 وتدور مع كل بناء. أُعيد حلّها في 2.27.2.2 عبر مقبض السلسلة (found؛ الدور نفسه، معرّف الصنف فقط): `MmsType` `X/0m9`، `RouteSelector` / IQ `media_conn` `X/0c9`، مُحلِّل `media_conn` `X/26p`، مساعد التشفير `X/H2g`، `MediaCryptoProvider` `X/Gs1`، عنوان URL للرفع `X/Fnn`، عنوان URL للتنزيل `X/Fnm`، `HttpsFormPost` `X/H3t`، `PlainDownloadTransfer` `X/Hab`، `MediaHealthChecker` `X/HaJ`، مُحلِّل استجابة الرفع `X/HKO`، أسماء نتيجة الرفع `X/Ya1`، أسماء حالة التنزيل `X/H4v`، معالج `mediaretry` `X/14x`. تبقى المعرّفات في بقية هذا التقرير من 2.26.41.6 ما لم تُوسَم.
 
 نقاط تحدِّد بقية التقرير:
 
@@ -64,7 +66,7 @@
 | `@ip_token`، `@set_ip_token` | سلسلة، "0"/"1" | تُحلَّل وتُخزَّن؛ `ip_token` يُستخدم فقط عندما يكون العلم **12149** مُفعَّلاً و`set_ip_token` صحيحاً (موقع الاستهلاك: غير معروف) |
 | `host` (مُكرَّرة) | عقدة | إدخال مسار واحد |
 
-سمات `host` (found): `hostname` (مطلوبة)، `ip4`، `ip6`، `class`، `fallback_hostname`، `fallback_ip4`، `fallback_ip6`، `fallback_class`، `type` (`primary` أو `fallback`؛ أي شيء آخر يصبح `primary`)، `force_ip` (`"true"`). العناصر الفرعية: `<upload>`، `<download>`، `<download_buckets>`؛ أسماء العناصر الفرعية هي إدخالات القدرة. يحتفظ `upload` و`download` فقط بالوسوم التي تظهر في مجموعة ثابتة من 34 سلسلة نوع وسائط (`audio`، `image`، `chat-wallpaper-image`، `video`، `ptv`، `kyc-id`، `sticker`، `document`، `ptt`، `gif`، `md-app-state`، `md-msg-hist`، `ppic`، عائلة `newsletter-*`، وعائلة `thumbnail-*`)؛ يُحتفَظ بـ`download_buckets` دون تصفية.
+سمات `host` (found): `hostname` (مطلوبة)، `ip4`، `ip6`، `class`، `fallback_hostname`، `fallback_ip4`، `fallback_ip6`، `fallback_class`، `type` (`primary` أو `fallback`؛ أي شيء آخر يصبح `primary`)، `force_ip` (`"true"`). العناصر الفرعية: `<upload>`، `<download>`، `<download_buckets>`؛ أسماء العناصر الفرعية هي إدخالات القدرة. يحتفظ `upload` و`download` فقط بالوسوم التي تظهر في مجموعة ثابتة من 34 سلسلة نوع وسائط (`audio`، `image`، `chat-wallpaper-image`، `video`، `ptv`، `kyc-id`، `sticker`، `document`، `ptt`، `gif`، `md-app-state`، `md-msg-hist`، `ppic`، عائلة `newsletter-*`، وعائلة `thumbnail-*`)؛ يُحتفَظ بـ`download_buckets` دون تصفية. (2.27.2.2: ما زالت مجموعة التصفية 34 سلسلة، found في `X/26w`؛ تتضمن `chat-wallpaper-image` و`ppic`. أُعيد العثور على `media_conn` و`w:m` و`auth_ttl` و`max_buckets` و`hosts` و`last_id` و`set_ip_token` و`max_auto_download_retry` و`max_manual_retry` و`route_selector_prefs` و`fallback_hostname` و`download_buckets` في `X/0c9` و`X/26p`؛ ثوابت 32000 / 20000 / 120000 مللي ثانية ما زالت في `X/0c9`.)
 
 لا يكون مضيف المسار قابلاً للاستخدام إلا إذا انتهى اسم مضيفه بـ`.whatsapp.net` (`Mms4RouteSupplier.A06`، يُطبَّق أيضاً على `fallback_hostname`).
 
@@ -118,6 +120,8 @@
 
 ملاحظات (found): يتشارك `ptt` و`audio` معلومات Audio لكنهما سلسلتا مسار مختلفتان؛ `sticker` يستخدم معلومات Image؛ `gif` و`ptv` يستخدمان معلومات Video؛ توجد عدة صفوف `image` بمعرّفات عددية مختلفة (1، 23، 25، 37، 42، 44، 57؛ `sticker` هو 20) لمواقع استدعاء مختلفة (معنى المعرّف غير معروف)؛ `group-history` هو الإدخال الوحيد الذي لا تكون معلوماته على شكل `WhatsApp <X> Keys`. صور الملف الشخصي (`ppic`) تظهر فقط في مجموعة قدرة المسار وفي استدعاءات مُولِّد التنزيل، لا كـ`MmsType`.
 
+2.27.2.2 (found، `X/0m9`): كل سلاسل المسار أعلاه ما زالت موجودة؛ 15 سياق `WhatsApp ... Keys` إضافة إلى `Group History`؛ `group-history` برقم ترتيبي 117 (`0x75`)، و`chat-wallpaper-image` برقم ترتيبي 152 (`0x98`، السياق `WhatsApp Chat Wallpaper Keys`، التسمية `IMG`، الحقل `A0A`). لم يُضَف حديثاً في الجدول المُدوَّر بقدر ما تدل الصفوف الأقدم؛ هل كان `chat-wallpaper-image` موجوداً قبل 2.26.45.10: غير معروف.
+
 ---
 
 ## 4. مفتاح الوسائط والاستخلاص
@@ -141,7 +145,7 @@ cipherKey = okm[16..48)
 macKey    = okm[48..80)
 ```
 
-يرفض `N6U.A01` أي طول آخر (`Invalid length of derived secret`). طول نص التشفير: `N6U.A00(n) = floor(n/16)*16 + 16 + 10` (كُتَل PKCS#5 مُحشوّة إضافة إلى 10 بايتات MAC).
+يرفض `N6U.A01` أي طول آخر (`Invalid length of derived secret`). (2.27.2.2، found: ما زال `X/H2g.A01` يحرس `0x50` ويقتطع 16 / 32 / 32 عند الإزاحات 0 / 16 / 48؛ ما زال مساعد التشفير يسمّي `AES/CBC/PKCS5Padding` و`AES/CBC/NoPadding`. لم يُعثر من جديد على موقع استدعاء HKDF ولا على وسيط الطول: غير معروف.) طول نص التشفير: `N6U.A00(n) = floor(n/16)*16 + 16 + 10` (كُتَل PKCS#5 مُحشوّة إضافة إلى 10 بايتات MAC).
 
 ### 4.3 مفتاح الوسائط غير E2EE (found، `MediaCryptoProvider` `C58155Q5r`)
 
@@ -149,7 +153,7 @@ macKey    = okm[48..80)
 nonE2eeKey = HKDF(e2eeKey, salt = 32 zero bytes, info = "non-e2ee-media-key", L = 32)
 ```
 
-يحمل `ContextInfo.mediaDomainInfo` (الحقل **74**، الرسالة `DQT`) `mediaKeyDomain` (**1**: 0 UNKNOWN، 1 E2EE، 2 NON_E2EE) و`e2eeMediaKey` (**2**). بالعلم **24661** يفحص المستقبل أن المفتاح في الرسالة يطابق النطاق (`resolveKeyForDomain: mismatched e2eeMediaKey domain=`)؛ عند عدم التطابق يعود إلى المفتاح كما ورد. أي المنتجات تستخدم نطاق NON_E2EE: غير معروف.
+يحمل `ContextInfo.mediaDomainInfo` (الحقل **74**، الرسالة `DQT`) `mediaKeyDomain` (**1**: 0 UNKNOWN، 1 E2EE، 2 NON_E2EE) و`e2eeMediaKey` (**2**). بالعلم **24661** يفحص المستقبل أن المفتاح في الرسالة يطابق النطاق (`resolveKeyForDomain: mismatched e2eeMediaKey domain=`)؛ عند عدم التطابق يعود إلى المفتاح كما ورد. أي المنتجات تستخدم نطاق NON_E2EE: غير معروف. (2.27.2.2: `non-e2ee-media-key` و`resolveKeyForDomain` في `X/Gs1`؛ `mediaDomainInfo` هو الحقل **74** من `ContextInfo` (`C0242DAe`)، الرسالة `C0096D4n`، `mediaKeyDomain` **1**، `e2eeMediaKey` **2**، found في بروتو 2.27.2.2. لم يُعثر على موقع استدعاء العلم **24661**: الثابت يظهر فقط في قوائم معرّفات خصائص AB `X/0E0` / `X/07U`.)
 
 ---
 
@@ -199,6 +203,8 @@ nonE2eeKey = HKDF(e2eeKey, salt = 32 zero bytes, info = "non-e2ee-media-key", L 
 
 أرقام حاوية `Message` (`C30628DTw`) (found): imageMessage **3**، documentMessage **7**، audioMessage **8**، videoMessage **9**، stickerMessage **26**، viewOnceMessage **37**، viewOnceMessageV2 **55**، viewOnceMessageV2Extension **59**، ptvMessage **66**، stickerPackMessage **86**، musicMessage **129**؛ `mediaNotifyMessage` هو الحقل **21** من الحاوية `BD3`.
 
+2.27.2.2 (found، `whatsapp-deobfuscated.proto` لـ2.27.2.2؛ لا يتضمن فرق البروتو بين 2.26.49.6 و2.27.2.2 أي إدخال لرسالة وسائط): كل أرقام الحقول أعلاه دون تغيير. دارت معرّفات الأصناف: حاوية `Message` `C0260DAz`، `ImageMessage` `DAZ`، `VideoMessage` `C0239DAb` (وهو أيضاً نوع `ptvMessage` **66**)، `AudioMessage` `DAO`، `DocumentMessage` `DAW`، `ContextInfo` `C0242DAe`، حاوية `mediaNotifyMessage` `C0259DAy`؛ أما `StickerMessage` و`HistorySyncNotification` و`ExternalBlobReference` و`MediaNotifyMessage` فتحمل أسماءها المقروءة. القوائم أعلاه مجموعات جزئية (مثلاً `annotations` **30** في `ImageMessage` و**25** في `VideoMessage` موجودان في 2.27.2.2؛ لم يُفحص هل هما أقدم من هذا التقرير).
+
 ### 6.1 الصور المصغَّرة
 
 | النوع | الآلية (found إلا إذا أُشير إلى غيره) |
@@ -238,6 +244,8 @@ https://<route authority>/<surface>/<type>/<urlSafeFileEncSha256>
         [&streaming=riff][&server_transcode=1][&server_thumb_gen=1][&_nc_cbep=1][&_nc_rmr=1]&auth=<auth>
 ```
 
+قالب 2.27.2.2 (found، `X/Fnn`): اختفى `[&_nc_cbep=1]`؛ يضيف الباني `[&messageType=scheduled&dataTTL=<long>][&paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD]` (الصفوف أدناه).
+
 | الجزء | القيمة |
 |------|------|
 | `surface` | `mms` (عادي)، `newsletter` (القنوات)، `optimistic` (رفع قبل الإرسال)؛ `AbstractC58025Pzy` |
@@ -249,10 +257,12 @@ https://<route authority>/<surface>/<type>/<urlSafeFileEncSha256>
 | `server_thumb_gen=1` | فقط لـ`newsletter-image` / `-status` (العلم **11191**) و`newsletter-video` / `-status` (العلم **11192**) |
 | `server_transcode=1` | `newsletter-video` مع معرّف طلب 10 والعلم **9096** |
 | `_nc_rmr=1` | رفعات غير النشرة (علم الطلب `A0N`) |
-| `_nc_cbep=1` | عندما يسمح الطلب بذلك والعلم **17404** مُفعَّل (المعنى غير معروف) |
+| `_nc_cbep=1` | عندما يسمح الطلب بذلك والعلم **17404** مُفعَّل (المعنى غير معروف). تغيّر في 2.27.2.2: لا توجد سلسلة `_nc_cbep` ولا ثابت `0x43fc` (17404) في أي مكان من smali لـ2.27.2.2؛ أُزيل المعطى أو نُقل خارج السلاسل النصية الصريحة (الإزالة مستنتجة) |
+| `messageType=scheduled`، `dataTTL` (جديد في 2.27.2.2، found) | يُضافان معاً عندما يكون حقل في الطلب من نوع `Long` غير فارغ؛ `dataTTL` هو ذلك الرقم كسلسلة عشرية. معنى الرقم (ثوانٍ؟ TTL لرسالة مجدولة؟) والكود الذي يضبطه: غير معروف؛ "scheduled" مجرد سلسلة حرفية |
+| `paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD` (جديد في 2.27.2.2، found) | يُضاف عندما يحمل الطلب عدداً صحيحاً يساوي 13 (`0xd`)، داخل خطوة الباني نفسها مع `_nc_rmr`. توجد خصائص AB `MEDIA_DUAL_UPLOAD_FORWARDING_KILLSWITCH` (14555) و`STATUS_IMAGE_DUAL_UPLOAD_POSTER_KILLSWITCH` (17792) و`..._VIEWER_KILLSWITCH` (17793) في مسح research archive لـ2.27.2.2؛ ربطها بهذا المعطى مستنتج |
 | `type`، `media_id`، `media_id_upload` | `media_id` = أكثر 63 بتاً دلالة من UUID الرفع؛ `media_id_upload` = أقل 63 بتاً دلالة، فقط عندما يحمل الطلب إدخالات إضافية؛ `type` سلسلة من المُستدعي (المعنى: غير معروف) |
 
-معنى أسماء الاستعلام `_nc_cbep` و`_nc_rmr` غير معروف (أسماء فقط).
+معنى أسماء الاستعلام `_nc_cbep` (2.26.41.6 فقط) و`_nc_rmr` غير معروف (أسماء فقط). 2.27.2.2: أُعيد العثور على `upload_token_random_bytes` و`Upload token has not been set` و`server_thumb_gen` و`server_transcode` و`stream` / `streaming=riff` و`media_id` و`media_id_upload` و`_nc_rmr` في `X/Fnn`.
 
 ### 8.2 الرمز (found، `C43489Iy4.A00`)
 
@@ -315,6 +325,8 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 
 يتطلب الباني تجزئة وسائط، مساراً مباشراً، أو مرجعاً متقاطعاً (`media hash, direct path, or cross reference is required`). `mode` يكون `auto` أو `manual`. يُضاف `_nc_map=whatsapp-nofna` للأنواع في قائمة الخادم `LOW_CACHE_HIT_RATE_MEDIA_TYPES` (خاصية AB، العلم **4836**). يُضاف معطى `auth` على مسار مُعلَّم (`PTU.A03`) ويستبدل معطى `auth` موجوداً. تستخدم صور الملف الشخصي النوع `ppic`؛ تستخدم الموارد الثابتة `/wa/static` مع `_nc_cat`.
 
+2.27.2.2 (found، `X/Fnm`): يقبل المُولِّد "مرجعاً متقاطعاً" إلى جانب `directPath` والتجزئة؛ وهما متنافيان (`direct path and cross reference are mutually exclusive`) ويجب أن يكون المرجع المتقاطع بـ"صيغة UUIDv4 المجدولة" (`cross reference must use the scheduled UUIDv4 format`). أسماء الاستعلام `direct_ip` و`auth` و`hash` و`mode` و`_nc_cat` و`_nc_map` و`LOW_CACHE_HIT_RATE_MEDIA_TYPES` والعلم **4836** ما زالت موجودة. ربطه بـ`messageType=scheduled` في جهة الرفع (القسم 8.1) مستنتج من السلسلة الحرفية المشتركة فقط.
+
 ### 9.2 اختيار الدلو والمضيف (مسار تحكم مُفكَّك، مُشوَّش جزئياً)
 
 - تُصفَّى المضيفات بقدرة `download` وبكون `download_buckets` يحتوي سلسلة الدلو.
@@ -332,6 +344,7 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 | جزئي | المعاينات تستخدم بادئة 262144 بايت (`Range: bytes=0-262143`) |
 | 416 | يُعامَل كمُكتمَل عندما يكون `Content-Range` هو `*/<size>` ويُطابق الحجم المحلي؛ وإلا إعادة التشغيل (العلم **29305**) أو خطأ |
 | قائمة سماح | بالعلم `PTU.A04`، يجب أن يكون المضيف في `whatsapp.net`، `whatsapp.com`، `facebook.net`، `facebook.com`، `instagram.net`، `instagram.com`، `fbcdn.net`، `fbcdn.com`، `cdninstagram.net`، `cdninstagram.com` (مطابقة لاحقة) إلا إذا كان عنوان URL يحمل `category=PSA`؛ وإلا `invalid_url` (8) / سجل `host not in media CDN allow-list` |
+| فحوص السياسة (جديدة في 2.27.2.2، found كسلاسل في `X/Hab`) | وسوم السجل `PlainDownloadTransfer/policy-rejected/{prefix,content-length,content-range,output-offset,body}` و`PlainDownloadTransfer/deferred/object size not admitted`؛ يُرجَّح أنها تنتج حالة التنزيل 36 `policy_rejected` (القسم 10.2؛ مستنتج: الثابت `0x24` يُحمَّل قبل وسم `prefix` مباشرة). العتبات وما تقارنه السياسة لم تُقرأ: غير معروف |
 
 ### 9.4 التحقق (found)
 
@@ -373,8 +386,10 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 | 14 | prefetch_end | 31 | failed_hash_verification |
 | 15 | watls_error | 32 | enc_hash_mismatch |
 | 16 | server_error | 34 | deduped |
+| | | 36 | policy_rejected (جديد في 2.27.2.2) |
+| | | 37 | failed_sidecar_scan_length_mismatch (جديد في 2.27.2.2) |
 
-الرموز 10، 22، 33 وأي شيء آخر تطبع `invalid`. `QKK.A04` يُجمِّع 1، 2، 3، 11، 15، 16، 18، 19، 20 و25 (فشل من نوع الشبكة؛ التسمية مستنتجة).
+الرموز 10، 22، 33 وأي شيء آخر تطبع `invalid` (2.27.2.2: وكذلك 35؛ أُعيدت قراءة الأسماء من `X/H4v.A08` packed switch، الفهارس 0-37، found؛ دلالات الرمزين الجديدين لم تُقرأ، و`failed_sidecar_scan_length_mismatch` على الأرجح فحص طول مسح الصورة التدريجية في القسم 7، مستنتج من الاسم). `QKK.A04` يُجمِّع 1، 2، 3، 11، 15، 16، 18، 19، 20 و25 (فشل من نوع الشبكة؛ التسمية مستنتجة).
 
 ### 10.3 نتيجة الرفع (found، أسماء مقياس `media_upload_<NAME>`)
 
@@ -399,6 +414,9 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 | 17 | FAILED_NETWORK | 38 | FAILED_STREAMING_METADATA_TOO_LARGE |
 | 18 | FAILED_WATLS | 39 | FAILED_MUSIC_REPORTING |
 | 19 | FAILED_URL | 20 / 21 | FAILED_TRANSCODING_UNKNOWN / FAILED_FILE_FORMAT_UNSUPPORTED |
+| | | 40 | FAILED_RESEND_INTEGRITY_CHECK (جديد في 2.27.2.2) |
+
+2.27.2.2 (found): أُعيدت قراءة الأسماء والرموز 1-39 من `X/Ya1` packed switch ولم تتغير؛ الرمز 40 جديد، ومُحفِّزه لم يُقرأ (غير معروف، والاسم يوحي بفحص على وسائط أُعيد إرسالها، مستنتج).
 
 تعيين الاستثناءات في `QBE.A00` (found): `FileNotFoundException` 7، `NoSuchAlgorithmException` 16، `SocketTimeoutException` 10، `UnknownHostException` 22، `IOException` أخرى 18 (الشبكة معطَّلة) أو 3، `CancellationException` 1، `C7CL` 21، أي شيء آخر 31. بعد نتيجة غير ناجحة بـ5، 21، 24، 34، 35 أو 36 يُمحَى المفتاح والتجزئة المخزَّنان مؤقتاً (`A0B`، `A0C`).
 
@@ -415,7 +433,7 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 | أجهزة متعددة (أساسي خاص) | الحالة 327 | `<receipt to=<own primary jid> id=<stanza id> type="server-error"><encrypt><enc_p>..</enc_p><enc_iv>..</enc_iv></encrypt><rmr jid=<chat> from_me="true\|false" [participant=..]/></receipt>` |
 | قديم | الحالة 77 | `<receipt to=<chat jid> id type="server-error" [participant] category="peer">[<encrypt>..</encrypt>]</receipt>` (دون `rmr`) |
 
-`enc_iv` هو 12 بايت عشوائية؛ يُنتَج `enc_p` أصلياً (`JniBridge.jvidispatchOOOOO(0, stanzaId, model, mediaKey, iv)`) من رسالة تحمل معرّف stanza. تحمل المكتبة الأصلية معلومات HKDF `WhatsApp Media Retry Notification`؛ AES-GCM بمعرّف stanza كـAAD ومفتاح HKDF بطول 32 بايت مستنتج من IV بطول 12 بايت ومن تنفيذ Baileys. خاصيتا الخادم `mms4_media_retry_notification_encryption_enabled` و`mms4_server_error_receipt_encryption_enabled` رمزا قاموس (الأثر مستنتج: يحدِّدان ما إذا كان `<encrypt>` يُرسَل).
+`enc_iv` هو 12 بايت عشوائية؛ يُنتَج `enc_p` أصلياً (`JniBridge.jvidispatchOOOOO(0, stanzaId, model, mediaKey, iv)`) من رسالة تحمل معرّف stanza. تحمل المكتبة الأصلية معلومات HKDF `WhatsApp Media Retry Notification`؛ AES-GCM بمعرّف stanza كـAAD ومفتاح HKDF بطول 32 بايت مستنتج من IV بطول 12 بايت ومن تنفيذ Baileys. خاصيتا الخادم `mms4_media_retry_notification_encryption_enabled` و`mms4_server_error_receipt_encryption_enabled` رمزا قاموس (الأثر مستنتج: يحدِّدان ما إذا كان `<encrypt>` يُرسَل). (2.27.2.2، found: ما زالت `WhatsApp Media Retry Notification` سلسلة في `libwhatsapp.so`؛ أُعيد العثور على `mediaretry` و`cross-account-rmr` (`X/14x`) و`mms4_media_retry_notification_encryption_enabled`؛ لم تُعَد قراءة مواقع استدعاء الكاتب / المعالج ولا وسائط `JniBridge`.)
 
 ### 11.2 الإجابة: إشعار `mediaretry` (found، `MediaRetryNotificationHandler`)
 
@@ -488,7 +506,7 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 | سطح الضابط | يُمرَّر الوصف عبر `LX/1iA` (يرث `LX/19i`)، **واجهة ضابط مرفق الوسائط العامة نفسها** التي تستخدمها بُناة رسائل الصور العادية؛ تتوافق حقوله موضعياً مع `directPath` (**11**)، `mediaKey` (**8**)، وحقول بايتات `fileSha256`/`fileEncSha256` (**9**/**12**، القسم 6) الخاصة بـ`imageMessage` |
 | نوع mime | يُضبَط `image/jpeg` صريحاً في الاستدعاء نفسه |
 
-تُرسَل هذه إلى طرف دردشة حقيقي (`targetJid`)، لا إلى مزامنة تفضيل عرض محلية فقط: للسمات القائمة على الصور، تُعاد ترميز بتمابة الخلفية نفسها ورفعها عبر مسار الوسائط القياسي المشفَّر من طرف إلى طرف، فيُنزِّل العميل المستقبل ويفكّ تشفير صورة حقيقية بدلاً من تطبيق قالب سمة معروف. لم يُعثر على أي نوع وسائط رفع مخصَّص أو تجاوز مسار HTTP (بخلاف `/mms/group-history` الخاص بتاريخ المجموعة، القسم 14) لهذا التدفق — يبدو أنه يعيد استخدام `MmsType` موجود (على الأرجح `image`، غير مؤكَّد بشكل منفصل).
+تُرسَل هذه إلى طرف دردشة حقيقي (`targetJid`)، لا إلى مزامنة تفضيل عرض محلية فقط: للسمات القائمة على الصور، تُعاد ترميز بتمابة الخلفية نفسها ورفعها عبر مسار الوسائط القياسي المشفَّر من طرف إلى طرف، فيُنزِّل العميل المستقبل ويفكّ تشفير صورة حقيقية بدلاً من تطبيق قالب سمة معروف. لم يُعثر على أي نوع وسائط رفع مخصَّص أو تجاوز مسار HTTP (بخلاف `/mms/group-history` الخاص بتاريخ المجموعة، القسم 14) لهذا التدفق — يبدو أنه يعيد استخدام `MmsType` موجود (على الأرجح `image`، غير مؤكَّد بشكل منفصل). تغيّر في 2.27.2.2 (found): يحمّل `ChatWallpaperUploader` إدخال نوع وسائط مخصصاً `chat-wallpaper-image` (`X/0m9.A0A`، رقم ترتيبي 152، سياق HKDF `WhatsApp Chat Wallpaper Keys`، القسم 3)، فلا يصح التخمين "على الأرجح `image`" لذلك البناء؛ ما زال المُرفِع يمر عبر `MediaUploadCoordinatorImpl` (الدوال الآن `A0H` / `A0J`، الصنف في `smali_classes9`، والمُرسِل ما زال في `smali_classes11`). السلسلة الحرفية لوضع `"E2EE"` المذكورة أعلاه غير موجودة في `ChatWallpaperUploader` في 2.27.2.2 ولم يُعَد تتبّع تسمية الوضع (غير معروف)؛ معرّفات `LX/...` في الجدول أعلاه من 2.26.45.10 ولم تُعَد حلّها.
 
 **غير معروف**: حقل `oneof` الدقيق لـ`Message` الذي ينتهي حاملاً هذا المرفق — `LX/19i`/`LX/1iA` أصناف أساس مشترَكة كبيرة تستخدمها أنواع رسائل خارجة كثيرة، ولم يُبلَغ موقع التخصيص الملموس بعد ضوابطها في هذا التمرير. أيضاً غير معروف: ما إذا كان اختيار سمة لون صِرف/بلا خلفية (`DEFAULT`/`NONE`) يُرسَل على الإطلاق، أو يبقى محلياً فقط. لم يُعثر على نوع رسالة protobuf جديد أو عملية GraphQL/MEX لهذه الميزة (فُحص مقابل فروق proto والاستعلامات بين 2.26.41.6←2.26.45.10)؛ القراءة الأكثر دفاعية هي أن هذا ينتقل عبر حقل رسالة وسائط موجود، على الأرجح `imageMessage` نفسه — **مستنتج**، غير مؤكَّد.
 
@@ -496,23 +514,24 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 
 ## 15. التحصين الأصلي لمحلِّلات الوسائط (found، سلاسل وتصديرات المكتبات المفكوكة التعبئة)
 
-تُفكَّك تعبئة 81 ملف كائن مشترَك من أرشيف superpack. محلِّلات بايتات غير آمنة من الذاكرة لبايتات يتحكم فيها المهاجم محجوزة في حاويات أو مُستبدَلة بـRust.
+تُفكَّك تعبئة 81 ملف كائن مشترَك من أرشيف superpack (2.26.41.6؛ تضم مجموعة `Libs/` لـ2.27.2.2 عدد 89 ملف `.so`). محلِّلات بايتات غير آمنة من الذاكرة لبايتات يتحكم فيها المهاجم محجوزة في حاويات أو مُستبدَلة بـRust. التغييرات في 2.27.2.2 (found بالسلاسل / `nm -D` على مكتبات 2.27.2.2) موسومة لكل صف.
 
 | المُدخل | المكوِّن | التحصين |
 |-------|-----------|---------|
-| WebP | `libstatic-webp.so` (43 KB) | libwebp مُترجَمة إلى WebAssembly ومُخفَّضة إلى C بواسطة wasm2c (`w2c_$webp.wasm_webp_decode_premul_helper`، `wasm2c_$webp.wasm_instantiate`)، غلاف `whatsapp::security::LibwebpSandbox` في حاوية خيطية محلية؛ علم Java `sWebPSandboxEnabled`؛ سجل الفشل `sandboxed WebP decode failed: status=%d`؛ حُرّاس `Malloc returned pointer outside the sandbox memory` |
-| GIF | `libwa_sandboxed_gifimage.so` | giflib في حاوية wasm2c / WASI-minrt (`GiflibSandbox`، `wasi::minrt`)؛ أصناف JNI `SandboxedGifImage`، `SandboxedGifFrame`؛ حارس `Called memcpy for memory larger than the sandbox` |
-| ملفات Ogg / Opus | `libwhatsapp.so` | حاويات RLBox wasm2c لـ`libogg.wasm` و`opusfile.wasm` (`rlbox_wasm2c_sandbox`)، `SandboxedOpusMultistreamDecoder`، `wa_ogg_opus::SandboxedOggFile`؛ JNI `opusSetSandboxingEnabled`؛ سجل الفخ `wasm2c sandbox trap: %s (code=%d)` |
-| تحليل الحاوية والتيار | صناديق Rust في `libwhatsapp.so` | `libmp4operations-rs` (tkhd، mvhd، mdhd، stsc، stts، stz2، ctts، hvcc، clap، sidx، emsg، mfhd، hdlr، مُقسِّم DASH، قوائم التحرير)، `libwamediastreams-rs` (amr، av1 OBU، flac، h264، h265، mp3 / ID3، ogg، opus، qcelp، speex، theora، vorbis، vp8، xmp، avc SPS)، `libwaimageoperations-rs` (exif، gif، jpeg، png، webp)، `libwamediacommon-rs` (`jpegrepair.rs`، `errorcodes.rs`)، `libwamediaprovenance-rs` (قيم IPTC لنوع المصدر الرقمي مثل `trainedAlgorithmicMedia`، C2PA) |
-| فك ترميز AV1 | `libdav1d.so` | dav1d **1.5.1** (سلسلة الإصدار)؛ يُصدِّر واجهة `dav1d_*` |
+| WebP | `libstatic-webp.so` (43 KB) | libwebp مُترجَمة إلى WebAssembly ومُخفَّضة إلى C بواسطة wasm2c (`w2c_$webp.wasm_webp_decode_premul_helper`، `wasm2c_$webp.wasm_instantiate`)، غلاف `whatsapp::security::LibwebpSandbox` في حاوية خيطية محلية؛ علم Java `sWebPSandboxEnabled`؛ سجل الفشل `sandboxed WebP decode failed: status=%d`؛ حُرّاس `Malloc returned pointer outside the sandbox memory` تغيّر في 2.26.49.6 / 2.27.2.2 (found): صار `libstatic-webp.so` غلافاً (shim) بحجم 29,072 بايت (يُصدِّر `JNI_OnLoad` فقط، و10 واردات `WebP*` غير معرَّفة، ولا شيء من السلاسل أعلاه)؛ إطار wasm2c و`SandboxedWebPImage` / `WebpSandboxError` موجودة في `librust.so` (`wa_sandbox_jni`، `WasmSandboxMemoryPool`، 12 نوعاً مميزاً لـ`wasm2c sandbox trap:`) |
+| GIF | `libwa_sandboxed_gifimage.so` | giflib في حاوية wasm2c / WASI-minrt (`GiflibSandbox`، `wasi::minrt`)؛ أصناف JNI `SandboxedGifImage`، `SandboxedGifFrame`؛ حارس `Called memcpy for memory larger than the sandbox` تغيّر في 2.27.2.2 (found): `libwa_sandboxed_gifimage.so` وصنف `SandboxedGifImage` غائبان من مكتبات وsmali لـ2.27.2.2؛ ما زال `libgifimage.so` غير المحجوز من Fresco (38,144 بايت، سلاسل giflib) يُشحَن ويُحمَّل، وفي `librust.so` مُفكِّك GIF بـRust (`libwaimageoperations-rs/src/gif/decoder.rs`، موجود من قبل). أي مُفكِّك يعالج GIF المُستلَمة، وفئة التحصين لـGIF في 2.27.2.2: غير معروف |
+| ملفات Ogg / Opus | `libwhatsapp.so` | حاويات RLBox wasm2c لـ`libogg.wasm` و`opusfile.wasm` (`rlbox_wasm2c_sandbox`)، `SandboxedOpusMultistreamDecoder`، `wa_ogg_opus::SandboxedOggFile`؛ JNI `opusSetSandboxingEnabled`؛ سجل الفخ `wasm2c sandbox trap: %s (code=%d)` 2.27.2.2: ما زال `libwhatsapp.so` يحوي `SandboxedOpusMultistreamDecoder` و`SandboxedOggFile` و`enableOpusfileSandboxing` و`opusSetSandboxingEnabled` و`error reading sandboxed ogg file`؛ لم يُعثر فيه على السلاسل `rlbox_wasm2c_sandbox` و`libogg.wasm` و`opusfile.wasm` (ليس دليلاً على الغياب)، كما تظهر رموز `wa_opusfile_*` في `librust.so` أيضاً |
+| تحليل الحاوية والتيار | صناديق Rust في `libwhatsapp.so` (تغيّر في 2.27.2.2: مسارات الصناديق في `librust.so`، و0 نتيجة في `libwhatsapp.so` / `libwhatsappmerged.so`؛ `libwamediastreams-rs/src/av1/integrity` هو الوحدة الجديدة الوحيدة، ولم يُعثر على `jpegrepair.rs` كسلسلة، ويُظهر `libwamediacommon-rs` ‏`errorcodes.rs` و`filehandling.rs` و`lzw.rs`) | `libmp4operations-rs` (tkhd، mvhd، mdhd، stsc، stts، stz2، ctts، hvcc، clap، sidx، emsg، mfhd، hdlr، مُقسِّم DASH، قوائم التحرير)، `libwamediastreams-rs` (amr، av1 OBU، flac، h264، h265، mp3 / ID3، ogg، opus، qcelp، speex، theora، vorbis، vp8، xmp، avc SPS)، `libwaimageoperations-rs` (exif، gif، jpeg، png، webp)، `libwamediacommon-rs` (`jpegrepair.rs`، `errorcodes.rs`)، `libwamediaprovenance-rs` (قيم IPTC لنوع المصدر الرقمي مثل `trainedAlgorithmicMedia`، C2PA) |
+| فك ترميز AV1 | `libdav1d.so` | dav1d **1.5.1** (سلسلة الإصدار)؛ يُصدِّر واجهة `dav1d_*` 2.27.2.2 (found): سلسلة الإصدار و`dav1d_version_api` دون تغيير، لكن الملف الثنائي يختلف (632,736 بايت، +3.7 KB) ويُصدِّر 16 رمزاً: الدالة الجديدة `dav1d_meta_set_image_fast_paths(ctx, v)` تخزّن `v` (< 4، وإلا -22) عند `ctx+0xf5b8`؛ غرضها وقارئوها غير معروفين (الاسم يوحي برقعة من Meta: مستنتج) |
+| فك ترميز / ترميز AVIF (جديد في 2.27.2.2) | `libavif_utils_wa.so` (166,040 بايت) | يضمّن libavif ساكناً، ويفك الترميز عبر `libdav1d.so` (يستورد `dav1d_*` بما فيها `dav1d_meta_set_image_fast_paths`)، ويرمّز عبر `libSvtAv1Enc.so` المحمَّلة بـ`dlopen`؛ نظيرا Java ‏`AvifDecoder` / `AvifEncoder`؛ سلاسل التحقق من الصناديق (`Box[ftyp]`، `Box[meta]`، `Box[iinf]`، `Box[grid]`، `Box[tmap]`)، بلا حاوية ولا لغة آمنة للذاكرة: found. لم يُراجَع مُحلِّل صناديق AVIF نفسه؛ وهل تصله وسائط AVIF المُستلَمة قبل تفاعل المستخدم: مستنتج فقط |
 | ترميز AV1 | `libwzav1.so` | الإصدار 2.3.1؛ يُصدِّر فقط `wz_encoder_*` و`wz_codec_version*`؛ لا رموز فك ترميز، فلا يُحلِّل تدفقات بتات عن بُعد |
 | إطارات H.264 / H.265 | `MediaCodec` الخاص بالمنصة | خارج التطبيق |
 
-تفشل المحلِّلات بـRust بـpanics (`assertion failed: ...`، `While parsing field '...' in ...`) بدلاً من تلف الذاكرة: found كسلاسل، الأثر مستنتج. تغطي حاوية `rlbox` libogg وopusfile في `libwhatsapp.so`؛ تستخدم مكتبات أخرى wasm2c دون غلاف RLBox (مستنتج من الرموز). ما إذا كان كل مسار وسائط وارد يصل إلى هذه المحلِّلات قبل تفاعل المستخدم: غير معروف. السلوك الديناميكي (fuzzing، انهيارات وقت التشغيل): غير مُختبَر.
+تفشل المحلِّلات بـRust بـpanics (`assertion failed: ...`، `While parsing field '...' in ...`) بدلاً من تلف الذاكرة: found كسلاسل، الأثر مستنتج. تغطي حاوية `rlbox` libogg وopusfile في `libwhatsapp.so`؛ تستخدم مكتبات أخرى wasm2c دون غلاف RLBox (مستنتج من الرموز). ما إذا كان كل مسار وسائط وارد يصل إلى هذه المحلِّلات قبل تفاعل المستخدم: غير معروف. السلوك الديناميكي (fuzzing، انهيارات وقت التشغيل): غير مُختبَر. (2.27.2.2: يستند بيان `rlbox` أعلاه إلى سلاسل 2.26.41.6؛ انظر صف Opus.)
 
 ### 15.1 تشغيل fuzz لـ dav1d 1.5.1 (2.26.34.4، tested، سلبي)
 
-جُرِّب dav1d 1.5.1 من المصدر الأصلي (upstream) — وهو نفس الإصدار المذكور في صف `libdav1d.so` أعلاه — مبنيًا بشكل مستقل بـ`clang + libFuzzer + ASan/UBSan` وشُغِّل على فهرس (corpus) AV1 من 10 بذور (`Tools/dav1d-fuzzing/build_and_fuzz.sh`، قابل لإعادة الإنتاج). حملة قصيرة، بلا انهيار للهدف؛ تغطية ~30.6 ألف كتلة أساسية / ~141 ألف ميزة. ظهر خطأ واحد `AddressSanitizer: SEGV` لكن تتبُّعه أدّى إلى منسِّق وضع التفرّع (fork-mode) الخاص بـlibFuzzer، لا إلى dav1d نفسه — يُعاد تشغيل الفهرس الكامل بعملية واحدة بخروج 0. نتيجة سلبية من تشغيل قصير فقط، لا دليل على الغياب؛ وdav1d 1.5.1 مُغطّى أصلًا بـOSS-Fuzz، فهذا يضيف القليل بعد تأكيد أن الملف الثنائي يطابق الإصدار المُختبَر عبر OSS-Fuzz. نطاق الدليل: `WhatsApp_2.26.34.4` (arm64-v8a) — لم يُعَد تشغيله مقابل `libdav1d.so` في 2.26.41.6؛ سلسلة الإصدار غير متوقَّع أن تختلف لكن ذلك غير مؤكَّد. المصدر: `Protocols/native-media-hardening/info.md` §1.4 في brain.
+جُرِّب dav1d 1.5.1 من المصدر الأصلي (upstream) — وهو نفس الإصدار المذكور في صف `libdav1d.so` أعلاه — مبنيًا بشكل مستقل بـ`clang + libFuzzer + ASan/UBSan` وشُغِّل على فهرس (corpus) AV1 من 10 بذور (`Tools/dav1d-fuzzing/build_and_fuzz.sh`، قابل لإعادة الإنتاج). حملة قصيرة، بلا انهيار للهدف؛ تغطية ~30.6 ألف كتلة أساسية / ~141 ألف ميزة. ظهر خطأ واحد `AddressSanitizer: SEGV` لكن تتبُّعه أدّى إلى منسِّق وضع التفرّع (fork-mode) الخاص بـlibFuzzer، لا إلى dav1d نفسه — يُعاد تشغيل الفهرس الكامل بعملية واحدة بخروج 0. نتيجة سلبية من تشغيل قصير فقط، لا دليل على الغياب؛ وdav1d 1.5.1 مُغطّى أصلًا بـOSS-Fuzz، فهذا يضيف القليل بعد تأكيد أن الملف الثنائي يطابق الإصدار المُختبَر عبر OSS-Fuzz. نطاق الدليل: `WhatsApp_2.26.34.4` (arm64-v8a) — لم يُعَد تشغيله مقابل `libdav1d.so` في 2.26.41.6؛ سلسلة الإصدار غير متوقَّع أن تختلف لكن ذلك غير مؤكَّد. 2.27.2.2: سلسلة الإصدار ما زالت `1.5.1` (found)، لكن الملف الثنائي المُشحَن فيه تصدير إضافي بنمط Meta وكود أُعيد تصريفه، فلا تغطي نتيجة fuzz لـupstream 1.5.1 الدالة `dav1d_meta_set_image_fast_paths` ولا أي تغيير من جهة WhatsApp؛ لم يُعَد التشغيل. المصدر: `Protocols/native-media-hardening/info.md` §1.4 في research archive.
 
 ---
 
@@ -538,6 +557,8 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 | **24661** | `MediaCryptoProvider` | التحقق من نطاق مفتاح غير E2EE |
 | **29305** | `PlainDownloadTransfer` | معالجة 416 |
 | **37982**، **38437** | `C43481Ixw` | خاصية Tigon، مهلة الطلب |
+
+إعادة فحص أعلام 2.27.2.2 (found: الثابت العددي موجود في الصنف المُدوَّر الذي يحمل المنطق نفسه؛ لم تُعَد قراءة الدلالات، فيبقى تعيين المعرّف إلى المعنى كما في القائمة أعلاه): **12149** و**21807** في `X/0c9`؛ **2134** و**2136** و**4073** في `X/HL8`؛ **4836** في `X/Fnm`؛ **9096** في `X/H0x`؛ **13748** في `X/H3R`؛ **29305** في `X/Hab`؛ **5718** في `X/14x`؛ **11191** / **11192** في `X/0lR`. تغيّر: لا يوجد ثابت لـ**17404** (`_nc_cbep`) في أي مكان من smali لـ2.27.2.2؛ و**24661** بلا موقع استدعاء في `X/Gs1` (قوائم معرّفات خصائص AB فقط). لم يُعَد حلّها: **149** و**257** و**258** و**12446** و**12545** و**27920** و**37982** و**38437**.
 
 ---
 
@@ -643,12 +664,31 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 | العنصر | الحالة |
 |------|--------|
 | سلوك الخادم (التحقق من الرمز، منع التكرار، عمر الكائن، حذف المرة الواحدة) | جانب الخادم |
-| أسماء الاستعلام `_nc_cbep`، `_nc_rmr`، `type`؛ العلم **21807** ومعرّفات `PTU.*` | الأسماء أو المعنى غير محسومين |
+| أسماء الاستعلام `_nc_rmr`، `type` (و`_nc_cbep` في 2.26.41.6)؛ العلم **21807** ومعرّفات `PTU.*` | الأسماء أو المعنى غير محسومين |
+| إضافات 2.27.2.2: `messageType=scheduled` / `dataTTL`، `paired_media_type`، المرجع المتقاطع في عنوان URL للتنزيل، `policy_rejected` (36)، `failed_sidecar_scan_length_mismatch` (37)، نتيجة الرفع 40 `FAILED_RESEND_INTEGRITY_CHECK`، `dav1d_meta_set_image_fast_paths` | الأسماء found؛ المُحفِّزات والقيم والمعنى غير محسومة |
+| اختيار مُفكِّك GIF بعد إزالة `libwa_sandboxed_gifimage.so`؛ إمكانية الوصول إلى مُحلِّل صناديق AVIF | غير مُتتبَّع |
 | المعرّفات العددية في `MmsType` (1، 20، 23، 25، 37، 42، 44، 57، ...) | المعنى غير محسوم |
-| تشفير إعادة محاولة الوسائط الأصلي (AES-GCM، AAD، طول المفتاح) | سلسلة المعلومات مُعثور عليها؛ الخوارزمية مستنتجة |
+| تشفير إعادة محاولة الوسائط الأصلي (AES-GCM، AAD، طول المفتاح) | سلسلة المعلومات مُعثور عليها (ما زالت في `libwhatsapp.so` في 2.27.2.2)؛ الخوارزمية مستنتجة |
 | استهلاك `ip_token`، قيمة `X-FB-nc-oc`، مصدر `Companion_User_Secret` | غير محسوم |
 | استخدام نطاق مفتاح الوسائط NON_E2EE | غير محسوم |
 | بروتوكولا المسار السريع والرفع التفاؤلي | غير محسومين |
 | الترتيب الدقيق للمضيفين عبر المحاولات وأعداد المحاولات المعتمدة على الوضع | مسار تحكم مُفكَّك مُشوَّش |
 | أي وسائط واردة تصل أي محلِّل محجوز قبل تفاعل المستخدم | غير مُخطَّط |
 | الحركة | لا شيء مُلتقَط؛ لا اختبار ديناميكي |
+
+---
+
+## 22. إعادة التحقق من 2.27.2.2 (2026-12-31)
+
+فحص ساكن للأرقام والأسماء والسلاسل في هذا التقرير مقابل النسخة الاستهلاكية 2.27.2.2 (apktool smali، `Libs/*.so`، `whatsapp-deobfuscated.proto`، فروق research archive). لم يُلتقَط شيء، ولا شيء `tested`. يبقى الرأس عند 2.26.41.6: معاني الأعلام وقيم ترويسات HTTP وتفاصيل مواقع الاستدعاء في الأقسام 11-13 وعمود Baileys لم تُعَد قراءتها بالكامل (موسومة داخل النص حيث لُمست).
+
+| المجال | النتيجة | المستوى |
+|------|--------|------|
+| IQ `media_conn`، سمات الاستجابة، مجموعة القدرات من 34 نوعاً، المؤقتات | دون تغيير (دارت معرّفات الأصناف: `X/0c9`، `X/26p`، `X/26w`) | found |
+| جدول `MmsType`، سلاسل معلومات HKDF، اقتطاع 80 بايت، سلاسل التشفير `PKCS5` / `NoPadding` | دون تغيير (`X/0m9`، `X/H2g`)؛ سُجّلت الأرقام الترتيبية: `group-history` 117، `chat-wallpaper-image` 152 | found |
+| أرقام حقول رسائل الوسائط / البروتو (القسم 6) | دون تغيير؛ دارت معرّفات الأصناف | found |
+| عنوان URL للرفع | اختفى `_nc_cbep` / العلم 17404؛ أُضيف `messageType=scheduled&dataTTL` و`paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD` | found |
+| عنوان URL للتنزيل، النقل | أُضيف المرجع المتقاطع (UUIDv4 مجدول، متنافٍ مع `directPath`) وفحوص `policy-rejected` | found |
+| جداول حالة التنزيل / نتيجة الرفع | أُضيفت الحالتان 36 و37 ونتيجة الرفع 40؛ كل الرموز الأقدم دون تغيير | found |
+| إرسال الخلفية | نوع وسائط مخصص `chat-wallpaper-image`؛ لم يُعثر على السلسلة `E2EE` | found / unknown |
+| تحصين الأصلي | صندوق WebP الحاجز وصناديق Rust للوسائط في `librust.so`؛ أُزيل `libwa_sandboxed_gifimage.so`؛ `libavif_utils_wa.so` جديد؛ ما زال dav1d بالإصدار 1.5.1 مع تصدير إضافي واحد | found |

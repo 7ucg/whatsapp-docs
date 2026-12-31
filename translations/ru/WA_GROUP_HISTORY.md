@@ -1,4 +1,4 @@
-<!-- src-sha1: 0c8270cd51a33a8c9e23ceb0a6129e273e5cb070 -->
+<!-- src-sha1: 9fd46044af3b7f6b1b37f950329ae9c38cf354bd -->
 # WhatsApp История группы — Full RE Report
 **Версия:** 2.26.41.6 | **Дата:** 2026-10-23
 **Область:** передача истории группы на Android (недавние сообщения группы, отправляемые новым участникам): настройка администратора `member_share_group_history_mode`, допустимость отправителя и получателя, поток добавления / одобрения и отложенное задание, выбор сообщений и лимиты, `MessageHistoryBundle` (поле 70) и `MessageHistoryNotice` (поле 102), внутренний proto `GroupHistory`, шифрование и загрузка медиа пакета, проверка и импорт на стороне получателя, метаданные группы (участники, адресация LID и PN, связи сообщества), использование sender-key, reporting-токены, HistorySync компаньонов (`HistorySyncConfig`, типы синхронизации, peer-операции по запросу), feature-флаги, Baileys
@@ -28,6 +28,34 @@
 | UI настроек | `com.whatsapp.grouphistory.setting.ui.*`, `GroupPermissionsActivity` (`C201678ic`) | диалог количества, переключатель в футере, переключатель разрешения |
 
 При каждой отправке существуют два разных сообщения: **пакет** (несёт данные, отправляется в группу) и **уведомление** (несёт только количества и получателей, отправляется после того, как пакет покинул устройство, раздел 5.4).
+
+### 1.1 Повторная проверка в 2.27.2.2 (2026-12-31)
+
+Выборочная проверка по consumer-дереву apktool 2.27.2.2 (rg по строкам и hex-константам id флагов) и по извлечению proto 2.27.2.2 из research archive. Заголовок остаётся на 2.26.41.6, поскольку не каждый раздел перепроверялся; каждое изменённое утверждение ниже и в тексте несёт встроенную пометку `(2.27.2.2: ...)`, утверждения без пометки по-прежнему относятся к прочтению 2.26.41.6. Только статика, вживую ничего не тестировалось. "No consumer" означает, что id флага всё ещё есть в таблице id флагов (`X/08l`), но код вне таблиц его не загружает (rg по hex-id); это свидетельство отсутствия, уровень **found (absence)**, а не доказательство удаления.
+
+| Область | Отчёт 2.26.41.6 | 2.27.2.2 | Уровень |
+|---------|-----------------|----------|---------|
+| Номера в сети | `messageHistoryBundle` **70**, поля 1-8, метаданные 1-5, уведомление **102**, `WebMessageInfo` 57 / 62 / 74 / 75 | без изменений; `MessageHistoryMetadata` + `includesChatTheme` **6**, `GroupHistory` + `themeMessage` **5** (6.6) | found |
+| Упаковка | "no compression step was found" | файл сжат zlib-deflate (`Deflater(1, false)` + `DeflaterOutputStream`, `MKl.A0B`); получатель распаковывает (`MKl.A0b`) (5.3) | found |
+| Точки входа | `AFTER_JOIN`, `FROM_MENTION`, `FROM_CONTACT_MESSAGE` | в enum `BSi` только `AFTER_JOIN`; строк `FROM_MENTION` / `FROM_CONTACT_MESSAGE` нет; у 35554 / 35555 нет consumer (3.3) | found (absence) |
+| Проверки отправителя | шаг 1 kill switch **35987** → `PREREQUISITES_DISABLED` | в enum результата `BVa` 9 значений, нет `PREREQUISITES_DISABLED`; у 35987 нет consumer (3.1) | found (absence) |
+| Гейты | `A01` 26451 / 30905, `A02` 15313 / 23245, `A03` 29973 / 30906 | `A01`, `A02` без изменений (`C2f`); у id `A03` нет consumer (3.3) | found |
+| Флаги без consumer | использовались в 2.26.41.6 | **24033**, **28787**, **30462**, **26039**, **20658**, **18953**; **24034** вообще отсутствует в таблице id флагов (11) | found (absence) |
+| Конфиг компаньона | `HistorySyncConfig` поле 27 `supportOmittedConversationIndex`; `HistorySync` 23 / 24 | поле 28 `supportOmittedConversationMetadata` + 29 `supportDraftSync`; `HistorySync` 25 / 26 `omittedConversationMetadata` / `...SnapshotId`, 27 `spieKey` (10.1, 10.2) | found |
+| Новое | н/д | тема чата в пакете (6.6); app-state `group_history_toggle` (2.4); `Conversation` поле 70 (10.2) | found / inferred |
+
+Id классов, заново определённые в 2.27.2.2 (обфусцированные id ротируются; определены по строкам, названным во введении; заменяют id 2.26.41.6 только там, где указано в тексте):
+
+| Роль | Id в 2.27.2.2 | Определено по |
+|------|---------------|---------------|
+| Парсер пакета / парсер уведомления | `X/Enq` / `X/Ent` | `FMessageGroupHistoryBundleProtobuf` / `...NoticeProtobuf` |
+| Валидаторы десериализации (пакет / уведомление) | `X/Eod` / `X/Eoe` | `GroupHistory{Bundle,Notice}DeserializationValidator` |
+| Проверка допустимости, enum результата, enum точки входа, гейты | `X/C8Z`, `X/BVa`, `X/BSi`, `X/C2f` | `GroupHistorySendPermissionChecker`, имена результатов, `AFTER_JOIN` |
+| Менеджер сообщений, построитель SQL выбора, фабрика пакета | `X/C8c`, `X/KEq`, `X/EQ4` | `GroupHistoryMessageManager`, SQL `message_type IN`, `FMessageGroupHistoryBundleFactory` |
+| Поставщик условий, отложенное задание | `X/3Wn`, `PendingSendGroupHistoryJob` (имя не изменилось) | `SendGroupHistoryRequirementProvider` |
+| Строка типа медиа | `X/0m9` | `group-history`, `GROUP_HISTORY`, `Group History` |
+| Внутренний proto, метаданные, вариант with-bytes | `X/D95`, `X/D99`, `X/D8k` | имена и номера полей |
+| `HistorySyncConfig`, его построитель, `HistorySync`, `Conversation` | `X/PXR`, `X/1hy`, `X/DAY`, `X/C0241DAd` | имена и номера полей |
 
 ---
 
@@ -84,7 +112,7 @@ Found: `A1W` проверяет только **тип JID** (типы 1 и 2 п�
 | History sync | `GroupShareGroupHistoryModeHistorySync` воссоздаёт системное сообщение для компаньонов; `GroupChangeHistoryEnabledHistorySync` делает то же для `history_enabled` |
 | БД | `wa_group_admin_settings`: `share_group_history_setting_mode`, `group_history_toggle_mode`, `history_enabled`, `earliest_group_history_message_timestamp_ms` |
 
-Значение `group_history_toggle_mode` (int, отдельно от режима передачи) не выяснено; столбец читается для групп, где он ненулевой и `group_state = 0`. Тексты UI: "Admins can choose if members are allowed to send message history", "Admins control if history is sent", "When adding someone to the group, members have the choice to send up to 100 recent messages".
+Значение `group_history_toggle_mode` (int, отдельно от режима передачи) не выяснено; столбец читается для групп, где он ненулевой и `group_state = 0`. (2.27.2.2: существует действие app-state `group_history_toggle`, `SyncActionValue.groupHistoryToggleAction` **97** → сообщение `D3F` с одним полем **1** (enum, который экстрактор выдаёт лишь как незаданную заглушку, значения неизвестны), найдено в `X/P9L` и в proto. Связь со столбцом inferred.) Тексты UI: "Admins can choose if members are allowed to send message history", "Admins control if history is sent", "When adding someone to the group, members have the choice to send up to 100 recent messages".
 
 ---
 
@@ -94,14 +122,14 @@ Found: `A1W` проверяет только **тип JID** (типы 1 и 2 п�
 
 | # | Условие | Иначе |
 |---|---------|-------|
-| 1 | включён kill switch **35987** (предпосылки отправителя) | `PREREQUISITES_DISABLED` |
+| 1 | включён kill switch **35987** (предпосылки отправителя) | `PREREQUISITES_DISABLED` (2.27.2.2: шаг удалён, в enum результата `BVa` такого значения нет, а у 35987 нет consumer) |
 | 2 | тип JID группы 1 или 2 | `GROUP_TYPE_NOT_ELIGIBLE` |
 | 3 | строка контакта группы существует | `GROUP_NOT_FOUND` |
 | 4 | я в группе, и либо я admin / superadmin, либо (`require_membership_approval` = false и `member_add_mode` = 1 и режим передачи = 2) | `SENDER_NOT_ELIGIBLE` (лог перечисляет три значения) |
 | 5 | существует хотя бы одно сообщение, которым можно поделиться (счёт `A0G.A00` > 0) | `NO_SHAREABLE_MESSAGES` (также корректирует сохранённую самую раннюю метку времени, `A0A`) |
-| 6 | гейт по точке входа `A1W.A02` (3.3) | `EXPERIMENT_DISABLED` |
+| 6 | гейт по точке входа `A1W.A02` (3.3) | `EXPERIMENT_DISABLED` (2.27.2.2: `C8Z.A08` выполняет его последним, только для `AFTER_JOIN`, через `C2f.A01`) |
 
-Таким образом, обычный участник может отправлять только в группах, где любой может добавлять участников, одобрение не требуется и администратор включил `all_member_share`.
+Таким образом, обычный участник может отправлять только в группах, где любой может добавлять участников, одобрение не требуется и администратор включил `all_member_share`. (2.27.2.2: шаги 2-5 перечитаны в `C8Z` с теми же условиями и текстом лога `require_membership_approval` / `memberAddMode` / `shareGroupHistorySettingMode`; проверки получателя из 3.2 выполняются в том же проходе `C8Z.A08` до подсчёта сообщений, которыми можно делиться.)
 
 ### 3.2 Получатель (для каждого добавленного пользователя, found)
 
@@ -110,7 +138,7 @@ Found: `A1W` проверяет только **тип JID** (типы 1 и 2 п�
 | получатель не бот (`AbstractC24760wu.A03`) | `RECEIVER_NOT_ELIGIBLE` |
 | контакт получателя не "больше не активен" (`externalUserState`, `A07`) | `RECEIVER_INACTIVE` |
 | строка участника для (группа, пользователь) существует | `NOT_IN_GROUP` |
-| `now - join_time` меньше флага **30333** (единица не выяснена) и `group_history_send_state` равен null или 1 | `NOT_NEW_OR_ALREADY_SENT` |
+| `now - join_time` меньше флага **30333** (единица не выяснена) и `group_history_send_state` равен null или 1 | `NOT_NEW_OR_ALREADY_SENT` (2.27.2.2: 30333 по-прежнему читается в `C8Z`) |
 
 `group_history_send_state` (столбец `group_participant_user`, записывается `C14850fN.A0R`): 1 = всё ещё допустим, 2 = уже отправлено (found по ветке "уже отправлено" и пути отмены, сбрасывающему 2 в 1). Соответствие атрибута сети `group_history_sent` состоянию inferred.
 
@@ -122,9 +150,11 @@ Found: `A1W` проверяет только **тип JID** (типы 1 и 2 п�
 |--------|------------|---------------|---------------|
 | `A01` | **26451** | 30905 | точка входа `AFTER_JOIN` |
 | `A02` | **15313** | 23245 | отправка истории при добавлении (`A1W.A0B`), также гейтит `onGroupParticipantsAdded` |
-| `A03` | **29973** | 30906 | вызывающие не прослежены |
+| `A03` | **29973** | 30906 | вызывающие не прослежены (2.27.2.2: в `C2f` нет `A03`; у 29973 / 30906 нет consumer) |
 
 Точки входа (`C9SA`): `AFTER_JOIN`, `FROM_MENTION`, `FROM_CONTACT_MESSAGE`. `FROM_MENTION` и `FROM_CONTACT_MESSAGE` дополнительно привязаны к kill switch **35554** / **35555** и к гейту `A02`. Полярность комбинированной проверки не выяснена (поток декомпиляции искажён вокруг `A1W.A09`).
+
+(2.27.2.2: enum точек входа `BSi` имеет единственное значение `AFTER_JOIN`; строки `FROM_MENTION` / `FROM_CONTACT_MESSAGE` как точки входа не встречаются, а у 35554 / 35555 нет consumer, так что две дополнительные точки входа и их kill switch в этой сборке исчезли (found по отсутствию). Гейты `A01` (26451 / 30905) и `A02` (15313 / 23245) читаются в `C2f.A01` / `C2f.A02`, а `C2f.A02` по-прежнему охраняет путь отправки при добавлении в `C8Z`. Вопрос о полярности `A09` снят для удалённых точек входа.)
 
 ---
 
@@ -174,7 +204,7 @@ Found при чтении построителя (`C11410Yt`): в запрос �
 
 ### 4.4 Отложенное задание (`PendingSendGroupHistoryJob`, found)
 
-Поля: `permanentGroupRawJid`, `requestId`, `messageCount`, `lastMessageSortId`, `groupHistoryReceiverRawJids`, `groupHistoryNonReceiverRawJids`, `approvedByMeRawJids`, `jobScheduledServerTimeInMillis`, `expirationTimeInMins`. Постоянный id задания `group-pending-send-group-history`, условие `SendGroupHistoryJobRequirement` (все JID получателей должны разбираться, иначе `invalid group history receiver jid`).
+Поля: `permanentGroupRawJid`, `requestId`, `messageCount`, `lastMessageSortId`, `groupHistoryReceiverRawJids`, `groupHistoryNonReceiverRawJids`, `approvedByMeRawJids`, `jobScheduledServerTimeInMillis`, `expirationTimeInMins`. Постоянный id задания `group-pending-send-group-history`, условие `SendGroupHistoryJobRequirement` (все JID получателей должны разбираться, иначе `invalid group history receiver jid`). (2.27.2.2: девять полей, id задания и флаг **19034** (читается в `PendingSendGroupHistoryJob` и `X/3Wn`) без изменений.)
 
 | Шаг | Детали |
 |-----|--------|
@@ -212,27 +242,30 @@ ORDER BY sort_id DESC LIMIT n
 
 Если известен sort id после присоединения (`C14650f0.A05`), подсчёт привязывается к нему ("post-join query"); иначе к новейшему сообщению ("pre-join query").
 
+(2.27.2.2: форма SQL выше перечитана в построителе `X/KEq` (`view_mode IS NOT 1 AND ... 3`, `message_type IN`, `association_type IS NULL OR association_type IN`, `from_me = 0 OR status NOT IN`, истечение / `keep_in_chat`, `sort_id <= ?`, `ORDER BY sort_id DESC`); условие по ассоциациям добавляется, когда аргумент количества типов ассоциации > 0, чтения флага 24033 больше нет. Флаги 18405 / 18406 читаются в `X/C8c` (`GroupHistoryMessageManager`), 6050 в `X/EQ4`.)
+
 ### 5.2 Списки в пакете (found, `C9mW.A00`)
 
 | Список | Содержимое | Лимит |
 |--------|------------|-------|
 | `messages` | выбранные строки (только те, которыми можно делиться) | `n` |
-| `uncountedAssociatedMessageLists` | дочерние элементы, прикреплённые к выбранному родителю (элементы альбома, опросы, ...), сгруппированы по `(parent key, association type)`; только при **24033** | не входят в `messageCount` |
+| `uncountedAssociatedMessageLists` | дочерние элементы, прикреплённые к выбранному родителю (элементы альбома, опросы, ...), сгруппированы по `(parent key, association type)`; только при **24033** (2.27.2.2: consumer 24033 не найден, список упаковывается в `EQ4` с логом `associated message lists WebMessageInfo to proto`; стал ли он теперь безусловным, inferred) | не входят в `messageCount` |
 | `commentMessages` | комментарии к выбранным сообщениям (`C14780fG.A02(list, flag 6050, …)`) | флаг **6050** (inferred как предел) |
-| `outOfWindowPinnedMessages` | закреплённые сообщения старше самого раннего выбранного; только не-медиа; фильтруются по набору допустимых | все доступные (строка-оговорка); предел получателя флаг **19811** (inferred) |
+| `outOfWindowPinnedMessages` | закреплённые сообщения старше самого раннего выбранного; только не-медиа; фильтруются по набору допустимых | все доступные (строка-оговорка); предел получателя флаг **19811** (inferred; 2.27.2.2: 19811 по-прежнему читается в `GroupHistoryBundleProcessor`) |
+| `themeMessage` (2.27.2.2) | одно `WebMessageInfo` с темой чата, задаётся во внутреннем proto как поле **5** (6.6) | одна запись |
 
 Типы ассоциации (`C13O`, 21 значение): `FUTURE` 0 (также запасное), `MEDIA_ALBUM` 1, `BOT_PLUGIN` 2, `EVENT_COVER_IMAGE` 3, `HD_VIDEO_DUAL_UPLOAD` 5, `STATUS_EXTERNAL_RESHARE` 6, `MEDIA_POLL` 7, `POLL_ADD_OPTION` 20, `STREAMED_HD_VIDEO_DUAL_UPLOAD` 22 и далее другие виды статусов / стикеров / dual-upload.
 
 ### 5.3 Упаковка (found)
 
-1. Proto `GroupHistory` (6.1) сериализуется в файл с расширением `proto` (`File … A0Z(C15530gU.A0F, "proto")`); шаг сжатия не найден.
+1. Proto `GroupHistory` (6.1) сериализуется в файл с расширением `proto` (`File … A0Z(C15530gU.A0F, "proto")`); шаг сжатия в 2.26.41.6 не найден. (Изменено в 2.27.2.2: фабрика логирует `GroupHistory.deflateToFile`, а `X/MKl.A0B` пишет сообщение через `new Deflater(1, false)` + `DeflaterOutputStream`, т. е. deflate в обёртке zlib на уровне 1; сторона получателя читает файл через `X/MKl.A0b(File, long)`, читатель на `Inflater` / `InflaterInputStream` с аргументом размера. Сжимала ли 2.26.41.6 тоже и была прочитана неверно, неизвестно.)
 2. В чате группы создаётся новый FMessage типа 117 с файлом как медиа (`mimetype application/protobuf`) и передаётся в обычный конвейер отправки медиасообщений (загрузка и шифрование, раздел 7).
 3. Локальные поля FMessage: количество сообщений, самая ранняя метка времени в окне (секунды), самая ранняя метка в целом (минимум с закреплёнными сообщениями), получатели, не-получатели, размеры упакованных списков сообщений, размер файла, время сборки (телеметрия).
 4. Если включён **24741** и у сообщения нет secret, для него генерируется новый message secret, затем вычисляются reporting-токены для каждого исходного сообщения (раздел 9).
 
 ### 5.4 Уведомление после отправки (found, `ANQ.C0M`)
 
-Когда пакет достигает статуса **1** (или **24**, если включён флаг **28787**) и уведомление ещё не отправлено (`A00 != 1`), устройство создаёт уведомление типа 118 в той же группе с количествами, метками времени и получателями пакета и отправляет его (`C33166Ecf.A06`). Его получает каждый участник группы; получатели, названные в `historyReceivers`, дополнительно помечают его (`AbstractC30028D4q.A1B`).
+Когда пакет достигает статуса **1** (или **24**, если включён флаг **28787**; 2.27.2.2: у 28787 нет consumer, триггер не определялся заново) и уведомление ещё не отправлено (`A00 != 1`), устройство создаёт уведомление типа 118 в той же группе с количествами, метками времени и получателями пакета и отправляет его (`C33166Ecf.A06`). Его получает каждый участник группы; получатели, названные в `historyReceivers`, дополнительно помечают его (`AbstractC30028D4q.A1B`).
 
 ### 5.5 Передача истории TEE-боту (found, кратко)
 
@@ -250,8 +283,9 @@ ORDER BY sort_id DESC LIMIT n
 | `uncountedAssociatedMessageLists` | **2** | repeated `UncountedAssociatedMessageList` (`C30578DRy`) | `messages` **1** (repeated WebMessageInfo), `parentMessage` **2** (`MessageKey`, `BD5`), `associationType` **3** (enum `C13O`) |
 | `commentMessages` | **3** | repeated `WebMessageInfo` | комментарии |
 | `outOfWindowPinnedMessages` | **4** | repeated `WebMessageInfo` | закреплённые |
+| `themeMessage` (2.27.2.2) | **5** | `WebMessageInfo` | сообщение с темой чата (6.6); внутреннее сообщение в 2.27.2.2 это `D95` |
 
-Получатель разбирает те же байты второй раз как `GroupHistoryWithMessageBytes` (`C30576DRw`: те же четыре номера полей; записи `C30543DQp` с `key` **1** (`MessageKey`) и `message` **2** (bytes); списки ассоциаций `DPH` читают только `messages` **1**). Этот вариант хранит исходные сериализованные байты каждого сообщения (используется для проверки reporting-токенов и работы с secret, inferred).
+Получатель разбирает те же байты второй раз как `GroupHistoryWithMessageBytes` (`C30576DRw`: те же четыре номера полей; записи `C30543DQp` с `key` **1** (`MessageKey`) и `message` **2** (bytes); списки ассоциаций `DPH` читают только `messages` **1**). Этот вариант хранит исходные сериализованные байты каждого сообщения (используется для проверки reporting-токенов и работы с secret, inferred). (2.27.2.2: вариант with-bytes это `D8k`, он тоже имеет `themeMessage`; обработчик файла разбирает распакованные байты дважды, один раз как `D95` и один раз как `D8k`.)
 
 ### 6.2 Внешнее сообщение: `Message.messageHistoryBundle` (`DT6`, поле **70**)
 
@@ -275,10 +309,11 @@ ORDER BY sort_id DESC LIMIT n
 | `messageCount` | **3** | int64 | присутствует и > 0 |
 | `nonHistoryReceivers` | **4** | repeated string | необязательно |
 | `oldestMessageTimestampInBundle` | **5** | int64 | необязательно (включает закреплённые) |
+| `includesChatTheme` (2.27.2.2) | **6** | bool | пакет несёт `themeMessage` (6.6); сообщение метаданных в 2.27.2.2 это `D99` |
 
 ### 6.3 Уведомление: `Message.messageHistoryNotice` (`DRY`, поле **102**)
 
-`contextInfo` **1**, `messageHistoryMetadata` **2** (тот же тип, обязателен с правилами для получателей, метки времени и количества), `botHistoryShareSyncMetadata` **3** (`C25765B9z`: `botJid` **1**, `historyShareMessages` **3** repeated `BA2` = `stanzaId` **1**, `messageSecretProof` **2**). В lite-раскладке у `C25765B9z` нет поля **2**; отсечка существует только как локальное состояние (`C213519Ap.A03`).
+`contextInfo` **1**, `messageHistoryMetadata` **2** (тот же тип, обязателен с правилами для получателей, метки времени и количества), `botHistoryShareSyncMetadata` **3** (`C25765B9z`: `botJid` **1**, `historyShareMessages` **3** repeated `BA2` = `stanzaId` **1**, `messageSecretProof` **2**). В lite-раскладке у `C25765B9z` нет поля **2**; отсечка существует только как локальное состояние (`C213519Ap.A03`). (2.27.2.2: `MessageHistoryNotice` по-прежнему имеет `contextInfo` **1**, метаданные **2**, `botHistoryShareSyncMetadata` **3** (`botJid` **1**, `historyShareMessages` **3**, запись `messageSecretProof` **2**); парсер уведомления `X/Ent` по-прежнему гейтится флагом 15722 и также несёт отклонение "только тема" из 6.6.)
 
 ### 6.4 Уровень stanza (found)
 
@@ -301,7 +336,19 @@ ORDER BY sort_id DESC LIMIT n
 | `groupHistoryIndividualMessageInfo` | **74** | `C30549DQv` | `bundleMessageKey` **1** (`MessageKey`), `editedAfterReceivedAsHistory` **2** (bool) |
 | `groupHistoryBundleInfo` | **75** | `C30548DQu` | `deprecatedMessageHistoryBundle` **1**, `processState` **2** (enum `EnumC32128E2a`) |
 
-`processState`: `NOT_INJECTED` 0, `INJECTED` 1, `INJECTED_PARTIAL` 2, `INJECTION_FAILED` 3, `INJECTION_FAILED_NO_RETRY` 4, `DEDUPED` 5.
+`processState`: `NOT_INJECTED` 0, `INJECTED` 1, `INJECTED_PARTIAL` 2, `INJECTION_FAILED` 3, `INJECTION_FAILED_NO_RETRY` 4, `DEDUPED` 5. (2.27.2.2: номера полей 57 / 62 / 74 / 75 и две раскладки сообщений перечитаны в proto 2.27.2.2, без изменений; значения enum не перечитывались.)
+
+### 6.6 Тема чата в пакете (2.27.2.2; research archive впервые видит её в 2.26.49.6)
+
+| Пункт | Детали | Уровень |
+|-------|--------|---------|
+| Внутренний proto | `GroupHistory.themeMessage` **5** (одно `WebMessageInfo`), задаётся фабрикой пакета (`EQ4`, лог `packing the chat theme WebMessageInfo to proto`) | found |
+| Метаданные | `MessageHistoryMetadata.includesChatTheme` **6** (bool); столбец `includes_chat_theme` читается из строки `group_history_metadata` (`SELECT history_receivers, non_history_receivers, first_message_timestamp_seconds, message_count, oldest_message_timestamp_in_bundle_seconds, includes_chat_theme ... WHERE message_row_id = ?`) | found |
+| Получатель | `GroupHistoryMessageInserter/processThemeMessage/inserted=` логируется в `GroupHistoryBundleProcessor`; обработчик файла читает `themeMessage` из варианта with-bytes `D8k` | found (лог, чтение поля); влияние на тему чата inferred |
+| Отклонение | оба парсера (`Enq` пакет, `Ent` уведомление) бросают `group_history_theme_only_not_accepted`, когда метаданные отмечают тему и булево предусловие не выполняется; лямбда предусловия не перечитывалась, поэтому "пакет только с темой отклоняется" (нет сообщений, нет допуска для темы) это прочтение research archive, здесь заново не выведено | found (строка, throw); условие inferred |
+| UI | варианты системного сообщения "... the chat theme and message history that starts on %2$s" (отправка, отправляется, получено, повтор) в `strings.xml`; `GroupHistoryMetadataTextUtils` выбирает вариант с темой | found |
+
+Неоднозначность `FJI` / `FJZ` из 2.26.49.6 здесь не проблема: в proto 2.27.2.2 ровно одно сообщение `GroupHistory` с 5 полями (`D95`), но сопоставление класса и функции идёт по форме, поэтому остаётся inferred. Принимает ли и пересылает ли сервер пакет с темой, unknown.
 
 ---
 
@@ -332,20 +379,20 @@ ORDER BY sort_id DESC LIMIT n
 | `fileSha256`, `mediaKey`, `fileEncSha256`, `mediaKeyTimestamp`, метаданные присутствуют | 11 |
 | `historyReceivers` непуст, метка времени окна > 0, количество > 0 | 11 |
 | текущий пользователь в `historyReceivers` (не для собственных сообщений) | 11 `current user is not in history receivers list` |
-| гейт **15311** выключен | FMessage-заглушка `C35281aa` с кодом **82** ("Update to the latest version of WhatsApp to see it") |
+| гейт **15311** выключен | FMessage-заглушка `C35281aa` с кодом **82** ("Update to the latest version of WhatsApp to see it"); 2.27.2.2: 15311 и код `0x52` перечитаны в `X/Enq`, остальные строки этой таблицы перечитаны там же по тексту логов, коды ошибок 11 / 14 и тип FMessage 117 без изменений |
 | длины хешей 32 | 14 |
 
-Уведомление (`C34678F2z`): групповой чат, appdata, метаданные с получателями / меткой времени / количеством; выключенный гейт **15722** даёт заглушку с кодом **10008**.
+Уведомление (`C34678F2z`): групповой чат, appdata, метаданные с получателями / меткой времени / количеством; выключенный гейт **15722** даёт заглушку с кодом **10008**. (2.27.2.2: `X/Ent` перечитан, те же проверки, 15722 и `0x2718` (10008) на месте; ошибка несовпадения appdata 11 в `Ent`, ошибка валидатора 76 и заглушка пакета 82 в `Eoe` / `Eod`, тип 118.)
 
 ### 8.2 Обработка (`GroupHistoryBundleProcessor`, found, если не указано иначе)
 
 1. Триггер: сообщение добавлено (`C0G`) и снова при состоянии медиа 3 (`C0M`). Кандидат это групповой чат (тип 1), не от меня, состояние 0 или 5, я в списке получателей, и моложе флага **25910** (единица не выяснена; иначе "Message history expired").
-2. Дедупликация (флаг **30462**): если для той же сессии присоединения пакет уже обработан, новый помечается как дедуплицированный (`deduped_bundle_for_join_session`), UI: "%1$s also sent you message history, which you already got from someone else".
+2. Дедупликация (флаг **30462**; 2.27.2.2: consumer 30462 нет, ветка дедупликации `deduped_bundle_for_join_session` на месте и достигается через булев результат, чтения флага не видно): если для той же сессии присоединения пакет уже обработан, новый помечается как дедуплицированный (`deduped_bundle_for_join_session`), UI: "%1$s also sent you message history, which you already got from someone else".
 3. Скачивание медиа; сбой показывает "Couldn't download message history from %1$s".
-4. Разбор файла дважды (`DSN`, `DRw`); сбой разбора: `protobuf_parse_failed`.
+4. Разбор файла дважды (`DSN`, `DRw`); сбой разбора: `protobuf_parse_failed`. (2.27.2.2: файл сначала распаковывается, см. 5.3; два разбора это `D95` и `D8k`.)
 5. Поиск якоря: последнее сообщение о присоединении к группе ("failed to find latest group join message, adding messages before the first message in chat", если его нет); слишком старый якорь: `anchor_message_too_old`.
 6. Проверка и вставка каждого сообщения (8.3); каждая вставленная строка связывается с пакетом (`group_history_bundle_association`: `bundle_message_key_id`, `message_row_id`, `message_sort_id`); отметка `isGroupHistoryMessage`.
-7. Закреплённые вне окна: предел (флаг **19811**, inferred), применение общего состояния закрепления (`applySharedPin`).
+7. Закреплённые вне окна: предел (флаг **19811**, inferred), применение общего состояния закрепления (`applySharedPin`). (2.27.2.2: новый шаг для `themeMessage`, `processThemeMessage`, раздел 6.6.)
 8. Применение ожидающих штампов передачи истории боту (`BotHistoryShareHelper`), затем телеметрия (`group_history_receiver_user_journey`).
 
 Импортированные строки размещаются перед якорем присоединения, поэтому они появляются выше строки "вас добавили" (inferred из логики якоря).
@@ -366,6 +413,8 @@ ORDER BY sort_id DESC LIMIT n
 | `orphan_parent_not_in_bundle`, `invalid_comment` | комментарий / дочерний элемент ассоциации без родителя в файле |
 | `insert_exception`, `anchor_messages_failed`, `insert_messages_exception` | ошибки локальной БД |
 
+(2.27.2.2: все имена причин пропуска, логов и таблиц из 8.2 / 8.3 встречаются как строки в smali 2.27.2.2; таблицы `group_history_bundle_association`, `group_history_share_reporting_info` и столбец `group_history_send_state` по-прежнему упоминаются. `group_history_metadata` читается в 2.27.2.2, см. 6.6.)
+
 Дополнительно: у сообщения должен быть сохранён `messageSecret` (логи `messageSecretLost`, `noMessageSecret`); локальная копия побеждает, если сообщение существует с другим содержимым (`keeping local …`).
 
 Затрагиваемые таблицы (found): `group_history_bundle_association` (`bundle_message_key_id`, `message_row_id`, `message_sort_id`), `group_history_share_reporting_info` (`stanza_id`, `reporting_tag`, `send_timestamp`, `added_timestamp`, `reporting_token`, `reporting_token_version`, `is_send`, `validation_policy`), `group_participant_user.group_history_send_state`, `wa_group_admin_settings` (2.4).
@@ -383,7 +432,7 @@ ORDER BY sort_id DESC LIMIT n
 </reporting>
 ```
 
-Вывод и хранение токенов описаны в [WA_REPORTING.md](./WA_REPORTING.md) (раздел 6.2); часть вывода ключа выполняется в нативном коде, поэтому точные байты невозможно воспроизвести только по Java. При получении, когда включены **5718** и **24742**, отсутствие токена для импортированного сообщения порождает телеметрию `GROUP_HISTORY_MESSAGE_MISSING_FROM_PUBLIC_STANZA` (и, с **13063**, внутреннюю диагностическую строку); на этом пути сообщение всё равно вставляется (inferred из потока управления). Требует ли сервер токены: unknown.
+Вывод и хранение токенов описаны в [WA_REPORTING.md](./WA_REPORTING.md) (раздел 6.2); часть вывода ключа выполняется в нативном коде, поэтому точные байты невозможно воспроизвести только по Java. При получении (2.27.2.2: 24742 читается в `ETn`, 5718 в комбинированной проверке `ClF.A1S`, 13063 в классе телеметрии сбоя reporting-токена `ET5`), когда включены **5718** и **24742**, отсутствие токена для импортированного сообщения порождает телеметрию `GROUP_HISTORY_MESSAGE_MISSING_FROM_PUBLIC_STANZA` (и, с **13063**, внутреннюю диагностическую строку); на этом пути сообщение всё равно вставляется (inferred из потока управления). Требует ли сервер токены: unknown.
 
 ---
 
@@ -391,28 +440,30 @@ ORDER BY sort_id DESC LIMIT n
 
 Основы сопряжения и app-state описаны в [WA_LINKED_DEVICE_PAIRING.md](./WA_LINKED_DEVICE_PAIRING.md) и [WA_APPSTATE_SYNC.md](./WA_APPSTATE_SYNC.md). Только то, что относится к данным групп:
 
-### 10.1 `HistorySyncConfig` (`C44601rs`, объявляет компаньон; номера полей из lite-раскладки)
+### 10.1 `HistorySyncConfig` (`C44601rs`; 2.27.2.2: `PXR`, строится в `X/1hy`; объявляет компаньон; номера полей из lite-раскладки)
 
 | Поле | # | Значение компаньона (found) |
 |------|---|------------------------------|
-| `fullSyncDaysLimit`, `fullSyncSizeMbLimit` | 1, 2 | флаги **15284**, **15283** |
+| `fullSyncDaysLimit`, `fullSyncSizeMbLimit` | 1, 2 | флаги **15284**, **15283** (2.27.2.2: по-прежнему читаются в `1hy`; так же 21217, 26445, 26614 ниже) |
 | `storageQuotaMb`, `initialSyncMaxMessagesPerChat` | 3, 20 | не задано в прослеженной ветке |
 | `recentSyncDaysLimit` | 5 | 0 |
 | `supportMessageAssociation`, `supportHostedGroupMsg`, `supportAddOnHistorySyncMigration` | 14, 11, 13 | true |
-| `supportGroupHistory` | 15 | флаг **20658** |
-| `onDemandReady` / `completeOnDemandReady` | 16 / 18 | `!` флаг **18953** / false |
+| `supportGroupHistory` | 15 | флаг **20658** (изменено в 2.27.2.2: константа `true` в построителе, у 20658 нет consumer) |
+| `onDemandReady` / `completeOnDemandReady` | 16 / 18 | `!` флаг **18953** / false (изменено в 2.27.2.2: `true` / false, у 18953 нет consumer) |
 | `thumbnailSyncDaysLimit` | 19 | флаг **21217** |
 | `supportHatchHistory` / список каналов ботов | 22 / 23 | флаг **26445** / ветвление по **26614** |
-| журнал звонков, история ботов и CAG, `supportNewsletter`, `supportInlineContacts`, ... | 4, 6-8, 12, 24-27 | true (остальные false) |
+| журнал звонков, история ботов и CAG, `supportNewsletter`, `supportInlineContacts`, ... | 4, 6-8, 12, 24-27 | true (остальные false); список полей 2.27.2.2: 24, 25, 26, 28, 29 (27 нет, см. ниже) |
 
-Остальные поля (`supportBizHostedMsg` 9, `supportRecentSyncChunkMessageCountTuning` 10, `supportGuestChat` 17, `supportManusHistory` 21, `supportUniversalReachChat` 26, `supportOmittedConversationIndex` 27) здесь не детализируются.
+Остальные поля (`supportBizHostedMsg` 9, `supportRecentSyncChunkMessageCountTuning` 10, `supportGuestChat` 17, `supportManusHistory` 21, `supportUniversalReachChat` 26, `supportOmittedConversationIndex` 27) здесь не детализируются. (Изменено в 2.26.45.10, так же в 2.27.2.2: поля 27 нет; `supportOmittedConversationMetadata` это **28**, а `supportDraftSync` **29** новое; `supportGroupHistory` 15, `onDemandReady` 16, `completeOnDemandReady` 18, `thumbnailSyncDaysLimit` 19, `initialSyncMaxMessagesPerChat` 20, `supportHatchHistory` 22, список каналов ботов 23 и поля 1-14 не изменились ни в номере, ни в имени, found в proto 2.27.2.2.)
 
 ### 10.2 Типы синхронизации и сообщения
 
 | Сообщение | Поле | Содержимое |
 |-----------|------|------------|
-| `HistorySync` (`C25838BCy`) | `syncType` **1**, `conversations` **2**, `statusV3Messages` **3**, `chunkOrder` **5**, `progress` **6**, `pushnames` **7**, `globalSettings` **8**, `threadIdUserSecret` **9**, `threadDsTimeframeOffset` **10**, `recentStickers` **11**, `pastParticipants` **12**, `callLogRecords` **13**, `aiWaitListState` **14**, `phoneNumberToLidMappings` **15**, `companionMetaNonce` **16**, `shareableChatIdentifierEncryptionKey` **17**, `accounts` **18**, `nctSalt` **19**, `inlineContacts` **20/21**, `omittedConversations` **23/24** | групповые беседы идут в `conversations`; `pastParticipants` (**12**) перечисляет бывших участников группы |
+| `HistorySync` (`C25838BCy`) | `syncType` **1**, `conversations` **2**, `statusV3Messages` **3**, `chunkOrder` **5**, `progress` **6**, `pushnames` **7**, `globalSettings` **8**, `threadIdUserSecret` **9**, `threadDsTimeframeOffset` **10**, `recentStickers` **11**, `pastParticipants` **12**, `callLogRecords` **13**, `aiWaitListState` **14**, `phoneNumberToLidMappings` **15**, `companionMetaNonce` **16**, `shareableChatIdentifierEncryptionKey` **17**, `accounts` **18**, `nctSalt` **19**, `inlineContacts` **20/21**, `omittedConversations` **23/24** (изменено в 2.26.45.10, так же в 2.27.2.2: `omittedConversationMetadata` **25** и `omittedConversationMetadataSnapshotId` **26**, а также `favoriteStickers` **22** и `spieKey` **27**; 23 / 24 нет в proto 2.27.2.2) | групповые беседы идут в `conversations`; `pastParticipants` (**12**) перечисляет бывших участников группы |
 | `HistorySyncNotification` (`C25834BCt`) | `fileSha256` **1**, `fileLength` **2**, `mediaKey` **3**, `fileEncSha256` **4**, `directPath` **5**, `syncType` **6**, `chunkOrder` **7**, `originalMessageId` **8**, `progress` **9**, `oldestMsgInChunkTimestampSec` **10**, `initialHistBootstrapInlinePayload` **11**, `peerDataRequestSessionId` **12**, `fullHistorySyncOnDemandRequestMetadata` **13**, `encHandle` **14**, `messageAccessStatus` **15** | чанк, на который ссылается медиа; полезная нагрузка это `HistorySync` |
+
+`Conversation` (`C0241DAd` в 2.27.2.2, запись внутри `conversations`) получила в 2.27.2.2 поле **70** `unreadReplyToMyMessageCount` (`optional uint32`) (found: строка proto и имя поля lite-схемы; в `Conversation` из 2.26.49.6 отсутствует). Единственный писатель это построитель history-sync (`X/0ly`, тег лога `HistorySyncUtils/addConversationMetadata`) сразу после `unreadMentionCount`, значение из локального счётчика `chat.reply_to_my_message_count`, пропускается для скрытых чатов; читателя в импортёре (`X/EUK`) не найдено, поэтому применение на стороне получателя неизвестно (inferred по отрицательному rg). Это поле состояния прочтения чата в записи history-sync, оно не затрагивает пакет истории группы (дельта research archive, здесь заново не выводилась).
 
 Типы синхронизации: `INITIAL_BOOTSTRAP` 0, `INITIAL_STATUS_V3` 1, `FULL` 2, `RECENT` 3, `PUSH_NAME` 4, `NON_BLOCKING_DATA` 5, `ON_DEMAND` 6, а в enum из 9 значений (`EnumC26456Bdr`) также `NO_HISTORY` 7 и `MESSAGE_ACCESS_STATUS` 8 (`EnumC26449Bdk` это вариант из 7 значений).
 
@@ -431,7 +482,7 @@ ORDER BY sort_id DESC LIMIT n
 
 | Пункт | Found |
 |-------|-------|
-| Capability | `supportGroupHistory` (флаг **20658**) в `companion-props`; хранится на основном устройстве как `support_group_history` (отчёт о сопряжении, раздел 6.2); потребитель не прослежен |
+| Capability | `supportGroupHistory` (флаг **20658**; 2.27.2.2: константа true, см. 10.1) в `companion-props`; хранится на основном устройстве как `support_group_history` (отчёт о сопряжении, раздел 6.2); потребитель не прослежен |
 | Доставка пакета | пакет это обычное групповое сообщение, поэтому его получает каждое устройство получателя; строки для связанных устройств ("Open WhatsApp on your phone and visit this group to see it") указывают на заглушку там (inferred) |
 | Сборка синхронизации на основном устройстве | `BuildHistorySyncParams` (`C33151EcQ`) несёт `supportGroupHistory`, `pullGroupHistoryUncountedChildren`, `maxCommentsToAdd`, `supportMessageAssociation`; потребители не прослежены |
 | Системные сообщения | изменения режима передачи, history-enabled, режимов добавления участников / ссылок / одобрения воссоздаются для компаньонов классами `Group*HistorySync` |
@@ -440,33 +491,33 @@ ORDER BY sort_id DESC LIMIT n
 
 ## 11. Feature-флаги и лимиты
 
-Id флагов выделены жирным; значения доставляются сервером, значения по умолчанию в коде не выяснены (текст UI говорит "up to 100" сообщений).
+Id флагов выделены жирным; значения доставляются сервером, значения по умолчанию в коде не выяснены (текст UI говорит "up to 100" сообщений). 2.27.2.2: все id ниже, кроме 24034, по-прежнему есть в таблице id флагов; строки с пометкой "2.27.2.2: no consumer" не имеют места загрузки вне таблиц (свидетельство отсутствия). Id, подтверждённые местом загрузки, названы классом 2.27.2.2.
 
 | Флаг | Тип | Что контролирует | Уровень |
 |------|-----|------------------|---------|
-| **35987** | bool | kill switch предпосылок отправителя | found |
-| **15313** / 23245 | bool / group | гейт `A02`, отправка истории при добавлении | found |
-| **26451** / 30905 | bool / group | гейт `A01`, точка входа `AFTER_JOIN` | found |
-| **29973** / 30906 | bool / group | гейт `A03` | found (использование unknown) |
-| **35554**, **35555** | bool | `FROM_MENTION`, `FROM_CONTACT_MESSAGE` | полярность inferred |
-| **18405** | int | LIMIT запроса подсчёта (предел размера предложения) | found |
-| **18406** | int, s | окно просмотра назад от времени планирования | found |
-| **19034** | int, min | истечение отложенного задания, очистка дедупликации (мин. 5) | found |
-| **30333** | long | максимальное время с момента присоединения для получателя | found (единица не выяснена) |
-| **24033** | bool | списки ассоциаций и фильтр ассоциаций | found |
-| **6050** | int | предел сбора комментариев | inferred |
-| **24741** | bool | строить reporting-токены при отправке | found |
-| **28787** | bool | триггер уведомления по статусу 24 вместо 1 | found |
-| **20658** | bool | компаньон объявляет `supportGroupHistory` | found |
-| **15311** | bool | получение: пакет принимается (выкл: заглушка 82) | found |
-| **15722** | bool | получение: уведомление принимается (выкл: заглушка 10008) | found |
-| **30462** | bool | получение: дедупликация по сессии присоединения | found |
-| **25910** | long | получение: окно свежести пакета | found (единица не выяснена) |
-| **19811** | int | получение: предел закреплённых вне окна | inferred |
-| **24034** / **25037** | bool / int | получение: обработка дочерних элементов ассоциации и её int-параметр | inferred |
-| **26039** | bool | гейт вставки (три места) | found (использование unknown) |
-| **5718** + **24742** | bool | получение: проверка reporting-токенов | found |
-| **13063** | bool | внутренняя диагностическая строка при отсутствии токена | found |
+| **35987** | bool | kill switch предпосылок отправителя | found (2.27.2.2: no consumer) |
+| **15313** / 23245 | bool / group | гейт `A02`, отправка истории при добавлении | found (2.27.2.2: `C2f.A02`) |
+| **26451** / 30905 | bool / group | гейт `A01`, точка входа `AFTER_JOIN` | found (2.27.2.2: `C2f.A01`) |
+| **29973** / 30906 | bool / group | гейт `A03` | found (использование unknown; 2.27.2.2: no consumer) |
+| **35554**, **35555** | bool | `FROM_MENTION`, `FROM_CONTACT_MESSAGE` | полярность inferred (2.27.2.2: точки входа удалены, no consumer) |
+| **18405** | int | LIMIT запроса подсчёта (предел размера предложения) | found (2.27.2.2: `C8c`, `CdD`, `3ew`, `3lq`) |
+| **18406** | int, s | окно просмотра назад от времени планирования | found (2.27.2.2: `C8c`, `CWG`, `CDa`) |
+| **19034** | int, min | истечение отложенного задания, очистка дедупликации (мин. 5) | found (2.27.2.2: `3Wn`, `PendingSendGroupHistoryJob`) |
+| **30333** | long | максимальное время с момента присоединения для получателя | found (единица не выяснена; 2.27.2.2: `C8Z`) |
+| **24033** | bool | списки ассоциаций и фильтр ассоциаций | found (2.27.2.2: no consumer) |
+| **6050** | int | предел сбора комментариев | inferred (2.27.2.2: читается в `EQ4`) |
+| **24741** | bool | строить reporting-токены при отправке | found (2.27.2.2: `EQ4`) |
+| **28787** | bool | триггер уведомления по статусу 24 вместо 1 | found (2.27.2.2: no consumer) |
+| **20658** | bool | компаньон объявляет `supportGroupHistory` | found (2.27.2.2: no consumer, поле константа true) |
+| **15311** | bool | получение: пакет принимается (выкл: заглушка 82) | found (2.27.2.2: `Enq`) |
+| **15722** | bool | получение: уведомление принимается (выкл: заглушка 10008) | found (2.27.2.2: `Ent`) |
+| **30462** | bool | получение: дедупликация по сессии присоединения | found (2.27.2.2: no consumer) |
+| **25910** | long | получение: окно свежести пакета | found (единица не выяснена; 2.27.2.2: `EiN`, `GroupHistoryBundleProcessor`) |
+| **19811** | int | получение: предел закреплённых вне окна | inferred (2.27.2.2: `GroupHistoryBundleProcessor`) |
+| **24034** / **25037** | bool / int | получение: обработка дочерних элементов ассоциации и её int-параметр | inferred (2.27.2.2: 24034 нет в таблице id флагов; 25037 читается в `GroupHistoryBundleProcessor`) |
+| **26039** | bool | гейт вставки (три места) | found (использование unknown; 2.27.2.2: no consumer) |
+| **5718** + **24742** | bool | получение: проверка reporting-токенов | found (2.27.2.2: `ClF.A1S`, `ETn`) |
+| **13063** | bool | внутренняя диагностическая строка при отсутствии токена | found (2.27.2.2: читается в `ET5`, классе телеметрии сбоя reporting-токена) |
 
 ---
 
@@ -482,6 +533,7 @@ Id флагов выделены жирным; значения доставля
 | После импорта сообщения отсутствуют | причины пропуска из 8.3 (`timestamp_too_old`, `not_shareable`, `invalid_jid`) | ключи должны быть hex-id той же группы |
 | "Couldn't download message history" | сбой скачивания медиа (истёкший `directPath`, несовпадение ключа) | повторить; отправить заново |
 | Задание не запускается | событие добавления или одобрения не замечено, получатели так и не стали участниками, задание истекло (19034) | добавить заново и отправить повторно |
+| Пакет с `includesChatTheme` отклонён (2.27.2.2) | `group_history_theme_only_not_accepted`, брошено парсером пакета или уведомления; точное условие не перечитывалось (6.6) | отправлять сообщения вместе с темой, а не одну тему (inferred) |
 
 ---
 
@@ -505,8 +557,8 @@ Id флагов выделены жирным; значения доставля
 
 | Тема | Baileys | Android |
 |------|---------|---------|
-| Proto | `GroupHistory`, `GroupHistoryWithMessageBytes`, `GroupHistoryBundleInfo`, `GroupHistoryIndividualMessageInfo`, `Message.messageHistoryBundle`, `messageHistoryNotice`, `HistorySyncConfig.supportGroupHistory` присутствуют в `WAProto` | 6 |
-| Декодер | `decodeGroupHistory` пробует `zlib.inflateSync`, при неудаче берёт сырые байты; необязательный режим `GroupHistoryWithMessageBytes`; `processGroupHistory` нормализует четыре списка | сжатие на Android не найдено; читается сырой protobuf |
+| Proto | `GroupHistory`, `GroupHistoryWithMessageBytes`, `GroupHistoryBundleInfo`, `GroupHistoryIndividualMessageInfo`, `Message.messageHistoryBundle`, `messageHistoryNotice`, `HistorySyncConfig.supportGroupHistory` присутствуют в `WAProto` | 6 (2.27.2.2 добавляет `themeMessage` 5 и `includesChatTheme` 6, 6.6; есть ли они в `WAProto` Baileys, не проверялось) |
+| Декодер | `decodeGroupHistory` пробует `zlib.inflateSync`, при неудаче берёт сырые байты; необязательный режим `GroupHistoryWithMessageBytes`; `processGroupHistory` нормализует четыре списка | сжатие на Android в 2.26.41.6 не найдено; изменено в 2.27.2.2: zlib deflate при отправке, inflate при получении (5.3), что совпадает с порядком Baileys "сначала inflate" (совпадение inferred; исходники Baileys для 2.27.2.2 заново не читались) |
 | Получение пакета | нет кода, обрабатывающего `messageHistoryBundle` (скачивание медиа, проверка, вставка) | раздел 8 |
 | Отправка пакета | нет | раздел 5 |
 | Capability компаньона | `supportGroupHistory: true` в объявляемом `HistorySyncConfig` | флаг 20658 |
@@ -528,7 +580,7 @@ Id флагов выделены жирным; значения доставля
 [WA Server]  w:gp2 notification member_share_group_history_mode ─► all members: store mode, system message
 
 [Sender]  add members (picker / approval screen / post-join sheet)
-     │   A1W.A09: gate 35987, group type, sender (admin or all_member_share + all_member_add + no approval),
+     │   A1W.A09 (2.27.2.2: C8Z.A08, no 35987 step): group type, sender (admin or all_member_share + all_member_add + no approval),
      │            receiver (join age, send_state), shareable messages
      │   A0G.A00 count ─► amount options (<=25 one option, else up to 4)
      ▼
@@ -541,7 +593,7 @@ iq set w:g2 <add><participant jid/></add>          (no history attribute)
 [Sender]  A0M: split joined / remaining (remaining re-queued) ─► C9mW.A00
      │   rows: timestamp >= scheduled - 18406 s, sort_id <= anchor, LIMIT n
      │   + association lists (24033) + comments (6050) + out-of-window pins
-     │   GroupHistory proto ─► file ─► FMessage 117, mimetype application/protobuf
+     │   GroupHistory proto (+ themeMessage, 2.27.2.2) ─► zlib deflate (2.27.2.2) ─► file ─► FMessage 117, mimetype application/protobuf
      ▼
 upload  /mms/group-history  (HKDF info "Group History", AES-CBC + HMAC-10)       [WA_MEDIA_UPLOAD]
      │
@@ -551,7 +603,7 @@ group message  type=media, enc mediatype=group_history, Message.messageHistoryBu
      │          optional <reporting><message id><reporting_token v/></message></reporting> (24741)
      ▼
 [Receivers' devices]  C34677F2y checks (group, media, MIME, hashes, me in historyReceivers, gate 15311)
-     │   download + decrypt ─► parse DSN / DRw ─► dedupe (30462) ─► anchor = join message
+     │   download + decrypt ─► (inflate, 2.27.2.2) parse DSN / DRw ─► dedupe (30462) ─► anchor = join message
      │   validate each WebMessageInfo (jid, hex id, timestamp, type) ─► insert before anchor
      │   group_history_bundle_association, isGroupHistoryMessage=57
      ▼
@@ -570,7 +622,9 @@ group message  type=media, enc mediatype=group_history, Message.messageHistoryBu
 | Серверные правила приёма, хранение, ограничения размера, требование reporting-токена | на стороне сервера, не наблюдалось |
 | Значения по умолчанию 18405, 18406, 19034, 25910, 30333 | доставляются сервером, значения по умолчанию не выяснены |
 | Точная нижняя граница `timestamp_too_old` и единица 25910 / 30333 | не выяснено |
-| Полярность `A1W.A02` по точкам входа; использование гейта `A03` и флага 26039 | искажённая декомпиляция / не прослежено |
+| Полярность `A1W.A02` по точкам входа; использование гейта `A03` и флага 26039 | искажённая декомпиляция / не прослежено; 2.27.2.2: остался только `AFTER_JOIN`, у `A03` и 26039 нет consumer (3.3, 11) |
+| Условие `group_history_theme_only_not_accepted`; влияние `themeMessage` на тему чата у получателя; чем стали 28787 / 30462 / 24033 в 2.27.2.2 | не перечитывалось / только отсутствие |
+| Применение получателем `Conversation.unreadReplyToMyMessageCount` (70) | читателя не найдено (inferred), 10.2 |
 | Значение столбца `group_history_toggle_mode` и дочернего элемента `<group_history/>` | имена найдены, семантика только inferred |
 | Список типов сообщений, которыми можно делиться (реестр `BUv()`) | не перечислен |
 | Отображение пакета на компаньоне; потребитель `support_group_history` на основном устройстве | не прослежено |

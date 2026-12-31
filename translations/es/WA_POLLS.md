@@ -1,13 +1,13 @@
-<!-- src-sha1: 287eecdda43f9253685bac27a2f3bea697aa3989 -->
+<!-- src-sha1: 0da8e433ab40924ea83450466e2303ac6edee0fd -->
 # WhatsApp Encuestas — Full RE Report
-**Versión:** 2.26.41.6 | **Fecha:** 2026-11-01
-**Alcance:** familia de mensajes de encuesta (`pollCreationMessage` hasta `pollCreationMessageV6`, `pollCreationOptionImageMessage`, `pollAddOptionMessage`, `pollUpdateMessage`, `pollResultSnapshotMessage`/`V3`), historial de versiones y lógica de selección al enviar/recibir, validación y límites de creación, vinculación de opciones de encuesta con imagen, modelo de selección de voto y privacidad, multi-selección vs. selección única, edición de encuesta, snapshot de resultado al reenviar, feature flags
+**Versión:** 2.27.2.2 | **Fecha:** 2026-12-31
+**Alcance:** familia de mensajes de encuesta (`pollCreationMessage` hasta `pollCreationMessageV6`, `pollCreationOptionImageMessage`, `pollAddOptionMessage`, `pollUpdateMessage`, `pollResultSnapshotMessage`/`V3`), historial de versiones y lógica de selección al enviar/recibir, validación y límites de creación, vinculación de opciones de encuesta con imagen, modelo de selección de voto y privacidad, multi-selección vs. selección única, edición de encuesta, snapshot de resultado al reenviar, feature flags, re-verificación en 2.27.2.2
 
 ---
 
 ## 1. Qué es
 
-Una encuesta es un sub-objeto de `Message` (`PollCreationMessage`, reutilizado sin cambios a través de seis campos de nivel superior versionados) que lleva una pregunta, una lista de opciones, un tope de selección, y ajustes opcionales de quiz/hora de cierre/visibilidad. Los votos (`pollUpdateMessage`), las opciones añadidas (`pollAddOptionMessage`) y las ediciones (`secretEncryptedMessage`) son mensajes de seguimiento separados atados al id del mensaje de creación y con clave derivada de su secreto por mensaje; ese cifrado (casos de uso HKDF, AES-GCM, AAD, reintento de identidad) está cubierto en [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) y no se repite aquí. Este informe cubre la capa de tipo de mensaje: qué campo lleva qué, cómo elige el cliente entre ellos, validación y límites, y qué hacen los manejadores específicos de encuesta con los payloads descifrados. Todos los hallazgos son análisis estático de la APK decompilada 2.26.41.6 (fuentes Java bajo `java_src/`, más `res/values/strings.xml`); nada se capturó en el cable. Niveles: **found** = leído en código/recursos, **inferred** = deducido del código, **unknown** = no resuelto.
+Una encuesta es un sub-objeto de `Message` (`PollCreationMessage`, reutilizado sin cambios a través de seis campos de nivel superior versionados) que lleva una pregunta, una lista de opciones, un tope de selección, y ajustes opcionales de quiz/hora de cierre/visibilidad. Los votos (`pollUpdateMessage`), las opciones añadidas (`pollAddOptionMessage`) y las ediciones (`secretEncryptedMessage`) son mensajes de seguimiento separados atados al id del mensaje de creación y con clave derivada de su secreto por mensaje; ese cifrado (casos de uso HKDF, AES-GCM, AAD, reintento de identidad) está cubierto en [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) y no se repite aquí. Este informe cubre la capa de tipo de mensaje: qué campo lleva qué, cómo elige el cliente entre ellos, validación y límites, y qué hacen los manejadores específicos de encuesta con los payloads descifrados. Todos los hallazgos son análisis estático de la APK decompilada 2.26.41.6 (fuentes Java bajo `java_src/`, más `res/values/strings.xml`); nada se capturó en el cable. Las afirmaciones se re-comprobaron contra el árbol apktool/smali de 2.27.2.2 y la extracción de proto (2026-12-31); los ids ofuscados de §2–§14 son ids de 2.26.41.6 salvo que una etiqueta `(2.27.2.2: ...)` indique el id rotado, y §20 lista lo que cambió. Los nombres de clase mostrados como `X/...` en §20 son ids smali de 2.27.2.2 y rotan por build. Niveles: **found** = leído en código/recursos, **inferred** = deducido del código, **unknown** = no resuelto.
 
 | Entidad | Campo en `Message` | Tipo proto | Rol |
 |--------|--------------------|-----------|------|
@@ -23,7 +23,7 @@ Una encuesta es un sub-objeto de `Message` (`PollCreationMessage`, reutilizado s
 | `pollResultSnapshotMessage` | **88** | `PollResultSnapshotMessage` (`DSF`) | snapshot estático de resultado, encuesta reenviada a otro chat |
 | `pollResultSnapshotMessageV3` | **115** | `PollResultSnapshotMessage` | igual, variante de quiz (conteos de voto puestos a cero) |
 
-Números de campo verificados directamente contra `C30628DTw` (la clase proto `Message`), que declara las once constantes `POLL_*_FIELD_NUMBER` que coinciden con la tabla arriba.
+Números de campo verificados directamente contra `C30628DTw` (la clase proto `Message`), que declara las once constantes `POLL_*_FIELD_NUMBER` que coinciden con la tabla arriba. (2.27.2.2: los once números sin cambios en el proto extraído, `Message` = `DAz`, `PollCreationMessage` = `DA3`, `FutureProofMessage` = `DAf`, `PollUpdateMessage` = `D81`, `PollAddOptionMessage` = `D70`, `PollResultSnapshotMessage` = `D80`; found.)
 
 ---
 
@@ -44,6 +44,7 @@ Números de campo verificados directamente contra `C30628DTw` (la clase proto `M
 | `endTime` | **9** | int64 | marca de tiempo de cierre de la encuesta (ms) |
 | `hideParticipantName` | **10** | bool | "Ocultar nombres de votantes" (§10) |
 | `allowAddOption` | **11** | bool | "Permitir que otros añadan opciones" (§6) |
+| `shuffleOptions` | **12** | bool | presente en los protos de 2.26.49.6 y 2.27.2.2, ausente de las extracciones de 2.26.41.6 y 2.26.45.10 (nuevo tras 2.26.45.10); ver §20.2 |
 
 `PollCreationMessage.Option` (`C30529DQb`): `optionName` **1** (string), `optionHash` **2** (string, solo poblado para opciones de encuesta con imagen, §5).
 
@@ -55,7 +56,7 @@ El cliente almacena una encuesta parseada como `C13J` (variante de imagen de qui
 
 ## 3. Historial de versiones
 
-### 3.1 Qué campo se usa para enviar (found, `F2N.A00`/`A02`)
+### 3.1 Qué campo se usa para enviar (found, `F2N.A00`/`A02`; 2.27.2.2: `X/Emu.A00`/`A02`/`A03`, ver §20.1)
 
 ```text
 pollType == QUIZ (correct answer set)              -> pollCreationMessageV5
@@ -125,7 +126,7 @@ Un flag de contexto separado (`c33371Eg0.A0W`) cortocircuita tanto el chequeo de
 
 ### 5.1 Estructura y vinculación (found)
 
-`pollCreationOptionImageMessage` (campo 90) envuelve un `ImageMessage` subido ordinario dentro de un `FutureProofMessage` — la imagen **no** está embebida en `PollCreationMessage.Option`. Cada imagen de opción se envía como su propio mensaje hijo, asociado con la encuesta (aún no enviada) vía `MessageContextInfo.messageAssociation`, tipo de asociación `MEDIA_POLL = 6` (`AnonymousClass122.MEDIA_POLL`; este es el valor de enum de este build — un build anterior lo tenía en 7, el valor numérico no es estable entre versiones y debe re-leerse por release). El ayudante del lado envío "MediaPollAssociationProvider" (en `C20M`) cuenta las filas de `message_association` para el row id de la encuesta padre y tipo de asociación `6`; una vez que el conteo llega al conteo de opciones, todas las imágenes de opción se consideran subidas y el cliente procede a enviar la encuesta misma con `pollContentType = IMAGE`.
+`pollCreationOptionImageMessage` (campo 90) envuelve un `ImageMessage` subido ordinario dentro de un `FutureProofMessage` — la imagen **no** está embebida en `PollCreationMessage.Option`. Cada imagen de opción se envía como su propio mensaje hijo, asociado con la encuesta (aún no enviada) vía `MessageContextInfo.messageAssociation`, tipo de asociación `MEDIA_POLL = 6` (`AnonymousClass122.MEDIA_POLL`; este es el valor de enum de este build — un build anterior lo tenía en 7, el valor numérico no es estable entre versiones y debe re-leerse por release) (cambiado en 2.27.2.2: `MEDIA_POLL = 7`, found tanto en el proto extraído como en el smali del enum `X/1Dg`; las lecturas del research archive de 2.26.35.8 y 2.26.49.6 también son 7, así que el "6" de arriba es muy probablemente una mala lectura de 2.26.41.6 y no una renumeración real, inferred). El ayudante del lado envío "MediaPollAssociationProvider" (en `C20M`) cuenta las filas de `message_association` para el row id de la encuesta padre y tipo de asociación `6` (2.27.2.2: `7`); una vez que el conteo llega al conteo de opciones, todas las imágenes de opción se consideran subidas y el cliente procede a enviar la encuesta misma con `pollContentType = IMAGE`.
 
 ### 5.2 Hash de opción para opciones de imagen (inferred, trasladado de un build anterior, no re-derivado línea por línea en 2.26.41.6)
 
@@ -166,7 +167,7 @@ Construye un `Option` a partir del nombre nuevo (y, para encuestas de imagen, su
 | `addOption` presente | `poll_add_option_missing_poll_option` |
 | Nombre de opción no vacío, ≤ 2500 caracteres | `poll_add_option_invalid_option` |
 
-El objeto local resultante se cifra como secreto para transporte usando el caso de uso `Poll Add Option` (llamada confirmada al ayudante de secreto de mensaje con `AnonymousClass122.POLL_ADD_OPTION` como tag de asociación). Las opciones añadidas se rastrean para emparejamiento con opción existente del mismo modo que las opciones de encuesta con imagen (tipo de asociación `POLL_ADD_OPTION = 18`).
+El objeto local resultante se cifra como secreto para transporte usando el caso de uso `Poll Add Option` (llamada confirmada al ayudante de secreto de mensaje con `AnonymousClass122.POLL_ADD_OPTION` como tag de asociación). Las opciones añadidas se rastrean para emparejamiento con opción existente del mismo modo que las opciones de encuesta con imagen (tipo de asociación `POLL_ADD_OPTION = 18`) (cambiado en 2.27.2.2: `POLL_ADD_OPTION = 20`, found en el proto y `X/1Dg`; misma salvedad que `MEDIA_POLL` arriba).
 
 ---
 
@@ -174,7 +175,7 @@ El objeto local resultante se cifra como secreto para transporte usando el caso 
 
 El cripto completo (caso de uso HKDF `Poll Vote`, AAD, AES-GCM, reintento de identidad LID/PN) está en [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) §3–§7; esta sección cubre solo lo que el manejador de voto de encuesta (`DUA`, extiende `F2P`) hace con el texto plano.
 
-### 7.1 Dos rutas de envío/recepción (found)
+### 7.1 Dos rutas de envío/recepción (found en 2.26.41.6; cambiado en 2.27.2.2: ruta única, ver §20.3)
 
 El flag AB bool **6772** selecciona entre:
 - **activado** (actual): un ayudante de cifrado compartido (`C33285Eeb`) construye el ciphertext y la `MessageKey`; el voto se reintenta desde un par `(iv, payload)` almacenado previamente cuando está presente en lugar de re-cifrar.
@@ -291,7 +292,7 @@ Reenviar una encuesta en vivo a otro chat **no** reenvía la encuesta interactiv
 
 `name` **1** (string), `pollVotes` **2** (`PollVote` repetido — `optionName` **1**, `optionVoteCount` **2**), `contextInfo` **3**, `pollType` **4** (mismo enum `PollType` que la creación).
 
-### 12.3 Validación (found, `F39`)
+### 12.3 Validación (found, `F39`; 2.27.2.2: `X/Eo3`, mismos límites, errores `poll_result_snapshot_missing_name`/`_invalid_name`/`_invalid_options_count`/`_invalid_option`)
 
 Misma forma de chequeos que la creación: nombre 1–5000 caracteres, al menos 2 opciones, como máximo `min(AB 1408, 12)` opciones, cada nombre de opción 1–2500 caracteres. Para la variante de **quiz** (`V3`), los conteos de voto se fuerzan a 0 al enviar — un snapshot de quiz reenviado nunca revela los conteos, solo la pregunta y la lista de opciones.
 
@@ -314,15 +315,15 @@ Misma forma de chequeos que la creación: nombre 1–5000 caracteres, al menos 2
 
 | ID | Tipo | Controla |
 |----|------|----------|
-| **1408** | int | conteo máximo de opciones de encuesta configurado por servidor, tope duro del cliente de 12 sin importar el valor |
+| **1408** | int | conteo máximo de opciones de encuesta configurado por servidor, tope duro del cliente de 12 sin importar el valor (2.27.2.2: sin cambios, `min(1408, 12.0)` en `X/Emu`) |
 | **24884** | bool | honrar `endTime` al recibir una encuesta extendida (V5/V6); apagado -> degradada a un placeholder de compatibilidad futura |
 | **24885** | int | controla la aceptación de `hideParticipantName` al recibir (polaridad exacta no resuelta) |
 | **24886** | int | compuerta de recepción de edición de encuesta; 0 -> rechazada, error 10016 |
 | **25758** | int (truthy) | compuerta de recepción de añadir-opción de encuesta (error 10017); también controla el rechazo de opción-recortada-duplicada en la creación |
 | **31593** | bool | estampar metadata `pollNameHash`/`lastEditStanzaId` en un voto saliente |
-| **6772** | bool | voto de encuesta: ayudante de cifrado compartido (activado) vs. ruta en línea legacy (desactivado) |
+| **6772** | bool | voto de encuesta: ayudante de cifrado compartido (activado) vs. ruta en línea legacy (desactivado) (2.27.2.2: const no encontrada en el manejador de voto; solo queda la ruta del ayudante compartido, §20.3) |
 | **37909** | bool | permite una encuesta con cero opciones en un contexto de parseo específico (no resuelto) |
-| **2321** | bool | detalle extra de telemetría registrado cuando un voto se rechaza por estar después de la hora de cierre de la encuesta |
+| **2321** | bool | detalle extra de telemetría registrado cuando un voto se rechaza por estar después de la hora de cierre de la encuesta (2.27.2.2: const no encontrada en el manejador de voto `X/DCL`; ver §20.3) |
 
 Los flags de la capa de secreto de mensaje que también afectan a las encuestas (compuerta de caso de uso de edición **17811**, compuertas de generación, etc.) están documentados en [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) §16 y no se repiten aquí.
 
@@ -415,3 +416,44 @@ Nada específico de encuesta más allá de lo ya afirmado ahí se re-verificó i
 | Valor de contexto de parseo (`c33371Eg0.A00 == 1`) que habilita el bypass de cero-opciones (AB **37909**) | no identificado (sincronización de historial vs. otra ruta) |
 | Si la UI de creación de fábrica puede enviar valores de `selectableOptionsCount` distintos de 1 o "todas las opciones" | inferido de un único string de toggle booleano, no confirmado contra el código de la UI |
 | Estabilidad del valor numérico de asociación `MEDIA_POLL` entre versiones | found como 6 en 2.26.41.6; un build anterior usaba un valor distinto, así que no hardcodearlo entre versiones |
+
+---
+
+## 20. Re-verificación 2.27.2.2 (2026-12-31)
+
+Re-comprobación estática de las afirmaciones clave de este informe contra el árbol apktool consumer de 2.27.2.2 y `Tools/proto-extractor/research/2.27.2.2`; la re-verificación del research archive de `message-secret-encryption` (2026-12-30) reporta la capa de secretos sin cambios. Sin prueba en runtime. Diff de proto relacionado con encuestas 2.26.49.6 -> 2.27.2.2: ninguno. Niveles: found = leído en smali/proto.
+
+### 20.1 Confirmado sin cambios (found)
+
+| Afirmación | Evidencia 2.27.2.2 |
+|-------|-------------------|
+| Números de campo 49/60/64/93/111/119 creación, 90 imagen de opción, 121 add option, 50 update, 88/115 snapshot | proto extraído (`DAz`) |
+| Campos 1-11 de `PollCreationMessage`, 1-3 de `PollAddOptionMessage`, 1-4 de `PollUpdateMessage`, 1-4 de `PollResultSnapshotMessage`, `PollVoteMessage.selectedOptions` 1 | proto extraído (`DA3`, `D70`, `D81`, `D80`, `D1y`) |
+| Límites del validador: nombre 5000 (`0x1388`), opción 2500 (`0x9c4`), `min(AB 1408, 12.0)`, selección de voto <= 12 (`0xc`) | `X/Emu`, `X/Ems`, `X/EFr`, `X/Eo3` |
+| Ids AB 1408, **24884**, **24885**, **25758**, **37909** en la ruta de creación/recepción; **25758** en add-option; **31593** (sello de metadata de voto); kill-switches **24886** (edición de encuesta) y **25758** (add option) | `X/Emu` (`0x580`, `0x6134`, `0x6135`, `0x649e`, `0x9415`), `X/Ems`, `X/DCL` (`0x7b69`), `X/EoZ` (`0x6136`, `0x649e`) |
+| Códigos de error **10016** (edición de encuesta) y **10017** (add option) | `X/EoZ` (`0x2720`, `0x2721`), `X/Ems` (`0x2721`) |
+| Strings de error/log `poll_creation_*`, `poll_vote_*`, `poll_add_option_*`, `poll_update_past_end_time`, `poll_update_tc_drop`, `poll_edit_invalid_edits`/`_option_edits`/`_time`, `poll downgraded to FMessageFuture`, `unstamped` | `X/Emu`, `X/Ems`, `X/EFr`, `X/DCL`, `X/Eop` (validador de edición de encuesta), `X/Eoo` |
+| Selección de envío (quiz -> V5, subgrupo de comunidad -> V2, hide/endTime/allowAddOption -> V6, si no V3), desenvoltura de V4 al recibir | `X/Emu.A00`/`A03`, `X/D1S.A0w`=V3, `A0x`=V5, `A0y`=V6 |
+| Strings de UI "Hide voter names", "Allow others to add options", "Allow multiple answers", "Select one", "Select one or more", "Couldn't edit poll"; paquete de UI de edición `com.whatsapp.polls.ui.edit` y `getPollRemoveOptionRollout` siguen presentes; sin nueva operación de cable para editar/quitar | `res/values/strings.xml`, smali (`PollEditActivity`, `KkP`) |
+
+### 20.2 Nuevo o cambiado en 2.27.2.2
+
+| Ítem | Detalle | Nivel |
+|------|--------|------|
+| `PollCreationMessage.shuffleOptions` **12** (bool) | Campo de proto presente en 2.26.49.6 y 2.27.2.2, ausente en las extracciones de 2.26.41.6/2.26.45.10. Envío: `X/Emu.A00` lo escribe (bit de presencia `0x400`) cuando el Boolean nullable del objeto local de encuesta (`X/1Dc.A05`) no es null; recepción: `X/Emu.A01` lo copia de vuelta a ese objeto. No es uno de los disparadores de V6 (`X/Emu.A03` solo prueba hide-names, end time, add-option), así que una encuesta solo con shuffle sale en V3 (campo 64). Existe un string "Shuffle options for followers" en recursos, lo que sugiere un ajuste de encuesta de canal (seguidores); su ruta de UI no se trazó | found (proto, smali); vínculo con canal inferred |
+| `MEDIA_POLL` = **7**, `POLL_ADD_OPTION` = **20** | Ver etiquetas de §5.1/§6.3; los 6 y 18 anteriores del informe no coinciden con las extracciones de proto del research archive | found |
+| Nueva compuerta de envío en `X/Emu.A00`: AB booleano **45557** (`0xb1f5`, `X/Do1.A02`, default de código false) | Cuando está activo, se toma la ruta `X/Emu.A02` en lugar de la selección V2/V3/V5/V6 de §3.1: slot V3 si el tipo de JID del chat es 21 (`0Cj.A0a`, significado del tipo 21 no resuelto), si no V6, sin prueba de quiz/extras. Semántica del flag y valor en vivo desconocidos | found (código); significado unknown |
+
+### 20.3 Ruta de voto (cambiada)
+
+El manejador de voto `DCL` (`DUA` en 2.26.41.6) ya no contiene la rama AB **6772** ni la const AB **2321**. El envío (`DCL.AHK`) construye un `X/EC6` y llama a `EPi.A03`; la recepción (`DCL.A01`) construye un `X/ED2` y llama a `EPi.A04`, ambos con el caso de uso `Poll Vote` (found). La única lectura AB que queda en el manejador y que este informe rastrea es **31593**. La rama legacy en línea HKDF/AES-GCM de §7.1 no está presente en 2.27.2.2 (found: ausencia en `DCL`; los ids de flag aún pueden existir en otro lugar, no se buscó más allá de `smali_classes8/X` y `smali/X`). El ayudante `X/EPi` toma el AAD (id objetivo, NUL, JID modificador) como se describe en [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md).
+
+### 20.4 No re-verificado en 2.27.2.2
+
+| Ítem | Estado |
+|-------|-------|
+| Fórmula de `optionHash` de opción con imagen (§5.2) | sigue inferred, clase de cálculo no localizada |
+| Detalles del validador de edición de §8 (FMessage tipo 66, lista de campos sin cambios, flag de renombrado `EOI.A01()`) | strings de `X/Eop` presentes; lógica no re-leída |
+| Ayudante SHA-256 `C13J.A00` de §9.1, convertidor de reenvío `F1A` de §12.1, puesta a cero de conteos de quiz | no re-leído; límites del validador de snapshot `Eo3` confirmados |
+| Afirmaciones de Baileys de §15 | no re-comprobadas |
+| Build Business (2.27.2.2-business) | no comprobado |

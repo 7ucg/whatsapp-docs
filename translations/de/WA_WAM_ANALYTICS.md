@@ -1,4 +1,4 @@
-<!-- src-sha1: 7d95484d908a0bcd011ee3c4dcb3359515112207 -->
+<!-- src-sha1: a7ee1f8f6bfd4694f57a15a87eba4eb39ea11454 -->
 # WhatsApp WAM Analytics — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-10-23
 **Umfang:** Android WAM ("WhatsApp Metrics") Telemetrie — Event-Modell (Event-IDs, Felder, Kanäle REGULAR / REALTIME / PRIVATE / Kanal 3), Java-Logging-Pipeline, Sampling und Gewichte pro Event, native Laufzeit (`libwhatsapp.so`), gemeinsame Attribute, Buffer auf der Festplatte, WAM-Wire-Format, regulärer Upload (`w:stats` IQ), privater Upload (Credential-IQ + separater Transport), `wam_daily` und der tägliche Cron, Private-Stats-IDs und Rotation, Privacy-Handling, Feature-Flags, bemerkenswerte Event-Familien, Baileys-Vergleich, was unbekannt bleibt
@@ -23,6 +23,25 @@ WAM ist eine clientseitige Metrik-Pipeline: typisierte Events werden in Java erz
 | Call-Event | `com.whatsapp.fieldstats.events.WamCall` (id 462) | aus nativen Call-Stats erzeugt, gepostet von `C24895Anr` |
 | Native Laufzeit | `libwhatsapp.so` (`WAMRuntime`, `WAMBufferStore`, `WAMTransportRegular`, `WAMTransportPrivate`, `WAMPSIDProfile`) | Buffer, IDs, Uploads |
 
+### 1.1 2.27.2.2-Refresh (2026-12-31, partielle Re-Verifikation)
+
+Der Header bleibt bei 2.26.41.6: Nur die hier genannten Aussagen wurden gegen den apktool-Baum von 2.27.2.2 (consumer, versionCode 270200200) und das Research archive (`Protocols/wam-analytics`, `Protocols/wam-daily`, "2.27.2.2 re-verification") neu geprüft; alles andere ist weiterhin der Stand von 2.26.41.6 und enthält keine 2.27.2.2-Aussage. Nur statisch, nichts live getestet. Die obfuskierten IDs wurden erneut rotiert; Handles in 2.27.2.2, jeweils per String oder Verhalten neu aufgelöst (found):
+
+| Rolle | 2.26.41.6 | 2.27.2.2 | Aufgelöst über |
+|------|-----------|----------|-------------|
+| Event-Basisklasse | `C0Fc` | `X/0Ef` | abstrakte `getEventNameForFalco` / `getFieldsMap` / `getFieldsMapForFalco` / `getFieldsMapForLogging`, `DEFAULT_SAMPLING_RATE` |
+| Sampling-Tupel | `C036300x` | `X/00Y` | Konstruktor `(a,b,c,flag)` delegiert an `(a,b,b,c,flag)`, Felder `A02,A01,A00,A03`; `A00 = b` ist weiterhin das Sampler-Gewicht; `DEFAULT_SAMPLING_RATE` weiterhin `(1,20,20)` |
+| Sampling-Resolver | `C0Fg` + `C06580Fh` | `X/0Ek` (`A00(00Y,int,bool)`), Prefs-String in `X/0El` | "(sampled with weight " / "(dropped)" in `X/0RI.A02` |
+| Logger / Post-Pfad | `C06650Fo`; Runnable `X.1Fc` | `X/0RI`; Runnable `X/1P6` | "Unsupported channel type: ", `wam-event/`, Channel-3-Allowlist-Test, `0RI.A0I`-Latch |
+| Channel-3-Allowlist | `AbstractC38512Gog` | `X/GL3` (`A00` 3 IDs, `A01` 5 IDs) | dieselben 8 IDs wie die 8 Channel-3-Events |
+| Runtime-Init-Config | `RunnableC29323CoA` Case 33 | `X/Of3` | Keys `platform_code` ... `enable_ps_upload_v2`, "WAJContextInitWAMRuntime" |
+| Gemeinsame Attribute | `C06590Fi` / `RunnableC29340CoR` | `X/OhJ` (`A01(…, attrId)`) | Attr 17 = `"2.27.2.2"`, 21 = `true`, 0x315d-Gate |
+| Daily-Event / Cron / Alarm | `C0Fp` / `C28643Ccj` / `BEL` | `X/MpA` / `X/OWS` / `X/Mkp` | id 1158, `WamDailyEventDailyCron`, `com.whatsapp.action.DAILY_CRON` |
+
+Unverändert in 2.27.2.2 (found): `JniBridge` (30 nicht-native `jnidispatch*`-Dispatcher mit Rümpfen, 49 `native jvidispatch*`), `WamCall` und `WamJoinableCall` als einzige verbliebene Klassen in `fieldstats.events`, `serialize`-Stubs, die `NullPointerException("serialize")` gegen ein leeres Sink-Interface (`X/3nl`) werfen, kein `libwamsys.so`. Native Strings von `libwhatsapp.so` weiterhin vorhanden (nur Präsenz, kein Byte-Diff möglich): `WAMBeacon`, `no-enough-storage`, `wamt-o`, "buffer/rotated stream id", `wam-metadata`, `WAMMetadataPSIDProfile`, `WAMMetadataPrivateCredential`, `WAMPSIDProfileRotatePSID`, "invalid rotationInDays", `RTPS`, die Private-Stats-Key-Strings aus 2.3 (`default_ps_id`, `id_pre_metrics`, `id_ttl_daily/weekly/monthly/90_days`, `group_exit_experience_id`, `group_safety_check_id`), "beginning upload v2", `WAGAggregation`, Credential-Strings von privatestats ("renewing", "401, no more endpoints", "Invalid signature received from server").
+
+Geändert in 2.27.2.2 (Details inline): Anzahl der Event-Klassen 1008 auf 1000 (2.2), `wam_daily`-Populatoren 28 auf 32 (11.2), Runtime-Init-Keys `enable_extra_logging` / `enable_aggregation` / `aggregation_config` nicht mehr von Java gesetzt (4), `wam_daily`-Schema reicht bis Wire-ID 380 und 96 verschiedene `sg_*`-Falco-Keys (11.4).
+
 Nicht WAM, nicht verwechseln (siehe 17): der Java-seitige Falco-Schattenlogger (`C40099Hdc`, `FFLogger`), der Crash- und Log-Uploader mit Tag `wam-event/<name>`, ACS-Tokens für andere Projekte, und das Wort `fieldstats`, das von nativen Call-Stats verwendet wird (`prepare_wa_call_fieldstats`).
 
 Client-Integritätssignale, die innerhalb von WAM transportiert werden (`is_rooted`, `is_genymotion`, `is_whatsapp_plus_user`, Attribute 6251 und 10255), sind in [WA_CLIENT_INTEGRITY.md](WA_CLIENT_INTEGRITY.md) beschrieben und werden hier nur referenziert.
@@ -44,6 +63,7 @@ Jedes Event ist eine generierte Klasse; der Konstruktor ist `super(code, samplin
 | `getFieldsMap()` / `getFieldsMapForFalco()` | numerische Feld-ID auf Wert (an Native übergeben) / snake_case-Name auf Wert | found |
 | `validate()` | Liste von Verstößen (`.nonnull`-Regeln u. ä.), siehe 3.2 | found |
 | `serialize(C3T8)` | Rumpf ist `throw new NullPointerException("serialize")`; Serialisierung erfolgt nativ | found |
+| `getFieldsMapForLogging()` / `writeFieldsForFalco(...)` / `getHasFalcoFieldWriter()` | zusätzliche Member der Event-Klassen in 2.27.2.2 (`X/0Ef`, `X/MpA`); ob sie in 2.26.41.6 existierten, ist unknown | found (2.27.2.2) |
 
 Felder verwenden Java-Boxed-Typen (`Boolean`, `Integer`, `Long`, `Double`, `String`). Enums und Timer werden als Integer übertragen (inferred aus dem Attribut-Setter, der nur null / String / Integer / Long / Double / Boolean akzeptiert). `wam_daily` hat 218 numerische Slots und 205 benannte Slots (13 numerische Slots sind null-only), identisch zur früheren Zählung in 2.26.35.8.
 
@@ -56,11 +76,11 @@ Felder verwenden Java-Boxed-Typen (`Boolean`, `Integer`, `Long`, `Double`, `Stri
 | 2 | 168 | PRIVATE (benötigt eine Private-Stats-ID, siehe 2.3) | found |
 | 3 | 8 | anonyme Realtime-Private-Stats, "RTPS" in nativen Log-Strings (Label inferred) | found / inferred |
 
-Insgesamt geparst: 1.008 Event-Klassen mit eindeutigen IDs. Das Mapping wird unverändert an Native weitergegeben (`jvidispatchIIIIIOO` Channel-Argument 0..3). Jeder andere Wert wirft `IllegalArgumentException("Unsupported channel type")`.
+Insgesamt geparst: 1.008 Event-Klassen mit eindeutigen IDs (2.26.41.6). (Geändert in 2.27.2.2: `rg -l getEventNameForFalco smali*` liefert 1.000 Dateien, 995 davon definieren die Methode; die Aufteilung pro Kanal wurde nicht neu abgeleitet, daher bleiben die Zahlen 824 / 8 / 168 / 8 oben Stand 2.26.41.6 und das Delta 1.008 auf 1.000 ist nur eine Zähländerung, found für die 2.27.2.2-Seite.) Das Mapping wird unverändert an Native weitergegeben (`jvidispatchIIIIIOO` Channel-Argument 0..3). Jeder andere Wert wirft `IllegalArgumentException("Unsupported channel type")`.
 
 REALTIME-Events (IDs): 2098 `wam_ui_action_real_time`, 5504 `wam_wefr_client_exposure`, 5278 `wam_android_test_realtime`, 6640 `wam_wefr_group_client_exposure`, 6088 `wam_restore_contacts_realtime_event`, 4290 `wam_wa_fs_chat_transfer`, 2872 `wam_xplatform_migration_export`, 6266 `wam_cac_client_event` (found).
 
-Channel-3-Events: 5164 `wam_wam_test_anonymous_realtime`, 7312 `wam_mm_signal_undisclosed`, 7352 `wam_mm_signal_realtime`, 6160 `wam_wamo_video_event`, 6158 `wam_wamo_ctwa_1pd_conversion`, 7956 `wam_wamo_promo_pog_impression`, 5712 `wam_wamo_promo_reporting_events`, 7350 `wam_wamo_alv2_link_click` (found). `C06650Fo.A01` verwirft ein Channel-3-Event, sofern dessen Code nicht in zwei hartcodierten Arrays steht (`AbstractC38512Gog.A00` 3 IDs, `A01` 5 IDs). Diese 8 IDs sind genau die 8 Channel-3-Events, sodass die Prüfung in diesem Build nichts verwirft (inferred aus den ID-Mengen).
+Channel-3-Events: 5164 `wam_wam_test_anonymous_realtime`, 7312 `wam_mm_signal_undisclosed`, 7352 `wam_mm_signal_realtime`, 6160 `wam_wamo_video_event`, 6158 `wam_wamo_ctwa_1pd_conversion`, 7956 `wam_wamo_promo_pog_impression`, 5712 `wam_wamo_promo_reporting_events`, 7350 `wam_wamo_alv2_link_click` (found). `C06650Fo.A01` verwirft ein Channel-3-Event, sofern dessen Code nicht in zwei hartcodierten Arrays steht (`AbstractC38512Gog.A00` 3 IDs, `A01` 5 IDs). Diese 8 IDs sind genau die 8 Channel-3-Events, sodass die Prüfung in diesem Build nichts verwirft (inferred aus den ID-Mengen). (2.27.2.2: weiterhin gültig, `X/GL3.A00` = 5164, 7312, 7352 und `A01` = 5712, 7956, 6160, 7350, 6158, aus den Event-Klassen aufgelöst; diese acht Events tragen weiterhin Kanal 3; found.)
 
 ### 2.3 Private-Stats-IDs (`psId`)
 
@@ -76,7 +96,7 @@ Channel-3-Events: 5164 `wam_wam_test_anonymous_realtime`, 7312 `wam_mm_signal_un
 | `152546501` | `group_exit_experience_id` | 30 | 4 | found |
 | `216763284` | `group_safety_check_id` | 30 | 6 | found |
 
-Key-Strings und Rotationstage wurden aus den acht `WAMMetadataPSIDProfile-*`-Dateien gelesen (siehe 6.3), die Event-Zahlen aus den Event-Klassen.
+Key-Strings und Rotationstage wurden aus den acht `WAMMetadataPSIDProfile-*`-Dateien gelesen (siehe 6.3), die Event-Zahlen aus den Event-Klassen. (2.27.2.2: alle acht Key-Strings weiterhin in `libwhatsapp.so` vorhanden; psIds 56300709 `wam_ps_app_launch` und 37887164 `wam_clock_skew_difference_t` in den Event-Konstruktoren erneut gelesen; Zahlen pro psId nicht neu abgeleitet. `wam_ps_app_launch` sampelt jetzt `(1,200,1000)`, also Gewicht 200; found.)
 
 ### 2.4 Gewichte im Gesamtkatalog
 
@@ -91,7 +111,7 @@ Effektives Schema-Gewicht `A00` pro Event (das Event wird mit Wahrscheinlichkeit
 | 1000 | 17 | `wam_message_stanza_receive`, `wam_call_stanza_receive`, `wam_status_stanza_receive`, `wam_iq_send`, `wam_push_latency`, `wam_db_perf` |
 | 10000 | 4 | `wam_receipt_stanza_receive`, `wam_android_profilo_usage`, `wam_android_message_target_perf`, `wam_notification_highlight_result` |
 
-Das Gewicht ist kein Feature-Schalter: Der Server kann es pro Event überschreiben (8.2). Ein Event mit build-konstantem Gewicht wurde nicht eingeordnet.
+Das Gewicht ist kein Feature-Schalter: Der Server kann es pro Event überschreiben (8.2). Ein Event mit build-konstantem Gewicht wurde nicht eingeordnet. (Die Klassen sind der Katalog von 2.26.41.6; Stichproben in 2.27.2.2 stimmen überein: `wam_message_send` 5, `wam_ui_action_real_time` 10, `wam_call_stanza_receive` 1000, `wam_login` auf `DEFAULT_SAMPLING_RATE`, `wam_sign_credential` Gewicht 1; found. Klassengrößen nicht neu gezählt.)
 
 ---
 
@@ -113,7 +133,7 @@ Das Gewicht ist kein Feature-Schalter: Der Server kann es pro Event überschreib
 
 ### 3.2 Validierungsregeln
 
-In `C0Fp` (`wam_daily`) wird das Feld `ai_widget_installed` immer als Verstoß gemeldet, weil kein Java-Member dahintersteht (Regel `daily .nonnull`), ebenso `default_after_read_enabled`, wenn dessen Member null ist. Konsequenz (inferred): jedes tägliche Event auf Kanal 0 erzeugt zusätzlich Validierungs-Events (id 5560).
+In `C0Fp` (`wam_daily`) wird das Feld `ai_widget_installed` immer als Verstoß gemeldet, weil kein Java-Member dahintersteht (Regel `daily .nonnull`), ebenso `default_after_read_enabled`, wenn dessen Member null ist. Konsequenz (inferred): jedes tägliche Event auf Kanal 0 erzeugt zusätzlich Validierungs-Events (id 5560). (2.27.2.2: `X/MpA.validate()` baut den `.nonnull`-Verstoß für `ai_widget_installed` weiterhin bedingungslos und für `default_after_read_enabled`, wenn null; found.)
 
 ### 3.3 Flush- und Lifecycle-Trigger
 
@@ -126,7 +146,7 @@ In `C0Fp` (`wam_daily`) wird das Feld `ai_widget_installed` immer als Verstoß g
 | Call-Ende | `C24895Anr.A02` postet `WamCall`, dann `Bba()` wenn der Call geflaggt ist oder AB-Prop **16047** | Flush | found |
 | Neu-Registrierung / Konto-Entfernung | `C25100xS` ("RegistrationManager/reregister/rm-me") -> `CUj()` | `jvidispatchIO(12, ctx)` ("wamruntime/resetruntime") | found |
 
-Das Zustandsargument 0/1 ist der XMPP-Verbindungszustand, gespiegelt in die nativen Transporte (Log-String "wameta/transport/status - %d"). Die Bedeutung von 0 = verbunden stammt aus dem Callback-Mapping, nicht aus nativem Code (inferred). `C0A2.A04`-Zustände: 1 verbindet, 2 verbunden, 3 getrennt, 4 gestoppt; `A07` ist wahr vom Connect bis zum Abschluss der Offline-Verarbeitung, sodass `A0N()` bedeutet "verbunden und noch beim Abarbeiten von Offline-Nachrichten".
+Das Zustandsargument 0/1 ist der XMPP-Verbindungszustand, gespiegelt in die nativen Transporte (Log-String "wameta/transport/status - %d"). (2.27.2.2: Flush bei Abschluss der Offline-Verarbeitung weiterhin durch AB-Prop 9654 gesteuert, `X/0RI.C5L`; `CXZ`-Wartezeit 2500 ms weiterhin `0x9c4` in `X/0RI`; found.) Die Bedeutung von 0 = verbunden stammt aus dem Callback-Mapping, nicht aus nativem Code (inferred). `C0A2.A04`-Zustände: 1 verbindet, 2 verbunden, 3 getrennt, 4 gestoppt; `A07` ist wahr vom Connect bis zum Abschluss der Offline-Verarbeitung, sodass `A0N()` bedeutet "verbunden und noch beim Abarbeiten von Offline-Nachrichten".
 
 ### 3.4 JNI-Oberfläche
 
@@ -140,11 +160,13 @@ Das Zustandsargument 0/1 ist der XMPP-Verbindungszustand, gespiegelt in die nati
 | Native zu Java | `jnidispatchIO(6, byte[])` | einen regulären Buffer als `w:stats`-IQ senden, gibt 1 zurück bei `result` | found |
 | Native zu Java | `jnidispatchIO(7, byte[32])` | die `privatestats`-Credential-Anfrage senden | found |
 
+2.27.2.2: `JniBridge` trägt weiterhin die Strings `privatestats` / `sign_credential` sowie `WamJniBridge/upload postponed` / `FieldStatsXmppImpl/error sending fieldstats IQ`; die Slot-Nummern oben wurden dort nicht erneut gelesen (die Lesart von 2.26.41.6 gilt weiter).
+
 ---
 
 ## 4. Laufzeitinitialisierung
 
-`RunnableC29323CoA` Case 33 baut eine Config-Map und ruft die native Init einmal auf. Pfad ist `<filesDir>/wam`.
+`RunnableC29323CoA` Case 33 (2.27.2.2: `X/Of3`) baut eine Config-Map und ruft die native Init einmal auf. Pfad ist `<filesDir>/wam`.
 
 | Config-Key | AB-Prop | Typ | Vermutete Bedeutung | Tier |
 |------------|---------|------|----------------|------|
@@ -153,9 +175,11 @@ Das Zustandsargument 0/1 ist der XMPP-Verbindungszustand, gespiegelt in die nati
 | `storage_size` | **9822** (x 1024) | long | Obergrenze für Buffer-Speicher (KiB in Bytes); native Logs "no-enough-storage" und Events werden verworfen | found; Einheit inferred |
 | `buffer_timeout` | **12399** | int | Buffer-Rotationstimer | found; Bedeutung inferred |
 | `throttling_percentage` / `throttling_exempt` | **9457** / **9456** | int / string | Upload-Throttling und Ausnahmeliste | found; Bedeutung inferred, Format unknown |
-| `enable_extra_logging` | **14310** | bool | ausführliches natives Logging | found |
+| `enable_extra_logging` | **14310** | bool | ausführliches natives Logging | found (2.26.41.6); **geändert in 2.27.2.2: der Key wird nicht mehr gesetzt** (String in keiner Smali-Klasse und nicht in `libwhatsapp.so`; found, nur Abwesenheit) |
 | `enable_ps_upload_v2` | **15205** | bool (nur wenn aktiv) | native "beginning upload v2 logic" auf dem privaten Transport | found |
-| `enable_aggregation` / `aggregation_config` | **11981** / **11982** | bool (nur wenn aktiv) / string | aktiviert `WAGAggregation` mit dessen Regeln | found; Format unknown |
+| `enable_aggregation` / `aggregation_config` | **11981** / **11982** | bool (nur wenn aktiv) / string | aktiviert `WAGAggregation` mit dessen Regeln | found; Format unknown (2.26.41.6); **geändert in 2.27.2.2: keiner der beiden Keys wird mehr von Java gesetzt** (kein String-Treffer in Smali, aber `libwhatsapp.so` enthält weiterhin beide Key-Strings und `WAGAggregation`, Native schlägt die Keys also weiterhin nach und erhält nun keinen Wert von Java; resultierender nativer Default unknown) |
+
+2.27.2.2 (`X/Of3`, found): Die Map enthält jetzt `platform_code`, `beacon_probability` (6977), `storage_size` (9822 x 1024), `buffer_timeout` (12399), `throttling_percentage` (9457), `throttling_exempt` (9456) und, nur wenn 15205 aktiv ist, `enable_ps_upload_v2`; Keys, Props und der Pfad `<filesDir>/wam` sind ansonsten unverändert. 12637 steuert weiterhin Attribut 15 in `X/OhJ`.
 
 Derselbe Aufruf erhält ein `networkSession`-Objekt, erzeugt von `C25810yb`; dessen Verwendung durch die nativen HTTP-Wrapper ist inferred. Defaults der AB-Props sind serverseitig geliefert und wurden nicht aufgelöst.
 
@@ -169,7 +193,7 @@ Globale Attribute werden von `RunnableC29340CoR` Case 0 über `C06590Fi.CYl(valu
 |---------|--------------|----------|------|
 | 3 / 5 | MNC / MCC geparst aus `TelephonyManager.getNetworkOperator()` (5 oder 6 Ziffern, nur GSM) | 0 1 2 3 | found |
 | 11 / 1659 / 1657 | Plattform-Code `2` / Plattform-Code `2` / Konstante `3` | 0 1 2 3 | found |
-| 13 / 15 / 17 / 21 | `Build.MODEL-Build.MANUFACTURER` / `Build.VERSION.RELEASE` (übersprungen mit AB-Prop **12637**) / App-Version `2.26.41.6` / `true` (Beta-Flag inferred; in dieser Beta-APK hartcodiert) | 0 1 2 3 | found |
+| 13 / 15 / 17 / 21 | `Build.MODEL-Build.MANUFACTURER` / `Build.VERSION.RELEASE` (übersprungen mit AB-Prop **12637**) / App-Version `2.26.41.6` (`2.27.2.2` in jenem Build, `X/OhJ`) / `true` (Beta-Flag inferred; in dieser Beta-APK hartcodiert; in 2.27.2.2 weiterhin `true`) | 0 1 2 3 | found |
 | 287 / 289 / 495 | `Build.MANUFACTURER` / `Build.MODEL` / ein Device-String (nicht aufgelöst) | 0 1 | found |
 | 655 / 689 / 2617 | Gerätespeicher- und Klassenmetriken (`C38271gj`, `IJJ.A02/1048576`, `C38261gi`) | 0 1 2 3 | found; Namen inferred |
 | 4473 | AB-Config-Key (`ab_key` aus der letzten `<props>`-Antwort, bei jedem AB-Update neu gesetzt) | 0 1 | found |
@@ -180,7 +204,7 @@ Globale Attribute werden von `RunnableC29340CoR` Case 0 über `C06590Fi.CYl(valu
 | 6005 | Private-Stats-ID-Wert (UUID-String oder `none`), nativ hinzugefügt | private Buffer | found (Buffer-Datei) |
 | 2795, 105 / 6833 | nativ hinzugefügt, nur reguläre Buffer / Wert aus `C21730rv`, nur Kanäle 2 und 3 | 0 / 2 3 | found; Bedeutungen unknown |
 
-Keine Telefonnummer, JID oder Konto-ID ist unter den von Java geschriebenen gemeinsamen Attributen. Der reguläre Transport ist über die authentifizierte Verbindung, über die er gesendet wird, an das Konto gebunden (inferred, siehe 9).
+(2.27.2.2: Attribute 3, 5, 11, 13, 15, 17, 21, 12027, 707 in `X/OhJ` erneut gelesen; der Rest der Tabelle wurde nicht erneut gelesen.) Keine Telefonnummer, JID oder Konto-ID ist unter den von Java geschriebenen gemeinsamen Attributen. Der reguläre Transport ist über die authentifizierte Verbindung, über die er gesendet wird, an das Konto gebunden (inferred, siehe 9).
 
 ---
 
@@ -254,7 +278,7 @@ Die IQ-Payload ist 4 bis 126.976 Bytes groß (9). Dass sie dem Buffer ab Offset 
 
 ## 8. Sampling und Gewichte pro Event
 
-### 8.1 Auflösung (`C0Fg.A00`, vereinfacht)
+### 8.1 Auflösung (`C0Fg.A00`, vereinfacht; 2.27.2.2: `X/0Ek.A00`, gleiche Form)
 
 ```
 override = prefs(code == 1094 ? "app_launch_event_sampling_weight" : "field-stats-events-sampling"[code], 0)
@@ -278,6 +302,8 @@ keep     = random.nextInt(sampler.A00) == 0              // 1-in-N; null return 
   <prop event_code="854" sampling_weight="5"/>        -> field-stats-events-sampling
 </props>
 ```
+
+(2.27.2.2: die Pref-Strings `field-stats-events-sampling` und `app_launch_event_sampling_weight` sowie die Attribut-Strings `event_code` / `sampling_weight` sind alle weiterhin vorhanden, Letztere in `X/1o7`, `X/OYK` und weiteren; der `<props>`-Handler wurde nicht auf eine einzelne Klasse zurückgeführt; found als Strings.)
 
 Wenn `hash` nicht leer ist, werden die Sampling-Prefs gelöscht und aus allen `event_code`/`sampling_weight`-Paaren neu geschrieben; Eintrag 1094 schreibt zusätzlich `app_launch_event_sampling_weight` (und entfernt es, wenn abwesend). Der Server steuert also die Gewichte pro Event, und die Gewichte werden mit jedem Event zurückgesendet, damit der Server die Zählungen hochrechnen kann (inferred daraus, dass das Feld mit dem Event mitreist; serverseitige Nutzung unknown).
 
@@ -305,7 +331,7 @@ Native ruft `JniBridge.jnidispatchIO(6, bytes)` auf. Java baut und sendet:
 | Zurückgestellt während Offline-Verarbeitung | Rückgabe 0, wenn `C0A2.A0N()` (verbunden und Offline-Nachrichten noch nicht abgearbeitet) und AB-Prop **9654** aktiv ist; bei deaktiviertem 9654 wird die IQ gesendet | found |
 | Konto-Bindung / Kompression | keine Konto-ID in der Payload, der Server sieht die authentifizierte Session; keine Kompression auf dem Java-Pfad | inferred / found |
 
-Dasselbe Prop 9654 aktiviert den Flush bei `offlineProcessComplete` (3.3). Zusammen: Mit aktiviertem 9654 warten Uploads, bis die Offline-Nachrichtenwarteschlange abgearbeitet ist, und ein Flush läuft zu diesem Zeitpunkt (inferred aus den zwei Aufrufstellen; das Retry-Timing nach einem zurückgestellten Versuch ist native und unknown).
+(2.27.2.2: `JniBridge` prüft im Postpone-Pfad weiterhin die AB-Props 9654, 15507 und 468; found.) Dasselbe Prop 9654 aktiviert den Flush bei `offlineProcessComplete` (3.3). Zusammen: Mit aktiviertem 9654 warten Uploads, bis die Offline-Nachrichtenwarteschlange abgearbeitet ist, und ein Flush läuft zu diesem Zeitpunkt (inferred aus den zwei Aufrufstellen; das Retry-Timing nach einem zurückgestellten Versuch ist native und unknown).
 
 ---
 
@@ -350,7 +376,7 @@ Der Falco-Logger `C40099Hdc` verwirft im Modus 9 Events mit Kanal 2 oder 3 oder 
 
 Event-ID 1158, Falco-Name `wam_daily`, Kanal 0, Gewicht 1, 218 numerische / 205 benannte Felder. Für die Root-, Emulator-, Custom-ROM- und Mod-Client-Felder siehe [WA_CLIENT_INTEGRITY.md](WA_CLIENT_INTEGRITY.md); hier wird nur die Mechanik dokumentiert.
 
-### 11.1 Scheduling (found)
+### 11.1 Scheduling (found; in 2.27.2.2 erneut gelesen: Alarm-Klasse `X/Mkp`, Jitter-Prop 5529, Actions `DAILY_CRON` / `DAILY_CATCHUP_CRON` und Pref `last_daily_cron` unverändert)
 
 | Teil | Detail |
 |-------|--------|
@@ -361,7 +387,7 @@ Event-ID 1158, Falco-Name `wam_daily`, Kanal 0, Gewicht 1, 218 numerische / 205 
 
 ### 11.2 Befüllung
 
-`C28643Ccj.Bo5` erzeugt `new C0Fp()`, ruft `C4k(C0Fp)` auf jedem Populator in einer DI-Menge auf (28 Dateien definieren einen `C4k(C0Fp)`-Populator), dann `CNW(c0Fp)` mit dem Standard-Schema-Gewicht. Der Device-Flag-Populator liegt in diesem Build nur als Smali vor (`smali_classes7/X/Cdt.smali`; der Decompiler schlägt daran fehl) und liest und schreibt den Pref `last_daily_event` (Wall-Clock-ms), wobei `time_delta_since_last_event` zugewiesen wird. Der dekompilierte Zweig ändert das Delta nur von 0 auf 1, daher wird für dieses Feld keine Aussage zu Einheit oder Takt getroffen. `last_daily_event` ist nicht der Scheduler (das ist der Alarm in 11.1).
+`C28643Ccj.Bo5` erzeugt `new C0Fp()`, ruft `C4k(C0Fp)` auf jedem Populator in einer DI-Menge auf (28 Dateien definieren in 2.26.41.6 einen `C4k(C0Fp)`-Populator; **geändert in 2.27.2.2: 32 Klassen implementieren das Populator-Interface `X/P46` (`CGD(MpA)`), found**; `X/OWS` ruft `CGD` auf jedem auf, postet dann das Event und erzeugt weiterhin auch `wam_daily_permission` mit den AB-Props 25576 / 34207), dann `CNW(c0Fp)` mit dem Standard-Schema-Gewicht. Der Device-Flag-Populator liegt in diesem Build nur als Smali vor (`smali_classes7/X/Cdt.smali`; der Decompiler schlägt daran fehl) und liest und schreibt den Pref `last_daily_event` (2.27.2.2: der Pref wird im Populator `X/OXo` gelesen, der auf dem Event außerdem Root / Custom-ROM / Plus setzt) (Wall-Clock-ms), wobei `time_delta_since_last_event` zugewiesen wird. Der dekompilierte Zweig ändert das Delta nur von 0 auf 1, daher wird für dieses Feld keine Aussage zu Einheit oder Takt getroffen. `last_daily_event` ist nicht der Scheduler (das ist der Alarm in 11.1).
 
 Derselbe Cron erzeugt ein nur-Falco-Event `wam_daily_permission` (gesampelt): Status der Kontakte-Berechtigung, Galerie-Berechtigung, Kamera-/Audioaufnahme-/Grob- und Feinstandort-Freigaben, OS-Benachrichtigungseinstellung, Adressbuchgrößen, optionale Thread-Zahlen (AB-Prop **25576**) und `profile_photo_is_set` (AB-Prop **34207**), `os_version` (found).
 
@@ -369,7 +395,7 @@ Derselbe Cron erzeugt ein nur-Falco-Event `wam_daily_permission` (gesampelt): St
 
 Weitere App-Start- und periodische Events: 1094 `wam_app_launch` (Gewicht überschreibbar durch `app_launch_event_sampling_weight`), 3300 `wam_ps_app_launch` (privat, `id_pre_metrics`), 3178 `wam_clock_skew_difference_t` (privat, `id_ttl_90_days`), die `*_daily`-Familie (5798 `wam_reaction_daily`, 3680 `wam_polls_daily_stats`; Trigger inferred).
 
-### 11.4 Feldzahl-Aktualisierung und `sg_*`-Keystore-Migrationsblock (neu in 2.26.45.10 / re-verifiziert in 2.26.47.6, found/unknown)
+### 11.4 Feldzahl-Aktualisierung und `sg_*`-Keystore-Migrationsblock (neu in 2.26.45.10 / re-verifiziert in 2.26.47.6, aktualisiert auf 2.27.2.2, found/unknown)
 
 Die Feldzahl 218/205 aus §11 bezieht sich auf die Klasse `C0BR` im Stand von 2.26.35.8. Zwei spätere Re-Extraktionen derselben Event-Klasse (id 1158, Falco `wam_daily`, Sampling `(1,1,1,false)`, Kanal 0, psId -1 — alles unverändert) zeigen ein deutlich gewachsenes Schema:
 
@@ -378,8 +404,10 @@ Die Feldzahl 218/205 aus §11 bezieht sich auf die Klasse `C0BR` im Stand von 2.
 | 2.26.35.8 | `C0BR` | 218 | 205 | – | – |
 | 2.26.45.10 | `LX/0S6;` | 318 | 295 | 100 (264-265, 267-364) | 0 |
 | 2.26.47.6 | `LX/0Tk;` (`C06770Tk.java`, Oberklasse `C0EN`) | 319 | 296 | 1 (365) | 0 |
+| 2.26.48.10 / 2.26.49.6 | `X/YIT` (Oberklasse `C0EX`) | nicht neu abgeleitet (jadx verpackt die meisten Wire-puts in Helfer) | 308 in 48.10; 307 literale puts in 49.6 (andere Methode, nicht vergleichbar) | 48.10: 9 (370-378); 49.6: 379 (Null-Wire, inferred) | 0 |
+| 2.27.2.2 | `X/MpA` (`smali_classes12`, Oberklasse `X/0Ef`) | nicht aufsummiert; Wire-Literale 264, 265, 267-365, 370-380 (112 IDs in 264-380) | 308 String-Keys in `getFieldsMapForFalco()` | 1 (380, Null-Wire, kein Falco-Name) | 0 |
 
-(found — direkte ID-Mengen-Diffs zwischen jedem Paar aus `research/<version>/field-catalog.json`, und in 2.26.47.6 ein `linkedHashMap.put(`-Grep über den vollständigen jadx-Baum: 319 Wire-puts, 296 Falco-puts)
+(found für 2.27.2.2: Smali-Scan von `X/MpA`, 308 `const-string`-Keys in `getFieldsMapForFalco()`, Wire-ID-Literale bis 380; die Zeile 48.10 / 49.6 stammt aus den `wam-daily`-Notizen des Research archive und wurde nicht neu gemessen. Frühere Zeilen: found — direkte ID-Mengen-Diffs zwischen jedem Paar aus `research/<version>/field-catalog.json`, und in 2.26.47.6 ein `linkedHashMap.put(`-Grep über den vollständigen jadx-Baum: 319 Wire-puts, 296 Falco-puts)
 
 **Saubere aufgelöste neue IDs:**
 
@@ -388,15 +416,19 @@ Die Feldzahl 218/205 aus §11 bezieht sich auf die Klasse `C0BR` im Stand von 2.
 | **264** | `in_network_unique_lid_contacts_size` | – | Long | 2.26.45.10 |
 | **265** | `magic_cue_whatsapp_enabled` | – | Boolean | 2.26.45.10 |
 | **365** | `is_cover_photo_set` | `A0Q` | Boolean | 2.26.47.6 |
-| **173** | `show_meta_ai_button_setting` | `A0h` | – | ruhend seit 2.26.45.10 (siehe unten) |
+| **173** | `show_meta_ai_button_setting` | `A0h` | – | ruhend seit 2.26.45.10 (siehe unten; in 2.27.2.2 weiterhin verwaist: id 173 ist ein Null-Wire-put, der Falco-Name ein Null-put) |
+| **378** | `proximity_score_backfill_state` | `A11` | Integer | 2.26.48.10 (bedingter Falco-put, nur wenn nicht null / nicht 0 / nicht (-1); Bindung in 2.27.2.2 als `0x17a` -> `A11` erneut geprüft) |
+| **380** | – | – | – | 2.27.2.2: Null-Wire-put über einen Helfer, keine Falco-Entsprechung (found); Bedeutung unknown. 370-377 sind Null-Wire-puts (48.10) und 379 ebenfalls (inferred in 49.6, in 2.27.2.2 erneut gelesen) |
 
-**IDs 267/268 — separates totes Wire-Paar, nicht Teil des `sg_*`-Blocks (found).** Zwei der 100 neuen 2.26.45.10-IDs liegen zwischen dem "sauber aufgelösten" Paar (264-265) und dem `sg_*`-Block (269-364) und gehören zu keinem von beiden: `wam_id` 267 und 268 sind nur im Wire vorhanden (`falco_name: null`, kein Java-Feld) und werden vom eigenen Katalog-Tooling des Brain zusammen mit den bereits bestehenden, bisher undokumentierten IDs **207** und **208** zu einem separaten mehrdeutigen 4-ID/2-Namen-Block gruppiert — Kandidaten-Falco-Namen `webc_contacts_table_size` und `webc_filtered_contacts_size` (2 Namen für 4 IDs, dieselbe irreduzible Mehrdeutigkeitsform wie die 97-gegen-92-Lücke des `sg_*`-Blocks, aber eine eigenständige Gruppe ohne gemeinsamen Schlüssel zum Keystore-Migrationssubsystem). Abgleich der "100 neue IDs"-Zahl der Tabelle: 264-265 (2, aufgelöst) + 267-268 (2, dieses tote Wire-Paar) + 269-364 (96, der `sg_*`-Block unten) = 100.
+**IDs 267/268 — separates totes Wire-Paar, nicht Teil des `sg_*`-Blocks (found).** Zwei der 100 neuen 2.26.45.10-IDs liegen zwischen dem "sauber aufgelösten" Paar (264-265) und dem `sg_*`-Block (269-364) und gehören zu keinem von beiden: `wam_id` 267 und 268 sind nur im Wire vorhanden (`falco_name: null`, kein Java-Feld) und werden vom eigenen Katalog-Tooling des Research archive zusammen mit den bereits bestehenden, bisher undokumentierten IDs **207** und **208** zu einem separaten mehrdeutigen 4-ID/2-Namen-Block gruppiert — Kandidaten-Falco-Namen `webc_contacts_table_size` und `webc_filtered_contacts_size` (2 Namen für 4 IDs, dieselbe irreduzible Mehrdeutigkeitsform wie die 97-gegen-92-Lücke des `sg_*`-Blocks, aber eine eigenständige Gruppe ohne gemeinsamen Schlüssel zum Keystore-Migrationssubsystem). Abgleich der "100 neue IDs"-Zahl der Tabelle: 264-265 (2, aufgelöst) + 267-268 (2, dieses tote Wire-Paar) + 269-364 (96, der `sg_*`-Block unten) = 100.
 
-**`sg_*`-Keystore-Migrationsblock (IDs 269-364, found):** die restlichen 96 neuen Wire-IDs in 2.26.45.10 bilden einen mit `sg_*` präfixierten Telemetrieblock für ein Subsystem zur Migration sicherer Credentials/Android-Keystore: Präsenz-/Migrationszustandszähler für `auth_token`-/`package_key`-/`request_token`-/`sciek`-Credentials (`sg_<credential>_present_count`, `_migrated_secure_only_count`, `_migrated_with_backup_count`, `_migration_unknown_count`, `_unknown_presence_count`, `_durability_uncertain_count`, `_prepared_unverified_count`, `_legacy_count`), Fehlerzähler für Keystore-Operationen pro Intervall, Dispatch-Zähler für verzögerte Migrationen, und `sg_credential_*`-Inventar-/Snapshot-Health-Gauges (z. B. `sg_credential_days_since_progress`, `sg_credential_interval_duration_ms`). Alle 96 IDs und alle 91 `sg_*`-Falco-Namen existieren einzeln im Quelltext (found); der Block ist zwischen 2.26.45.10 und 2.26.47.6 byte-für-byte identisch, also über dieses Intervall unverändert (found).
+**`sg_*`-Keystore-Migrationsblock (IDs 269-364, found):** die restlichen 96 neuen Wire-IDs in 2.26.45.10 bilden einen mit `sg_*` präfixierten Telemetrieblock für ein Subsystem zur Migration sicherer Credentials/Android-Keystore: Präsenz-/Migrationszustandszähler für `auth_token`-/`package_key`-/`request_token`-/`sciek`-Credentials (`sg_<credential>_present_count`, `_migrated_secure_only_count`, `_migrated_with_backup_count`, `_migration_unknown_count`, `_unknown_presence_count`, `_durability_uncertain_count`, `_prepared_unverified_count`, `_legacy_count`), Fehlerzähler für Keystore-Operationen pro Intervall, Dispatch-Zähler für verzögerte Migrationen, und `sg_credential_*`-Inventar-/Snapshot-Health-Gauges (z. B. `sg_credential_days_since_progress`, `sg_credential_interval_duration_ms`). Alle 96 IDs und alle 91 `sg_*`-Falco-Namen existieren einzeln im Quelltext (found; die "91" ist die Zahl von 2.26.45.10 / 47.6 — in 2.27.2.2 liefert ein einfacher Scan von `getFieldsMapForFalco()` in `X/MpA` 96 verschiedene `sg_*`-Keys, dieselben 96 wie die Zahl in 48.10, sodass die unten beschriebene Lücke von 5 Namen mit dieser Methode nicht reproduziert wird; found); der Block ist zwischen 2.26.45.10 und 2.26.47.6 byte-für-byte identisch, also über dieses Intervall unverändert (found). In 2.27.2.2 sind die Wire-IDs 269-364 weiterhin alle vorhanden (found).
 
 **id 173 / `show_meta_ai_button_setting`-Sonderfall (found, durch versionsübergreifende Identität):** in 2.26.35.8 war dies ein saubereres Paar (`wam_id 173` <-> Java-Feld `A0h`). Ab 2.26.45.10 ist `A0h` auf wam_id 172 (`secret_code_active`) umgewidmet, wodurch id 173 und der Name `show_meta_ai_button_setting` beide unbesetzt bleiben (ruhend, nicht entfernt) in derselben Quellregion wie der neue `sg_*`-Block — wiederhergestellt als bestätigtes Paar durch versionsübergreifende Identität statt durch irgendeine innerklassliche Referenz.
 
-**Ungelöst: 97-gegen-92-ID/Namen-Zuordnung innerhalb des `sg_*`-Blocks.** Nach Entfernung des id-173-Sonderfalls lautet der Ankerlauf **96 neue sequenzielle Wire-IDs (269-364, Deklarations-/Allokationsreihenfolge) gegen 91 neue `sg_*`-Falco-Namen (strikt alphabetische Reihenfolge)** — eine Lücke von 5, unabhängig re-abgeleitet in 2.26.47.6 aus einer sauberen vollständigen jadx-Dekompilierung des Gesamtprojekts (womit die Einzelklassen-Reassemblierungsmethode von 2.26.45.10 als Ursache ausgeschlossen wird). Die beiden Reihenfolgen teilen keinen gemeinsamen Schlüssel innerhalb von `LX/0Tk;` oder dessen Oberklasse `C0EN` (in 2.26.47.6 vollständig gelesen: nur `code`/`samplingRate`/`bufferChannel`/`psId` und vier abstrakte Map-/Serialize-Methoden, keine Feld-ID-Lookup-Tabelle) — positionelles Zippen ist hier methodisch unzulässig. Das entspricht einem bereits vorher in dieser Klasse bestehenden Muster toter Wire-IDs (IDs 49, 64, und ein Lauf von 14 IDs sind jeweils nur im Wire ohne Falco-Gegenstück), sodass die plausibelste Lesart ist, dass 5 der 96 IDs im `sg_*`-Bereich nur im Wire vorhanden sind — **welche 5 ist jedoch unknown**, aus dieser Klasse oder ihrer Oberklasse allein nicht rekonstruierbar. Die Auflösung erfordert entweder eine breitere Dekompilierung derjenigen Klasse (falls vorhanden), die anderswo in der App Feld-ID-Metadaten besitzt, oder eine live erfasste `WamDaily`-Wire-Payload, korreliert mit ihrer eigenen Falco-Payload für dieselbe Event-Instanz — beides außerhalb des Umfangs dieses statischen Single-Event-Durchlaufs.
+**Ungelöst: 97-gegen-92-ID/Namen-Zuordnung innerhalb des `sg_*`-Blocks.** Nach Entfernung des id-173-Sonderfalls lautet der Ankerlauf **96 neue sequenzielle Wire-IDs (269-364, Deklarations-/Allokationsreihenfolge) gegen 91 neue `sg_*`-Falco-Namen (strikt alphabetische Reihenfolge)** — eine Lücke von 5, unabhängig re-abgeleitet in 2.26.47.6 aus einer sauberen vollständigen jadx-Dekompilierung des Gesamtprojekts (womit die Einzelklassen-Reassemblierungsmethode von 2.26.45.10 als Ursache ausgeschlossen wird). Die beiden Reihenfolgen teilen keinen gemeinsamen Schlüssel innerhalb von `LX/0Tk;` oder dessen Oberklasse `C0EN` (in 2.26.47.6 vollständig gelesen: nur `code`/`samplingRate`/`bufferChannel`/`psId` und vier abstrakte Map-/Serialize-Methoden, keine Feld-ID-Lookup-Tabelle) — positionelles Zippen ist hier methodisch unzulässig. Das entspricht einem bereits vorher in dieser Klasse bestehenden Muster toter Wire-IDs (IDs 49, 64, und ein Lauf von 14 IDs sind jeweils nur im Wire ohne Falco-Gegenstück), sodass die plausibelste Lesart ist, dass 5 der 96 IDs im `sg_*`-Bereich nur im Wire vorhanden sind — **welche 5 ist jedoch unknown**, aus dieser Klasse oder ihrer Oberklasse allein nicht rekonstruierbar. Die Auflösung erfordert entweder eine breitere Dekompilierung derjenigen Klasse (falls vorhanden), die anderswo in der App Feld-ID-Metadaten besitzt, oder eine live erfasste `WamDaily`-Wire-Payload, korreliert mit ihrer eigenen Falco-Payload für dieselbe Event-Instanz — beides außerhalb des Umfangs dieses statischen Single-Event-Durchlaufs. (2.27.2.2: weiterhin ungelöst; `X/MpA` hat keine ID/Namen-Tabelle, und die Oberklasse `X/0Ef` trägt nur die vier Metadatenfelder und abstrakte Map-Methoden. Welche Wire-ID welchen `sg_*`-Namen trägt, bleibt unknown, und bei 96 `sg_*`-Keys gegen 96 Wire-IDs wird die obige Wire-only-Vermutung auch von der Zahl nicht gestützt (inferred); unknown.)
+
+2.27.2.2-Bindungen erneut gelesen (found): 60 / 61 / 38 -> `A0V` / `A0W` / `A0X` (`is_rooted`, `is_using_custom_rom`, `is_whatsapp_plus_user`), 264 -> `A1b`, 265 -> `A0a`, 365 -> `A0Q`, 172 -> `A0i`, 378 -> `A11`; Root-Detektor `X/00P.A0H`, Custom-ROM-Detektor `X/00P.A0D`, Populator `X/OXo`. Sampling `(1,1,1,false)`, Kanal 0, psId -1 unverändert. Die Reihenfolge der Detektorregeln wurde nicht erneut diffed.
 
 Evidenz: `/home/baron/Dokumente/GitHub/Whatsapp/Protocols/wam-daily/info.md`, `research/2.26.35.8/{analysis.md,field-catalog.json}`, `research/2.26.45.10/{notes.md,field-catalog.json}`, `research/2.26.47.6/{notes.md,field-catalog.json}`.
 
@@ -422,20 +454,20 @@ Evidenz: `/home/baron/Dokumente/GitHub/Whatsapp/Protocols/wam-daily/info.md`, `r
 |------|------|------|
 | **9654** | bool | Flush bei Abschluss der Offline-Verarbeitung (3.3); Upload zurückgestellt, während Offline-Nachrichten abgearbeitet werden (9) |
 | **15507** / **468** / **16047** | bool | Upload während eines Calls nicht zurückgestellt / während eines Gruppencalls / Flush nach Call-Events |
-| **6977**, **9822**, **12399**, **9457**, **9456**, **14310**, **15205**, **11981**, **11982** | gemischt | Konfigurationsschlüssel der Runtime-Init (Abschnitt 4) |
+| **6977**, **9822**, **12399**, **9457**, **9456**, **14310**, **15205**, **11981**, **11982** | gemischt | Konfigurationsschlüssel der Runtime-Init (Abschnitt 4); in 2.27.2.2 werden vom Init-Code (`X/Of3`) nur noch 6977, 9822, 12399, 9457, 9456 und 15205 gelesen; 14310, 11981 und 11982 speisen keinen Config-Key mehr (found) |
 | **31314** | string | `"code:N;..."` Log-Upload-Triggerrate pro Event-Code |
 | **5529** | int | Jitter des täglichen Crons |
 | **12637** | bool | überspringt OS-Version, Hersteller und Begleit-Attribute (15, 287, 21, 12027, 707) |
 | **31830** / **25576** / **34207** | bool | zusammengeführte private AB-Liste in Attribut 5029 / optionale `wam_daily_permission`-Felder |
 | **34494..34507, 35169, 35170** | – | Array in `AbstractC38513Goh.A01` (16 IDs, gleiche Anzahl wie die Falco-Migrationsbatches 1..16); Verwendung inferred |
 
-Alle Werte werden serverseitig zugewiesen; Defaults wurden nicht aufgelöst.
+2.27.2.2-Re-Check (found als Konstanten in den genannten Klassen): 9654 (`X/0RI`, `JniBridge`), 15507 und 468 (`JniBridge`), 5529 (`X/Mkp`), 12637 (`X/OhJ`), 31830 (`X/MKh`), 25576 und 34207 (`X/OWS`), 16047 und 31314 sind registrierte AB-Props (`X/09c` hält 31314); ihre Lesestellen (Flush am Call-Ende, Log-Upload-Trigger) wurden nicht erneut lokalisiert, und das 16-ID-Array `34494..35170` wurde nicht erneut geprüft. Alle Werte werden serverseitig zugewiesen; Defaults wurden nicht aufgelöst.
 
 ---
 
 ## 14. Bemerkenswerte Event-Familien
 
-Namen sind Falco-Namen; IDs und Kanäle stammen aus den Event-Klassen. Feldlisten sind die benannten Felder von `getFieldsMapForFalco()`.
+Namen sind Falco-Namen; IDs und Kanäle stammen aus den Event-Klassen. Feldlisten sind die benannten Felder von `getFieldsMapForFalco()`. (2.27.2.2: ID, Kanal und Gewicht in den Konstruktoren für 854, 460, 2242, 5504, 2098, 2582 erneut gelesen (alle unverändert); die Feldlisten unten sind die Lesart von 2.26.41.6 und wurden nicht neu extrahiert.)
 
 ### 14.1 Nachrichten
 
@@ -561,6 +593,6 @@ jnidispatchIO(6, bytes)                       jnidispatchIO(7, 32 bytes blinded 
 | Hashing von `*_jid`-Feldern; Vorhandensein eines nutzerseitigen Opt-outs | nicht pro Event nachverfolgt / nicht gefunden (Abwesenheit ist kein Beweis) |
 | Natives Retry-Timing, Trigger der PSID-Rotation (Client-Zeit oder Server-Anweisung), Defaults der AB-Props | native Logik nicht nachverfolgt; Defaults stammen aus der Server-Konfiguration |
 | Trigger anderer täglicher Crons als `wam_daily` | nur die Cron-Registry und der `wam_daily`-Cron wurden gelesen |
-| Welche wam_id auf welchen `sg_*`-Falco-Namen abbildet, für 5 der 96 neuen Keystore-Migrations-IDs (269-364) in `wam_daily`, Stand 2.26.47.6 (§11.4) | 96 Wire-IDs gegen 91 `sg_*`-Namen, zwei unabhängige Reihenfolgen ohne gemeinsamen Schlüssel in `LX/0Tk;` oder dessen Oberklasse `C0EN`; benötigt eine breitere Dekompilierung oder eine live korrelierte Wire-gegen-Falco-Payload |
+| Welche wam_id auf welchen `sg_*`-Falco-Namen abbildet, für 5 der 96 neuen Keystore-Migrations-IDs (269-364) in `wam_daily`, Stand 2.26.47.6 (§11.4; in 2.27.2.2 ist die Zuordnung weiterhin unknown, und die ID- und Namenszahlen betragen beide 96) | 96 Wire-IDs gegen 91 `sg_*`-Namen, zwei unabhängige Reihenfolgen ohne gemeinsamen Schlüssel in `LX/0Tk;` oder dessen Oberklasse `C0EN`; benötigt eine breitere Dekompilierung oder eine live korrelierte Wire-gegen-Falco-Payload |
 | Welche von `wam_id` 207, 208, 267, 268 auf `webc_contacts_table_size` vs. `webc_filtered_contacts_size` in `wam_daily` abbildet (§11.4) | 4 nur im Wire vorhandene IDs, nur 2 Kandidaten-Falco-Namen, kein gemeinsamer Schlüssel; dieselbe irreduzible Mehrdeutigkeitsform wie der `sg_*`-Block, aber eine separate Gruppe |
 </content>

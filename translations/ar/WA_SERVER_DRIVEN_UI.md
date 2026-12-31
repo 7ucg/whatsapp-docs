@@ -1,4 +1,4 @@
-<!-- src-sha1: 193c35598b4e82f9c32a0c5d2cee4dbf2d708588 -->
+<!-- src-sha1: a6b6b4ac6ea870438f94f66dbd3948f873b9e978 -->
 # WhatsApp واجهة المستخدم الموجَّهة من الخادم — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** الشاشات والإجراءات الموجَّهة من الخادم على Android: آلة حالات إجراءات Phoenix/FCS (IQ `xmlns="phoenix"`، أنواع الحالات، مشغّلات choice، سجل الموارد)، شاشات Bloks (جلب GraphQL، معرّفات doc والتوجيه بحسب app-id، حمولة JSON، معرّفات دوال Lispy، فضاءات أسماء الإجراءات، استعلامات المكوّنات، الذاكرات المؤقتة)، رسائل native flow (سجل أزرار NFM)، WhatsApp Flows (جسر WebView، سياسة مضيف SecureWebView، JSON الخاص بالتدفق)، الاستجابة الغنية للذكاء الاصطناعي وبطاقة FMX (ما ليس موجَّهًا من الخادم)، سكربتات المتصفح داخل التطبيق (جسر iabjs وnonce)، العزل (sandboxing) وأعلام الميزات، الصلة بـ Baileys
@@ -7,7 +7,7 @@
 
 ## 1. ما هو (تقنيًا)
 
-لا يملك WhatsApp Android محرّك واجهة موجَّهة من الخادم واحدًا. توجد أربع آليات مستقلة؛ تجلب كل منها وصفًا من خادم (أو تقرؤه من رسالة) وتقود شيفرة أصلية (native). جميع العبارات مأخوذة من التحليل الساكن لـ APK المفكَّك؛ لم يُلتقط شيء على السلك. المستويات: **found** = مقروء في الشيفرة أو البيانات، **inferred** = مستنتج، **unknown** = غير محسوم. الأسماء المشوَّشة خاصة بكل بناء وأُعيد حلّها في 2.26.41.6.
+لا يملك WhatsApp Android محرّك واجهة موجَّهة من الخادم واحدًا. توجد أربع آليات مستقلة؛ تجلب كل منها وصفًا من خادم (أو تقرؤه من رسالة) وتقود شيفرة أصلية (native). جميع العبارات مأخوذة من التحليل الساكن لـ APK المفكَّك؛ لم يُلتقط شيء على السلك. المستويات: **found** = مقروء في الشيفرة أو البيانات، **inferred** = مستنتج، **unknown** = غير محسوم. الأسماء المشوَّشة خاصة بكل بناء وأُعيد حلّها في 2.26.41.6؛ معرّفات الأصناف في هذا التقرير هي معرّفات 2.26.41.6 وقد دُوِّرت مجددًا في 2.27.2.2 (جرى التحقق السريع من الادعاءات هناك بحسب النص والاسم الحقلي والسلوك؛ وإعادة التحقق في 2.27.2.2 موجودة في قسم iabjs 5.3 وجدول الأعلام 8 والملاحظات المعلَّمة بـ 2.27.2.2).
 
 | الآلية | ما تصفه | الناقل | المُصيِّر / المنفِّذ | أين تُستخدم |
 |--------|---------|--------|----------------------|-------------|
@@ -137,7 +137,7 @@
 
 ### 2.7 manifest القدرات
 
-`assets/versioning/phoenix-features.json` (1,218 B، مطابق لنسخة 2.26.34.4): على المستوى الأعلى `pass`، `choice` (21 مشغّلًا)، `resource` (12 معرّفًا إضافة إلى `input_selector`، `parameters`، `result_selector`، `result_path`)، `succeed`، `fail`. لم يُحدَّد موضع استخدامه وقت التشغيل (لا مرجع نصي)؛ يُعامل كقائمة أسماء. الشيفرة هي المرجع (2.4، 2.5).
+`assets/versioning/phoenix-features.json` (1,218 B، مطابق لنسخة 2.26.34.4): على المستوى الأعلى `pass`، `choice` (21 مشغّلًا)، `resource` (12 معرّفًا إضافة إلى `input_selector`، `parameters`، `result_selector`، `result_path`)، `succeed`، `fail`. لم يُحدَّد موضع استخدامه وقت التشغيل (لا مرجع نصي)؛ يُعامل كقائمة أسماء. الشيفرة هي المرجع (2.4، 2.5). (2.27.2.2: الملف مطابق بايتًا ببايت، 1,218 B؛ معرّفات الموارد المسجَّلة لم تتغير تحت أسماء أصناف مدوَّرة؛ والمعرّفات الأربعة الموجودة في المانيفست فقط `native_flow_npci_common_library` و`native_p2m_lite_compliance` و`native_p2m_lite_hpp_checkout` و`open_bloks_screen_static` ما زالت بلا مستهلك نصي، found.)
 
 ---
 
@@ -224,7 +224,7 @@
 
 التفاوض على القدرات (inferred): يُرسل `bloks-versioning-id` ذو الـ 64 hex مع كل طلب؛ ويحوي الجدول 50 اسم قدرة `bk.versioning.*` (مثل `SupportsFunctionTables`، `TemplatePayloads`، `AsyncComponentBatchedWireProtocol`، `SupportsLispySignatureMinification`). أن الـ hash يعرّف مجموعة القدرات هذه هو inferred.
 
-الأصول المشحونة (`assets/json/bloks_screen_template.json`، `bloks_bottomsheet_template.json`، `bloks_cds_base_screen_template.json`، بأحجام 9,028 / 9,124 / 11,443 B، مطابقة لـ 2.26.34.4): قالب جذر فيه `tree` لمؤشر دوران، ومدخل `component_queries` واحد هدفه `genScreenContent`، وبديل خطأ في `embedded_payloads` (`Something went wrong` / `Please try again later` في اثنين من الثلاثة). هي هياكل؛ وشاشات المنتج تأتي من نتيجة الاستعلام.
+الأصول المشحونة (`assets/json/bloks_screen_template.json`، `bloks_bottomsheet_template.json`، `bloks_cds_base_screen_template.json`، بأحجام 9,028 / 9,124 / 11,443 B، مطابقة لـ 2.26.34.4): قالب جذر فيه `tree` لمؤشر دوران، ومدخل `component_queries` واحد هدفه `genScreenContent`، وبديل خطأ في `embedded_payloads` (`Something went wrong` / `Please try again later` في اثنين من الثلاثة). هي هياكل؛ وشاشات المنتج تأتي من نتيجة الاستعلام. (2.27.2.2: الثلاثة مطابقة بالحجم نفسه، 9,028 / 9,124 / 11,443 B؛ ومعرّفات doc السبعة في 3.2 ما زالت موجودة في smali دون تغيير، found.)
 
 ### 3.5 فضاءات أسماء الإجراءات (found، `AbstractC111054pC`)
 
@@ -346,7 +346,7 @@
 
 ### 5.3 سكربتات المتصفح داخل التطبيق (iabjs)
 
-في `res/raw/iabjs_*` خمسة عشر سكربتًا في 2.26.41.6 (أربعة أكثر من مجموعة 2.26.34.4): `autofill_execute_callback` و`autofill_language_detect` و`autofill_payment_detection` و`otp_autofill` جديدة. المضيف `WaInAppBrowsingActivity` (exported false).
+في `res/raw/iabjs_*` خمسة عشر سكربتًا في 2.26.41.6 (أربعة أكثر من مجموعة 2.26.34.4)؛ و16 في بناء المستهلك 2.27.2.2 (واحد إضافي: `iabjs_global_privacy_control`، 236 B) و11 في Business 2.27.2.2، كلها مطابقة بايتًا ببايت لنسخ المستهلك (found، research archive `Protocols/in-app-browser-scripts`): `autofill_execute_callback` و`autofill_language_detect` و`autofill_payment_detection` و`otp_autofill` جديدة. المضيف `WaInAppBrowsingActivity` (exported false).
 
 | البند | القيمة (found) |
 |-------|-----------------|
@@ -358,6 +358,12 @@
 | البديل القديم | `addJavascriptInterface` بلا مرشّح لكل أصل (سلوك المنصة، inferred) |
 
 ثمانية من السكربتات القديمة الأحد عشر مطابقة بايتًا ببايت لنسخ 2.26.34.4؛ وتغيّرت `detect_login_forms` و`navigation_performance_logger_android` و`iabjs_bridge_init` (453 B مقابل 433 B لتهيئة الجسر).
+
+تغيّر في 2.27.2.2 (found، نصوص وsmali؛ معرّفات الأصناف هي معرّفات 2.27.2.2):
+
+- معالجات الجسر: `iabjs_unified_bridge` مسجَّل في `X/TKL` (`addWebMessageListener`) و`X/Txm` (البديل `addJavascriptInterface`)؛ ومقارنة nonce في `X/TRM` (قراءة `nonce` من JSON عبر `optString`، و`equals` مقابل سلسلة مخزَّنة، وعدم التطابق يضع الوسم `invalid_nonce`). يبني `X/Txm` الـ nonce لكل صفحة من سلسلة `java.util.UUID` (لم يُقرأ هل هو `randomUUID` وبالتالي إنتروبياه؛ unknown).
+- `iabjs_autofill_payment_detection` يستدعي أيضًا `formSubmitted` مع `{fields:[{autocomplete,value}]}` عند إرسال النموذج، أي قيم الحقول وليس التصنيف فقط. لم يُتتبَّع الاستخدام الأصلي (native) لهذا الاستدعاء.
+- `iabjs_navigation_performance_logger_android` (21,828 B) يسأل الواجهة الأصلية أولًا (`enableLoafReporting()`، `enableSubresourceLogging()`)؛ كلاهما يعيد false ثابتة في الكائن المسجَّل، فتسجيل LoAF وتجزئات الموارد الفرعية متوقف ساكنًا على هذا المسار. هل كانت البوابة موجودة في 2.26.49.6: unknown.
 
 ---
 
@@ -393,7 +399,7 @@
 
 | ID | النوع | الافتراضي | يُقرأ في | التأثير |
 |----|-------|-----------|----------|---------|
-| **549** | bool | false | `AbstractC40195HfH.A03` | يُلحق `?_emp=1` بـ URL الخاص بـ GraphQL (ما لم تكن `C0GD.A02()`) |
+| **549** | bool | false | `AbstractC40195HfH.A03` | يُلحق `?_emp=1` بـ URL الخاص بـ GraphQL (ما لم تكن `C0GD.A02()`). 2.27.2.2: يسمّي research archive هذه الخاصية `BLOKS_IS_EMPLOYEE_ANDROID` (inferred، الاسم؛ يقرؤها باني URL الخاص بـ Bloks، الافتراضي false) |
 | **7153** | string | `https://flows.whatsapp.net/flows` | `C35814Ff9` | URL التحميل المسبق لـ Flows |
 | **6060** | string | نفسه | `EP6`، `C33350Efe` | أساس Flows لـ `/json/<id>` |
 | **7125** | string | `.../flows/cache_management/` | `C39066GzF` | URL منظّف ذاكرة Flows المؤقتة |
@@ -404,8 +410,9 @@
 | **24781** | bool | false | `FlowsWebBottomSheetContainer` | بدونه، تغلق الورقة المستعادة نفسها |
 | **14222** | bool | false | `C31338Djl` | بوابة في مسار إطلاق Flows (التأثير الدقيق unknown) |
 | **5333**، **1319** | bool | false / false | متغير Flows في `C45J` | كلاهما مفعّل: تُبلَّغ أخطاء تخطيط Flows بصيغة `extensions-layout-unexpected-error` |
+| **17586** | bool | true | مسار أخطاء تصحيح Bloks (`X/92U`، 2.27.2.2) | `BLOKS_ENABLE_DEBUG_ERROR_NOTIFICATION` (الاسم inferred)؛ الافتراضي المشحون true؛ التأثير خارج الاسم لم يُقرأ (inferred) |
 
-تستخدم معرّفات الأعلام فضاء الأرقام نفسه في `WA_AB_PROPS.md`.
+تستخدم معرّفات الأعلام فضاء الأرقام نفسه في `WA_AB_PROPS.md`. (2.27.2.2: المعرّفات 549 و1319 و5333 و6060 و7125 و7126 و7153 و8552 و14222 و14825 و22787 و24781 ما زالت في جدول القيم الافتراضية؛ تحقق سريع: القيمة الافتراضية للمعرّف 7126 هي 1382400؛ وسلاسل URL الخاصة بـ Flows `.../flows` و`.../flows/cache_management/` و`.../flows-app/catalog` موجودة في جدول القيم الافتراضية؛ وربط URL بكل معرّف فُحص للمعرّف 7125 فقط، found. أسماء أصناف مواضع القراءة أعلاه هي معرّفات 2.26.41.6.)
 
 ---
 

@@ -1,13 +1,13 @@
-<!-- src-sha1: 287eecdda43f9253685bac27a2f3bea697aa3989 -->
+<!-- src-sha1: 0da8e433ab40924ea83450466e2303ac6edee0fd -->
 # WhatsApp Anketler — Full RE Report
-**Sürüm:** 2.26.41.6 | **Tarih:** 2026-11-01
-**Kapsam:** anket mesajı ailesi (`pollCreationMessage`'dan `pollCreationMessageV6`'ya, `pollCreationOptionImageMessage`, `pollAddOptionMessage`, `pollUpdateMessage`, `pollResultSnapshotMessage`/`V3`), sürüm geçmişi ve gönderme/alma seçim mantığı, oluşturma doğrulaması ve limitler, görüntü-anketi seçenek bağlama, oy seçimi ve gizlilik modeli, çoklu-seçim vs tekli-seçim, anket düzenleme, iletme-zamanı sonuç snapshot'ı, feature flag'leri
+**Sürüm:** 2.27.2.2 | **Tarih:** 2026-12-31
+**Kapsam:** anket mesajı ailesi (`pollCreationMessage`'dan `pollCreationMessageV6`'ya, `pollCreationOptionImageMessage`, `pollAddOptionMessage`, `pollUpdateMessage`, `pollResultSnapshotMessage`/`V3`), sürüm geçmişi ve gönderme/alma seçim mantığı, oluşturma doğrulaması ve limitler, görüntü-anketi seçenek bağlama, oy seçimi ve gizlilik modeli, çoklu-seçim vs tekli-seçim, anket düzenleme, iletme-zamanı sonuç snapshot'ı, feature flag'leri, 2.27.2.2 yeniden doğrulaması
 
 ---
 
 ## 1. Bu ne
 
-Bir anket, bir soru, bir seçenek listesi, bir seçim üst sınırı ve opsiyonel quiz/bitiş-zamanı/görünürlük ayarları taşıyan bir `Message` alt-nesnesidir (`PollCreationMessage`, altı versiyonlu üst-seviye alan boyunca değişmeden yeniden kullanılır). Oylar (`pollUpdateMessage`), eklenen seçenekler (`pollAddOptionMessage`) ve düzenlemeler (`secretEncryptedMessage`), oluşturma mesajının id'sine bağlı ve onun mesaj-başına sırrından key'lenmiş ayrı takip mesajlarıdır; bu şifreleme (HKDF kullanım senaryoları, AES-GCM, AAD, identity retry) [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md)'de ele alınır ve burada tekrarlanmaz. Bu rapor mesaj-tipi katmanını kapsar: hangi alanın neyi taşıdığı, istemcinin bunlar arasında nasıl seçim yaptığı, doğrulama ve limitler, ve anket-özgü handler'ların çözülmüş payload'larla ne yaptığı. Tüm bulgular decompile edilmiş 2.26.41.6 APK'sının statik analizidir (`java_src/` altındaki Java kaynakları, artı `res/values/strings.xml`); hiçbir şey wire üzerinde yakalanmamıştır. Kademeler: **found** = kod/kaynaklarda okundu, **inferred** = koddan çıkarıldı, **unknown** = çözülmedi.
+Bir anket, bir soru, bir seçenek listesi, bir seçim üst sınırı ve opsiyonel quiz/bitiş-zamanı/görünürlük ayarları taşıyan bir `Message` alt-nesnesidir (`PollCreationMessage`, altı versiyonlu üst-seviye alan boyunca değişmeden yeniden kullanılır). Oylar (`pollUpdateMessage`), eklenen seçenekler (`pollAddOptionMessage`) ve düzenlemeler (`secretEncryptedMessage`), oluşturma mesajının id'sine bağlı ve onun mesaj-başına sırrından key'lenmiş ayrı takip mesajlarıdır; bu şifreleme (HKDF kullanım senaryoları, AES-GCM, AAD, identity retry) [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md)'de ele alınır ve burada tekrarlanmaz. Bu rapor mesaj-tipi katmanını kapsar: hangi alanın neyi taşıdığı, istemcinin bunlar arasında nasıl seçim yaptığı, doğrulama ve limitler, ve anket-özgü handler'ların çözülmüş payload'larla ne yaptığı. Tüm bulgular decompile edilmiş 2.26.41.6 APK'sının statik analizidir (`java_src/` altındaki Java kaynakları, artı `res/values/strings.xml`); hiçbir şey wire üzerinde yakalanmamıştır. İddialar 2.27.2.2 apktool/smali ağacına ve proto çıkarımına karşı yeniden kontrol edildi (2026-12-31); §2–§14'teki obfuscate id'ler, bir `(2.27.2.2: ...)` etiketi rotasyona uğramış id'yi vermedikçe 2.26.41.6 id'leridir ve §20 nelerin değiştiğini listeler. §20'de `X/...` olarak gösterilen sınıf adları 2.27.2.2 smali id'leridir ve build başına rotasyona uğrar. Kademeler: **found** = kod/kaynaklarda okundu, **inferred** = koddan çıkarıldı, **unknown** = çözülmedi.
 
 | Varlık | `Message`'daki alan | Proto tipi | Rol |
 |--------|--------------------|-----------|------|
@@ -23,7 +23,7 @@ Bir anket, bir soru, bir seçenek listesi, bir seçim üst sınırı ve opsiyone
 | `pollResultSnapshotMessage` | **88** | `PollResultSnapshotMessage` (`DSF`) | statik sonuç snapshot'ı, anket başka bir sohbete iletildi |
 | `pollResultSnapshotMessageV3` | **115** | `PollResultSnapshotMessage` | aynısı, quiz varyantı (oy sayıları sıfırlanmış) |
 
-Alan numaraları, yukarıdaki tabloya eşleşen tüm on bir `POLL_*_FIELD_NUMBER` sabitini deklare eden `C30628DTw`'ye (`Message` proto sınıfı) doğrudan karşı doğrulanmıştır.
+Alan numaraları, yukarıdaki tabloya eşleşen tüm on bir `POLL_*_FIELD_NUMBER` sabitini deklare eden `C30628DTw`'ye (`Message` proto sınıfı) doğrudan karşı doğrulanmıştır. (2.27.2.2: çıkarılan proto'da on bir numaranın tamamı değişmedi, `Message` = `DAz`, `PollCreationMessage` = `DA3`, `FutureProofMessage` = `DAf`, `PollUpdateMessage` = `D81`, `PollAddOptionMessage` = `D70`, `PollResultSnapshotMessage` = `D80`; found.)
 
 ---
 
@@ -44,6 +44,7 @@ Alan numaraları, yukarıdaki tabloya eşleşen tüm on bir `POLL_*_FIELD_NUMBER
 | `endTime` | **9** | int64 | anket kapanış zaman damgası (ms) |
 | `hideParticipantName` | **10** | bool | "Oy verenlerin adını gizle" (§10) |
 | `allowAddOption` | **11** | bool | "Başkalarının seçenek eklemesine izin ver" (§6) |
+| `shuffleOptions` | **12** | bool | 2.26.49.6 ve 2.27.2.2 proto'larında mevcut, 2.26.41.6 ve 2.26.45.10 çıkarımlarında yok (2.26.45.10'dan sonra yeni); bkz. §20.2 |
 
 `PollCreationMessage.Option` (`C30529DQb`): `optionName` **1** (string), `optionHash` **2** (string, sadece görüntü-anketi seçenekleri için doldurulur, §5).
 
@@ -55,7 +56,7 @@ Alan numaraları, yukarıdaki tabloya eşleşen tüm on bir `POLL_*_FIELD_NUMBER
 
 ## 3. Sürüm geçmişi
 
-### 3.1 Göndermek için hangi alanın kullanıldığı (found, `F2N.A00`/`A02`)
+### 3.1 Göndermek için hangi alanın kullanıldığı (found, `F2N.A00`/`A02`; 2.27.2.2: `X/Emu.A00`/`A02`/`A03`, bkz. §20.1)
 
 ```text
 pollType == QUIZ (correct answer set)              -> pollCreationMessageV5
@@ -125,7 +126,7 @@ Ayrı bir context flag'i (`c33371Eg0.A0W`), hem ad-uzunluğu hem de (eşdeğer o
 
 ### 5.1 Yapı ve bağlama (found)
 
-`pollCreationOptionImageMessage` (alan 90), sıradan yüklenmiş bir `ImageMessage`'ı bir `FutureProofMessage` içine sarar — görüntü `PollCreationMessage.Option` içine gömülü **değildir**. Her seçenek görüntüsü kendi çocuk mesajı olarak gönderilir, (henüz-gönderilmemiş) anketle `MessageContextInfo.messageAssociation`, association tipi `MEDIA_POLL = 6` (`AnonymousClass122.MEDIA_POLL`; bu build'in enum değeri — önceki bir build'de 7'ydi, sayısal değer sürümler arasında stabil değildir ve release-başına yeniden okunmalıdır) üzerinden ilişkilendirilir. "MediaPollAssociationProvider" gönderme-tarafı yardımcısı (`C20M` içinde), ana anketin satır id'si ve association tipi `6` için `message_association` satırlarını sayar; sayı seçenek sayısına ulaştığında, tüm seçenek görüntüleri yüklenmiş sayılır ve istemci anketin kendisini `pollContentType = IMAGE` ile göndermeye geçer.
+`pollCreationOptionImageMessage` (alan 90), sıradan yüklenmiş bir `ImageMessage`'ı bir `FutureProofMessage` içine sarar — görüntü `PollCreationMessage.Option` içine gömülü **değildir**. Her seçenek görüntüsü kendi çocuk mesajı olarak gönderilir, (henüz-gönderilmemiş) anketle `MessageContextInfo.messageAssociation`, association tipi `MEDIA_POLL = 6` (`AnonymousClass122.MEDIA_POLL`; bu build'in enum değeri — önceki bir build'de 7'ydi, sayısal değer sürümler arasında stabil değildir ve release-başına yeniden okunmalıdır) (2.27.2.2'de değişti: `MEDIA_POLL = 7`, hem çıkarılan proto'da hem `X/1Dg` enum smali'sinde found; research archive'in 2.26.35.8 ve 2.26.49.6 okumaları da 7'dir, bu yüzden yukarıdaki "6" büyük olasılıkla gerçek bir yeniden numaralandırma değil 2.26.41.6'nın yanlış okunmasıdır, inferred) üzerinden ilişkilendirilir. "MediaPollAssociationProvider" gönderme-tarafı yardımcısı (`C20M` içinde), ana anketin satır id'si ve association tipi `6` (2.27.2.2: `7`) için `message_association` satırlarını sayar; sayı seçenek sayısına ulaştığında, tüm seçenek görüntüleri yüklenmiş sayılır ve istemci anketin kendisini `pollContentType = IMAGE` ile göndermeye geçer.
 
 ### 5.2 Görüntü seçenekleri için seçenek hash'i (inferred, önceki bir build'den taşınmış, 2.26.41.6'da satır-satır yeniden türetilmemiş)
 
@@ -166,7 +167,7 @@ Yeni addan (ve, görüntü anketleri için, hash'inden) bir `Option` inşa eder,
 | `addOption` mevcut | `poll_add_option_missing_poll_option` |
 | Seçenek adı boş-olmayan, ≤ 2500 karakter | `poll_add_option_invalid_option` |
 
-Ortaya çıkan yerel nesne, `Poll Add Option` kullanım senaryosu ile transport için sır-şifrelenir (association tag'i olarak `AnonymousClass122.POLL_ADD_OPTION` ile mesaj-sırrı yardımcısına doğrulanmış çağrı). Eklenen seçenekler, görüntü-anketi seçenekleriyle aynı şekilde mevcut-seçenek eşleştirmesi için takip edilir (association tipi `POLL_ADD_OPTION = 18`).
+Ortaya çıkan yerel nesne, `Poll Add Option` kullanım senaryosu ile transport için sır-şifrelenir (association tag'i olarak `AnonymousClass122.POLL_ADD_OPTION` ile mesaj-sırrı yardımcısına doğrulanmış çağrı). Eklenen seçenekler, görüntü-anketi seçenekleriyle aynı şekilde mevcut-seçenek eşleştirmesi için takip edilir (association tipi `POLL_ADD_OPTION = 18`) (2.27.2.2'de değişti: `POLL_ADD_OPTION = 20`, proto'da ve `X/1Dg`'de found; `MEDIA_POLL` için yukarıdaki aynı uyarı geçerli).
 
 ---
 
@@ -174,7 +175,7 @@ Ortaya çıkan yerel nesne, `Poll Add Option` kullanım senaryosu ile transport 
 
 Tam kripto (HKDF kullanım senaryosu `Poll Vote`, AAD, AES-GCM, LID/PN identity retry), [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) §3–§7'dedir; bu bölüm sadece anket-oyu handler'ının (`DUA`, `F2P`'yi extend eder) plaintext ile ne yaptığını kapsar.
 
-### 7.1 İki gönderme/alma yolu (found)
+### 7.1 İki gönderme/alma yolu (2.26.41.6'da found; 2.27.2.2'de değişti: tek yol, bkz. §20.3)
 
 AB bool **6772**, şunlar arasında seçim yapar:
 - **açık** (mevcut): paylaşımlı bir şifreleme yardımcısı (`C33285Eeb`), ciphertext'i ve `MessageKey`'i inşa eder; bir oy, yeniden şifreleme yerine daha önce saklanmış bir `(iv, payload)` çiftinden yeniden denenir.
@@ -291,7 +292,7 @@ Canlı bir anketi başka bir sohbete iletmek, etkileşimli anketi iletmez. `F1A`
 
 `name` **1** (string), `pollVotes` **2** (repeated `PollVote` — `optionName` **1**, `optionVoteCount` **2**), `contextInfo` **3**, `pollType` **4** (oluşturmayla aynı `PollType` enum'u).
 
-### 12.3 Doğrulama (found, `F39`)
+### 12.3 Doğrulama (found, `F39`; 2.27.2.2: `X/Eo3`, aynı limitler, hatalar `poll_result_snapshot_missing_name`/`_invalid_name`/`_invalid_options_count`/`_invalid_option`)
 
 Oluşturmayla aynı şekilde kontroller: ad 1–5000 karakter, en az 2 seçenek, en fazla `min(AB 1408, 12)` seçenek, her seçenek adı 1–2500 karakter. **Quiz** varyantı (`V3`) için, oy sayıları gönderimde 0'a zorlanır — iletilen bir quiz snapshot'ı asla sayımları ifşa etmez, sadece soruyu ve seçenek listesini.
 
@@ -314,15 +315,15 @@ Oluşturmayla aynı şekilde kontroller: ad 1–5000 karakter, en az 2 seçenek,
 
 | ID | Tip | Kontrol ettiği |
 |----|------|----------|
-| **1408** | int | sunucu-yapılandırılmış maks anket seçenek sayısı, değerden bağımsız olarak sert istemci üst sınırı 12 |
+| **1408** | int | sunucu-yapılandırılmış maks anket seçenek sayısı, değerden bağımsız olarak sert istemci üst sınırı 12 (2.27.2.2: değişmedi, `X/Emu` içinde `min(1408, 12.0)`) |
 | **24884** | bool | genişletilmiş bir anketin (V5/V6) alımında `endTime`'ı onurlandır; kapalı -> future-proof yer-tutucuya düşürülür |
 | **24885** | int | alımda `hideParticipantName`'in kabulünü gater (tam polarite çözülmemiş) |
 | **24886** | int | anket düzenleme alımı gate'i; 0 -> reddedilir, hata 10016 |
 | **25758** | int (truthy) | anket seçenek-ekleme alımı gate'i (hata 10017); oluşturmada çoğaltılmış-trim'lenmiş-seçenek reddini de gater |
 | **31593** | bool | gidiş bir oya `pollNameHash`/`lastEditStanzaId` metadata'sını damgala |
-| **6772** | bool | anket oyu: paylaşımlı şifreleme yardımcısı (açık) vs eski inline yol (kapalı) |
+| **6772** | bool | anket oyu: paylaşımlı şifreleme yardımcısı (açık) vs eski inline yol (kapalı) (2.27.2.2: sabit oy handler'ında bulunamadı; yalnızca paylaşımlı-yardımcı yolu kalıyor, §20.3) |
 | **37909** | bool | belirli (çözülmemiş) bir ayrıştırma context'inde sıfır seçenekli bir ankete izin verir |
-| **2321** | bool | bir oy anket bitiş zamanından sonra olarak reddedildiğinde loglanan ekstra telemetri detayı |
+| **2321** | bool | bir oy anket bitiş zamanından sonra olarak reddedildiğinde loglanan ekstra telemetri detayı (2.27.2.2: sabit `X/DCL` oy handler'ında bulunamadı; bkz. §20.3) |
 
 Anketleri de etkileyen mesaj-sırrı-katmanı flag'leri (düzenleme kullanım senaryosu gate'i **17811**, üretim gate'leri, vb.), [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) §16'da belgelenmiştir ve burada tekrarlanmamıştır.
 
@@ -415,3 +416,44 @@ Bu geçişte, orada zaten belirtilenin ötesinde anket-özgü hiçbir şey bağ�
 | Sıfır-seçenek bypass'ını (AB **37909**) etkinleştiren ayrıştırma-context değeri (`c33371Eg0.A00 == 1`) | tanımlanmamış (geçmiş senkronizasyonu vs. başka bir yol) |
 | Stock oluşturma UI'sinin 1 veya "tüm seçenekler" dışında `selectableOptionsCount` değerleri gönderip gönderemediği | tek bir boolean toggle string'inden inferred, UI koduna karşı doğrulanmamış |
 | `MEDIA_POLL` association sayısal değerinin sürümler arasında stabilliği | 2.26.41.6'da 6 olarak found; önceki bir build farklı bir değer kullandı, bu yüzden sürümler arasında hardcode etmeyin |
+
+---
+
+## 20. 2.27.2.2 yeniden doğrulaması (2026-12-31)
+
+Bu raporun temel iddialarının 2.27.2.2 consumer apktool ağacına ve `Tools/proto-extractor/research/2.27.2.2`'ye karşı statik yeniden kontrolü; research archive'in `message-secret-encryption` yeniden doğrulaması (2026-12-30) sır katmanının değişmediğini bildirir. Runtime testi yok. Anketle ilgili proto diff 2.26.49.6 -> 2.27.2.2: yok. Kademeler: found = smali/proto'da okundu.
+
+### 20.1 Değişmediği doğrulananlar (found)
+
+| İddia | 2.27.2.2 kanıtı |
+|-------|-------------------|
+| Alan numaraları: oluşturma 49/60/64/93/111/119, seçenek görüntüsü 90, seçenek ekleme 121, güncelleme 50, snapshot 88/115 | çıkarılan proto (`DAz`) |
+| `PollCreationMessage` alanları 1-11, `PollAddOptionMessage` 1-3, `PollUpdateMessage` 1-4, `PollResultSnapshotMessage` 1-4, `PollVoteMessage.selectedOptions` 1 | çıkarılan proto (`DA3`, `D70`, `D81`, `D80`, `D1y`) |
+| Doğrulayıcı limitleri: ad 5000 (`0x1388`), seçenek 2500 (`0x9c4`), `min(AB 1408, 12.0)`, oy seçimi <= 12 (`0xc`) | `X/Emu`, `X/Ems`, `X/EFr`, `X/Eo3` |
+| Oluşturma/alma yolunda AB id'leri 1408, **24884**, **24885**, **25758**, **37909**; seçenek eklemede **25758**; **31593** (oy metadata damgası); **24886** (anket düzenleme) ve **25758** (seçenek ekleme) kill-switch'leri | `X/Emu` (`0x580`, `0x6134`, `0x6135`, `0x649e`, `0x9415`), `X/Ems`, `X/DCL` (`0x7b69`), `X/EoZ` (`0x6136`, `0x649e`) |
+| Hata kodları **10016** (anket düzenleme) ve **10017** (seçenek ekleme) | `X/EoZ` (`0x2720`, `0x2721`), `X/Ems` (`0x2721`) |
+| Hata/log string'leri `poll_creation_*`, `poll_vote_*`, `poll_add_option_*`, `poll_update_past_end_time`, `poll_update_tc_drop`, `poll_edit_invalid_edits`/`_option_edits`/`_time`, `poll downgraded to FMessageFuture`, `unstamped` | `X/Emu`, `X/Ems`, `X/EFr`, `X/DCL`, `X/Eop` (anket düzenleme doğrulayıcısı), `X/Eoo` |
+| Gönderme seçimi (quiz -> V5, community subgroup -> V2, hide/endTime/allowAddOption -> V6, aksi halde V3), alımda V4 açma | `X/Emu.A00`/`A03`, `X/D1S.A0w`=V3, `A0x`=V5, `A0y`=V6 |
+| UI string'leri "Hide voter names", "Allow others to add options", "Allow multiple answers", "Select one", "Select one or more", "Couldn't edit poll"; anket-düzenleme UI paketi `com.whatsapp.polls.ui.edit` ve `getPollRemoveOptionRollout` hâlâ mevcut; düzenleme/kaldırma için yeni wire op yok | `res/values/strings.xml`, smali (`PollEditActivity`, `KkP`) |
+
+### 20.2 2.27.2.2'de yeni veya değişen
+
+| Öğe | Detay | Kademe |
+|------|--------|------|
+| `PollCreationMessage.shuffleOptions` **12** (bool) | Proto alanı 2.26.49.6 ve 2.27.2.2'de ayarlı, 2.26.41.6/2.26.45.10 çıkarımlarında yok. Gönderme: yerel anket nesnesinin nullable Boolean'ı (`X/1Dc.A05`) null değilse `X/Emu.A00` bunu yazar (presence bit `0x400`); alma: `X/Emu.A01` bunu o nesneye geri kopyalar. V6 tetikleyicilerinden biri değildir (`X/Emu.A03` yalnızca hide-names, end time, add-option'ı test eder), bu yüzden yalnızca shuffle'lı bir anket V3'te (alan 64) gönderilir. Kaynaklarda "Shuffle options for followers" string'i var, bu bir kanal (followers) anketi ayarını düşündürür; UI yolu izlenmedi | found (proto, smali); kanal bağlantısı inferred |
+| `MEDIA_POLL` = **7**, `POLL_ADD_OPTION` = **20** | Bkz. §5.1/§6.3 etiketleri; raporun önceki 6 ve 18 değerleri research archive'in proto çıkarımlarıyla eşleşmiyor | found |
+| `X/Emu.A00` içinde yeni gönderme geçidi: boolean AB **45557** (`0xb1f5`, `X/Do1.A02`, kod varsayılanı false) | Açıkken, §3.1'in V2/V3/V5/V6 seçimi yerine `X/Emu.A02` yolu alınır: sohbet JID tipi 21 ise (`0Cj.A0a`, tip 21'in anlamı çözülmedi) slot V3, aksi halde V6, quiz/ekstra testi yok. Flag semantiği ve canlı değer bilinmiyor | found (kod); anlamı unknown |
+
+### 20.3 Oy yolu (değişti)
+
+`DCL` oy handler'ı (2.26.41.6 `DUA`) artık AB **6772** dalını veya AB **2321** sabitini içermiyor. Gönderme (`DCL.AHK`) bir `X/EC6` oluşturur ve `EPi.A03`'ü çağırır; alma (`DCL.A01`) bir `X/ED2` oluşturur ve `EPi.A04`'ü çağırır, ikisi de `Poll Vote` kullanım senaryosuyla (found). Handler'da bu raporun takip ettiği tek kalan AB okuması **31593**'tür. §7.1'in eski inline HKDF/AES-GCM dalı 2.27.2.2'de mevcut değil (found: `DCL`'de yokluk; flag id'leri başka yerlerde hâlâ var olabilir, `smali_classes8/X` ve `smali/X` ötesinde aranmadı). `X/EPi` yardımcısı, [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md)'de açıklandığı gibi AAD'yi (hedef id, NUL, modifier JID) alır.
+
+### 20.4 2.27.2.2'de yeniden doğrulanmadı
+
+| Öğe | Durum |
+|-------|-------|
+| Görüntü-seçeneği `optionHash` formülü (§5.2) | hâlâ inferred, hesaplayan sınıf bulunamadı |
+| §8 düzenleme doğrulayıcı detayları (FMessage tipi 66, değişmeyen-alan listesi, `EOI.A01()` rename flag'i) | `X/Eop` string'leri mevcut; mantık yeniden okunmadı |
+| §9.1 `C13J.A00` SHA-256 yardımcısı, §12.1 iletme dönüştürücüsü `F1A`, quiz sayısı sıfırlama | yeniden okunmadı; snapshot doğrulayıcı `Eo3` limitleri doğrulandı |
+| §15 Baileys iddiaları | yeniden kontrol edilmedi |
+| Business build (2.27.2.2-business) | kontrol edilmedi |

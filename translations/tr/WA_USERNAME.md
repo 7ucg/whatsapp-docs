@@ -1,4 +1,4 @@
-<!-- src-sha1: 73855f4f8148d9b0ef853f43cef4adbe0cb996a5 -->
+<!-- src-sha1: 741cbd9a8561ba67428951f62ff9250255c7bfbc -->
 # WhatsApp Kullanıcı Adı — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-17
 **Kapsam:** Kullanıcı adı kontrolü / ayarlama / rezervasyon / silme, kullanıcı adı key'i (PIN), LID ilişkisi, gizlilik ve görünürlük, w:mex GraphQL operasyonları (doc_id'ler, değişkenler, yanıtlar), bildirimler, USync araması, doğrulama kuralları, feature flag'leri, Baileys notları
@@ -35,6 +35,26 @@ Bir kullanıcı adı, bir kişinin telefon numarasını açığa çıkarmadan er
 | MEX USync | `C229259vZ`, `O0F` | `include_username` ile `UsyncQuery` |
 | Bildirim handler'ları | `C49822Lvi`, `C49821Lvh`, `AbstractC20380p4`'te anonim `X.2YG` | ayarlama / silme / güncelleme |
 
+**2.27.2.2 yeniden çözümleme (found, string'ler / flag id'leri / enum üyeleri ile; obfuscate edilmiş id'ler build başına döner, bu yüzden bu rapordaki her `C…` id'si, etiketlenmedikçe bir 2.26.41.6 id'sidir):**
+
+| Rol | 2.27.2.2 handle'ı | Çözüldüğü yer |
+|------|-----------------|-------------|
+| `UsernameGet` / `UsernameSet` çağıranı | `com.whatsapp.usernames.MexUsernameProtocolApi` (sınıf adı artık obfuscate değil) | operasyon string'leri, `username_set_via_account_linking`, `is_teen_account`, rate-limit metni |
+| `UsernameCheck` çağıranı | `X/4iK` | op string'i + `username` / `include_suggestions` / `source` / `session_id` |
+| `UsernameCheckMulti` çağıranı | `com.whatsapp.usernames.availability.BatchUsernameAvailabilityChecker` | op string'i, flag 29327 |
+| Key API'si | `MexUsernamePinProtocolApi` (ad değişmedi) | op string'i `UsernamePinSet`, tag'ler `set` / `delete` |
+| Rate-limit deposu | `X/4jC` | tercihler `username_creation_rate_limit_*`, flag'ler 28678 / 28127 |
+| Yerel validator regex builder'ı | `X/4kh` | regex literali, flag'ler 20494 / 20459 |
+| Key regex'i / sınırları | `X/QHe` | regex literali, flag'ler 34350 / 34347 / 34348 |
+| Reddetme-nedeni enum'u | `X/4SQ` | 3.1'de listelenen altı üye |
+| Uygunluk enum'u | `X/4QZ` (`CREATION`, `RESERVATION`, `COMPANION_READ_ONLY`, `DISABLED`) | üyeler |
+| MEX USync yardımcısı | `X/P9B` | `client_known_username`, `include_username`, `include_lid` |
+| Klasik USync builder'ı | `X/0on` (`UniSyncProtocolHelper`), istemci `X/RI1` (`querySyncUsernameWithErrorInfo`) | `X/0on`'da flag 12402, metot adı |
+| Bildirim handler'ları | `X/Pl4` (ayarlama), `X/Pl3` (silme), `X/2gu` (güncelleme) | bildirim adları, `Failed to parse LidUserJid`, `usync triggered for hash` |
+| Key giriş VM'i | `UsernamePinEntryViewModel` (değişmedi) | sınıf adı |
+
+Business 2.27.2.2, tüketiciyle aynı kullanıcı adı doc_id'lerini taşır (found, persist-id asset'i).
+
 İsimlendirme: PIN'in kullanıcıya-görünen adı **kullanıcı adı key'idir** (string'ler "Username key", "Add a username key to control who can contact you"). Wire ve kod `pin` der.
 
 ---
@@ -45,22 +65,22 @@ Bir kullanıcı adı, bir kişinin telefon numarasını açığa çıkarmadan er
 
 doc_id'ler `java_src`'de literal değildir. İstemci, operasyon adını (`"UsernameSet"`, ...) `"whatsapp-android-mex"` config adıyla gönderir (found, `C16880is`). Sayısal id, `assets/whatsapp-android-mex_client_persist_ids.json`'dan okunur: `EnumC17010j7.WHATSAPP_ANDROID_MEX`, o dosyaya eşlenir, `C17040jA.CMg(op)`, `doc_id` alanını döndürür, `AGb(op)` `client_doc_id` alanını (found). İkisinden hangisinin `query_id` attribute'unu doldurduğu sonuna kadar izlenmedi (unknown); 2.26.26.4'teki önceki yakalamalar `query_id`'nin `doc_id`'ye eşit olduğunu gösteriyor.
 
-Aşağıdaki doc_id'ler 2.26.41.6'nın asset'inde **found**:
+Aşağıdaki doc_id'ler 2.27.2.2'nin asset'inde **found** (tüketici ve Business aynı). 2.26.41.6 değerleri son sütunda tutulur; dört query id'si 2.26.45.10'da döndü ve `UsyncQuery` iki kez döndü (2.26.45.10, 2.26.49.6), mutation'lar hiç değişmedi (2.27.2.2):
 
-| Operasyon | doc_id | Tip | Çağrı noktası | Yanıt sınıfı |
-|-----------|--------|------|-----------|----------------|
-| `UsernameCheck` | `26124072630599518` | query | `C67402tT.A00` | `C2IG` |
-| `UsernameCheckMulti` | `27134626522840286` | query | `C76333Kg.A00` | `C2IE` |
-| `UsernameGet` | `32618050064506055` | query | `C122815Lj.A02` | `C87173nz` |
-| `UsernameSet` | `27108705368767936` | mutation | `C122815Lj.A00` | `C87183o0` |
-| `UsernamePinSet` | `25529696019976770` | mutation | `MexUsernamePinProtocolApi.A00` | `C48557LJz` |
-| `UsernameGetRecommendationsQuery` | `26077456248616957` | query | bulunamadı | unknown |
-| `UsyncQuery` | `38635300486116501` | query | `C229259vZ.A01` | `C2IQ` |
+| Operasyon | doc_id (2.27.2.2) | Tip | Çağrı noktası (2.27.2.2) | Yanıt sınıfı (2.26.41.6 id'si) | 2.26.41.6'daki doc_id |
+|-----------|-------------------|------|----------------------|-------------------------------|---------------------|
+| `UsernameCheck` | `28847520141576154` | query | `X/4iK` | `C2IG` | `26124072630599518` |
+| `UsernameCheckMulti` | `28753992470932227` | query | `BatchUsernameAvailabilityChecker` | `C2IE` | `27134626522840286` |
+| `UsernameGet` | `39273761942272284` | query | `MexUsernameProtocolApi` | `C87173nz` | `32618050064506055` |
+| `UsernameSet` | `27108705368767936` | mutation | `MexUsernameProtocolApi` | `C87183o0` | aynı |
+| `UsernamePinSet` | `25529696019976770` | mutation | `MexUsernamePinProtocolApi` | `C48557LJz` | aynı |
+| `UsernameGetRecommendationsQuery` | `25772260475802447` | query | bulunamadı | unknown | `26077456248616957` |
+| `UsyncQuery` | `29124469490552615` | query | `X/P9B` | `C2IQ` | `38635300486116501` |
 
 Notlar:
-- `UsernameGetRecommendationsQuery`: isim sadece asset JSON'ında geçiyor. `java_src`'de hiçbir sınıf ona string ile referans vermiyor (found). Değişkenler ve yanıt unknown.
+- `UsernameGetRecommendationsQuery`: isim sadece asset JSON'ında geçiyor. `java_src`'de hiçbir sınıf ona string ile referans vermiyor (found). Değişkenler unknown. 2.27.2.2: asset dışında hâlâ smali literali yok; Argo tip havuzu, `recommendations` ve `source` (`XWA2UsernameRecommendationSource`) ile `xwa2_username_get_recommendations` kökünü listeler (found; 2.26.41.6'dan beri yeni olup olmadığı: unknown).
 - Üç bildirim adının (`UsernameSetNotification`, `UsernameUpdateNotification`, `UsernameDeleteNotification`) persist-id asset'inde girdisi yok. Bunlar bildirim tipleridir, istekler değil (bkz 7).
-- Asset her operasyon için `operation_name_hash`, `operation_text_hash` ve `client_doc_id`'ye sahiptir. Örnek `UsernameSet`: `client_doc_id` `427995565715419341100134328918` (found).
+- Asset her operasyon için `operation_name_hash`, `operation_text_hash` ve `client_doc_id`'ye sahiptir. Örnek `UsernameSet`: `client_doc_id` `427995565715419341100134328918` (found; 2.27.2.2'de aynı).
 
 ### 2.2 Zarf
 
@@ -81,6 +101,21 @@ Notlar:
 | null değişkenler | `C16770ig.A03(k, null)` ve `A02(k, null)`, key'i atlar, bu yüzden eksik bir değer key'in gönderilmediği anlamına gelir |
 
 Canlı oturumların wire stanza'ları burada yeniden üretilmemiştir; bu build sadece statik olarak analiz edilmiştir.
+
+### 2.3 Yanıt kökleri (2.27.2.2, found)
+
+İsimler, Argo tip havuzundan `assets/whatsapp-android-mex_argo_wire_types.argo` okundu (sadece string'ler, listelenenlerin ötesindeki alan tipleri okunmadı):
+
+| Operasyon | Kök | Havuzda adı geçen alanlar / tipler |
+|-----------|------|----------------------------------|
+| `UsernameCheck` | `xwa2_username_check` | `result` (`XWA2UsernameCheckResult`), `suggestions`, `suggestions_eligible`, `rejection_reasons` (`XWA2UsernameCheckRejectionReason`) |
+| `UsernameCheckMulti` | `xwa2_username_check_multi` | `response` |
+| `UsernameGet` | `xwa2_username_get` | `pin` ile `UsernameState` |
+| `UsernameSet` | `xwa2_username_set` | `XWA2UsernameSetResult` |
+| `UsernamePinSet` | `xwa2_username_pin_set` | `XWA2UsernamePinSetResult` |
+| `UsernameGetRecommendationsQuery` | `xwa2_username_get_recommendations` | `recommendations`, `source` (`XWA2UsernameRecommendationSource`) |
+
+Havuz, kontrol sonucu enum'unun `SUCCESS` / `INVALID`'e eşlemesini vermez; bu eşleme 3.1'de okunduğu gibi kalır (2.26.41.6 kodu).
 
 ---
 
@@ -108,7 +143,7 @@ Yanıt yolu (found, `C77183Np` varsayılan dalı): `data.xwa2_username_check`
 | `rejection_reasons` | `C4G8` listesi | sadece `INVALID` ise okunur |
 | `suggestions_eligible` | bool | alan null olduğunda `true`'ya varsayılan |
 
-`C4G8` değerleri (found): `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALREADY_TAKEN`, `REQUIRE_FB_ACCOUNT_LINKING`, `REQUIRE_FB_CONSUMER_ACCOUNT_LINKING`, `REQUIRE_IG_ACCOUNT_LINKING`, `REQUIRE_IG_CONSUMER_ACCOUNT_LINKING`.
+`C4G8` değerleri (found): `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALREADY_TAKEN`, `REQUIRE_FB_ACCOUNT_LINKING`, `REQUIRE_FB_CONSUMER_ACCOUNT_LINKING`, `REQUIRE_IG_ACCOUNT_LINKING`, `REQUIRE_IG_CONSUMER_ACCOUNT_LINKING`. 2.27.2.2'de aynı altı üye, sınıf `X/4SQ` (2.27.2.2).
 
 Eşleme: `SUCCESS` -> `C76283Kb` (mevcut); `INVALID` -> `C76303Kd` (mevcut değil, öneriler + nedenler taşır); `UNSET` -> hiçbir dal bir sonuç atamaz (callback önceki/null değişkeni alır; davranış unknown). Aktif yerel backoff -> `C76293Kc` (tercihlerden rate-limit koduyla hata, bkz 5.3); isteğin kendisinin başarısızlık callback'i okunmadı.
 
@@ -198,7 +233,7 @@ Değişkenler (found): `pin` (string), null olduğunda atlanır.
 
 Key, `UsernameSet`'e de (`pin` değişkeni) binebilir. `C81793ej.A0x`, bir kullanıcı adı yerel olarak zaten saklanmışken (`A00 != null`) mevcut kullanıcı adı ve yeni `pin` ile `UsernameSet`'i kullanır, aksi halde `UsernamePinSet`'i kullanır (found).
 
-Yanıt sınıfı `C48557LJz`'nin okunan dosyalarda alan erişimi yok; yanıt şekli unknown'dır.
+Yanıt sınıfı `C48557LJz`'nin okunan dosyalarda alan erişimi yok; yanıt şekli unknown'dır. 2.27.2.2: Argo havuzu, `XWA2UsernamePinSetResult` tipiyle `xwa2_username_pin_set` kökünü adlandırır (found); alanları okunmadı.
 
 ---
 
@@ -258,6 +293,8 @@ Başarıda sonuç bir **LID**'dir, sohbet daha sonra LID'e adreslenir (`C14080dr
 | `telemetry.context` | küçük-harfli USync context'i |
 
 Kullanıcı-başına yanıt: `jid`, `username_info`, `lid_info` (`O0F`). `username_info`, tip hash'ine göre polimorfiktir: `username`'i tutan bir değer tipi, veya `EnumC216389Tz`'nin `status`'una sahip bir durum tipi: `EMPTY`, `NOT_ALLOWED`, `NO_CHANGE` (+ unset). `NOT_ALLOWED`, "username not allowed to be queried" olarak loglanır ve saklanan kullanıcı adını temizler; `NO_CHANGE` onu tutar. `lid_info.lid_jid`, LID'i taşır.
+
+2.27.2.2: `UsyncQuery` yanıt tipi ayrıca `hide_phone_number` ile `username_settings`'i adlandırır (Argo havuzu, found); 2.26.41.6'dan beri yeni olup olmadığı ve istemcinin onu nasıl kullandığı unknown'dır. `X/P9B`, 2.27.2.2 builder'ıdır (`client_known_username`, `include_username`, `include_lid`).
 
 Gate: `ContactSyncHelper`, bir kullanıcı adı istendiğinde flag **8421** açık olmadığı sürece "cantUseMex as username ab prop is off" logu ile MEX yolunu reddeder (found; varsayılan `false`).
 
@@ -350,6 +387,8 @@ Handler'lar `AbstractC23194A0r`'ı extend eder ve `AbstractC20380p4`'te kayıtl�
 | `UsernameDeleteNotification` | `C49821Lvh` | payload `xwa2_notify_username_delete`: LID'i ve PN'i okur (hash -983979708); PN mevcutken silme güncellemesini çalıştırır (`C53594Nzh`) |
 | `UsernameUpdateNotification` | anonim `X.2YG` | payload'dan bir base64 hash'i okur, neden `USERNAME_UPDATE_NOTIFICATION` ve `EnumC21760rz.A0Q` (`NOTIFICATION_SIDELIST` context'i, mod `query`; bkz WA_USYNC.md) ile bir USync isteği inşa eder, log `usync triggered for hash` |
 
+2.27.2.2: handler'lar `X/Pl4` (ayarlama), `X/Pl3` (silme) ve `X/2gu` (güncelleme)'dir; üç bildirim adı ve üretilen yanıt sınıfları `UsernameSetNotificationResponse` / `UsernameDeleteNotificationResponse` / `UsernameUpdateNotificationResponse` mevcuttur (found).
+
 Kullanıcıya gösterilen metin: "Your username has changed", "WhatsApp has assigned you a new username (%1$s)", yani sunucu bir kullanıcı adını yeniden atayabilir (iptal, `is_username_revoked` tercihi, `revocation_banner_dismissed_<username>`).
 
 ---
@@ -375,7 +414,9 @@ Flag ID'leri, `C08J` üzerinden okunan AB-prop id'leridir (varsayılanlar `C08J`
 | **28127** | int | 30 | varsayılan backoff saniyeleri |
 | **29327** | int | 60 | `UsernameCheckMulti`'nin ikinci partisi öncesi gecikme |
 
-Companion uygunluğu (`C224069kP.A00`, bytecode-seviyesi okuma):
+2.27.2.2: yukarıdaki tüm flag id'leri 2.27.2.2 smali'sinde AB-prop id'leri olarak yeniden bulundu (`X/4kh`: 20494 / 20459; `X/QHe`: 34350 / 34347 / 34348; `X/4jC`: 28678 / 28127; `BatchUsernameAvailabilityChecker`: 29327; `X/0on`: 12402; `X/4qz`, `X/Pef`: 4745 / 20189 / 21199; `X/Qa7`: 16033 / 21995). Varsayılanlar sadece 20459 (35) ve key flag'leri 34350 (yukarıdaki regex), 34347 (4), 34348 (6) için yeniden okundu; kalan varsayılanlar 2.26.41.6 değerleridir.
+
+Companion uygunluğu (`C224069kP.A00`, bytecode-seviyesi okuma, 2.26.41.6; 2.27.2.2 enum'u aynı dört üyeye sahip `X/4QZ`'dir, dal mantığı yeniden okunmadı):
 
 ```
 companion (identity of the A02 check inferred from the "open WhatsApp on your primary device" strings):
@@ -410,7 +451,7 @@ primary:
 
 Sunucu tarafından uygulanan görünürlük kuralları (bir kullanıcı adını kimin çözebileceği, key rate limitleri, yeniden atama) istemciden unknown'dır.
 
-### 9a. Telefon-numarası-paylaşımı hedef kitle kontrolleri (2.26.45.10'da yeni, found)
+### 9a. Telefon-numarası-paylaşımı hedef kitle kontrolleri (2.26.45.10'da yeni, found; 2.27.2.2'de yeniden kontrol edildi)
 
 Ayrı bir `com.whatsapp.pnsharing` paketi, kullanıcı adının kendi 9'daki görünürlük kurallarından bağımsız olarak, hesabın telefon numarasını kimin görebileceğini kontrol eder. Smali'de düz `const-string` literallerinden iki yeni `whatsapp-android-mex` operasyonunun ikisi de `found`'dur (decompile gerekmiyor, `PnSharingAudienceUpdater.smali` / `PnSharingListFetcher.smali` / `PnSharingListUpdater.smali`):
 
@@ -419,7 +460,7 @@ Ayrı bir `com.whatsapp.pnsharing` paketi, kullanıcı adının kendi 9'daki gö
 | `UsernamePhoneNumberPrivacyUpdateMutation` | `28835748819379698` | mutation |
 | `UsernamePhoneNumberPrivacyGetQuery` | `29264643203229836` | query |
 
-Hedef kitle ayarı, paylaşımlı, pnsharing'e-özgü-olmayan `LX/BWW` enum'unun (toplam 13 üye, bu çağrı yolundan sadece bu 4'üne erişilebilir) 4 değerinden biridir:
+Hedef kitle ayarı, paylaşımlı, pnsharing'e-özgü-olmayan `LX/BWW` enum'unun (toplam 13 üye, bu çağrı yolundan sadece bu 4'üne erişilebilir) 4 değerinden biridir. 2.27.2.2: enum `LX/BXo`'dur, hâlâ 13 üye (`UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALL`, `ALLOWLIST`, `DENYLIST`, `KNOWN`, `MATCH_LAST_SEEN`, `MYCONTACTS`, `MYCONTACTSEXCEPT`, `NONE`, `OFF`, `ON_STANDARD`, `SCREEN`, `WITH_PIN`); `A02` / `A07` / `A08` / `A09` üyeleri aynı dört değerdir; aşağıdaki ordinal sütunu, erişilebilir 4 değer arasındaki sıradır, `LX/BXo`'daki bildirim ordinal'leri 1 / 6 / 7 / 8'dir (found):
 
 | ordinal | `LX/BWW` üyesi | `setting` değeri |
 |---|---|---|
@@ -456,13 +497,32 @@ Hedef kitle ayarı, paylaşımlı, pnsharing'e-özgü-olmayan `LX/BWW` enum'unun
 | `group_jid` | string, nullable | sadece `entry_type=GROUP` olduğunda ayarlanır |
 | `pn_jid` | string, nullable | girdi çıplak bir telefon numarasıysa ayarlanır (`PhoneUserJid`) |
 | `user_jid` | string, nullable | girdi çözülmüş bir kişi `Jid`'iyse ayarlanır |
-| `username` | string, nullable | schema'da alan var ama gözlenen hiçbir çağrı noktası onu doldurmuyor; `inferred` amacı: henüz-kişi-olmayan bir telefon numarasını bir görünen adla eşleştirme, `UsernameSet`-tarzı istisnalarla tutarlı — herhangi bir çağıranın onu gerçekten ayarlayıp ayarlamadığı `unknown` |
+| `username` | string, nullable | 2.26.45.10 notu: gözlenen çağrı noktası yok. **2.27.2.2'de değişti (found):** `PnSharingListUpdater`, `pn_jid`'i olmayan bir girdi için yerel bir jid-to-username araması (`Aeg(Set)`) ona bir ad döndürdüğünde `username`'i ayarlar; ad, baştaki `@`'i temizleme adımından geçirilir. 2.26.45.10'un bunu zaten yapıp yapmadığı: unknown |
 
-Girdi başına `group_jid` / `pn_jid` / `user_jid`'den tam olarak biri doldurulur (found); diğer ikisi null kalır.
+Girdi başına `group_jid` / `pn_jid` / `user_jid`'den tam olarak biri doldurulur (found); diğer ikisi null kalır. 2.27.2.2: yukarıdaki `username` dalı, kullanıcı girdisi builder'ında `pn_jid`'e bir alternatiftir, bu yüzden "tam olarak biri" bunun için yeniden doğrulanmadı.
 
-`UsernamePhoneNumberPrivacyGetQuery`, okuma-tarafı karşılığıdır (found, `PnSharingListFetcher.smali`): 3 hedef kitle listesinin tümünü bir kerede çeken, her biri cache doğrulaması için kendi `dhash`'iyle (yerel cache'lenmiş hash, veya yoksa literal string `"none"`) key'lenen tek bir toplu round trip.
+`UsernamePhoneNumberPrivacyGetQuery`, okuma-tarafı karşılığıdır (found, `PnSharingListFetcher.smali`): 3 hedef kitle listesinin tümünü bir kerede çeken, her biri cache doğrulaması için kendi `dhash`'iyle (yerel cache'lenmiş hash, veya yoksa literal string `"none"`) key'lenen tek bir toplu round trip. 2.27.2.2 Argo kökleri (found): get `xwa2_privacy_phone_number_sharing_get` (`allow_list`, `deny_list`, `contact_exclude_list`, `entries`, girdi tipleri `XWA2PrivacyPhoneNumberSharingUserEntry` / `...GroupEntry`); update `xwa2_privacy_phone_number_sharing_update` (başarı tipi `XWA2PrivacyPhoneNumberSharingUpdateSuccess`, hata tipi `...UpdateFailure`, `XWA2PrivacyPhoneNumberSharingUpdateErrorCode`, `list` ile). `28835748819379698` / `29264643203229836` doc_id'leri 2.27.2.2'de değişmedi.
 
-**Çözülmemiş doc_id:** persisted-query kataloğu ayrıca `PnSharingPhoneNumberFetch`'i (doc_id `29229648029980096`, tip query) listeler. Bu literal için tüm decode edilmiş 2.26.45.10 smali ağacını (tüm shard'lar, sadece `com/whatsapp/pnsharing/` değil) grep'lemek hiçbir çağrı noktası bulmuyor — sadece gönderilen asset `whatsapp-android-mex_client_persist_ids.json` ona referans veriyor. Onu neyin çağırdığı ve ne gönderdiği **unknown**'dır. Sadece isimle en olası aday (**inferred**, daha fazlası değil): kişi-başına/grup-başına bir telefon-numarası-görünürlüğü çekmesi, yani yukarıdaki toplu 3-liste query'sinin tek-öğe karşılığı — doğrulanmamış.
+**`PnSharingPhoneNumberFetch` (doc_id `29229648029980096`, query), çağrı noktası 2.27.2.2'de bulundu.** 2.26.45.10'da ona sadece asset referans veriyordu (çağıran unknown). 2.27.2.2'de literal, `com.whatsapp.usernames.pnsharing.MexPnVisibilityApi` için çağrıyı inşa eden `X/CdV`'de (bir coroutine state-machine sınıfı) geçer (found; config `whatsapp-android-mex`). O dalda ayarlanan değişkenler (found):
+
+| Değişken | Tip | Koşul |
+|----------|------|-----------|
+| `lid` | string | her zaman, hedef LID jid'inin ham string'i |
+| `tc_token` | string | sadece token deposu jid için bir tctoken döndürürse; token byte'larının Base64'ü (bkz `WA_TCTOKEN_CSTOKEN.md`) |
+| `common_group_id` | string | sadece arama sonucu ortak-grup jid'i taşıyorsa; ham jid string'i |
+
+Yanıt kökü `xwa2_phone_number_fetch`, tip `XWA2PhoneNumberShareStatus` (Argo havuzu, found; üyeler okunmadı). Okuma: kişi-başına bir "bu kişinin telefon numarası benimle paylaşılıyor mu" query'si, yani yukarıdaki toplu 3-liste query'sinin tek-öğe karşılığı (isimden, değişkenlerden ve durum tipinden **inferred**; `MexPnVisibilityApi`'nin UI tüketicisi izlenmedi, **unknown**).
+
+### 9b. Diğer kullanıcı-adı-taşıyan MEX yanıt tipleri (2.27.2.2, found)
+
+Sadece isimler, Argo havuzundan; wire şekli veya istemci kullanımı okunmadı:
+
+| Operasyon | Tip / alanlar |
+|-----------|---------------|
+| `ContactDiscoveryQuery` (`xwa2_contact_discovery`) | `XWA2UsernameDiscoveryOutput`: `raw_un`, `display_username`, `username_status` (`XWA2ContactDiscoveryStatus`), `error` (`XWA2UsernameDiscoveryError`) |
+| `ContactsDeltaSyncMutation` | `XWA2UsernameSyncOutput` |
+| `CreateGroup` | `creator.username_info` (`XWA2Username`: `username`, `pn`, `country_code`) |
+
 
 ---
 
@@ -482,7 +542,7 @@ await sock.query({
 
 | Risk | Neden |
 |------|--------|
-| doc_id sürüklenmesi | id'ler bu build'in asset'ine aittir; diğer build'ler farklı olabilir (unknown) |
+| doc_id sürüklenmesi | snippet'teki id'ler 2.26.41.6'ya aittir; `UsernameCheck`, 2.27.2.2'de `28847520141576154`'tür (found). Diğer build'ler yine farklı olabilir (unknown) |
 | `session_id` | kod onu mevcut olduğunda gönderir; sunucunun kontrol ve ayarlama için aynı değeri gerektirip gerektirmediği unknown'dır |
 | key attribute'ları | `contact` üzerindeki `lid` / `pin`, flag 12402'nin ardındadır; sunucu bunları flag'i olmayan istemciler için görmezden gelebilir (unknown) |
 | yerel kurallar | uzunluk, karakter kümesi ve nokta kuralları istemci-tarafıdır; sunucu kuralları unknown'dır |
@@ -502,7 +562,7 @@ await sock.query({
 | `source` int'leri | 1 `FB`, 2 `IG`, 3 `USER_INPUT`, 4 `SUGGESTION`; `C02U` hata id'leriyle aynı int'ler değildir |
 | doc_id vs `client_doc_id` | ikisi de asset'tedir; yakalanan id'ler `doc_id`'ye eşittir |
 | Bildirimler vs operasyonlar | üç `Username*Notification` tipi push handler'larıdır, istek değildir |
-| Repolar-arası etiketler | `25975613018777537`, bu build'in persist-id asset'inde yoktur; `25741205615468935`, bu build'de `GetTextStatusList`'tir. İkisi de burada bir kullanıcı-adı operasyonu değildir |
+| Repolar-arası etiketler | `25975613018777537`, bu build'in persist-id asset'inde yoktur; `25741205615468935`, bu build'de `GetTextStatusList`'tir. İkisi de burada bir kullanıcı-adı operasyonu değildir. 2.27.2.2: iki id de artık persist-id asset'inde yok (`GetTextStatusList` döndü); `BizIntegrityQuery` `40370505212564418`'dir |
 
 ---
 
@@ -552,8 +612,8 @@ await sock.query({
 | Konu | Neden |
 |-------|--------|
 | `query_id`'yi besleyen tam accessor | `doc_id` vs `client_doc_id` tüketicisi IQ builder'ına kadar izlenmedi |
-| `UsernamePinSet`, `UsernameSet`'in yanıt şekli | yanıt sınıflarının okunan kodda alan erişimi yok |
-| `UsernameGetRecommendationsQuery` | çağrı noktası yok, değişken yok |
+| `UsernamePinSet`, `UsernameSet`'in yanıt şekli | yanıt sınıflarının okunan kodda alan erişimi yok; 2.27.2.2 Argo havuzu sadece `XWA2UsernamePinSetResult`, `XWA2UsernameSetResult` tip adlarını verir |
+| `UsernameGetRecommendationsQuery` | çağrı noktası yok, değişken yok (2.27.2.2: hâlâ yok; yanıt kökleri 2.3'te adlandırıldı) |
 | Sunucu-tarafı kullanıcı adı ve key kuralları | istemci sadece yerel olarak doğrular |
 | Sunucuda 40601-40603'ün anlamı | sadece istemci string'leri bulundu |
 | `*_on_primary` tercihlerinin kökeni | yazıcı bulunamadı |
@@ -561,3 +621,4 @@ await sock.query({
 | `UsernameGet` kullanım deseni (heartbeat) | okunan kod tarafından desteklenmiyor |
 | Doğru bir key sonrası sohbet-açma adımı | LID kontrolünün ötesinde izlenmedi |
 | Gerçek trafik | sadece statik analiz |
+| `PnSharingPhoneNumberFetch` tüketicisi (2.27.2.2) | çağrı noktası `MexPnVisibilityApi`'dir, UI çağıranı ve `XWA2PhoneNumberShareStatus` üyeleri okunmadı |

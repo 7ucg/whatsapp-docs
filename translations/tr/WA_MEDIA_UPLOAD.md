@@ -1,4 +1,4 @@
-<!-- src-sha1: 027dcd78f30586adf6c60598bc4e7e224b2f7d33 -->
+<!-- src-sha1: afe67839f82665da3752da3ddae2db74d3612f82 -->
 # WhatsApp Medya Yükleme — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** Android medya transferi: `media_conn` IQ'su (host'lar, auth, ttl, bucket'lar, fallback host'ları), yükleme ve indirme URL inşası ve HTTP parametreleri, HKDF info string'leriyle medya tipi tablosu, medya key üretimi ve türetimi, AES-CBC + HMAC şifreleme, fileSha256 / fileEncSha256, mediaKeyTimestamp, direct path, küçük resimler, video / ses / progressive görüntü için streaming sidecar'ları, resumable upload, route seçimi, retry ve backoff, yükleme ve indirme hata kodları, medya retry receipt'i ve `mediaretry` bildirimi, view-once ve status medyası, newsletter (kanal) medyası, express path, medya parser'larının istemci-tarafı native sağlamlaştırması, Baileys karşılaştırması
@@ -25,7 +25,9 @@ Medya, hiçbir zaman chatd stream'i içinde seyahat etmez (bkz [WA_NOISE_TRANSPO
 | Resume probe'u | `HttpResumeCheck` (`C59524QnW`) | sunucuya kaç byte'a sahip olduğunu sorar |
 | Retry receipt'i | `SendMediaErrorReceiptJob`, `HandlerThreadC21920sG`'de writer durumları 77 ve 327 | gönderenden yeniden-yükleme talep eder |
 | Retry bildirimi | `MediaRetryNotificationHandler` (`C1S0`, bildirim kodu 97) | cevabı tüketir |
-| Native | `libwhatsapp.so` (Rust medya crate'leri, RLBox sandbox'ları), `libstatic-webp.so`, `libwa_sandboxed_gifimage.so`, `libdav1d.so` | parser'lar ve decoder'lar |
+| Native | `libwhatsapp.so` (Rust medya crate'leri, RLBox sandbox'ları), `libstatic-webp.so`, `libwa_sandboxed_gifimage.so`, `libdav1d.so` (2.27.2.2'de değişti: Rust crate'leri ve wasm2c framework'ü `librust.so`'da, `libwa_sandboxed_gifimage.so` yok, `libavif_utils_wa.so` yeni; bölüm 15) | parser'lar ve decoder'lar |
+
+Bu tablodaki sınıf id'leri 2.26.41.6'dır ve her build'de rotasyona uğrar. 2.27.2.2'de string handle ile yeniden çözüldü (found; aynı rol, sadece sınıf id'si): `MmsType` `X/0m9`, `RouteSelector` / `media_conn` IQ'su `X/0c9`, `media_conn` parser'ı `X/26p`, cipher helper `X/H2g`, `MediaCryptoProvider` `X/Gs1`, yükleme URL'si `X/Fnn`, indirme URL'si `X/Fnm`, `HttpsFormPost` `X/H3t`, `PlainDownloadTransfer` `X/Hab`, `MediaHealthChecker` `X/HaJ`, yükleme yanıtı parser'ı `X/HKO`, yükleme sonucu adları `X/Ya1`, indirme durumu adları `X/H4v`, `mediaretry` handler'ı `X/14x`. Bu raporun başka yerlerindeki id'ler, etiketlenmedikçe 2.26.41.6 olarak kalır.
 
 Raporun kalanını belirleyen noktalar:
 
@@ -64,7 +66,7 @@ Timeout 32000 ms. Sadece bir istek uçuşta (`inFlightMediaRoutingRequestTime`);
 | `@ip_token`, `@set_ip_token` | string, "0"/"1" | ayrıştırılır ve cache'lenir; `ip_token` sadece flag **12149** açıksa ve `set_ip_token` doğruysa kullanılır (tüketim noktası: unknown) |
 | `host` (tekrarlı) | node | bir route girişi |
 
-`host` attribute'ları (found): `hostname` (gerekli), `ip4`, `ip6`, `class`, `fallback_hostname`, `fallback_ip4`, `fallback_ip6`, `fallback_class`, `type` (`primary` veya `fallback`; başka herhangi bir şey `primary` olur), `force_ip` (`"true"`). Çocuklar: `<upload>`, `<download>`, `<download_buckets>`; çocuk tag isimleri yetenek girdileridir. `upload` ve `download`, sabit 34 medya-tipi-string kümesinde (`audio`, `image`, `chat-wallpaper-image`, `video`, `ptv`, `kyc-id`, `sticker`, `document`, `ptt`, `gif`, `md-app-state`, `md-msg-hist`, `ppic`, `newsletter-*` ailesi ve `thumbnail-*` ailesi) görünen tag'leri sadece tutar; `download_buckets` filtrelenmeden tutulur.
+`host` attribute'ları (found): `hostname` (gerekli), `ip4`, `ip6`, `class`, `fallback_hostname`, `fallback_ip4`, `fallback_ip6`, `fallback_class`, `type` (`primary` veya `fallback`; başka herhangi bir şey `primary` olur), `force_ip` (`"true"`). Çocuklar: `<upload>`, `<download>`, `<download_buckets>`; çocuk tag isimleri yetenek girdileridir. `upload` ve `download`, sabit 34 medya-tipi-string kümesinde (`audio`, `image`, `chat-wallpaper-image`, `video`, `ptv`, `kyc-id`, `sticker`, `document`, `ptt`, `gif`, `md-app-state`, `md-msg-hist`, `ppic`, `newsletter-*` ailesi ve `thumbnail-*` ailesi) görünen tag'leri sadece tutar; `download_buckets` filtrelenmeden tutulur. (2.27.2.2: filtre kümesi hâlâ 34 string içerir, `X/26w`'de found; `chat-wallpaper-image` ve `ppic` dahildir. `media_conn`, `w:m`, `auth_ttl`, `max_buckets`, `hosts`, `last_id`, `set_ip_token`, `max_auto_download_retry`, `max_manual_retry`, `route_selector_prefs`, `fallback_hostname`, `download_buckets`, `X/0c9`, `X/26p`'de yeniden found; 32000 / 20000 / 120000 ms sabitleri hâlâ `X/0c9`'dadır.)
 
 Bir route host'u sadece hostname'i `.whatsapp.net` ile bitiyorsa kullanılabilirdir (`Mms4RouteSupplier.A06`, `fallback_hostname`'e de uygulanır).
 
@@ -118,6 +120,8 @@ Her `MmsType`, bir path string'i (`A02`), kısa bir dosya-tipi etiketi (`A01`, �
 
 Notlar (found): `ptt` ve `audio`, Audio info'yu paylaşır ama farklı path string'leridir; `sticker` Image info'yu kullanır; `gif` ve `ptv` Video info'yu kullanır; farklı çağrı noktaları için farklı sayısal id'lere (1, 23, 25, 37, 42, 44, 57; `sticker` 20'dir) sahip birkaç `image` satırı vardır (id anlamı unknown); `group-history`, info'su `WhatsApp <X> Keys` biçiminde olmayan tek girdidir. Profil resimleri (`ppic`), sadece route yetenek kümesinde ve indirme generator çağrılarında görünür, bir `MmsType` olarak değil.
 
+2.27.2.2 (found, `X/0m9`): yukarıdaki her path string'i hâlâ mevcuttur; 15 `WhatsApp ... Keys` context'i artı `Group History`; `group-history` ordinal 117 (`0x75`), `chat-wallpaper-image` ordinal 152 (`0x98`, context `WhatsApp Chat Wallpaper Keys`, etiket `IMG`, alan `A0A`). Rotasyona uğramış tablodaki eski satırlar kadarıyla yeni eklenmiş değil; `chat-wallpaper-image`'ın 2.26.45.10'dan önce var olup olmadığı unknown.
+
 ---
 
 ## 4. Medya key'i ve türetimi
@@ -141,7 +145,7 @@ cipherKey = okm[16..48)
 macKey    = okm[48..80)
 ```
 
-`N6U.A01`, başka herhangi bir uzunluğu reddeder (`Invalid length of derived secret`). Ciphertext uzunluğu: `N6U.A00(n) = floor(n/16)*16 + 16 + 10` (PKCS#5 padded bloklar artı 10 MAC byte'ı).
+`N6U.A01`, başka herhangi bir uzunluğu reddeder (`Invalid length of derived secret`). (2.27.2.2, found: `X/H2g.A01` hâlâ `0x50`'yi korur ve 16 / 32 / 32'yi 0 / 16 / 48 offset'lerinde dilimler; cipher helper hâlâ `AES/CBC/PKCS5Padding` ve `AES/CBC/NoPadding`'i adlandırır. HKDF çağrı noktası ve uzunluk argümanı yeniden bulunmadı: unknown.) Ciphertext uzunluğu: `N6U.A00(n) = floor(n/16)*16 + 16 + 10` (PKCS#5 padded bloklar artı 10 MAC byte'ı).
 
 ### 4.3 Non-E2EE medya key'i (found, `MediaCryptoProvider` `C58155Q5r`)
 
@@ -149,7 +153,7 @@ macKey    = okm[48..80)
 nonE2eeKey = HKDF(e2eeKey, salt = 32 zero bytes, info = "non-e2ee-media-key", L = 32)
 ```
 
-`ContextInfo.mediaDomainInfo` (alan **74**, mesaj `DQT`), `mediaKeyDomain`'i (**1**: 0 UNKNOWN, 1 E2EE, 2 NON_E2EE) ve `e2eeMediaKey`'i (**2**) taşır. Flag **24661** ile alıcı, mesajdaki key'in domain'le eşleştiğini kontrol eder (`resolveKeyForDomain: mismatched e2eeMediaKey domain=`); uyuşmazlıkta verildiği gibi key'e geri döner. Hangi ürünlerin NON_E2EE domain'ini kullandığı: unknown.
+`ContextInfo.mediaDomainInfo` (alan **74**, mesaj `DQT`), `mediaKeyDomain`'i (**1**: 0 UNKNOWN, 1 E2EE, 2 NON_E2EE) ve `e2eeMediaKey`'i (**2**) taşır. Flag **24661** ile alıcı, mesajdaki key'in domain'le eşleştiğini kontrol eder (`resolveKeyForDomain: mismatched e2eeMediaKey domain=`); uyuşmazlıkta verildiği gibi key'e geri döner. Hangi ürünlerin NON_E2EE domain'ini kullandığı: unknown. (2.27.2.2: `non-e2ee-media-key` ve `resolveKeyForDomain` `X/Gs1`'dedir; `mediaDomainInfo`, `ContextInfo`'nun (`C0242DAe`) alan **74**'üdür, mesaj `C0096D4n`, `mediaKeyDomain` **1**, `e2eeMediaKey` **2**, 2.27.2.2 proto'sunda found. Flag **24661**'in çağrı noktası bulunamadı: sabit sadece AB-prop id listelerinde `X/0E0` / `X/07U` görünür.)
 
 ---
 
@@ -199,6 +203,8 @@ Alan numaraları, üretilmiş protobuf sınıflarından okunur. Sınıf adları 
 
 `Message` konteyner'ı (`C30628DTw`) numaraları (found): imageMessage **3**, documentMessage **7**, audioMessage **8**, videoMessage **9**, stickerMessage **26**, viewOnceMessage **37**, viewOnceMessageV2 **55**, viewOnceMessageV2Extension **59**, ptvMessage **66**, stickerPackMessage **86**, musicMessage **129**; `mediaNotifyMessage`, konteyner `BD3`'ün alanı **21**'dir.
 
+2.27.2.2 (found, 2.27.2.2'nin `whatsapp-deobfuscated.proto`'su; 2.26.49.6 → 2.27.2.2 proto diff'inde medya-mesajı girdisi yok): yukarıdaki tüm alan numaraları değişmedi. Sınıf id'leri rotasyona uğradı: `Message` konteyner'ı `C0260DAz`, `ImageMessage` `DAZ`, `VideoMessage` `C0239DAb` (aynı zamanda `ptvMessage` **66** tipi), `AudioMessage` `DAO`, `DocumentMessage` `DAW`, `ContextInfo` `C0242DAe`, `mediaNotifyMessage` konteyner'ı `C0259DAy`; `StickerMessage`, `HistorySyncNotification`, `ExternalBlobReference`, `MediaNotifyMessage` okunabilir adlarını taşır. Yukarıdaki listeler alt kümelerdir (örneğin `ImageMessage`'da **30**, `VideoMessage`'da **25** olan `annotations` 2.27.2.2'de mevcuttur; bu raporun yazıldığı sürümden eski olup olmadığı kontrol edilmedi).
+
 ### 6.1 Küçük resimler
 
 | Tür | Mekanizma (işaretlenmediyse found) |
@@ -238,6 +244,8 @@ https://<route authority>/<surface>/<type>/<urlSafeFileEncSha256>
         [&streaming=riff][&server_transcode=1][&server_thumb_gen=1][&_nc_cbep=1][&_nc_rmr=1]&auth=<auth>
 ```
 
+2.27.2.2 şablonu (found, `X/Fnn`): `[&_nc_cbep=1]` kalktı; builder `[&messageType=scheduled&dataTTL=<long>][&paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD]` ekler (aşağıdaki satırlar).
+
 | Parça | Değer |
 |------|------|
 | `surface` | `mms` (normal), `newsletter` (kanallar), `optimistic` (gönderi-öncesi yükleme); `AbstractC58025Pzy` |
@@ -249,10 +257,12 @@ https://<route authority>/<surface>/<type>/<urlSafeFileEncSha256>
 | `server_thumb_gen=1` | sadece `newsletter-image` / `-status` (flag **11191**) ve `newsletter-video` / `-status` (flag **11192**) için |
 | `server_transcode=1` | istek id'si 10 ve flag **9096** ile `newsletter-video` |
 | `_nc_rmr=1` | newsletter-olmayan yüklemeler (istek flag'i `A0N`) |
-| `_nc_cbep=1` | istek buna izin verdiğinde ve flag **17404** açıkken (anlamı unknown) |
+| `_nc_cbep=1` | istek buna izin verdiğinde ve flag **17404** açıkken (anlamı unknown). 2.27.2.2'de değişti: 2.27.2.2 smali'sinin hiçbir yerinde `_nc_cbep` string'i ve `0x43fc` (17404) sabiti yok; parametre kaldırıldı veya düz string'lerin dışına taşındı (kaldırma inferred) |
+| `messageType=scheduled`, `dataTTL` (2.27.2.2'de yeni, found) | `Long` tipinde bir istek alanı null değilse ikisi birlikte eklenir; `dataTTL` o sayının ondalık string halidir. Sayının anlamı (saniye? zamanlanmış-mesaj TTL'si?) ve onu ayarlayan kod: unknown; "scheduled" sadece literal'dir |
+| `paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD` (2.27.2.2'de yeni, found) | istek 13'e (`0xd`) eşit bir integer taşıdığında, `_nc_rmr` ile aynı builder adımı içinde eklenir. AB prop'ları `MEDIA_DUAL_UPLOAD_FORWARDING_KILLSWITCH` (14555), `STATUS_IMAGE_DUAL_UPLOAD_POSTER_KILLSWITCH` (17792) ve `..._VIEWER_KILLSWITCH` (17793) research archive'in 2.27.2.2 taramasında mevcuttur; bunları bu parametreye bağlamak inferred'dir |
 | `type`, `media_id`, `media_id_upload` | `media_id` = bir yükleme UUID'sinin en-önemli 63 biti; `media_id_upload` = en-önemsiz 63 bit, sadece istekte ekstra girdiler varsa; `type` bir çağıran string'idir (anlam: unknown) |
 
-`_nc_cbep` ve `_nc_rmr` query adlarının anlamı unknown'dır (sadece isimler).
+`_nc_cbep` (sadece 2.26.41.6) ve `_nc_rmr` query adlarının anlamı unknown'dır (sadece isimler). 2.27.2.2: `upload_token_random_bytes`, `Upload token has not been set`, `server_thumb_gen`, `server_transcode`, `stream` / `streaming=riff`, `media_id`, `media_id_upload` ve `_nc_rmr` `X/Fnn`'de yeniden found.
 
 ### 8.2 Token (found, `C43489Iy4.A00`)
 
@@ -315,6 +325,8 @@ https://<route authority><directPath>?direct_ip=<0|1>[&auth=<..>][&hash=<..>][&_
 
 Constructor bir medya hash'i, bir direct path veya bir çapraz referans gerektirir (`media hash, direct path, or cross reference is required`). `mode`, `auto` veya `manual`'dır. `_nc_map=whatsapp-nofna`, sunucu listesindeki `LOW_CACHE_HIT_RATE_MEDIA_TYPES`'taki (AB prop, flag **4836**) tipler için eklenir. `auth` query'si, flaglenmiş bir path'te (`PTU.A03`) eklenir ve mevcut bir `auth` parametresinin yerini alır. Profil resimleri `ppic` tipini kullanır; statik asset'ler `_nc_cat` ile `/wa/static`'i kullanır.
 
+2.27.2.2 (found, `X/Fnm`): generator, `directPath` ve hash'in yanı sıra bir "cross reference" kabul eder; ikisi karşılıklı dışlayıcıdır (`direct path and cross reference are mutually exclusive`) ve cross reference "scheduled UUIDv4 formatı"nda olmalıdır (`cross reference must use the scheduled UUIDv4 format`). `direct_ip`, `auth`, `hash`, `mode`, `_nc_cat`, `_nc_map`, `LOW_CACHE_HIT_RATE_MEDIA_TYPES` query adları ve flag **4836** hâlâ oradadır. Yükleme tarafındaki `messageType=scheduled` ile bağlantı (bölüm 8.1) sadece paylaşılan literal'e dayanır, inferred.
+
 ### 9.2 Bucket ve host seçimi (decompile edilmiş kontrol akışı, kısmen bozuk)
 
 - Host'lar `download` yeteneğine ve bucket string'ini içeren `download_buckets`'a göre filtrelenir.
@@ -332,6 +344,7 @@ Constructor bir medya hash'i, bir direct path veya bir çapraz referans gerektir
 | Kısmi | önizlemeler 262144 byte'lık bir önek kullanır (`Range: bytes=0-262143`) |
 | 416 | `Content-Range` `*/<size>` olduğunda ve yerel boyuta eşit olduğunda tamamlanmış olarak ele alınır; aksi halde yeniden başlat (flag **29305**) veya hata |
 | Allow-list | flag sembolü `PTU.A04` ile, URL'de `category=PSA` yoksa host `whatsapp.net`, `whatsapp.com`, `facebook.net`, `facebook.com`, `instagram.net`, `instagram.com`, `fbcdn.net`, `fbcdn.com`, `cdninstagram.net`, `cdninstagram.com` içinde olmalıdır (suffix eşleşmesi); aksi halde `invalid_url` (8) / log `host not in media CDN allow-list` |
+| Politika kontrolleri (2.27.2.2'de yeni, `X/Hab`'de string olarak found) | log tag'leri `PlainDownloadTransfer/policy-rejected/{prefix,content-length,content-range,output-offset,body}` ve `PlainDownloadTransfer/deferred/object size not admitted`; büyük olasılıkla indirme durumu 36 `policy_rejected`'i üretirler (bölüm 10.2; inferred: `0x24` sabiti `prefix` tag'inden hemen önce yüklenir). Eşikler ve politikanın neyi karşılaştırdığı okunmadı: unknown |
 
 ### 9.4 Doğrulama (found)
 
@@ -373,8 +386,10 @@ Decrypt stream'i MAC'i kontrol eder; hash aşamaları durumlara eşlenir 7 `hash
 | 14 | prefetch_end | 31 | failed_hash_verification |
 | 15 | watls_error | 32 | enc_hash_mismatch |
 | 16 | server_error | 34 | deduped |
+| | | 36 | policy_rejected (2.27.2.2'de yeni) |
+| | | 37 | failed_sidecar_scan_length_mismatch (2.27.2.2'de yeni) |
 
-Kodlar 10, 22, 33 ve başka herhangi bir şey `invalid` yazdırır. `QKK.A04`, 1, 2, 3, 11, 15, 16, 18, 19, 20 ve 25'i (ağ-tipi başarısızlıklar; etiket inferred) gruplar.
+Kodlar 10, 22, 33 ve başka herhangi bir şey `invalid` yazdırır (2.27.2.2: ayrıca 35; adlar `X/H4v.A08` packed switch'inden yeniden okundu, indeksler 0-37, found; iki yeni kodun semantiği okunmadı, `failed_sidecar_scan_length_mismatch` büyük olasılıkla bölüm 7'deki progressive-image scan-uzunluğu kontrolüdür, addan inferred). `QKK.A04`, 1, 2, 3, 11, 15, 16, 18, 19, 20 ve 25'i (ağ-tipi başarısızlıklar; etiket inferred) gruplar.
 
 ### 10.3 Yükleme sonucu (found, metrik adları `media_upload_<NAME>`)
 
@@ -399,6 +414,9 @@ Kodlar 10, 22, 33 ve başka herhangi bir şey `invalid` yazdırır. `QKK.A04`, 1
 | 17 | FAILED_NETWORK | 38 | FAILED_STREAMING_METADATA_TOO_LARGE |
 | 18 | FAILED_WATLS | 39 | FAILED_MUSIC_REPORTING |
 | 19 | FAILED_URL | 20 / 21 | FAILED_TRANSCODING_UNKNOWN / FAILED_FILE_FORMAT_UNSUPPORTED |
+| | | 40 | FAILED_RESEND_INTEGRITY_CHECK (2.27.2.2'de yeni) |
+
+2.27.2.2 (found): 1-39 kodları ve adları `X/Ya1` packed switch'inden yeniden okundu ve değişmedi; 40 kodu yeni, tetikleyicisi okunmadı (unknown, ad yeniden gönderilen medya üzerinde bir kontrole işaret ediyor, inferred).
 
 `QBE.A00`'da exception eşlemesi (found): `FileNotFoundException` 7, `NoSuchAlgorithmException` 16, `SocketTimeoutException` 10, `UnknownHostException` 22, diğer `IOException` 18 (ağ kapalı) veya 3, `CancellationException` 1, `C7CL` 21, başka herhangi bir şey 31. 5, 21, 24, 34, 35 veya 36 ile bir başarısız-olmayan sonuçtan sonra cache'lenmiş key ve hash (`A0B`, `A0C`) temizlenir.
 
@@ -415,7 +433,7 @@ Bir indirme nesne gittiği için başarısız olduğunda (tipik olarak durum 5 `
 | Multi-device (kendi primary'si) | durum 327 | `<receipt to=<own primary jid> id=<stanza id> type="server-error"><encrypt><enc_p>..</enc_p><enc_iv>..</enc_iv></encrypt><rmr jid=<chat> from_me="true\|false" [participant=..]/></receipt>` |
 | Legacy | durum 77 | `<receipt to=<chat jid> id type="server-error" [participant] category="peer">[<encrypt>..</encrypt>]</receipt>` (`rmr` yok) |
 
-`enc_iv`, 12 rastgele byte'tır; `enc_p`, stanza id'sini taşıyan bir mesajdan native olarak üretilir (`JniBridge.jvidispatchOOOOO(0, stanzaId, model, mediaKey, iv)`). Native kütüphane, HKDF info `WhatsApp Media Retry Notification`'ı tutar; stanza id AAD olarak ve 32-byte'lık bir HKDF key ile AES-GCM, 12-byte'lık IV'den ve Baileys uygulamasından inferred'dir. Sunucu prop'ları `mms4_media_retry_notification_encryption_enabled` ve `mms4_server_error_receipt_encryption_enabled` dictionary token'larıdır (etki inferred: `<encrypt>`'in gönderilip gönderilmediğini gater).
+`enc_iv`, 12 rastgele byte'tır; `enc_p`, stanza id'sini taşıyan bir mesajdan native olarak üretilir (`JniBridge.jvidispatchOOOOO(0, stanzaId, model, mediaKey, iv)`). Native kütüphane, HKDF info `WhatsApp Media Retry Notification`'ı tutar; stanza id AAD olarak ve 32-byte'lık bir HKDF key ile AES-GCM, 12-byte'lık IV'den ve Baileys uygulamasından inferred'dir. Sunucu prop'ları `mms4_media_retry_notification_encryption_enabled` ve `mms4_server_error_receipt_encryption_enabled` dictionary token'larıdır (etki inferred: `<encrypt>`'in gönderilip gönderilmediğini gater). (2.27.2.2, found: `WhatsApp Media Retry Notification` hâlâ `libwhatsapp.so`'da bir string'dir; `mediaretry`, `cross-account-rmr` (`X/14x`), `mms4_media_retry_notification_encryption_enabled` yeniden found; writer / handler çağrı noktaları ve `JniBridge` argümanları yeniden okunmadı.)
 
 ### 11.2 Cevap: bildirim `mediaretry` (found, `MediaRetryNotificationHandler`)
 
@@ -488,7 +506,7 @@ Sohbet-başına bir tema "sohbete gönder" akışı, değiştirilmeden bu genel 
 | Setter yüzeyi | tanımlayıcı, sıradan görüntü-mesajı builder'larının kullandığı **aynı genel medya-eki setter arayüzü** olan `LX/1iA` (`LX/19i`'yi extend eder) üzerinden push edilir; alanları `imageMessage`'ın `directPath` (**11**), `mediaKey` (**8**) ve `fileSha256`/`fileEncSha256` byte alanlarıyla (**9**/**12**, bölüm 6) pozisyonel olarak hizalanır |
 | Mimetype | aynı çağrıda `image/jpeg` açıkça ayarlanır |
 
-Bu, yerel-sadece bir görüntü-tercih senkronizasyonu değil, gerçek bir sohbet eşine (`targetJid`) gönderilir: görüntü-destekli temalar için wallpaper bitmap'inin kendisi yeniden kodlanır ve standart E2EE medya yolu üzerinden yüklenir, böylece alıcı istemci bilinen bir tema preset'i uygulamak yerine gerçek bir görüntüyü indirir ve çözer. Bu akış için (group-history'nin `/mms/group-history`'sinin aksine, bölüm 14) özel bir yükleme medya-tipi veya HTTP-path override'ı bulunmadı — mevcut bir `MmsType`'ı yeniden kullandığı görünüyor (muhtemelen `image`, ayrı olarak doğrulanmamış).
+Bu, yerel-sadece bir görüntü-tercih senkronizasyonu değil, gerçek bir sohbet eşine (`targetJid`) gönderilir: görüntü-destekli temalar için wallpaper bitmap'inin kendisi yeniden kodlanır ve standart E2EE medya yolu üzerinden yüklenir, böylece alıcı istemci bilinen bir tema preset'i uygulamak yerine gerçek bir görüntüyü indirir ve çözer. Bu akış için (group-history'nin `/mms/group-history`'sinin aksine, bölüm 14) özel bir yükleme medya-tipi veya HTTP-path override'ı bulunmadı — mevcut bir `MmsType`'ı yeniden kullandığı görünüyor (muhtemelen `image`, ayrı olarak doğrulanmamış). 2.27.2.2'de değişti (found): `ChatWallpaperUploader` özel bir medya-tipi girdisi `chat-wallpaper-image`'ı yükler (`X/0m9.A0A`, ordinal 152, HKDF context `WhatsApp Chat Wallpaper Keys`, bölüm 3), dolayısıyla "muhtemelen `image`" tahmini o build için geçerli değildir; uploader hâlâ `MediaUploadCoordinatorImpl` üzerinden gider (metotlar artık `A0H` / `A0J`, sınıf `smali_classes9`'da, gönderici hâlâ `smali_classes11`'de). Yukarıda adı geçen `"E2EE"` mod literal'i 2.27.2.2'de `ChatWallpaperUploader`'da yok ve mod etiketi yeniden izlenmedi (unknown); yukarıdaki tablodaki `LX/...` id'leri 2.26.45.10'dur ve yeniden çözülmedi.
 
 **Unknown**: bu eki sonunda taşıyan tam `Message` oneof alanı — `LX/19i`/`LX/1iA`, birçok çıkış mesajı tipi tarafından kullanılan büyük paylaşımlı temel sınıflardır, ve setter'larının ötesindeki somut tahsis noktasına bu geçişte ulaşılmadı. Ayrıca unknown: düz-renk/wallpaper-yok bir tema seçiminin (`DEFAULT`/`NONE`) hiç gönderilip gönderilmediği, yoksa yerel-sadece kalıp kalmadığı. Bu özellik için yeni bir protobuf mesaj tipi veya GraphQL/MEX operasyonu bulunamadı (2.26.41.6→2.26.45.10 proto ve query diff'lerine karşı kontrol edildi); en savunulabilir okuma, bunun mevcut bir medya-mesajı alanına bindiğidir, en olası olarak `imageMessage`'ın kendisine — **inferred**, doğrulanmamış.
 
@@ -496,23 +514,24 @@ Bu, yerel-sadece bir görüntü-tercih senkronizasyonu değil, gerçek bir sohbe
 
 ## 15. Medya parser'larının native sağlamlaştırılması (found, açılmış kütüphanelerin string'leri ve export'ları)
 
-Superpack arşivinden 81 paylaşımlı nesne açılır. Saldırgan-kontrollü byte'ların bellek-güvensiz parser'ları sandbox'lanmış veya Rust ile değiştirilmiştir.
+Superpack arşivinden 81 paylaşımlı nesne açılır (2.26.41.6; 2.27.2.2 `Libs/` kümesi 89 `.so` dosyası içerir). Saldırgan-kontrollü byte'ların bellek-güvensiz parser'ları sandbox'lanmış veya Rust ile değiştirilmiştir. 2.27.2.2'deki değişiklikler (2.27.2.2 kütüphanelerinde strings / `nm -D` ile found) satır başına etiketlenmiştir.
 
 | Girdi | Bileşen | Sağlamlaştırma |
 |-------|-----------|-----------|
-| WebP | `libstatic-webp.so` (43 KB) | WebAssembly'ye derlenmiş ve wasm2c tarafından C'ye düşürülmüş libwebp (`w2c_$webp.wasm_webp_decode_premul_helper`, `wasm2c_$webp.wasm_instantiate`), thread-local bir sandbox'ta wrapper `whatsapp::security::LibwebpSandbox`; Java flag'i `sWebPSandboxEnabled`; başarısızlık logu `sandboxed WebP decode failed: status=%d`; korumalar `Malloc returned pointer outside the sandbox memory` |
-| GIF | `libwa_sandboxed_gifimage.so` | bir wasm2c / WASI-minrt sandbox'ında giflib (`GiflibSandbox`, `wasi::minrt`); JNI sınıfları `SandboxedGifImage`, `SandboxedGifFrame`; koruma `Called memcpy for memory larger than the sandbox` |
-| Ogg / Opus dosyaları | `libwhatsapp.so` | `libogg.wasm` ve `opusfile.wasm` için RLBox wasm2c sandbox'ları (`rlbox_wasm2c_sandbox`), `SandboxedOpusMultistreamDecoder`, `wa_ogg_opus::SandboxedOggFile`; JNI `opusSetSandboxingEnabled`; trap logu `wasm2c sandbox trap: %s (code=%d)` |
-| Konteyner ve stream ayrıştırma | `libwhatsapp.so` Rust crate'leri | `libmp4operations-rs` (tkhd, mvhd, mdhd, stsc, stts, stz2, ctts, hvcc, clap, sidx, emsg, mfhd, hdlr, DASH segmenter, edit list'ler), `libwamediastreams-rs` (amr, av1 OBU, flac, h264, h265, mp3 / ID3, ogg, opus, qcelp, speex, theora, vorbis, vp8, xmp, avc SPS), `libwaimageoperations-rs` (exif, gif, jpeg, png, webp), `libwamediacommon-rs` (`jpegrepair.rs`, `errorcodes.rs`), `libwamediaprovenance-rs` (IPTC digital-source-type değerleri, `trainedAlgorithmicMedia` gibi, C2PA) |
-| AV1 çözme | `libdav1d.so` | dav1d **1.5.1** (versiyon string'i); `dav1d_*` API'sini export eder |
+| WebP | `libstatic-webp.so` (43 KB) | WebAssembly'ye derlenmiş ve wasm2c tarafından C'ye düşürülmüş libwebp (`w2c_$webp.wasm_webp_decode_premul_helper`, `wasm2c_$webp.wasm_instantiate`), thread-local bir sandbox'ta wrapper `whatsapp::security::LibwebpSandbox`; Java flag'i `sWebPSandboxEnabled`; başarısızlık logu `sandboxed WebP decode failed: status=%d`; korumalar `Malloc returned pointer outside the sandbox memory`. 2.26.49.6 / 2.27.2.2'de değişti (found): `libstatic-webp.so` artık 29.072 B'lık bir shim'dir (sadece `JNI_OnLoad` export edilir, 10 tanımsız `WebP*` import'u, yukarıdaki string'lerin hiçbiri yok); wasm2c framework'ü ve `SandboxedWebPImage` / `WebpSandboxError` `librust.so`'da yaşar (`wa_sandbox_jni`, `WasmSandboxMemoryPool`, 12 farklı `wasm2c sandbox trap:` türü) |
+| GIF | `libwa_sandboxed_gifimage.so` | bir wasm2c / WASI-minrt sandbox'ında giflib (`GiflibSandbox`, `wasi::minrt`); JNI sınıfları `SandboxedGifImage`, `SandboxedGifFrame`; koruma `Called memcpy for memory larger than the sandbox`. 2.27.2.2'de değişti (found): `libwa_sandboxed_gifimage.so` ve `SandboxedGifImage` sınıfı 2.27.2.2 kütüphanelerinde ve smali'sinde yok; sandbox'sız Fresco `libgifimage.so` (38.144 B, giflib string'leri) hâlâ gönderilir ve yüklenir, `librust.so`'da da bir Rust GIF decoder'ı vardır (`libwaimageoperations-rs/src/gif/decoder.rs`, daha önce de mevcuttu). Alınan GIF'leri hangi decoder'ın işlediği ve 2.27.2.2'de GIF'in sağlamlaştırma sınıfı: unknown |
+| Ogg / Opus dosyaları | `libwhatsapp.so` | `libogg.wasm` ve `opusfile.wasm` için RLBox wasm2c sandbox'ları (`rlbox_wasm2c_sandbox`), `SandboxedOpusMultistreamDecoder`, `wa_ogg_opus::SandboxedOggFile`; JNI `opusSetSandboxingEnabled`; trap logu `wasm2c sandbox trap: %s (code=%d)`. 2.27.2.2: `libwhatsapp.so` hâlâ `SandboxedOpusMultistreamDecoder`, `SandboxedOggFile`, `enableOpusfileSandboxing`, `opusSetSandboxingEnabled` ve `error reading sandboxed ogg file`'a sahiptir; `rlbox_wasm2c_sandbox`, `libogg.wasm` ve `opusfile.wasm` string'leri içinde bulunamadı (yokluğun kanıtı değil) ve `wa_opusfile_*` sembolleri `librust.so`'da da görünür |
+| Konteyner ve stream ayrıştırma | `libwhatsapp.so` Rust crate'leri (2.27.2.2'de değişti: crate path'leri `librust.so`'dadır, `libwhatsapp.so` / `libwhatsappmerged.so`'da 0 isabet; `libwamediastreams-rs/src/av1/integrity` tek yeni modüldür, `jpegrepair.rs` string olarak bulunamadı, `libwamediacommon-rs` `errorcodes.rs`, `filehandling.rs`, `lzw.rs`'yi gösterir) | `libmp4operations-rs` (tkhd, mvhd, mdhd, stsc, stts, stz2, ctts, hvcc, clap, sidx, emsg, mfhd, hdlr, DASH segmenter, edit list'ler), `libwamediastreams-rs` (amr, av1 OBU, flac, h264, h265, mp3 / ID3, ogg, opus, qcelp, speex, theora, vorbis, vp8, xmp, avc SPS), `libwaimageoperations-rs` (exif, gif, jpeg, png, webp), `libwamediacommon-rs` (`jpegrepair.rs`, `errorcodes.rs`), `libwamediaprovenance-rs` (IPTC digital-source-type değerleri, `trainedAlgorithmicMedia` gibi, C2PA) |
+| AV1 çözme | `libdav1d.so` | dav1d **1.5.1** (versiyon string'i); `dav1d_*` API'sini export eder. 2.27.2.2 (found): versiyon string'i ve `dav1d_version_api` değişmedi, ama binary farklıdır (632.736 B, +3,7 KB) ve 16 sembol export eder: yeni `dav1d_meta_set_image_fast_paths(ctx, v)`, `v`'yi (< 4, aksi halde -22) `ctx+0xf5b8`'e yazar; amacı ve okuyucuları unknown (ad bir Meta yamasına işaret ediyor: inferred) |
+| AVIF çözme / kodlama (2.27.2.2'de yeni) | `libavif_utils_wa.so` (166.040 B) | libavif'i statik olarak gömer, `libdav1d.so` üzerinden çözer (`dav1d_*` import'ları, `dav1d_meta_set_image_fast_paths` dahil), `dlopen` ile yüklenen `libSvtAv1Enc.so` üzerinden kodlar; Java karşılıkları `AvifDecoder` / `AvifEncoder`; kutu-doğrulama string'leri (`Box[ftyp]`, `Box[meta]`, `Box[iinf]`, `Box[grid]`, `Box[tmap]`), sandbox yok, bellek-güvenli dil yok: found. AVIF kutu parser'ının kendisi incelenmedi; alınan AVIF'in kullanıcı etkileşiminden önce ona ulaşıp ulaşmadığı: sadece inferred |
 | AV1 kodlama | `libwzav1.so` | versiyon 2.3.1; sadece `wz_encoder_*` ve `wz_codec_version*` export eder; decoder sembolü yok, bu yüzden uzak bitstream'leri ayrıştırmaz |
 | H.264 / H.265 frame'leri | platform `MediaCodec` | uygulamanın dışında |
 
-Rust'taki parser'lar bellek bozulması yerine panic'lerle başarısız olur (`assertion failed: ...`, `While parsing field '...' in ...`): string olarak found, etki inferred. `rlbox` sandbox'ı `libwhatsapp.so`'daki libogg ve opusfile'ı kapsar; diğer kütüphaneler RLBox wrapper'ı olmadan wasm2c kullanır (sembollerden inferred). Her gelen medya yolunun kullanıcı etkileşiminden önce bu parser'lara ulaşıp ulaşmadığı: unknown. Dinamik davranış (fuzzing, çalışma-zamanı çökmeleri): test edilmedi.
+Rust'taki parser'lar bellek bozulması yerine panic'lerle başarısız olur (`assertion failed: ...`, `While parsing field '...' in ...`): string olarak found, etki inferred. `rlbox` sandbox'ı `libwhatsapp.so`'daki libogg ve opusfile'ı kapsar; diğer kütüphaneler RLBox wrapper'ı olmadan wasm2c kullanır (sembollerden inferred). Her gelen medya yolunun kullanıcı etkileşiminden önce bu parser'lara ulaşıp ulaşmadığı: unknown. Dinamik davranış (fuzzing, çalışma-zamanı çökmeleri): test edilmedi. (2.27.2.2: yukarıdaki `rlbox` ifadesi 2.26.41.6 string'lerine dayanır; Opus satırına bakın.)
 
 ### 15.1 dav1d 1.5.1 fuzz run'u (2.26.34.4, tested, negative)
 
-Upstream dav1d 1.5.1 — yukarıdaki `libdav1d.so` satırıyla aynı sürüm — bağımsız olarak `clang + libFuzzer + ASan/UBSan` ile derlendi ve 10-seed'lik bir AV1 corpus'u üzerinde çalıştırıldı (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, yeniden üretilebilir). Kısa bir kampanya, hedef çökme yok; kapsama ~30.6k basic block / ~141k feature. Bir `AddressSanitizer: SEGV` ortaya çıktı ama dav1d'ye değil libFuzzer'ın fork-mode koordinatörüne izlendi — tam corpus tek-process olarak exit 0 ile yeniden oynatılıyor. Sadece kısa bir çalıştırmadan negatif sonuç, yokluğun kanıtı değil; dav1d 1.5.1 zaten OSS-Fuzz-kapsamında, bu yüzden bu, binary'nin OSS-Fuzz-test edilmiş sürümle eşleştiğini doğrulamanın ötesinde az şey ekliyor. Kanıt kapsamı: `WhatsApp_2.26.34.4` (arm64-v8a) — 2.26.41.6'nın `libdav1d.so`'sına karşı yeniden çalıştırılmadı; versiyon string'inin farklı olması beklenmiyor ama doğrulanmadı. Kaynak: brain `Protocols/native-media-hardening/info.md` §1.4.
+Upstream dav1d 1.5.1 — yukarıdaki `libdav1d.so` satırıyla aynı sürüm — bağımsız olarak `clang + libFuzzer + ASan/UBSan` ile derlendi ve 10-seed'lik bir AV1 corpus'u üzerinde çalıştırıldı (`Tools/dav1d-fuzzing/build_and_fuzz.sh`, yeniden üretilebilir). Kısa bir kampanya, hedef çökme yok; kapsama ~30.6k basic block / ~141k feature. Bir `AddressSanitizer: SEGV` ortaya çıktı ama dav1d'ye değil libFuzzer'ın fork-mode koordinatörüne izlendi — tam corpus tek-process olarak exit 0 ile yeniden oynatılıyor. Sadece kısa bir çalıştırmadan negatif sonuç, yokluğun kanıtı değil; dav1d 1.5.1 zaten OSS-Fuzz-kapsamında, bu yüzden bu, binary'nin OSS-Fuzz-test edilmiş sürümle eşleştiğini doğrulamanın ötesinde az şey ekliyor. Kanıt kapsamı: `WhatsApp_2.26.34.4` (arm64-v8a) — 2.26.41.6'nın `libdav1d.so`'sına karşı yeniden çalıştırılmadı; versiyon string'inin farklı olması beklenmiyor ama doğrulanmadı. 2.27.2.2: versiyon string'i hâlâ `1.5.1`'dir (found), ama gönderilen binary'de fazladan bir Meta-tarzı export ve yeniden derlenmiş kod vardır; dolayısıyla upstream-1.5.1 fuzz sonucu `dav1d_meta_set_image_fast_paths`'i veya WhatsApp-tarafı herhangi bir değişikliği kapsamaz; çalıştırma tekrarlanmadı. Kaynak: research archive `Protocols/native-media-hardening/info.md` §1.4.
 
 ---
 
@@ -538,6 +557,8 @@ Upstream dav1d 1.5.1 — yukarıdaki `libdav1d.so` satırıyla aynı sürüm —
 | **24661** | `MediaCryptoProvider` | non-E2EE key domain doğrulaması |
 | **29305** | `PlainDownloadTransfer` | 416 işleme |
 | **37982**, **38437** | `C43481Ixw` | Tigon prop'u, istek timeout'u |
+
+2.27.2.2 flag yeniden-kontrolü (found: sayısal sabit, aynı mantığı tutan rotasyonlu sınıftadır; semantik yeniden okunmadı, bu yüzden id-anlam eşlemesi yukarıda listelendiği gibi kalır): **12149** ve **21807** `X/0c9`'da; **2134**, **2136**, **4073** `X/HL8`'de; **4836** `X/Fnm`'de; **9096** `X/H0x`'te; **13748** `X/H3R`'de; **29305** `X/Hab`'de; **5718** `X/14x`'te; **11191** / **11192** `X/0lR`'de. Değişti: **17404** (`_nc_cbep`) için 2.27.2.2 smali'sinde hiçbir yerde sabit yok; **24661**'in `X/Gs1`'de çağrı noktası yok (sadece AB-prop id listeleri). Yeniden çözülmedi: **149**, **257**, **258**, **12446**, **12545**, **27920**, **37982**, **38437**.
 
 ---
 
@@ -643,12 +664,31 @@ Pratik sonuçlar (sadece kod okundu): bir `md-msg-hist` nesnesinin Baileys yükl
 | Öğe | Durum |
 |------|--------|
 | Sunucu davranışı (token doğrulama, dedupe, nesne ömrü, view-once silme) | sunucu tarafı |
-| Query adları `_nc_cbep`, `_nc_rmr`, `type`; flag **21807** ve `PTU.*` id'leri | isimler veya anlam çözülmemiş |
+| Query adları `_nc_rmr`, `type` (ve 2.26.41.6'da `_nc_cbep`); flag **21807** ve `PTU.*` id'leri | isimler veya anlam çözülmemiş |
+| 2.27.2.2 eklemeleri: `messageType=scheduled` / `dataTTL`, `paired_media_type`, indirme URL'sinde cross reference, `policy_rejected` (36), `failed_sidecar_scan_length_mismatch` (37), yükleme sonucu 40 `FAILED_RESEND_INTEGRITY_CHECK`, `dav1d_meta_set_image_fast_paths` | isimler found; tetikleyiciler, değerler ve anlam çözülmemiş |
+| `libwa_sandboxed_gifimage.so` kaldırıldıktan sonra GIF decoder seçimi; AVIF kutu-parser'ının erişilebilirliği | izlenmedi |
 | `MmsType`'taki sayısal id'ler (1, 20, 23, 25, 37, 42, 44, 57, ...) | anlam çözülmemiş |
-| Native medya-retry cipher'ı (AES-GCM, AAD, key uzunluğu) | info string'i found; algoritma inferred |
+| Native medya-retry cipher'ı (AES-GCM, AAD, key uzunluğu) | info string'i found (2.27.2.2'de hâlâ `libwhatsapp.so`'da); algoritma inferred |
 | `ip_token` tüketimi, `X-FB-nc-oc` değeri, `Companion_User_Secret` kaynağı | çözülmemiş |
 | NON_E2EE medya key domain'inin kullanımı | çözülmemiş |
 | Express path ve optimistic upload protokolleri | çözülmemiş |
 | Denemeler arasındaki tam host sırası ve moda-bağlı deneme sayıları | decompile edilmiş kontrol akışı bozuk |
 | Hangi gelen medyanın kullanıcı etkileşiminden önce hangi sandbox'lanmış parser'a ulaştığı | eşlenmemiş |
 | Trafik | hiçbir şey yakalanmadı; dinamik test yok |
+
+---
+
+## 22. 2.27.2.2 yeniden doğrulaması (2026-12-31)
+
+Bu raporun sayılarının, adlarının ve string'lerinin tüketici 2.27.2.2'ye karşı statik yeniden kontrolü (apktool smali, `Libs/*.so`, `whatsapp-deobfuscated.proto`, research archive delta'ları). Hiçbir şey yakalanmadı, hiçbir şey `tested` değil. Başlık 2.26.41.6'da kalır: flag anlamları, HTTP header değerleri, bölüm 11-13 çağrı-noktası ayrıntıları ve Baileys sütunu tam olarak yeniden okunmadı (dokunulan yerlerde satır içi etiketlendi).
+
+| Alan | Sonuç | Katman |
+|------|-------|--------|
+| `media_conn` IQ'su, yanıt attribute'ları, 34-tip yetenek kümesi, timer'lar | değişmedi (sınıf id'leri rotasyona uğradı: `X/0c9`, `X/26p`, `X/26w`) | found |
+| `MmsType` tablosu, HKDF info string'leri, 80-byte dilimleme, `PKCS5` / `NoPadding` cipher string'leri | değişmedi (`X/0m9`, `X/H2g`); `group-history` 117, `chat-wallpaper-image` 152 ordinal'leri kaydedildi | found |
+| Mesaj / medya proto alan numaraları (bölüm 6) | değişmedi; sınıf id'leri rotasyona uğradı | found |
+| Yükleme URL'si | `_nc_cbep` / flag 17404 gitti; `messageType=scheduled&dataTTL`, `paired_media_type=ORIGINAL_VIDEO_DUAL_UPLOAD` eklendi | found |
+| İndirme URL'si, transfer | cross reference (scheduled UUIDv4, `directPath` ile dışlayıcı) ve `policy-rejected` kontrolleri eklendi | found |
+| İndirme durumu / yükleme sonucu tabloları | durum 36, 37 ve yükleme sonucu 40 eklendi; tüm eski kodlar değişmedi | found |
+| Wallpaper gönderimi | özel `chat-wallpaper-image` medya tipi; `E2EE` literal'i bulunamadı | found / unknown |
+| Native sağlamlaştırma | WebP sandbox'ı ve Rust medya crate'leri `librust.so`'da; `libwa_sandboxed_gifimage.so` kaldırıldı; `libavif_utils_wa.so` yeni; dav1d hâlâ 1.5.1, bir fazla export ile | found |

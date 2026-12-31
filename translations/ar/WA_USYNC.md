@@ -1,4 +1,4 @@
-<!-- src-sha1: 8e15828bcc50ba6f6a9c5388872afeef15451af0 -->
+<!-- src-sha1: 00def5631c86d6f70b826409364848e89133987d -->
 # WhatsApp USync — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** USync IQ (`xmlns="usync"`): الأوضاع (modes) والسياقات (contexts) وأنواع المزامنة، بنية stanza الطلب والاستجابة، بروتوكولات الاستعلام (contact, sidelist, status, text_status, picture, business, devices, disappearing_mode, lid, username)، البحث عن جهات الاتصال واكتشاف أرقام الهواتف، مزامنة قائمة الأجهزة، فحوصات key-index وADV، ربط LID، إثراء رموز الخصوصية (privacy-token)، MEX `UsyncQuery` والتوجيه لكل بروتوكول، حدود المعدل وbackoff، محفزات العميل، feature flags، مقارنة مع Baileys
@@ -7,16 +7,16 @@
 
 ## 1. ما هو (تقنيًا)
 
-USync هو استعلام "من هو هذا المستخدم" المجمّع. يحمل IQ واحد قائمة مستخدمين وقائمة بروتوكولات (أنواع بيانات)؛ ويجيب الخادم لكل مستخدم ولكل بروتوكول. يخدم شكل stanza نفسه أربع مهام: رفع دفتر العناوين وتنزيله، وعمليات البحث المفردة عن رقم هاتف، وتحديث بيانات الملف الشخصي (الحالة، الصورة، النشاط التجاري، الوضع المؤقت)، وتحديث قائمة الأجهزة لتوزيع الرسائل (fan-out). جميع العبارات مأخوذة من التحليل الساكن لـ APK المفكَّك؛ ولم يُلتقط أي شيء على الشبكة. المستويات: **found** = مقروء في الكود، **inferred** = مستنتج، **unknown** = غير محسوم. الأسماء المشوَّشة (obfuscated) خاصة بكل بناء، وقد أُعيد حلّها في 2.26.41.6.
+USync هو استعلام "من هو هذا المستخدم" المجمّع. يحمل IQ واحد قائمة مستخدمين وقائمة بروتوكولات (أنواع بيانات)؛ ويجيب الخادم لكل مستخدم ولكل بروتوكول. يخدم شكل stanza نفسه أربع مهام: رفع دفتر العناوين وتنزيله، وعمليات البحث المفردة عن رقم هاتف، وتحديث بيانات الملف الشخصي (الحالة، الصورة، النشاط التجاري، الوضع المؤقت)، وتحديث قائمة الأجهزة لتوزيع الرسائل (fan-out). جميع العبارات مأخوذة من التحليل الساكن لـ APK المفكَّك؛ ولم يُلتقط أي شيء على الشبكة. المستويات: **found** = مقروء في الكود، **inferred** = مستنتج، **unknown** = غير محسوم. الأسماء المشوَّشة (obfuscated) خاصة بكل بناء، وقد أُعيد حلّها في 2.26.41.6؛ وتبقى معرّفات الفئات في الجداول أدناه عند 2.26.41.6 ما لم تُوسَم، أما معرّفات 2.27.2.2 ففي القسم 1.1.
 
 | الطبقة | الاسم في 2.26.41.6 | الدور |
 |-------|----------------|------|
 | باني / محلل stanza | `C18670m9` (وسم السجل `UniSyncProtocolHelper`): `A06` بناء، `A07` إرسال، `CFS` النتيجة، `Brt` خطأ iq، `Bog` فشل التسليم | يبني `<iq xmlns="usync">` ويحلل نتيجة `<usync>` |
 | نموذج الطلب | `A05` (النوع + المستخدمون + الخيارات)، `A0A` (باني لكل مستخدم)، `C222649hm` (طلب لكل مستخدم)، `C222589hg` (طلب معلّق، واحد لكل iq id) | ما يُسأل عنه |
-| نوع المزامنة | `EnumC21760rz` (30 قيمة)، `EnumC21770s0` السياق، `EnumC21780s1` الوضع، `EnumC21790s3` النطاق | مصدر السمتين `mode` / `context` |
+| نوع المزامنة | `EnumC21760rz` (30 قيمة؛ 31 في 2.27.2.2، القسم 2.4)، `EnumC21770s0` السياق، `EnumC21780s1` الوضع، `EnumC21790s3` النطاق | مصدر السمتين `mode` / `context` |
 | عمليات البحث المفردة | `C23638AId` (`ContactQuerySync`) | رقم الهاتف، JID، اسم المستخدم، LID إلى اسم مستخدم |
 | المزامنة الدفعية | `C18580m0` (`ContactSyncHelper`)، رد نداء مجهول `X.0m7` | مزامنة متعددة البروتوكولات، اختيار MEX أو الكلاسيكي، تفضيلات backoff |
-| نقاط الدخول العامة | `C18230lP` (`ContactSyncMethods`)، الباني `C21810s5`، الطلب `C21830s7`، مجموعة البروتوكولات `C21820s6`، السبب `EnumC21800s4` (77 قيمة) | تستدعيها جميع الميزات |
+| نقاط الدخول العامة | `C18230lP` (`ContactSyncMethods`)، الباني `C21810s5`، الطلب `C21830s7`، مجموعة البروتوكولات `C21820s6`، السبب `EnumC21800s4` (77 قيمة؛ 81 في 2.27.2.2، القسم 10) | تستدعيها جميع الميزات |
 | مطبّق النتيجة | `N27` (`contactsyncresultupdater`)، `C51909N4g` (`ContactSyncDevicesUpdater`) | يكتب قاعدة البيانات وخريطة LID والأجهزة |
 | الأجهزة / ADV | `C23310uY` (`DeviceSyncManager`)، `SyncDevicesJob`، `C24230w2` (`DeviceADVInfoHandler`) | مهام تحديث الأجهزة، التحقق من key-index |
 | إثراء الخصوصية | `C223659jg` (`ProfilePrivacyEnrichmentFetcher`)، `C197138a8`، `C197148a9` | tctoken ومجموعة مشتركة لكل مستخدم |
@@ -30,6 +30,25 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 - يوضع المستخدمون في `<list>` (عادي) أو `<side_list>` (جهات اتصال خارج دفتر العناوين).
 - تحمل طلبات الملف الشخصي دليل خصوصية لكل مستخدم (tctoken مخزَّن، أو JID لمجموعة مشتركة)، انظر القسم 7 وWA_TCTOKEN_CSTOKEN.md.
 - عمليات البحث عن اسم المستخدم مغطاة في WA_USERNAME.md؛ يسجل هذا التقرير أجزاء stanza المشتركة فقط.
+
+### 1.1 إعادة التحقق في 2.27.2.2 وخريطة الأسماء
+
+إعادة قراءة ساكنة لـ smali الإصدار 2.27.2.2 (المستهلك `com.whatsapp`؛ ولدى Business باني مكافئ)، إضافة إلى إعادة تحقق USync في 2.27.2.2 لدى الـ research archive وفروقات الكتالوج (found؛ لم يُختبر شيء مباشرةً). النتيجة: **لا تغيير في مفردات stanza** (iq / `usync` / `query` / `list` / `side_list`، والعناصر الفرعية العشرة للبروتوكولات، و`sid` و`index` و`last` و`mode` و`context`؛ ولا يحوي الباني أي ثابت `bot` / `feature` / `reachability`). التغييرات في تعداد أنواع المزامنة (2.4)، وسلسلة الوضع لأنواع الرفع / التنزيل (2.2)، ومعرّفات doc_id الخاصة بـ MEX (4.5، 8.1)، وعدد الأسباب (10). تغيّرت المعرّفات المشوَّشة؛ وتم حلّها عبر مقبض سلسلة / اسم حقل:
+
+| الدور | المعرّف في 2.27.2.2 | المقبض (found) |
+|------|-------------|----------------|
+| باني / محلل stanza (`UniSyncProtocolHelper`) | `X/0on` (Business `X/0oZ`) | `connection/unisynciq/parse/`، ثوابت البروتوكولات |
+| تعدادات نوع المزامنة / السياق / الوضع / النطاق | `X/0yw` (31) / `X/0yx` (10) / `X/0yz` (4) / `X/0z0` (7) | ثوابت التعداد |
+| تعداد السبب | `X/0z2` (81 قيمة) | `PERIODIC_FORCE_SYNC`، `COMPANION_*` |
+| `ContactSyncHelper`، رد نداء الخطأ المجهول | `X/0oj`، `X/0ol` | `ContactSyncHelper/sync_sid_`، `read_route`، `handleSyncContactError` |
+| `ContactQuerySync` | `X/RI1` | `ContactQuerySync/querySyncJid`، `sync_sid_query` |
+| مخزن backoff | `X/0oq` | ملف التفضيلات `contact_sync_prefs` |
+| مساعد MEX (`MexUsyncQueryHelper`) | `X/P9B` | `include_*`، `privacy_token`، `common_group` |
+| `contactsyncresultupdater` / `ContactSyncDevicesUpdater` | `X/P9N` | تسميات السجل |
+| `DeviceADVInfoHandler` | `X/14s` | `advTimestampMismatch`، `advListTimestampInvalid`، `filterDeviceWithKeyIndexList` |
+| `MissingLidHandler`، `ContactJidMapObserver` | `X/EMZ`، `X/2KW` | تسميات الفئات |
+
+ثوابت أُعيد تأكيدها في 2.27.2.2: مهلة انتظار iq ‏32000 ms في `X/RI1`، و128000 ms في `X/0oj`، وسقف backoff ‏3600000 ms والقيمة الافتراضية 7200 s في `X/0on`، وbackoff عام للرمز 503 (`0x1f7`) في `X/0ol`. نموذج الطلب `<user>` هو `P9H` (smali_classes13)؛ وتُضاف السمة `pin` فقط عندما يكون حقلها النصي `A0D` غير فارغ (ربطها بأسماء المستخدمين المحمية برمز PIN مستنتج، inferred)، و`A0H` يُخرج `type="delete"` على `sidelist` و`contact`.
 
 ---
 
@@ -68,36 +87,42 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 | `full` | إعادة مزامنة كاملة للنطاق |
 | `delta` | التغييرات فقط منذ آخر مزامنة |
 | `query` | البحث عن المستخدمين المدرجين، دون تغيير الحالة |
-| `download` | سحب مجموعة جهات الاتصال من جهة الخادم |
+| `download` | سحب مجموعة جهات الاتصال من جهة الخادم (ملاحظات 2.26.41.6؛ **غير موجود في تعداد 2.27.2.2**، انظر `custom`) |
+| `custom` | (2.27.2.2، `X/0yz`؛ وموجود أيضًا في 2.26.49.6) تستخدمه أنواع الرفع / التنزيل `CONTACT_DONWLOAD` و`CONTACT_FORCE_UPLOAD` و`CONTACT_UPLOAD` و`CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` و`CONTACT_UPLOAD_SNAPSHOT` و`CONTACT_DOWNLOAD_SNAPSHOT` (القسم 2.4)؛ الوضع الافتراضي لم يُتتبع |
 
 ### 2.3 السياقات (found، `EnumC21770s0`)
 
-`metadata`، `registration`، `interactive`، `background`، `notification`، `message`، `add`، `voip`، `snapshot`، `wamo`.
+`metadata`، `registration`، `interactive`، `background`، `notification`، `message`، `add`، `voip`، `snapshot`، `wamo` (مطابقة في 2.27.2.2، `X/0yx`).
 
-### 2.4 أنواع المزامنة (found، `EnumC21760rz`)
+### 2.4 أنواع المزامنة (found، `EnumC21760rz`؛ في 2.27.2.2 `X/0yw`)
 
-الاسم، رمز السلك (wire code)، السياق / الوضع / النطاق. الرموز 10-15 و17-20 غير مستخدمة. النطاق `PB` = دفتر الهاتف، `SL` = side list، `MP` = استعلام متعدد البروتوكولات. يُسجَّل الرمز ويُحفظ في المقاييس؛ أما stanza فتحمل السياق والوضع فقط.
+الاسم، رمز السلك (wire code)، السياق / الوضع / النطاق. قيم الجدول هي ثوابت 2.27.2.2 (تغيّرت في 2.27.2.2: أوضاع ونطاقات أنواع رفع / تنزيل جهات الاتصال، وإعادة تسمية واحدة، ونوع جديد واحد؛ وجدول 2.26.41.6 كان يذكر أوضاع `download` / `delta` ونطاقات `PB` لهذه الأنواع، ولم تُقارَن الأنواع واحدًا واحدًا). الرموز 10-15 و17-20 غير مستخدمة. تعداد النطاق (`X/0z0`، 7 قيم): `PB` = PHONEBOOK (دفتر الهاتف)، `SL` = SIDELIST، `PB+SL` = PHONEBOOK_AND_SIDELIST، `MP` = MULTI_PROTOCOLS_QUERY (استعلام متعدد البروتوكولات)، `WA` = WA_ADDRESSBOOK، `DH-PB` = DHASH_PHONEBOOK، `DH-SL` = DHASH_SIDELIST. يُسجَّل الرمز ويُحفظ في المقاييس؛ أما stanza فتحمل السياق والوضع فقط.
 
 | الأسماء (الرمز) | السياق / الوضع | النطاق |
 |--------------|----------------|-------|
 | `REGISTRATION_FULL` (0) | registration / full | PB+SL |
 | `INTERACTIVE_FULL` (1)، `INTERACTIVE_DELTA` (2) | interactive / full، delta | PB+SL |
 | `BACKGROUND_FULL` (3)، `BACKGROUND_DELTA` (4) | background / full، delta | PB+SL |
-| `NOTIFICATION_CONTACT` (5) | notification / delta | PB |
+| `NOTIFICATION_CONTACT` (5) | notification / delta | DH-PB |
 | `INTERACTIVE_QUERY` (6)، `ADD_QUERY` (9) | interactive / query، add / query | PB |
-| `NOTIFICATION_SIDELIST` (7) | notification / query | SL |
+| `NOTIFICATION_SIDELIST` (7) | notification / query | DH-SL |
 | `INTERACTIVE_DELTA_SIDELIST` (8) | interactive / delta | SL |
-| `BACKGROUND_QUERY_PICTURES` (16)، `BACKGROUND_MULTI_PROTOCOL_QUERY` (21)، `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` (22) | background / query | MP |
+| `BACKGROUND_QUERY_PICTURES` (16)، `BACKGROUND_MULTI_PROTOCOL_QUERY` (21)، `BACKGROUND_COMPANION_ENTIRE_MULTI_PROTOCOL_QUERY` (22؛ كان اسمه `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` في 2.26.41.6، الرمز نفسه) | background / query | MP |
+| `FOLLOWUP_SUPPLEMENT_BACKGROUND_QUERY` (40، جديد مقارنة بجدول 2.26.41.6) | background / query | MP |
 | `REGISTRATION_COMPANION_MULTI_PROTOCOL_QUERY` (23) | registration / query | MP |
 | `INTERACTIVE_MULTI_PROTOCOL_QUERY` (24)، `MESSAGE_MULTI_PROTOCOL_QUERY` (25)، `VOIP_MULTI_PROTOCOL_QUERY` (26) | interactive، message، voip / query | MP |
 | `NOTIFICATION_MULTI_PROTOCOL_QUERY` (27)، `LID_MIGRATION_NOTIFICATION_MULTI_PROTOCOL_QUERY` (28) | notification / query | MP |
 | `LID_MIGRATION_MESSAGE_MULTI_PROTOCOL_QUERY` (29)، `WAMO_MULTI_PROTOCOL_QUERY` (38) | message، wamo / query | MP |
-| `CONTACT_DONWLOAD` (30، sic) | background / download | PB |
-| `CONTACT_FORCE_UPLOAD` (31) | metadata / delta | PB+SL |
-| `CONTACT_UPLOAD` (32)، `NATIVE_CONTACT_DELTA` (39) | background / delta | PB |
-| `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` (33) | background / full | PB |
-| `CONTACT_UPLOAD_SNAPSHOT` (34)، `CONTACT_DOWNLOAD_SNAPSHOT` (35)، `CONTACT_FULL_SYNC_SNAPSHOT` (36) | snapshot / delta، download، full | PB، PB، PB+SL |
-| `CONTACT_RESTORE_FULL_SYNC` (37) | background / full | دفتر عناوين WA |
+| `CONTACT_DONWLOAD` (30، sic) | background / custom | WA |
+| `CONTACT_FORCE_UPLOAD` (31) | metadata / custom | WA |
+| `CONTACT_UPLOAD` (32) | background / custom | WA |
+| `NATIVE_CONTACT_DELTA` (39) | background / delta | WA |
+| `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` (33) | background / custom | WA |
+| `CONTACT_UPLOAD_SNAPSHOT` (34)، `CONTACT_DOWNLOAD_SNAPSHOT` (35) | snapshot / custom | WA |
+| `CONTACT_FULL_SYNC_SNAPSHOT` (36) | snapshot / full | WA |
+| `CONTACT_RESTORE_FULL_SYNC` (37) | background / full | WA |
+
+النوع `FOLLOWUP_SUPPLEMENT_BACKGROUND_QUERY` يبنيه `FullSyncHandler` المكتوب بـ Kotlin ‏(`com.whatsapp.contact.sync.handler`، المستدعي `X/23N`، السجل `FullSyncHandler/execute/build followup`) على أنه طلب ثانٍ بعد المزامنة الكاملة، مع مجموعة بروتوكولات من 14 flag ‏(`X/0z6`)؛ ويجب أن يكون أصله نوعًا بوضع full (السجل `FullSyncHandler/follow-up/requires FULL mode`). أما أي البروتوكولات تختارها الـ flags الأربعة عشر فلم يُفكَّ (unknown).
 
 دوال مساعدة: `A00()` = delta، `A01()` = full، `A02()` = full وregistration. النوع `BACKGROUND_QUERY_PICTURES` وحده يجعل نوع استعلام الصورة `image`؛ وكل نوع آخر يطلب `preview`.
 
@@ -177,8 +202,8 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 | المسار | نقطة الدخول | النوع | البروتوكولات (`C21820s6`) |
 |------|-------|------|------------------------|
 | مزامنة كاملة في الخلفية (الجهاز الأساسي فقط) | `C18230lP.A0F(reason)` | `BACKGROUND_FULL` | كل شيء عدا orgs |
-| مزامنة كاملة قسرية | الدالة المساعدة `A01`، المهمة الدورية `RunnableC23953AUi` الحالة 23 | `BACKGROUND_FULL`؛ الجهاز المرافق: `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` | contact (`A0J`) أو side list (`A0K`)؛ المرافق: الكل عدا contact / side list (`A0D`) |
-| رفع قسري، رفع delta، تنزيل | `A07(reason)`، `A0G(reason)`، `A0C()` | `CONTACT_FORCE_UPLOAD`، `CONTACT_UPLOAD`، `CONTACT_DONWLOAD` | contact + lid (`A0G`) |
+| مزامنة كاملة قسرية | الدالة المساعدة `A01`، المهمة الدورية `RunnableC23953AUi` الحالة 23 | `BACKGROUND_FULL`؛ الجهاز المرافق: `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` (`..._ENTIRE_...` في 2.27.2.2) | contact (`A0J`) أو side list (`A0K`)؛ المرافق: الكل عدا contact / side list (`A0D`) |
+| رفع قسري، رفع delta، تنزيل | `A07(reason)`، `A0G(reason)`، `A0C()` | `CONTACT_FORCE_UPLOAD`، `CONTACT_UPLOAD`، `CONTACT_DONWLOAD` (جميعها بوضع `custom` في 2.27.2.2) | contact + lid (`A0G`) |
 | تغيّر جهات الاتصال الأصلية | `A0J(reason, jids)` | `NATIVE_CONTACT_DELTA` | الكل عدا orgs |
 | مزامنة مؤجلة بعد التسجيل | `A0L` (التفضيل `registration_contact_sync_delayed`) | `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` | contact + lid |
 | جهة اتصال جانبية عند أول عرض | `A0E(contact)` | الأساسي: `INTERACTIVE_DELTA_SIDELIST`؛ المرافق: `INTERACTIVE_MULTI_PROTOCOL_QUERY` | الكل عدا orgs / الكل عدا contact وside list وorgs |
@@ -207,9 +232,9 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 
 | العملية | doc_id | المتغيرات (found) | الاستجابة |
 |-----------|--------|-------------------|----------|
-| `ContactsDeltaSyncMutation` | `28247314474869813` | `context` (`SEARCH`, `OSAB_IMPORT`, `EMAIL_IMPORT`, `QR_SCAN`)، `primary_contacts_add[]`، `primary_contacts_remove[]` (`lid`، `modifier` = `BEST_EFFORT_DOWNGRADE_TO_WA_SIDE_CONTACT`، `normalized_phone`)، `side_contacts_add[]` | `xwa2_contacts_delta_sync`: `results[]` {`client_cached_lid`، `failed`، `detail` (union: raw_pn / primary_normalized_phone / lid / phone_status; side_status; username_status; email_status; normalized_phone)}، `retry_after_seconds` |
-| `PrimaryContactsFullSyncMutation` | `36963099086669113` | لم يُقرأ | لم يُقرأ |
-| `SideContactsFullSyncMutation` | `26880700761604398` | `context`، `cursor`، `side_contacts[]` (`client_cached_lid`، `normalized_phone`) مقسّمة إلى صفحات | `results[]` كما سبق، `retry_after_seconds` |
+| `ContactsDeltaSyncMutation` | `28484595634556713` (2.27.2.2؛ و`28247314474869813` في 2.26.41.6، تغيّر في 2.26.45.10 وبقي دون تغيير بعدها) | `context` (`SEARCH`, `OSAB_IMPORT`, `EMAIL_IMPORT`, `QR_SCAN`)، `primary_contacts_add[]`، `primary_contacts_remove[]` (`lid`، `modifier` = `BEST_EFFORT_DOWNGRADE_TO_WA_SIDE_CONTACT`، `normalized_phone`)، `side_contacts_add[]` | `xwa2_contacts_delta_sync`: `results[]` {`client_cached_lid`، `failed`، `detail` (union: raw_pn / primary_normalized_phone / lid / phone_status; side_status; username_status; email_status; normalized_phone)}، `retry_after_seconds` |
+| `PrimaryContactsFullSyncMutation` | `28200214626340879` (2.27.2.2؛ و`36963099086669113` في 2.26.41.6) | أسماء متغيرات الكتالوج (2.27.2.2، الأسماء فقط): `context`، `cursor`، `primary_contacts`، `page_index`، `session_id`، `last`، `input` | لم يُقرأ |
+| `SideContactsFullSyncMutation` | `28792183310440938` (2.27.2.2؛ و`26880700761604398` في 2.26.41.6) | `context`، `cursor`، `side_contacts[]` (`client_cached_lid`، `normalized_phone`) مقسّمة إلى صفحات؛ وكذلك `page_index`، `session_id`، `last` (أسماء كتالوج 2.27.2.2) | `results[]` كما سبق، `retry_after_seconds` |
 
 لم يُعثر على ما يتحكم باختيار هذا المسار مقابل مسار usync (unknown). `retry_after_seconds` هو المكافئ في MEX لـ `backoff` في usync.
 
@@ -303,7 +328,7 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 
 ### 8.1 العملية (found، `C229259vZ.A01`)
 
-عملية `w:mex` ‏`UsyncQuery`، doc_id ‏`38635300486116501` (أصل persist-id)، فئة الاستجابة `C2IQ`. الغلاف كما في WA_USERNAME.md 2.2.
+عملية `w:mex` ‏`UsyncQuery`، doc_id ‏`29124469490552615` (أصل persist-id، 2.27.2.2؛ و`38635300486116501` في 2.26.41.6، تغيّر إلى `28545319115167595` في 2.26.45.10 ثم إلى هذه القيمة في 2.26.47.6، وبقي دون تغيير حتى 2.27.2.2)، المساعد `X/P9B` في 2.27.2.2، فئة الاستجابة `C2IQ` (2.26.41.6). الغلاف كما في WA_USERNAME.md 2.2.
 
 | المتغير | المصدر |
 |----------|--------|
@@ -341,7 +366,7 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 
 رموز شوهدت في منطق العميل: `429` (حد المعدل: نتيجة المزامنة 5)، `503` (backoff عام)، `42901`، `42902`.
 
-### 9.2 مخزن backoff (found، ملف التفضيلات `contact_sync_prefs`، `C18800mM`)
+### 9.2 مخزن backoff (found، ملف التفضيلات `contact_sync_prefs`، `C18800mM`؛ و`X/0oq` في 2.27.2.2، وأُعيد تأكيد سلاسل المفاتيح `contact_sync_backoff` و`sidelist_sync_backoff` و`delta_sync_backoff` و`reachability_sync_backoff` و`global_backoff_time`)
 
 | المفتاح | يُكتب عندما | القيمة |
 |-----|--------------|-------|
@@ -365,7 +390,7 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 
 ## 10. ما الذي يطلق USync
 
-السبب = قيمة `EnumC21800s4` (تسمية من العميل، تُستخدم للجدولة والمقاييس). النوع = نوع المزامنة.
+السبب = قيمة `EnumC21800s4` (تسمية من العميل، تُستخدم للجدولة والمقاييس؛ `X/0z2` بـ 81 قيمة في 2.27.2.2، و77 في 2.26.41.6؛ يحتوي تعداد 2.27.2.2 على أربعة أسباب `COMPANION_*` هي `COMPANION_BOOTSTRAP_REQUEST` و`COMPANION_LID_MAPPING_QUERY` و`COMPANION_CONTACT_FORM_DELETE` و`COMPANION_PENDING_GRAPH_REMOVE_RETRY`؛ ولم تُقارَن أي القيم هي الأربع المضافة). النوع = نوع المزامنة.
 
 | ميزة العميل | السبب | النوع | البروتوكولات |
 |----------------|--------|------|-----------|
@@ -392,7 +417,9 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 
 ## 11. Feature flags
 
-معرّفات AB-prop كما قُرئت في مواضع الاستدعاء؛ والقيم الافتراضية من جداول الإعداد في هذا البناء. معرّفات الـ flags بخط عريض.
+معرّفات AB-prop كما قُرئت في مواضع الاستدعاء؛ والقيم الافتراضية من جداول الإعداد في هذا البناء (2.26.41.6). معرّفات الـ flags بخط عريض.
+
+إعادة فحص 2.27.2.2 (found): كل معرّف أدناه ما زال موجودًا في جدول إعداد AB لـ 2.27.2.2؛ وأُعيدت قراءة مواضع الاستدعاء لـ **5751** و**5839** و**9667** و**20798** (`X/RI1`) و**12402** و**21235** و**22410** (`X/0on`) و**730** (`X/14s`). لم تُعد قراءة القيم الافتراضية، فيبقى عمود الافتراضي عند 2.26.41.6.
 
 | Flag | النوع | الافتراضي | ما يتحكم به |
 |------|------|---------|----------|
@@ -421,7 +448,7 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 | الموضوع | Baileys | Android 2.26.41.6 |
 |-------|---------|-------------------|
 | الغلاف | `iq to=s.whatsapp.net type=get xmlns=usync` + `usync{context, mode, sid, last="true", index="0"}` | السمات نفسها؛ `to` ضمني |
-| الأوضاع | `query` (الافتراضي)، `delta` | وكذلك `full`، `download` |
+| الأوضاع | `query` (الافتراضي)، `delta` | وكذلك `full`، و`custom` (2.27.2.2؛ وكانت ملاحظات 2.26.41.6 تذكر `download`) |
 | السياقات | `interactive` (الافتراضي)، `background`، `message`؛ ويظهر `voip` في قاعدة backoff الخاصة به | إضافة إلى `registration`، `notification`، `add`، `voip`، `metadata`، `snapshot`، `wamo` |
 | البروتوكولات | يضيف `bot`، `feature`، `sidelist` كعنصر فرعي للاستعلام | لا عنصر فرعي `bot` / `feature`؛ مستخدمو sidelist يوضعون في `<side_list>` |
 | contact | `<contact>phone</contact>`، اسم المستخدم مع `pin` / `lid`، `type` | الهاتف مع `+`، `type="delete"`، اسم المستخدم |
@@ -499,4 +526,6 @@ USync هو استعلام "من هو هذا المستخدم" المجمّع. ي
 | قارئات `contact_sync_backoff` و`global_backoff_time` و`delta_sync_backoff` | لم يُعثر على قارئ نصي |
 | وحدات backoff في MEX | لا يوجد `* 1000` في `C229259vZ.A00` |
 | أي مسار يفوز في الإنتاج | جميع flags التوجيه افتراضيًا معطلة في هذا البناء؛ قيم AB من الخادم unknown |
+| قيم AB flag الافتراضية وحالة التوجيه في 2.27.2.2 | أُعيد تأكيد المعرّفات، ولم تُعد قراءة القيم الافتراضية (2.27.2.2) |
+| البروتوكولات التي تختارها مجموعة المتابعة ذات 14 flag ‏(`X/0z6`) | لم تُفكَّ (2.27.2.2) |
 | حركة الشبكة الفعلية | تحليل ساكن فقط |

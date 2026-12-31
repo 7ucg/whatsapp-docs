@@ -1,4 +1,4 @@
-<!-- src-sha1: 8d1c772149420abe245fd6a70c2b6615d2ab4fc5 -->
+<!-- src-sha1: 8c32060dbed46cec0c8d4099f1eec051baa4778d -->
 # WhatsApp Interop — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** Android'de üçüncü taraf sohbet birlikte çalışabilirliği (DMA tarzı): özellik geçidi ve AB flag'leri, onay bildirimi ve opt-in, integrator listesi, interop JID domain'leri ve binary JID tag'i, kullanıcı keşfi (`w:interop` FetchUsers), `w:interop` IQ set, kısıtlı `InteropMessage` plaintext'i ve desteklenen mesaj türleri, şifreleme ve stanza farkları, interop grupları (MEX op'ları, bildirimler, ekleme gizliliği), erişilebilirlik ping'i, engelleme ve bildirme, depolama, hata durumları, yerel sohbetlerden farklar, Baileys karşılaştırması
@@ -7,7 +7,7 @@
 
 ## 1. Nedir (teknik olarak)
 
-Interop, bir WhatsApp hesabının diğer mesajlaşma uygulamalarının ("integrator'lar") hesaplarıyla 1:1 ve grup mesajları alıp vermesini sağlar. İstemci bu uygulamalarla hiç konuşmaz. WhatsApp sunucularıyla konuşur; sunucular her üçüncü taraf hesabını `interop` domain'inde (gruplar: `interop.g.us`) sentetik bir JID olarak sunar. Tüm ifadeler çözülmüş (decompile) APK'nın statik analizinden gelir; hiçbir şey ağ üzerinde yakalanmadı veya bir sunucuya karşı çalıştırılmadı. Katmanlar: **found** = kodda veya kaynaklarda okundu, **inferred** = koddan çıkarıldı, **unknown** = çözülemedi. Obfuscate edilmiş adlar build'e özgüdür ve 2.26.41.6'da sabit string'lerden yeniden çözüldü (`InteropOptInManager/`, `InteropChatMessageHandler/`, `IntegratorManager/`, `w:interop`, `integrator_display_name`, `xwa2_interop_*`).
+Interop, bir WhatsApp hesabının diğer mesajlaşma uygulamalarının ("integrator'lar") hesaplarıyla 1:1 ve grup mesajları alıp vermesini sağlar. İstemci bu uygulamalarla hiç konuşmaz. WhatsApp sunucularıyla konuşur; sunucular her üçüncü taraf hesabını `interop` domain'inde (gruplar: `interop.g.us`) sentetik bir JID olarak sunar. Tüm ifadeler çözülmüş (decompile) APK'nın statik analizinden gelir; hiçbir şey ağ üzerinde yakalanmadı veya bir sunucuya karşı çalıştırılmadı. Katmanlar: **found** = kodda veya kaynaklarda okundu, **inferred** = koddan çıkarıldı, **unknown** = çözülemedi. Obfuscate edilmiş adlar build'e özgüdür ve 2.26.41.6'da sabit string'lerden yeniden çözüldü (`InteropOptInManager/`, `InteropChatMessageHandler/`, `IntegratorManager/`, `w:interop`, `integrator_display_name`, `xwa2_interop_*`). Sürüm kapsamı: rapor gövdesi 2.26.41.6 analizidir; 2.27.2.2'ye karşı örnekleme yoluyla kontrol edilen iddialar satır içi bir etiket taşır, 16. bölüm nelerin yeniden doğrulanıp nelerin doğrulanmadığını listeler. Tablolardaki sınıf id'leri, etiketlenmedikçe 2.26.41.6 id'leridir; build başına döner.
 
 Bu build'deki durum:
 
@@ -40,10 +40,12 @@ Bu build'deki durum:
 
 | Metot | Koşul | Kullanım |
 |-------|-------|----------|
-| `A01()` | hesap, yaş deneyimi kuralları kapsamında bağımlı (dependent) hesap değil (`C14980fa.A00` -> `C08520Ne.A03()` -> `C08530Nf.A03()` false; bağımlı tür `EnumC08540Ng.DEPENDENT`) **ve** AB **7495** | her şey; sohbet listesi klasörü, rozet, oluşturma |
+| `A01()` (2.27.2.2: bu kontrol `A02()`'dir, aşağıya bakın) | hesap, yaş deneyimi kuralları kapsamında bağımlı (dependent) hesap değil (`C14980fa.A00` -> `C08520Ne.A03()` -> `C08530Nf.A03()` false; bağımlı tür `EnumC08540Ng.DEPENDENT`) **ve** AB **7495** | her şey; sohbet listesi klasörü, rozet, oluşturma |
 | `A02()` | `A01()` ve companion değil (`AnonymousClass091.BRD()` false, yani `registration_device_id` 0) | opt-in manager, ayarlar, integrator seçimi, bildirim handler'ı |
 | `A00()` | `A01()` ve AB **15732** | "Yeni grup" girişi, grup gizliliği adımı |
 | `A03()` | `A01()` ve AB **11479** | birleşik gelen kutusu adımı ve birleşik gelen kutusu |
+
+2.27.2.2'de değişti (found): geçit `X/1j7`'dir (`getInteropRolloutManager` getter adı artık `X/1n5` içinde gerçek bir addır) ve metotları bir kayık: uygun (bağımlı kontrolü ve AB **7495**, const `0x1d47`) = `A02()`; birincil (companion değil, `BVi()` ile, ve uygun) = `A03()`; gruplar (uygun ve AB **15732**, `0x3d74`) = `A01()`; birleşik gelen kutusu (uygun ve AB **11479**, `0x2cd7`) = `A04()`. Flag id'leri ve koşullar değişmedi.
 
 `InteropSettingsActivity.onResume` (`finish()` çağırır), `InteropOptInSelectIntegratorsActivity.onCreate`, `InteropOptInManager` ve `w:interop` bildirim handler'ı `A02()`'yi yeniden kontrol eder.
 
@@ -319,13 +321,15 @@ Bir grup `{gid}@interop.g.us`'dir (tür 28). Üyeler WhatsApp hesapları (**LID*
 
 ### 9.2 MEX operasyonları (found; doc id'leri `assets/whatsapp-android-mex_client_persist_ids.json` dosyasından)
 
+2.27.2.2'de yeniden doğrulandı: aşağıdaki yedi doc_id'nin tümü bu asset ile birebir eşleşiyor. İki satır 2.26.45.10'da döndü (işaretli); diğer beşi 2.26.41.6'dan beri değişmedi.
+
 | Operasyon | doc_id | Kök alan | Girdi | Çıktı / notlar |
 |-----------|--------|----------|-------|----------------|
 | `GroupsCreateInteropGroup` | `25726817620301611` | `xwa2_interop_group_create` | `input.participants[{jid}]` | `group`: `gid`, `creation_time`, `creator_v2`, `display_name`, `participants_v2`; konu gönderilmez |
 | `LeaveInteropGroup` | `25346167795013271` | `xwa2_interop_group_leave` | `input.groups_to_leave[{gid}]` | grup başına `response_code`; {200, 400, 401, 403, 404, 405} nihai sayılır |
 | `AddParticipantsToInteropGroup` | `25732168276369451` | `xwa2_interop_add_participants_to_group` | `input.gid`, `input.participants[{jid}]` | WhatsApp üyeleri önce PN'den LID'ye eşlenir; `null` LID çağrıyı iptal eder |
-| `QueryInteropGroupInfo` | `32734144032867938` | `xwa2_interop_group_query_by_id` | `group_input.gid` | `state`, `gid`, `creation_time`, `creator_v2`, `participants_v2` |
-| `InteropPrivacySettingsQuery` | `24849123668112654` | `xwa2_fetch_wa_users` -> `interop_privacy_settings` | kendi LID'si için `interop_privacy_settings_query_input{feature, dhash}` | `settings_data`, `dhash`, `denied_contacts[{jid}]` |
+| `QueryInteropGroupInfo` | `39533770812933291` (2.26.45.10'da değişti; 2.26.41.6'ya kadar `32734144032867938` idi; 2.27.2.2'de değişmedi) | `xwa2_interop_group_query_by_id` | `group_input.gid` | `state`, `gid`, `creation_time`, `creator_v2`, `participants_v2` |
+| `InteropPrivacySettingsQuery` | `24110014502008943` (2.26.45.10'da değişti; 2.26.41.6'ya kadar `24849123668112654` idi; 2.27.2.2'de değişmedi) | `xwa2_fetch_wa_users` -> `interop_privacy_settings` | kendi LID'si için `interop_privacy_settings_query_input{feature, dhash}` | `settings_data`, `dhash`, `denied_contacts[{jid}]` |
 | `InteropPrivacySettingsUpdate` | `25421856497452763` | `xwa2_interop_privacy_setting_update` | `feature`, `setting` | `success` |
 | `InteropPrivacySettingWithContactListUpdate` | `24913399124998598` | `xwa2_interop_privacy_setting_with_contact_list_update` | `contact_list_type`, `contacts`, `dhash` (yoksa `none`), `feature`, `setting` | `success` |
 
@@ -362,7 +366,7 @@ Oluşturma ve ekleme hataları "This group couldn't be created" / "Make sure eve
 | Konu | Baileys | Android 2.26.41.6 |
 |------|---------|-------------------|
 | Integrator'lar | gömülü `12` (BirdyChat, email) ve `13` (Haiket, pn) | istemcide yok; sunucu listesi |
-| Toplu sorgu | `INTEROP_BATCH_MAX = 256` | **20** (istek builder'ı ve yanıt parser'ı) |
+| Toplu sorgu | `INTEROP_BATCH_MAX = 256` | **20** (istek builder'ı ve yanıt parser'ı; 2.27.2.2'de yeniden doğrulandı: `X/IIX` ve `X/IIU` içinde `0x14` sınırı) |
 | Opt-out | `<opt_out_integrators><integrator_list>` | böyle bir node yok; daha kısa listeyle opt-in IQ'su |
 | Reachability set | `<reachability_settings enabled><user external_id integrator_id/>` | `<integrator id/>` çocukları |
 | Onay | `tos` IQ `trackable id=20240306 result=105`, ardından `160` | bildirim 20240306 aşama 160 = kabul edildi (found); bildirim IQ'sunun wire biçimi izlenmedi |
@@ -449,3 +453,25 @@ Neden başarısız olur (yukarıda karşılaştırılan koddan inferred):
 | 3953, 5759, 6613, 18670, 20999, 11518, 13532, 14070 flag'lerinin okuyucuları | literal okuyucu yok; descriptor'lar üzerinden okunuyor olabilir |
 | Interop kişilerine yönelik okundu bilgileri | `ClientPayload.interopData` (alan **38**, `C38671hT`: `accountId` 1, `token` 2, `enableReadReceipts` 3) şemada mevcut; bu build'de hiçbir şey onu doldurmuyor |
 | Sunucunun Avrupa Bölgesi kuralını uygulayıp uygulamadığı | yalnızca UI metni; istemci kontrolü yok |
+
+---
+
+## 16. 2.27.2.2 yeniden doğrulaması (2026-12-31)
+
+2.27.2.2 (tüketici) apktool ağacında statik örnekleme kontrolleri, artı research archive'in `Protocols/interop` yeniden doğrulaması; hiçbir şey bir sunucuya karşı çalıştırılmadı. Net sonuç: 2.26.41.6'ya göre, (2.26.45.10'da zaten gerçekleşen) iki doc_id rotasyonu dışında interop davranış değişikliği yok; obfuscate edilmiş id'ler döndü. Rapor bütünüyle yeniden kontrol edilmediği için başlık 2.26.41.6'da kalır.
+
+| İddia | Karar (2.27.2.2) | Katman | Kanıt |
+|-------|------------------|--------|-------|
+| Yedi interop MEX doc_id'si (9.2) | doğrulandı; grup bilgisi ve gizlilik sorgusu id'leri döndürülmüş değerlerdir | found | `assets/whatsapp-android-mex_client_persist_ids.json` yedi operasyonun tümünü listeler |
+| `w:interop` IQ şekilleri: block/unblock `blocklist>item[action,jid]`, `reachability_settings[enabled]`, `integrator fetch="all"`, `opt_in_integrators>integrator_list` | doğrulandı | found | builder'lar `X/IIT`, `X/IIU`, `X/DbD`, `X/DmW` |
+| Geçit flag'leri 7495 / 15732 / 11479 | doğrulandı, sınıf ve metot adları değişti | found | `X/1j7` (bkz. 2.1) |
+| FetchUsers sınırı 20, integrator id sınırı 999 | doğrulandı | found | `X/IIX`, `X/IIU`, `X/IIT` içinde `0x14` / `0x3e7` |
+| Alım pipeline string'leri, bilinmeyen alan kontrolü, `interop_group_skdm_processing_enabled`, `DecryptionCallbackInterop`, `buildE2eInteropMessage`, `invalid interop group jid` | mevcut | found | handler `X/EsG` (eskiden `C34720F4p`), decryption callback `X/Eio` (eskiden `C34471Exu`); AB 5760 const `0x1680` `X/Dma` içinde okunur; AB 38723 bir descriptor üzerinden okunur (`A1M(09d)`), literal bulunamadı |
+| Prefs, tablolar ve string'ler (`interop_reach_*`, `suspended_interop_groups`, `group_capable_integrators`, `wa_block_list_interop`, `SAVED_INTEROP_CONTACTS`, `raw_contact_id = -5`, `interop_badge_prefs`, 5.5, 6.2, 9.2 UI string'leri) | mevcut | found | smali / `res/values/strings.xml` grep'leri |
+| `InteropPrivacySettingsManager` içinde `GROUPADD` | mevcut (obfuscate edilmemiş sınıf) | found | `com/whatsapp/interop/privacy/` |
+| `ClientPayload.interopData` alan **38** `{accountId 1, token 2, enableReadReceipts 3}` | değişmedi | found | research archive `whatsapp-deobfuscated.proto` 2.27.2.2 |
+| İstemcide integrator sabitleri 12 / 13 (BirdyChat, Haiket) | yok | found | smali, res veya assets içinde `birdychat` / `haiket` string'i yok |
+| MEX grup-op üretilmiş indeksleri | build başına değişti (create `0xe`, leave `0xf`, add `0xd`, query `0x10`; 2.26.49.6 `0x2d` / `0x2e` / `0x2c` / `0x2f`) | inferred | `X/5OL`, `X/5O3`, `X/5NX` -> `X/3py.A18(Object,I)`; build başına switch indeksleri, kararlı opcode'lar değil |
+| Onay bildirimi 20240306 aşamaları 105 / 160 (5.1) | literal `20240306` mevcut (`X/07U`, `X/08k`); interop init çağıranı ve aşamalar yeniden izlenmedi | unknown | `DisclosureResultSendJob` hâlâ `tos` IQ'ları kurar |
+
+2.27.2.2'de yeniden doğrulanmadı (2.26.41.6'da tutuldu): MEX kök alan adları (`xwa2_interop_*`; literal'ler düz smali grep'i ile bulunamadı, muhtemelen üretilmiş kodda), MEX bildirim handler'ları, JID doğrulama kuralları ve binary tag 244/245 işleme, DTF alan kümesi ve alım sınırları (8.2, 8.3), gönderim tarafı dalları (8.4), integrator parser sınırları, opt-in sihirbazı, ayar ekranları, sohbet listesi UI'ı, Baileys karşılaştırması. Business (2.27.2.2) incelenmedi. 2.27.2.2 dev/beta özellik taramasında interop girdisi yok.

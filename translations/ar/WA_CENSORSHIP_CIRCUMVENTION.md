@@ -1,4 +1,4 @@
-<!-- src-sha1: 5428e0461d6ea8f961256e4ead0fe3df30ea4164 -->
+<!-- src-sha1: 7e0dd0775bb28b92eb5eaa48409999c7da2f1047 -->
 # WhatsApp تجاوز الرقابة — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** بدائل الاتصال في Android عند حظر chatd: WhatsApp Proxy الذي يضبطه المستخدم (واجهة الإعدادات، التخزين، رابط المشاركة، الاستخدام في chatd والوسائط)، خدمة الوكيل التي يقودها الخادم (نفق Psiphon، وحدة Voltron، بوابات المنطقة وVPN، نفق SOCKS مع ترويسة PROXY v2)، قائمة IP البديلة (`<ib><fbip>`، الملف `fbips`)، دفعة إلغاء الحظر (`fbips`، `unblocking_props`، `psl`)، سلسلة DNS البديلة، مزودو مرحّل التسجيل واستراتيجيات إعادة المحاولة، دورا Tigon وDGW، تتبّع حالة الاتصال والتشخيص، تداخل إعادة المحاولة، feature flags، الآليات غير الموجودة، مقارنة مع Baileys
@@ -7,7 +7,7 @@
 
 ## 1. ما هو موجود في هذا الإصدار
 
-كل العبارات مستمدة من التحليل الساكن لـ APK المفكوك؛ لم يُلتقط أي شيء على السلك. المستويات: **found** = مقروء في الشيفرة أو الموارد، **inferred** = مستنتج، **unknown** = غير محسوم. الأسماء المشوشة تخص كل إصدار على حدة وأُعيد حلّها في 2.26.41.6. نقل chatd والمصافحة وسلّم المضيفين وback-off موجودة في [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) ولا تتكرر هنا.
+كل العبارات مستمدة من التحليل الساكن لـ APK المفكوك؛ لم يُلتقط أي شيء على السلك. المستويات: **found** = مقروء في الشيفرة أو الموارد، **inferred** = مستنتج، **unknown** = غير محسوم. الأسماء المشوشة تخص كل إصدار على حدة وأُعيد حلّها في 2.26.41.6؛ معرّفات الفئات في هذا التقرير هي معرّفات 2.26.41.6 ما لم يُذكر خلاف ذلك. إعادة تحقق جزئية لـ 2.27.2.2: الأقسام المتأثرة موسومة في موضعها والمقابض التي بقيت مسرودة في 17. نقل chatd والمصافحة وسلّم المضيفين وback-off موجودة في [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) ولا تتكرر هنا.
 
 | الآلية | الحالة | نقاط الدخول | المستوى |
 |--------|--------|-------------|---------|
@@ -132,7 +132,7 @@
 
 ### 4.2 مورد الإعداد `res/raw/proxyservice_config.json` (found)
 
-دون تغيير منذ 2.26.34.4. يقرؤه `C42448IfJ.getPsiphonConfig`؛ عنصر نائب تنسيق `ClientVersion` يُملأ بـ versionCode للتطبيق (`264100600`).
+يقرؤه `C42448IfJ.getPsiphonConfig`؛ عنصر نائب تنسيق `ClientVersion` يُملأ بـ versionCode للتطبيق (`264100600` في 2.26.41.6؛ `270200200` في 2.27.2.2). تغيّر منذ 2.26.34.4: أُزيل `LightProxyLimitDestinationAddresses` في 2.26.49.6 ولا يزال غائبًا في 2.27.2.2 (17 مفتاحًا من المستوى الأعلى، 6775 بايتًا، متطابق بايتًا ببايت في الإصدارين consumer وBusiness 2.27.2.2؛ كل القيم الأخرى متساوية، found). معرّف المورد الخام `proxyservice_config` = 0x7f14005b في 2.27.2.2 (0x7f14005a في 2.26.49.6).
 
 | الحقل | القيمة / الاستخدام |
 |-------|--------------------|
@@ -142,7 +142,8 @@
 | `Emit*` (عنوان العميل، إشعارات التشخيص، معاملات الشبكة)، `DisableServerEntriesReporter` | كلها true؛ تغذي `onClientAddress`, `onDiagnosticMessage` |
 | `ConnectionWorkerPoolSize`, `EstablishTunnelTimeoutSeconds` | 30، 0 |
 | `TransformHostNameProbability`, `TLSFragmentClientHelloProbability` | 0.9، 0.5 (مقابض مكافحة DPI للمحرك الأصلي؛ الأثر مستنتج من الأسماء) |
-| `EnableLightProxy`, `LightProxyLimitDestinationAddresses` | true؛ `g.whatsapp.net` و`g-fallback.whatsapp.net` على المنافذ 80 و443 و5222 |
+| `EnableLightProxy` | true (2.27.2.2: دون تغيير) |
+| `LightProxyLimitDestinationAddresses` | `g.whatsapp.net` و`g-fallback.whatsapp.net` على المنافذ 80 و443 و5222 في 2.26.41.6 (تغيّر في 2.27.2.2: المفتاح غائب من JSON؛ هل تُفرض قائمة وجهات مسموحة في مكان آخر unknown) |
 
 تغييرات وقت التشغيل: كائن JSON من flag **23879** (مصدر flag قبل تسجيل الدخول) أو **23846** (المصدر العادي) يُدمج مفتاحًا مفتاحًا فوق الملف. وضع استيراد PSL (`C42448IfJ.A03`) يفرض `DisableTunnels=true` و`EnableLightProxy=false`. تُقرأ إدخالات الخادم المضمّنة من `assets/proxyservice/voltron_meta_embedded_server_entries` (أو من zip الوحدة) حين يكون flag **23730** / **23731** مفعّلاً؛ التنسيق: عدد int32 بترتيب big-endian، ثم عدد مرات (طول int32، بايتات)، كل إدخال مرمّز سداسيًا عشريًا، واحد في كل سطر (`C45480Jst.A01`).
 
@@ -441,7 +442,7 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 |-------------|---------|
 | وكيل المستخدم وخدمة الوكيل | وكيل المستخدم = مضيف مختار، الخطوة 12، نهائي، رابط مشاركة؛ خدمة الوكيل = نفق Psiphon SOCKS يقوده الخادم للخطوتين 5 و13؛ يستبعد أحدهما الآخر |
 | `C48201yM` والخطوة 12 | `C48201yM` هو مقبس نفق SOCKS لخدمة الوكيل؛ الخطوة 12 هي وكيل المستخدم وتستخدم مقبسًا عاديًا أو TLS |
-| الوكيل الخفيف والنفق الثقيل | الوكيل الخفيف محصور في وجهات `g` / `g-fallback` الست المسرودة؛ النفق الثقيل هو جلسة Psiphon الكاملة |
+| الوكيل الخفيف والنفق الثقيل | الوكيل الخفيف محصور في وجهات `g` / `g-fallback` الست المسرودة في 2.26.41.6 (تغيّر في 2.27.2.2: مفتاح الوجهات غائب من الإعداد، والفرض unknown)؛ النفق الثقيل هو جلسة Psiphon الكاملة |
 | `fbip` مقابل دفعة `fbips` مقابل `fallback_*` | `<ib><fbip>` ودفعة `fbips` يعطيان عناوين IP بديلة لـ chatd؛ `fallback_hostname` / `fallback_ip*` سمات `media_conn` (تقرير Noise القسم 16) |
 | مرحّل التسجيل وchatd | قائمة المزودين لا تغذي تسلسل الدردشة أبدًا |
 | WhatsApp Proxy ووكيل النظام | وكيل النظام لا يُقرأ من أجل chatd |
@@ -486,3 +487,21 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 | توجيه `wa.me/proxy` الوارد قبل `DeepLinkActivity` (مرشحات manifest تغطي `wa.me`) | لم يُتتبع ما بعد النشاط |
 | هل يبقى إعداد DGW fallback في جانب Java معطّلاً في الأصلي، وأي بديل أصلي فقط | unknown |
 | سلوك إدخالات الخطوة 8 ضمن تشغيل نشط لـ Psiphon | مستنتج: مباشر |
+| هل تُفرض قائمة وجهات الوكيل الخفيف المسموحة خارج الإعداد في 2.27.2.2 | unknown |
+| عناصر 17 غير المعاد التحقق منها: أهداف DNS UDP ‏8.8.8.8 / 8.8.4.4 (لم يُعثر على نص حرفي في smali الإصدار 2.27.2.2؛ قد تكون رقمية)، أعداد جداول المضيفين المبرمجة، جدول تخطي الخطوات، القيم الافتراضية لـ flags | لم يُعاد التحقق |
+
+---
+
+## 17. إعادة تحقق 2.27.2.2 (جزئية)
+
+فحص ساكن موضعي لشجرة consumer (versionCode 270200200) وشجرة Business، إضافة إلى إعادة التحقق في research archive لعام 2.27.2.2 من إعداد Psiphon. المستويات حسب `IMPORTANT.md`؛ لم يُختبر شيء حيًّا. يبقى الترويس عند 2.26.41.6 لأن التقرير كاملًا لم يُعاد التحقق منه.
+
+| Claim | Result | Tier |
+|-------|--------|------|
+| الحقول والقيم في الإعداد، المفاتيح العامة الثلاثة، `AdditionalParameters` بطول 5300 حرف | دون تغيير مقابل 2.26.41.6 عدا مفتاح الوكيل الخفيف المُزال (القسم 4.2)؛ JSON في consumer وBusiness متطابق | found |
+| وحدة Voltron باسم `proxyservice` مع `libgojni.so` لكل ABI مسرودة بالتجزئة؛ `ca.psiphon.PsiphonTunnel` يحمّل `gojni`؛ `psi.Psi` مشحونة | مؤكد؛ شيفرة Java لـ Psiphon صارت في `smali_classes15`، ووسائط gomobile `Psi$proxy*` في `smali_classes16` | found |
+| مزودو مرحّل النطاق (قوالب ومضيفو `amazon` و`google`)، TSV من سطرين | دون تغيير | found |
+| معرّفات flags 2784 و4020 و4073 و4074 و13545 و18724 و18725 و18871-18875 و19067 و19144 و19372 و19613 و19905 و19906 و23630 و23730 و23731 و23846 و23879 و24067 و24068 و24645 و25452 و25539 و25850 و26334 و28186 و28189 و29362 و34525 و36306 و36980 و26734 و26735 | القيم العددية الحرفية لا تزال موجودة في smali الإصدار 2.27.2.2، ومستهلكوها في المناطق المتوقعة (المسبار، بوابة المنطقة، انتظار الإعداد، قناع المحلّل، الرابط العميق)؛ الأدوار لم تُتتبع من جديد؛ مستهلك 24645 لم يُحدَّد | found (الوجود فقط) |
+| مقابض النصوص: `user_proxy_setting_pref` و`ConnectionSequence/socketConfigForUserProxy` و`proxy_has_segments` و`chatTLS` و`unblocking_props` و`unblocking` و`wfac_ban` و`Cold-importing push payload` و`proxy_service_update` و`good_direct_chatd_session` و`ProxyHeaderWriter` (بايت TLV ‏`E8`) و`using-wa-proxy-service` و`WATigonProxyObserver` و`DomainFrontingManager/probe-regd` و`executePostWithRetry/applying backoff` و`primary dns resolver failed` ونطاق DGW ‏`gateway.facebook.com` | كلها موجودة | found |
+
+تدوّرت معرّفات الفئات. الحاملات المعاد حلّها في 2.27.2.2 بالنص (استخدمها بدل معرّفات 2.26.41.6 أعلاه): المنسّق `X/0h7` (المسبار، `country_check`، `has_external_connectivity`)، حامل الإعداد `X/MTq`، تسلسل الاتصال `X/1UD` / `X/1TF`، `X/1Tt` (`proxy_service_update`، `good_direct_chatd_session`)، كاتب PROXY v2 ‏`X/1a3`، غلاف HTTP ‏`X/0vP`، مراقب Tigon ‏`X/0hB`، محلّل unblocking ‏`X/O3E`، استيراد PSL البارد `X/OkD`، مسبار التسجيل `X/Oh7`، المحلّل `X/WuY`. تحتفظ `SettingsUserProxyActivity` و`DeepLinkActivity` و`RetryingHttpClient` بأسمائها. لم يُعاد حلّها: `K09` و`C12660bX` / `C12690ba` و`C45421Jrl` و`C37151de` و`AbstractC47101wK` وبقية معرّفات 2.26.41.6.

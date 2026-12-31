@@ -1,4 +1,4 @@
-<!-- src-sha1: ad6dd81482798f0a61e5848e5e17c17614e1df44 -->
+<!-- src-sha1: 1ba2693d275c0e5c3af8edacaeefc772940a54b3 -->
 # WhatsApp نقل Noise — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** نقل الدردشة في Android (chatd): نقاط الاتصال وتسلسل الاتصال، وتوجيه edge، وتأطير TCP، ومصافحة Noise XX / IK / PQ، وفحوص سلسلة الشهادات، وClientPayload (UserAgent وDevicePairingData ونوع الاتصال / سببه)، وتشفير النقل والعدّادات، وترميز العقد الثنائي، ونتيجة تسجيل الدخول وأكواد الفشل، وkeepalive، وتراجع إعادة الاتصال (backoff)، وstream:error، وأعلام الميزات، والنواقل ذات الصلة (Tigon HTTP وDistribGW وقناة Tigon Noise وMQTT)، ومقارنة مع Baileys
@@ -7,7 +7,7 @@
 
 ## 1. ما هو (تقنيًا)
 
-chatd هو الاتصال الوحيد طويل العمر الذي يحمل كل stanza (الرسائل والإيصالات وIQ والحضور والإشعارات). في Android هو مقبس TCP عادي (وليس WebSocket) يشغّل مصافحة Noise، ثم إطارات AES-GCM مسبوقة بالطول، يحمل كل منها عقدة واحدة مرمّزة ثنائيًا. كل ما يرد هنا مصدره التحليل الساكن لـ APK المفكَّك؛ ولم يُلتقط أي شيء على الشبكة. المستويات: **found** = مقروء في الكود، **inferred** = مستنتج، **unknown** = غير محلول. الأسماء المشوّشة (obfuscated) خاصة بكل بناء وأُعيد حلّها في 2.26.41.6.
+chatd هو الاتصال الوحيد طويل العمر الذي يحمل كل stanza (الرسائل والإيصالات وIQ والحضور والإشعارات). في Android هو مقبس TCP عادي (وليس WebSocket) يشغّل مصافحة Noise، ثم إطارات AES-GCM مسبوقة بالطول، يحمل كل منها عقدة واحدة مرمّزة ثنائيًا. كل ما يرد هنا مصدره التحليل الساكن لـ APK المفكَّك؛ ولم يُلتقط أي شيء على الشبكة. المستويات: **found** = مقروء في الكود، **inferred** = مستنتج، **unknown** = غير محلول. الأسماء المشوّشة (obfuscated) خاصة بكل بناء وأُعيد حلّها في 2.26.41.6؛ يحتفظ الجدول أدناه بتلك المعرّفات، ويربطها القسم 1.1 بـ 2.27.2.2 (تدوّرت المعرّفات). متن التقرير هو 2.26.41.6 ما لم يحمل ادّعاء وسم `(2.27.2.2 ...)`.
 
 | الطبقة | الاسم في 2.26.41.6 | الدور |
 |-------|----------------|------|
@@ -25,9 +25,27 @@ chatd هو الاتصال الوحيد طويل العمر الذي يحمل ك�
 نقاط تحسم بقية التقرير:
 
 - آلة حالة Noise وHKDF وAES-GCM وترميز الإطارات كلها **Java**. فقط Curve25519 (`org.whispersystems.curve25519`، `OpportunisticCurve25519Provider`، native مع بديل Java) واستدعاءات ML-KEM (`KEMKeyPair.generateNative`، `KEMSecretKey.decapsulateNative`) هي native. لا يوجد تنفيذ native لـ chatd لإجراء هندسة عكسية عليه (found).
-- ترويسة المقدمة هي الثابت `WA 06 03` في هذا البناء (القسم 3.1). عدد إصدار البروتوكول الممرَّر إلى `C38791hg` مثبّت على 6 في موضع الاستدعاء الوحيد، لذا فإن فرع الشهادة المسطّحة للإصدار 5 غير قابل للوصول عمليًا (found؛ قابلية الوصول inferred من موضع الاستدعاء الثابت الوحيد).
+- ترويسة المقدمة هي الثابت `WA 06 03` في هذا البناء (القسم 3.1). عدد إصدار البروتوكول الممرَّر إلى `C38791hg` مثبّت على 6 في موضع الاستدعاء الوحيد، لذا فإن فرع الشهادة المسطّحة للإصدار 5 غير قابل للوصول عمليًا (found؛ قابلية الوصول inferred من موضع الاستدعاء الثابت الوحيد). (تغيّر في 2.27.2.2: لم يعد المشغّل يأخذ عددًا صحيحًا للإصدار إطلاقًا؛ `X/1jx.A04()` باني ساكن بلا وسائط يُنتج `57 41 06 03`، ولا يملك فحص الشهادة `X/1jx.A03` معامل إصدار، فلم يعد فرع الإصدار 5 / المسطّح موجودًا في المشغّل، found.)
 - لا يرسل `devicePairingData` إلا اتصال بلا JID للمستخدم، وهو ما لا يسمح به `ConnectionThread` إلا في تسجيل الجهاز المرافق (companion). وهو ليس أثرًا من آثار تسجيل الهاتف الأساسي في هذا البناء (القسم 6.4).
 - الـ stanzas الصادرة في مسار الإرسال الرئيسي مضغوطة بـ DEFLATE (الأعلام `3`)، وليس الواردة فقط (القسم 8.1).
+
+### 1.1 معرّفات الأصناف في 2.27.2.2 (found، أُعيد حلّها بسلاسل السجل والثوابت)
+
+| الطبقة | معرّف 2.27.2.2 | المرساة |
+|-------|-------------|--------|
+| خيط الاتصال | `X/0fh` | `socket/goaway` و`invalid server time` و`lid-chatd-lid-mismatch` و`unexpected node received during login sequence` |
+| حالات التسلسل / التقدّم، مصنع المقبس، النفق، تفضيلات آخر نجاح | `X/1UD` / `X/1Tr` | جدول `e1`..`e16.whatsapp.net.` (16 إدخالًا)، `getEdgeHost`؛ `last_successful_connection_*` و`using-happyEyeball` و`ConnectionSocketTunnel` و`configureTcpKeepalive` |
+| مشغّل المصافحة، المساعدات | `X/1kk`, `X/1jx` | `NoiseSocket/handshakeStart`؛ `1jx.A03` سلسلة الشهادات، `A04()` المقدمة، `A05` الحشو، `A0E` سحر edge |
+| تفضيل معلومات التوجيه، مفاتيح المصادقة، مُبلِّغ المصافحة | `X/1jz`, `X/1ju`, `X/1ki` | رسالة التوجيه بطول 256 بايتًا؛ `NoiseAuthKeys(...)`؛ `NoiseSocket/report/*` |
+| حالة Noise، AES-GCM، HMAC | `X/1l2`, `X/1kf`, `X/1l8` / `X/1l9` | 12 سلسلة نمط؛ `AES/GCM/NoPadding`؛ HMAC-SHA256 |
+| كاتب الإطارات، المفكّك، المرمّز، القاموس | `X/1kh`, `X/15j`, `X/1nE`, `X/1o7` | `data too large to write`؛ `header only frame received` ونص التجزئة؛ `failed to write jid`؛ جداول الرموز |
+| معالج `<ib>` | `X/1nX` | `edge_routing` و`fbip` و`client_expiration` و`age_experience` |
+| الجذر المثبّت | `X/2BZ` | `WhatsAppLongTerm1` |
+| Protos | `C1lg` (ClientHello) و`D4c` (CertChain) و`D6V` (NoiseCertificate) و`C28Z` (`Details` الخاص بالسلسلة) و`C1lo` (CertificateProfile) و`C1ak` (ClientPayload) و`C1iF` | استخراج proto لـ 2.27.2.2 |
+| Ping IQ، سلاسل مدير ping | `X/DQd`, `X/1EW` | مُنشئ `w:p`؛ `ClientPingManager/periodic/*` |
+| إعادة الاتصال / backoff، stream:error، المؤقت النشط | `X/0b7`, `X/1aQ`, `X/0zG` | `scheduleReconnect/immediate` و`0x4380` و`backoff clamped to ~15mins`؛ `ConnectionThreadRequestsImpl/stream/error`؛ `0x7d00` + `connection active timeout` |
+
+لم تُعَد إعادة حلّه: جدول المضيف إلى IP المضمَّن في الكود، ومدير IP الاحتياطي، وحاملات أعلام TLS، وحامل مفتاح Noise الدائم للعميل، والمساهمون في الحمولة. تختلف معرّفات Business مرة أخرى (مثلًا `X/1jN` لفحص الشهادة).
 
 ---
 
@@ -96,7 +114,7 @@ chatd هو الاتصال الوحيد طويل العمر الذي يحمل ك�
 ```
 
 - ترويسة edge: السحر `45 44 00 01` (`C38791hg.A0B`)، ثم طول الكتلة في 3 بايتات big-endian، ثم بايتات `routing_info` (تفضيل، base64 بلا حشو أو التفاف؛ يخزّنه `C38801hh.A00`، بحد أقصى 256 بايتًا: "The routing info should be smaller than 256 bytes."). خام على المقبس، خارج نص Noise (transcript).
-- المقدمة: `57 41 06 03` = "WA"، البروتوكول 6، القاموس 3 (`C38791hg.A04`)؛ وهي أيضًا prologue الخاص بـ Noise (4.2). يعيد فرع else القيمة `57 41 05 03`، لكن المُنشئ يثبّت الإصدار على 6.
+- المقدمة: `57 41 06 03` = "WA"، البروتوكول 6، القاموس 3 (`C38791hg.A04`)؛ وهي أيضًا prologue الخاص بـ Noise (4.2). يعيد فرع else القيمة `57 41 05 03`، لكن المُنشئ يثبّت الإصدار على 6. (تغيّر في 2.27.2.2: لا فرع else؛ يبني `X/1jx.A04()` فقط `57 41 06 03`، وسحر ترويسة edge `45 44 00 01` هو `X/1jx.A0E`، يكتبه `X/1kk` قبل المقدمة، found.)
 
 ### 3.2 بنية الإطار (found)
 
@@ -108,8 +126,8 @@ chatd هو الاتصال الوحيد طويل العمر الذي يحمل ك�
 
 | الرسالة (الصنف) | الحقول (الرقم بالخط العريض) |
 |-----------------|-------------------------|
-| `HandshakeMessage` (`C39211ii`) | clientHello **2**, serverHello **3**, clientFinish **4** |
-| `ClientHello` (`C39161id`) | ephemeral **1**, static **2**, payload **3**, useExtended **4**, extendedCiphertext **5**, paddedBytes **6**, sendServerHelloPaddedBytes **7**, simulateXxkemFs **8**, pqMode **9**, extendedEphemeral **10** |
+| `HandshakeMessage` (`C39211ii`) | clientHello **2**, serverHello **3**, clientFinish **4** (دون تغيير في 2.27.2.2) |
+| `ClientHello` (`C39161id`) | ephemeral **1**, static **2**, payload **3**, useExtended **4**, extendedCiphertext **5**, paddedBytes **6**, sendServerHelloPaddedBytes **7**, simulateXxkemFs **8**, pqMode **9**, extendedEphemeral **10**؛ جديد في 2.27.2.2: serverAuthProfile **12** (تعداد `CertificateProfile`، القسم 5؛ لا يضبطه مشغّل Java أبدًا، found) |
 | `ServerHello` (`C39231ik`) | ephemeral **1**, static **2**, payload **3**, extendedStatic **4**, paddingBytes **5**, extendedCiphertext **6** |
 | `ClientFinish` (`C39241il`) | static **1**, payload **2**, extendedCiphertext **3**, paddedBytes **4**, simulateXxkemFs **5** |
 
@@ -130,9 +148,11 @@ chatd هو الاتصال الوحيد طويل العمر الذي يحمل ك�
 | `A0F`, `A0D`, `A0G` | `Noise_IKkem+`، `Noise_IKkem-FS+`، `Noise_IKkem2+` + `X25519+MLKEM512+AESGCM256+SHA256` | استئناف، PQ مفعّل |
 | `A09`, `A0B`, `A0A` | `Noise_XXkemfallback_`، `Noise_XXkem-FSfallback_`، `Noise_XXkemEphfallback_` + `25519_MLKEM512_AESGCM_SHA256` | احتياطات PQ |
 
+(2.27.2.2: سلاسل الأسماء الـ 12 نفسها موجودة في `X/1l2`؛ أسماء الحقول `A0x` أعلاه هي من 2.26.41.6 ولم يُعَد تعيينها.)
+
 الاسم الأطول من 32 بايتًا يُهشَّر بـ SHA-256، وإلا فالقيمة المحشوة بطول 32 بايتًا هي الـ hash الابتدائي (found، مُنشئ `C38921hv`).
 
-إعداد PQ (`NoisePQConfig`): الوضع `NONE` / `ENABLE` / `ENFORCE` (العلم **20161**، عدد صحيح: 1 تفعيل، من 2 إلى 4 إلزام، وغير ذلك لا شيء)؛ المتغير `IKKEM` و`IKKEM_FS` و`XXKEM_EPH_IKKEM2` و`XXKEM_EPH_ONLY` (العلم **34536**، سلسلة، الافتراضي `IKKEM`). المصافحة الكاملة: وضع PQ `NONE` يستخدم `A07`؛ وإلا فالمتغير `IKKEM_FS` يختار `A0C`، و`XXKEM_EPH_ONLY` و`XXKEM_EPH_IKKEM2` يختاران `A08`، و`IKKEM` يختار `A0E` (found في مُنشئ `C38791hg`). تقترن أسماء `IKkem*` بمسار الاستئناف؛ ولم يُتتبَّع تعيين متغيراتها بدقة.
+إعداد PQ (`NoisePQConfig`): الوضع `NONE` / `ENABLE` / `ENFORCE` (العلم **20161**، عدد صحيح: 1 تفعيل، من 2 إلى 4 إلزام، وغير ذلك لا شيء)؛ المتغير `IKKEM` و`IKKEM_FS` و`XXKEM_EPH_IKKEM2` و`XXKEM_EPH_ONLY` (العلم **34536**، سلسلة، الافتراضي `IKKEM`). المصافحة الكاملة: وضع PQ `NONE` يستخدم `A07`؛ وإلا فالمتغير `IKKEM_FS` يختار `A0C`، و`XXKEM_EPH_ONLY` و`XXKEM_EPH_IKKEM2` يختاران `A08`، و`IKKEM` يختار `A0E` (found في مُنشئ `C38791hg`). تقترن أسماء `IKkem*` بمسار الاستئناف؛ ولم يُتتبَّع تعيين متغيراتها بدقة. تعداد proto ‏`HandshakePqMode` (2.27.2.2، found): XXKEM 1, XXKEM_FS 2, WA_CLASSICAL 3, WA_PQ 4, IKKEM 5, IKKEM_FS 6, XXKEM_2 7, IKKEM_2 8, XXKEM_EPH 9. كما يسجّل `X/1Tr` في 2.27.2.2 فروع `suspectedHandshakeError`: ‏`PQ already disabled, not retrying` و`in enable mode. Mark for retry` و`in enforce mode. PQ fallback blocked` (found كسلاسل؛ ردّ الفعل inferred: فشل المصافحة المشتبه به يُعاد بلا PQ في وضع enable، ولا يُعاد أبدًا في وضع enforce).
 
 ### 4.2 الحالة المتناظرة (found، `C38921hv`)
 
@@ -170,7 +190,7 @@ HKDF مكتوب يدويًا (`AbstractC38961i0`): extract = `HMAC(key = salt, d
 
 ### 4.5 مادة ما بعد الكم (found كموجودة؛ تفاصيل السلك unknown جزئيًا)
 
-- KEM: ML-KEM-512 (سلسلة الخوارزمية `MLKEM512`، `C38791hg.A0C`). TLV للمفتاح العام PQ للخادم: النوع `0x02`، الطول 800؛ ترويسة TLV من النوع `0x01` تحمل اسم الخوارزمية؛ TLV النص المشفَّر FS من النوع `0x04`، الطول 768 (من سلاسل الأخطاء `Expected TLV PK type 0x02` و`length 800` و`Expected TLV header type 0x01` و`Expected FS ciphertext length 768`).
+- KEM: ML-KEM-512 (سلسلة الخوارزمية `MLKEM512`، `C38791hg.A0C`). TLV للمفتاح العام PQ للخادم: النوع `0x02`، الطول 800؛ ترويسة TLV من النوع `0x01` تحمل اسم الخوارزمية؛ TLV النص المشفَّر FS من النوع `0x04`، الطول 768 (من سلاسل الأخطاء `Expected TLV PK type 0x02` و`length 800` و`Expected TLV header type 0x01` و`Expected FS ciphertext length 768`؛ السلاسل الأربع كلها لا تزال موجودة في `X/1jx` / `X/1kk` في 2.27.2.2، found).
 - التغليف (`C38921hv.A07`): تُنتج `KEMPublicKey.A00()` النص المشفَّر + السر المشترك؛ يمر النص المشفَّر عبر `mixHash` والسر المشترك عبر `mixKey`. فك التغليف: `KEMSecretKey.decapsulateNative`.
 - التسليم: يُقرأ `<success static_pq_key="base64">` فقط عندما لا يكون وضع PQ `NONE` ويكون المتغير `IKKEM_FS` (`A18`)؛ وبدونه يكون السجل `handshake missing serverStaticPQ forcing full handshake` (`C38791hg.A01`).
 
@@ -192,11 +212,25 @@ HKDF مكتوب يدويًا (`AbstractC38961i0`): extract = `HMAC(key = salt, d
 4. يتحقق توقيع intermediate على `intermediate.details` بمفتاح الجذر المثبّت للمُصدِر `WhatsAppLongTerm1` (`AbstractC44011qk.A00`).
 5. يتحقق توقيع leaf على `leaf.details` بالمفتاح `key` الخاص بـ intermediate.
 
-لا تُقرأ `notBefore` / `notAfter` في مسار السلسلة. يُطلق الفشل `X.1so` (السجل `socket/invalid-certificate-exception`).
+لا تُقرأ `notBefore` / `notAfter` في مسار السلسلة (أُعيد الفحص في 2.27.2.2: المدقّق `X/1jx.A03` يقرأ فقط `serial` و`issuerSerial` و`key` من `Details` الخاص بالسلسلة؛ found. أما عدم وجود أي فحص لنافذة الصلاحية في أي مكان، مثل native أو جهة الخادم، فهو inferred). يُطلق الفشل `X.1so` (السجل `socket/invalid-certificate-exception`).
 
-الجذر المثبّت (المفتاح العام، found، `AbstractC44011qk.A01`): `142375574d0a587166aae71ebe516437c4a28b73e3695c6ce1f7f9545da8ee6b`.
+الجذر المثبّت (المفتاح العام، found، `AbstractC44011qk.A01`): `142375574d0a587166aae71ebe516437c4a28b73e3695c6ce1f7f9545da8ee6b` (2.27.2.2: مطابق بايتًا ببايت في `X/2BZ`، المُصدِر `WhatsAppLongTerm1`).
 
-الصيغة المسطّحة (كود ميت عند الإصدار الثابت 6): `NoiseCertificate{details = 1, signature = 2}` (`C25757B9r`)، و`Details` مسطّح `{serial = 1, issuer = 2, expires = 3, subject = 4, key = 5}` (`BC0`). يتحقق الكود من التوقيع الوحيد بالمفتاح المثبّت حسب اسم المُصدِر، ويقارن `key` بـ `s_s`، ويرفض عندما تكون `expires` (بالثواني) أقل من الوقت الحالي (السجل `noise certificate expired`).
+**إضافات 2.27.2.2 (found في proto؛ لا يستخدمها مدقّق Java):** `NoiseCertificate.altSignature` **3** (bytes، `D6V`)، و`Details.altKey` **6** (bytes) و`Details.certificateProfile` **8** (تعداد `CertificateProfile`، `C1lo`؛ الحقل 7 غائب) في سلسلة الشهادات، و`ClientHello.serverAuthProfile` **12** (القسم 3.3) بالتعداد نفسه.
+
+| `CertificateProfile` | القيمة |
+|----------------------|-------|
+| UNSPECIFIED | 0 |
+| XED25519_X25519 | 1 |
+| P_384_X25519_ML_KEM_512 | 2 |
+| RSA_3072_X25519_ML_KEM_512 | 3 |
+| XED25519_ML_DSA_44_X25519_ML_KEM_512 | 4 |
+| XED25519_ML_DSA_65_X25519_ML_KEM_512 | 5 |
+| XED25519_X25519_ML_KEM_512 | 6 |
+
+يقرأ `X/1jx.A03` الحقلين `details` و`signature` فقط، فتُحلَّل `altSignature` و`altKey` و`certificateProfile` لكنها تُهمَل؛ ولا يضبط `X/1kk` الحقل `serverAuthProfile` أبدًا. الأغراض (ملف شهادة هجين كلاسيكي + ما بعد كمي) inferred من الأسماء؛ أما سلوك السلك للملفات 2-6، وهل يرسلها أي خادم، وهل تتصرف مكتبة native بناءً عليها فهو unknown. يحمل بناء Business التغييرات الأربعة نفسها (المدقّق `X/1jN`، ومجموعة القراءة نفسها).
+
+الصيغة المسطّحة (كود ميت عند الإصدار الثابت 6؛ 2.27.2.2: أُزيلت. `Details` المسطّح بحقلَي `expires` / `subject` موجود في proto الخاص بـ 2.26.41.6 لكنه غير موجود في proto الخاص بـ 2.26.49.6 ولا 2.27.2.2، والسلسلة `noise certificate expired` لم تعد موجودة في smali، found؛ الإدخال أدناه تاريخ 2.26.41.6): `NoiseCertificate{details = 1, signature = 2}` (`C25757B9r`)، و`Details` مسطّح `{serial = 1, issuer = 2, expires = 3, subject = 4, key = 5}` (`BC0`). يتحقق الكود من التوقيع الوحيد بالمفتاح المثبّت حسب اسم المُصدِر، ويقارن `key` بـ `s_s`، ويرفض عندما تكون `expires` (بالثواني) أقل من الوقت الحالي (السجل `noise certificate expired`).
 
 ---
 
@@ -206,18 +240,18 @@ HKDF مكتوب يدويًا (`AbstractC38961i0`): extract = `HMAC(key = salt, d
 
 | الحقل | الرقم | النوع | يُضبط بواسطة في 2.26.41.6 |
 |-------|--------|------|---------------------|
-| username | **1** | int64 | الجزء الرقمي للمستخدم من JID تسجيل الدخول (مستخدم LID لتسجيل دخول LID) |
+| username | **1** | uint64 (مصحَّح: نوع proto، كان مكتوبًا int64) | الجزء الرقمي للمستخدم من JID تسجيل الدخول (مستخدم LID لتسجيل دخول LID) |
 | passive | **3** | bool | علم وضع الاتصال في معلومات الجلسة (7.2) |
 | userAgent | **5** | `UserAgent` | 6.2 |
 | webInfo | **6** | `WebInfo` | لا يضبطه المساهمون الذين قُرئوا |
 | pushName | **7** | string | اسم push للحساب، إن لم يكن فارغًا |
-| sessionId | **9** | int32 | معرّف جلسة لكل اتصال (`C37121db`) |
+| sessionId | **9** | sfixed32 (مصحَّح، كان int32) | معرّف جلسة لكل اتصال (`C37121db`) |
 | shortConnect | **10** | bool | `C11750a1.A03()` |
 | connectType / connectReason | **12** / **13** | enum | 6.5 |
 | shards | **14** | repeated int32 | غير مضبوط |
 | dnsSource | **15** | message | `dnsMethod` **15**, `appCached` **16** |
-| connectAttemptCount | **16** | int32 | عدد المحاولات حتى الآن |
-| device | **18** | int32 | وضع companion: التفضيل `registration_device_id` |
+| connectAttemptCount | **16** | uint32 (مصحَّح، كان int32) | عدد المحاولات حتى الآن |
+| device | **18** | uint32 (مصحَّح، كان int32) | وضع companion: التفضيل `registration_device_id` |
 | devicePairingData | **19** | message | 6.3 / 6.4 |
 | product | **20** | enum | `WHATSAPP_LID` لتسجيل دخول LID، وإلا الافتراضي `WHATSAPP` |
 | oc / lc | **23** / **24** | bool / int32 | `oc`: نتيجة فحص البناء أو التوقيع (`AbstractC38241gg`، الاسم لم يُوسَّع)؛ `lc`: التفضيل `connection_lc` |
@@ -225,13 +259,15 @@ HKDF مكتوب يدويًا (`AbstractC38961i0`): extract = `HMAC(key = salt, d
 | yearClass / memClass | **36** / **37** | int32 | استدلالات فئة الجهاز (`C38261gi`، `C38271gj`) |
 | trafficAnonymization | **40** | enum | `STANDARD` عندما `C17830kT.A0L()` وإلا `OFF` |
 | lidDbMigrated | **41** | bool | فقط مع JID للمستخدم وبدون companion |
-| connectionSequenceInfo | **43** | int32 | عدّاد 0-31 مشتق من خطوة التسلسل |
+| connectionSequenceInfo | **43** | sfixed32 (مصحَّح، كان int32) | عدّاد 0-31 مشتق من خطوة التسلسل |
 | paaLink | **44** | bool | `C0NZ.A02()` |
 | preacksCount / processingQueueSize | **45** / **46** | int32 | حالة الطابور (الأعلام **20485** / **22413**) |
 | pairedPeripherals | **47** | repeated string | `smart_glasses`, `garmin` |
 | messageSts | **49** | int64 | الطابع الزمني لآخر رسالة، إن عُرف |
 
-معرَّفة لكن غير مضبوطة هنا: fbCat **21**, fbUserAgent **22**, iosAppExtension **30**, fbAppId **31**, fbDeviceId **32**, paddingBytes **34**, interopData **38** (`accountId` **1**, `token` **2**, `enableReadReceipts` **3**), accountType **42**, testIsolationId **48**.
+معرَّفة لكن غير مضبوطة هنا: fbCat **21**, fbUserAgent **22**, iosAppExtension **30**, fbAppId **31**, fbDeviceId **32**, paddingBytes **34** (2.27.2.2: انظر أدناه), interopData **38** (`accountId` **1**, `token` **2**, `enableReadReceipts` **3**), accountType **42**, testIsolationId **48**.
+
+2.27.2.2 (found): أرقام الحقول 1-49 والأنواع أعلاه دون تغيير في proto الخاص بـ `C1ak`. ليس في الجدول: integrationAttestation **50** (الرسالة `C1iF`: staticUnbound **1** string، onlineSigned **3** string؛ موجود أيضًا في proto الخاص بـ 2.26.49.6؛ لا كاتب خارج صنف proto، فهو معرَّف لكن غير مضبوط). أصبح لـ paddingBytes **34** كاتب الآن: `X/1jx.A05(driver, n)` يعيد بناء الحمولة بـ `paddingBytes` مملوءة بأصفار بطول `n` عندما `n > 0`، ويستدعيها `X/1kk` حيث يشفّر ClientPayload؛ ويأتي الطول من إعداد بعددين صحيحين `X/1kc` قيمته الافتراضية والنسخة المبنية في `X/1Tr` كلتاهما `(0, 0)`، فلا يُضاف حشو في المسارات المقروءة (لم تُشاهَد قيمة غير صفرية بقيادة الخادم). أما `webInfo` و`shards` و`fb*` و`accountType` و`testIsolationId` و`interopData` و`iosAppExtension` و`pull` فلا يزال بلا كاتب.
 
 ### 6.2 UserAgent (found، `C38051fp`)
 
@@ -245,17 +281,17 @@ HKDF مكتوب يدويًا (`AbstractC38961i0`): extract = `HMAC(key = salt, d
 | releaseChannel | **10** | `BETA` (1) في هذا البناء التجريبي؛ `RELEASE 0, BETA 1, ALPHA 2, DEBUG 3` |
 | localeLanguageIso6391 / localeCountryIso31661Alpha2 | **11** / **12** | تُتخطى عند `zz` / `ZZ` |
 | deviceBoard / deviceExpId | **13** / **14** | سلسلة اللوحة إن لم تكن فارغة؛ معرّف التجربة |
-| deviceType | **15** | `PHONE` و`TABLET` و`DESKTOP` و`VR` حسب فئة الجهاز |
+| deviceType | **15** | حسب فئة الجهاز؛ التعداد (proto الخاص بـ 2.27.2.2): PHONE 0, TABLET 1, DESKTOP 2, WEARABLE 3, VR 4, SMART_DISPLAY 5, SMART_SPEAKER 6, AGENT 7 (5-7 موجودة أصلًا في proto الخاص بـ 2.26.49.6) |
 | deviceModelType | **16** | |
 | distributionChannel | **17** | غير مضبوط |
 
-`UserAgent.Platform` (`EnumC38071fr`، 0-40): 0 ANDROID, 1 IOS, 10 SMB_ANDROID, 12 SMB_IOS, 13 WINDOWS, 14 WEB, 24 MACOS, 29 WEAROS, 33 IPAD, 35 SMART_GLASSES, 39 WORK_ANDROID, 40 WORK_IOS (الباقي محذوف).
+`UserAgent.Platform` (`EnumC38071fr`، 0-40): 0 ANDROID, 1 IOS, 10 SMB_ANDROID, 12 SMB_IOS, 13 WINDOWS, 14 WEB, 24 MACOS, 29 WEAROS, 33 IPAD, 35 SMART_GLASSES, 39 WORK_ANDROID, 40 WORK_IOS (الباقي محذوف). (تغيّر في 2.27.2.2: يمتد التعداد 0-44؛ AUTOMOTIVE 41 موجود في proto الخاص بـ 2.26.49.6، أما WAIL_ALEXA 42 وWAIL_WAI 43 وWAIL_WINDOWS 44 فجديدة في 2.27.2.2، found في استخراج proto.)
 
 ### 6.3 DevicePairingRegistrationData (found، `C38661hS`)
 
 حقول `DevicePairingRegistrationData`: eRegid **1** (معرّف تسجيل من 4 بايتات)، eKeytype **2** (`05`)، eIdent **3** (المفتاح العام للهوية)، eSkeyId **4**، eSkeyVal **5**، eSkeySig **6** (معرّف signed prekey ومفتاحه العام وتوقيعه)، buildHash **7**، deviceProps **8** (`DeviceProps` مسلسل).
 
-`buildHash`: يحسب الكود `Base64.decode(hexMD5("2.26.41.6"), 0)` (تعيد `C00L.A04` الـ MD5 السداسي عشري بأحرف صغيرة وبطول 32 حرفًا، ثم يُمرَّر إلى فاكّ base64)، فينتج 24 بايتًا وليس الملخص (digest) ذا 16 بايتًا (found كما قُرئ).
+`buildHash` (2.27.2.2: أرقام الحقول 1-8 دون تغيير في proto؛ ولم يُعَد قراءة الحساب لسلسلة الإصدار الجديدة): يحسب الكود `Base64.decode(hexMD5("2.26.41.6"), 0)` (تعيد `C00L.A04` الـ MD5 السداسي عشري بأحرف صغيرة وبطول 32 حرفًا، ثم يُمرَّر إلى فاكّ base64)، فينتج 24 بايتًا وليس الملخص (digest) ذا 16 بايتًا (found كما قُرئ).
 
 `DeviceProps` (`C43105IrG`): os **1** (سلسلة نظام التشغيل)، version **2** (`AppVersion`)، platformType **3**، requireFullSync **4** (= true)، historySyncConfig **5**. تُجمَّع كتلة مزامنة السجل بواسطة صنف يسجّل باسم `CompanionRegInfoProvider`؛ وحقولها (أيام المزامنة الكاملة / حدود الحجم، المزامنة الحديثة، مزامنة الصور المصغرة، أعلام الدعم مثل سجلات المكالمات وسجل البوتات وسجل المجموعات) تتحكم بها الأعلام **15284** و**15283** و**21217** و**20658** و**18953** و**26445** و**26614**.
 
@@ -272,7 +308,7 @@ HKDF مكتوب يدويًا (`AbstractC38961i0`): extract = `HMAC(key = salt, d
 | التعداد | القيم |
 |------|--------|
 | `ConnectReason` (`EnumC38391gv`) | 0 PUSH, 1 USER_ACTIVATED, 2 SCHEDULED, 3 ERROR_RECONNECT, 4 NETWORK_SWITCH, 5 PING_RECONNECT, 6 UNKNOWN |
-| `ConnectType` (`EnumC38311gn`) | 0 CELLULAR_UNKNOWN, 1 WIFI_UNKNOWN, 100 EDGE, 101 IDEN, 112 HSPAP؛ أما بقية أسماء الشبكات الخلوية (UMTS وEVDO وGPRS وHSDPA وHSUPA وHSPA وCDMA ...) فتأخذ أرقامها من ثوابت غير مباشرة لم تُحَل |
+| `ConnectType` (`EnumC38311gn`) | 0 CELLULAR_UNKNOWN, 1 WIFI_UNKNOWN, 100 EDGE, 101 IDEN, 102 UMTS, 103 EVDO, 104 GPRS, 105 HSDPA, 106 HSUPA, 107 HSPA, 108 CDMA, 109 1XRTT, 110 EHRPD, 111 LTE, 112 HSPAP (مصحَّح: الأرقام موجودة في proto، وهي نفسها في 2.26.41.6 و2.27.2.2؛ وكان النص السابق يقول إنها لم تُحَل) |
 | `Product` (`EnumC38561hI`) | 0 WHATSAPP, 1 MESSENGER, 2 INTEROP, 3 INTEROP_MSGR, 4 WHATSAPP_LID |
 | `DNSResolutionMethod` (`EnumC38321go`) | 0 SYSTEM, 1 GOOGLE, 2 HARDCODED, 3 OVERRIDE, 4 FALLBACK, 5 MNS, 6 MNS_SECONDARY, 7 SOCKS_PROXY |
 
@@ -302,7 +338,7 @@ HKDF مكتوب يدويًا (`AbstractC38961i0`): extract = `HMAC(key = salt, d
 
 ### 7.3 النشرات الإعلامية (found، `C40581l4`)
 
-أبناء `<ib>` المعالَجون: `edge_routing` (الابن `routing_info`، يُخزَّن، القسم 3.1)، و`fbip` (عناوين IP مفصولة بفواصل إلى مدير الاحتياط)، و`client_expiration` (`t`، بالثواني، يُحوَّل إلى ms)، و`dirty` و`offline_preview` و`location` و`notice` و`recovery_nonce` و`safetynet` و`sonar` (`url`) و`streamdebug` و`thread_metadata` و`gpia` و`age_experience` و`accept_paa_link` و`peer_device_presence`. `dns_domain` غير موجود (غائب عن عميل Android).
+أبناء `<ib>` المعالَجون: `edge_routing` (الابن `routing_info`، يُخزَّن، القسم 3.1)، و`fbip` (عناوين IP مفصولة بفواصل إلى مدير الاحتياط)، و`client_expiration` (`t`، بالثواني، يُحوَّل إلى ms)، و`dirty` و`offline_preview` و`location` و`notice` و`recovery_nonce` و`safetynet` و`sonar` (`url`) و`streamdebug` و`thread_metadata` و`gpia` و`age_experience` و`accept_paa_link` و`peer_device_presence`. `dns_domain` غير موجود (غائب عن عميل Android؛ أُعيد الفحص في 2.27.2.2: لا حرفية `dns_domain` في smali، رغم أن `libwhatsapp.so` تحوي سلسلة `chat_dns_domain` ومعناها inferred). كل الأبناء المعالَجين أعلاه لا تزال تُقرأ في `X/1nX` في 2.27.2.2.
 
 ---
 
@@ -379,7 +415,7 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | القاموس 0: `active` / `conflict` / `replaced` / `passive` | 1 / 14 / 17 / 24 | القاموس 1: `dirty` / `server-error` / `pair-device` | 1 / 145 / 238 |
 | القاموس 2: `failure` / `rate-overlimit` | 60 / 239 | `call` / `usync` / `w:m` | 100 / 121 / 194 |
 
-بعض الرموز في الجدول ثوابت Java مستوردة من أصناف أخرى (مثل `enc`)؛ ولم تُحَل بقائمة الفهارس هذه. تتغير الفهارس بين البناءات؛ فلا تُعاد استخدامها عبر الإصدارات.
+بعض الرموز في الجدول ثوابت Java مستوردة من أصناف أخرى (مثل `enc`)؛ ولم تُحَل بقائمة الفهارس هذه. تتغير الفهارس بين البناءات؛ فلا تُعاد استخدامها عبر الإصدارات. (2.27.2.2: أُعيدت قراءة كل فهرس في الجدول من `X/1o7` وهو دون تغيير؛ وبايتات الوسوم 236 و244 و247-254 وتدفقات DEFLATE دون تغيير أيضًا في `X/15j` / `X/1nE`، found.)
 
 ---
 
@@ -394,6 +430,8 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | إقرار الوضع النشط | 32000 ms، ثم قطع الاتصال بالسبب 10 | found |
 | إيصال الرسالة | بعد 45000 ms من الإرسال ولا يزال غير مقَرّ به: إعادة اتصال بالسبب 9 (`HandlerC21850s9`) | found |
 | مهلة تسجيل الخروج / مهلة المقبس | 10000 ms / 30000 ms | found |
+
+2.27.2.2: الثوابت 32000 و10000 و45000 كلها لا تزال موجودة في `X/0zG` (لم تُتتبَّع أدوارها من جديد)؛ ولا يزال ping IQ ‏`X/DQd` يبني `type=get` و`xmlns=w:p` و`to`. لم تُعَد قراءة وتيرة ping وحدود الـ clamp.
 
 ---
 
@@ -410,6 +448,8 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | إعادة الضبط | تعيد `A02()` ضبط العدّاد عند طلب إعادة اتصال `reset` |
 | التجاوزات | `force` يمسح الموعد النهائي المعلّق؛ `force_no_ongoing_backoff` يتخطى الانتظار؛ `reset` يعيد ضبط العدّاد |
 | لا شبكة | `handleDisconnected/retry/network_unavailable` ينتظر الاتصال (المنبّه `CONNECTIVITY_RETRY_ACTION`) |
+
+2.27.2.2 (`X/0b7`، found): سجل أول إعادة محاولة فورية، والحد الأقصى `0x4380` (17280)، ووحدة 10 ث (`0x2710`)، وclamp الـ 15 دقيقة (`0xdbba0` ms) كلها لا تزال موجودة؛ ولم تُعَد قراءة صنف عدّاد Fibonacci وصيغة jitter.
 
 ضمن المحاولة الواحدة يجتاز تسلسل الاتصال في القسم 2.2 المضيفات والمنافذ؛ ويُطبَّق backoff بين المحاولات الفاشلة للاتصال بأكمله.
 
@@ -429,7 +469,7 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | 416 | النوع 11 | `vt`, `violation_reason`, `source_acct`, `appeal_token` |
 | أخرى | النوع 0 (مسار تسجيل الخروج العام) | لا شيء |
 
-كل فشل يقرأ أيضًا حقول واجهة تسجيل الخروج الاختيارية `logout_message_header` و`logout_message_subtext` و`logout_message_locale` و`logout_main_button_text` / `_url` و`logout_secondary_button_text` / `_url` (`A17`). لم يُتتبَّع تعيين أعداد الأنواع الصحيحة إلى الشاشات الموجّهة للمستخدم؛ ودلالات حظر الحساب يغطيها تقرير الحظر.
+كل فشل يقرأ أيضًا حقول واجهة تسجيل الخروج الاختيارية `logout_message_header` و`logout_message_subtext` و`logout_message_locale` و`logout_main_button_text` / `_url` و`logout_secondary_button_text` / `_url` (`A17`). (2.27.2.2: يقرأ `X/0fh` أيضًا `logout_icon`؛ وهل قرأه 2.26.41.6 unknown، found كسلسلة في 2.27.2.2.) لم يُتتبَّع تعيين أعداد الأنواع الصحيحة إلى الشاشات الموجّهة للمستخدم؛ ودلالات حظر الحساب يغطيها تقرير الحظر.
 
 ### 11.2 `<stream:error code="N">` (found، `C40601l6`، `C37961fH.A1B`)
 
@@ -471,7 +511,7 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 | **15103**, **15270**, **15183**, **6493** | int, bool | مهلة ping، الفواصل، طريقة الجدولة |
 | **20485**, **22413** | bool | حالة الطابور في الحمولة |
 
-كل القيم من جهة الخادم؛ والقيم الافتراضية هي المترجمة في تصريحات الأعلام.
+كل القيم من جهة الخادم؛ والقيم الافتراضية هي المترجمة في تصريحات الأعلام. (2.27.2.2: كل معرّف أعلاه لا يزال يظهر في جداول الأعلام `X/07U` / `X/0E0` وفي موضع استدعائه (`X/1TF` و`X/1EW` و`X/0fh`)؛ ولم تُعَد قراءة الأنواع والقيم الافتراضية.)
 
 ---
 
@@ -479,7 +519,8 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 
 | الناقل | الحالة في 2.26.41.6 | المستوى |
 |-----------|--------------------|------|
-| عميل Tigon HTTP | `com/crossapp/tigonhttp/TigonHttpClient*`، `com/facebook/tigon/**`، `com/whatsapp/infra/tigon/WAHucClient`، المصادقة عبر `WATigonAsyncAuthServiceHolder`؛ سلاسل HTTP/2 وHTTP/3 (`MNS/mvfst-mobile`، `MNS/ngtcp2`) في `libwhatsappmerged.so` | الأصناف والسلاسل found؛ الاستخدام لكل ميزة inferred |
+| عميل Tigon HTTP | `com/crossapp/tigonhttp/TigonHttpClient*`، `com/facebook/tigon/**`، `com/whatsapp/infra/tigon/WAHucClient`، المصادقة عبر `WATigonAsyncAuthServiceHolder`؛ سلاسل HTTP/2 وHTTP/3 (`MNS/mvfst-mobile`، `MNS/ngtcp2`) في `libwhatsappmerged.so` (كلها أُعيد العثور عليها في 2.27.2.2؛ `WATokenResolver` صنف متداخل في `WATigonAsyncAuthServiceHolder` وليس على المستوى الأعلى) | الأصناف والسلاسل found؛ الاستخدام لكل ميزة inferred |
+| خدمة DGW Tigon (جديدة في 2.27.2.2) | `com/facebook/tigon/dgw/DGWTigonService` (`TigonServiceHolder`، smali_classes15) مع `DGWTigonClientConfig`، مدعومة بمكتبة native الجديدة `libdgw-tigon-service.so` (45,880 B، تُحمَّل في `X/0EB` باسم `dgw-tigon-service`، وكذلك `mnscertificateverifier`؛ المستهلك وBusiness). تصدّر فقط `DGWTigonService::getPreconnectIssuedAt`، وتسجّل 4 دوال fbjni native (`initHybrid` و`setProxyHostAndPort` و`preconnect` و`generateBugReport`)، وتبني `crossapp::tigonhttp::minimal::MinimalTigonHttpClient` من نحو 40 حقل إعداد (`quicEnabled` و`pqcEnabled` و`fizzMobileEnabled` و`tigonConnectionMigration*` و`http2PingIntervalSec` و`quicKnobs` ...). تبقى كومة HTTP/2 وQUIC وTLS في `libwhatsappmerged.so`؛ و`enable_http3` موجود فقط في `libffsingletonmerged.so`. لا أسماء مضيفات ولا مفاتيح ولا tokens في المكتبة | found (الصنف والتصديرات والسلاسل)؛ الدور inferred؛ بروتوكول السلك unknown |
 | DistribGW (DGW) | `com/facebook/distribgw/client/*`، `RequestStreamDGWBuilder`؛ التسجيل الوحيد من جهة التطبيق الذي عُثر عليه: `WaFalcoStreamingRegistration.nativeRegisterStreaming(DGWClient)`؛ السلاسل `distribgw_tigon_tunnel` و`DGW_MQTTBYPASS` و`XPLAT_RS_MQTT` و`XPLAT_RS_STARGATE` و`wa_request_stream` | found؛ صيغة السلك unknown |
 | عميل MQTT | لا يوجد؛ يظهر `mqtt` فقط في أسماء أحداث التحليلات وتسميات أنواع تدفق DGW | found |
 | GraphQL عبر chatd | `com.whatsapp.pando.chatd.WAChatdGraphQLClient`، `WAChatdGraphQLCallbacks`، `WATigonMexdServiceHolder` | الأسماء found؛ يمر عبر chatd كمسار w:mex inferred |
@@ -574,12 +615,33 @@ size = 1 + 2 * attrCount + (content ? 1 : 0)
 
 | البند | الحالة |
 |------|--------|
-| حركة السلك من أي نوع | لم يُلتقط شيء؛ لا بند منها `tested` |
+| حركة السلك من أي نوع | لم يُلتقط شيء؛ لا بند منها `tested` (2.27.2.2: لا يزال صحيحًا) |
 | نص استئناف IK والاحتياط | البنية found، والخطوات inferred |
 | موضع مفتاح PQ في `ServerHello.payload`، وعرض طول TLV، والمكتبة وراء استدعاءات ML-KEM | لم يُفك / لم تُحدَّد |
 | ما تحمله نقاط الاتصال المغلّفة بـ TLS داخل TLS | inferred من مسار الكود |
 | قيم ping وTCP-keepalive | أعلام الخادم |
 | أعداد أنواع الفشل الصحيحة 0-15 إلى شاشات العميل؛ أثر العلمين **38643** و**15716** | لم تُتتبَّع / غير محلولة |
 | حقول الحمولة بلا كاتب (`webInfo` و`shards` و`fb*` و`accountType` و`testIsolationId` و`paddingBytes` و`pull`) | لم يُعثر على شيء في هذا البناء؛ يضبط `accountType = GUEST` عميل غير أندرويد — انظر [WA_CALL_LINKS.md](WA_CALL_LINKS.md) §15 |
-| مصافحة قناة Tigon Noise وتأطيرها؛ بروتوكول سلك DGW ومستخدموه | native، سلاسل فقط |
+| مصافحة قناة Tigon Noise وتأطيرها؛ بروتوكول سلك DGW ومستخدموه | native، سلاسل فقط (2.27.2.2: أُعيد العثور على السلاسل وأصناف Java؛ ويبقى HTTP/2 مقابل HTTP/3 للحركة الفعلية ودور `libdgw-tigon-service.so` inferred / unknown) |
+| 2.27.2.2: قيم `CertificateProfile` غير الملف 1، واستخدام `altKey` / `altSignature`، وغياب الحقل 7 من `Details`، ومعالجة native لهذه الحقول | unknown |
 | سلاسل القاموس التي هي ثوابت Java مستوردة (مثل `enc`) | لم تُحَل في قائمة الفهارس |
+
+---
+
+## 19. إعادة التحقق من 2.27.2.2 (2026-12-31)
+
+فُحص بالعيّنة مقابل شجرة apktool لـ 2.27.2.2 (المستهلك؛ وBusiness عبر ملاحظات research archive فقط) ودلتاتات research archive. ساكن فقط، ولا شيء `tested`. يبقى الترويس على 2.26.41.6 لأن التقرير لم يُعَد التحقق منه من البداية للنهاية؛ وتحمل الادّعاءات المتأثرة وسوم `(2.27.2.2 ...)` ضمن النص.
+
+| المجال | النتيجة | المستوى |
+|------|--------|------|
+| البروتوكول / المقدمة، ترويسة edge، كتلة التوجيه بطول 256 بايتًا | دون تغيير (`WA 06 03`، `ED 00 01`)؛ اختفى فرع الإصدار 5 | found |
+| سلاسل أنماط Noise الـ 12، أحجام TLV لـ ML-KEM (800 / 768)، بايتات الجذر المثبّت | دون تغيير | found |
+| فحوص سلسلة الشهادات (رسائل `wa6:`) | دون تغيير؛ أُزيل الشكل المسطّح؛ الحقول البديلة الجديدة وتعداد الملف لا يستخدمها المدقّق | found |
+| أرقام حقول ClientHello / ClientPayload | دون تغيير باستثناء `serverAuthProfile` 12؛ صُحّحت الأنواع؛ و`paddingBytes` له كاتب الآن (بطول صفر افتراضيًا) | found |
+| فهارس قاموس العقد الثنائية وبايتات الوسوم | دون تغيير | found |
+| المؤقتات، ثوابت backoff، معرّفات الأعلام | موجودة، دون تغيير | found |
+| سمات `<success>` / `<failure>` عند تسجيل الدخول، أبناء `<ib>` | دون تغيير؛ يُقرأ `logout_icon` | found |
+| Tigon / DGW | `DGWTigonService` جديدة + `libdgw-tigon-service.so` | found؛ الدور inferred |
+| معرّفات الأصناف | كلها تدوّرت (القسم 1.1) | found |
+
+لم يُعَد التحقق منه: ترتيب mix في Noise واشتقاق مفاتيح PQ (من 4.2 إلى 4.5)، ونص استئناف IK (4.4)، وقارئ الإطار بـ 3 بايتات وفحص `GOA` (3.2)، وأنواع الأعلام وقيمها الافتراضية (12)، وأعداد أنواع الفشل الصحيحة (11.1)، واختيار `ConnectType` / `ConnectReason` في باني الحمولة (6.5)، وجدول المضيف إلى IP ومدير الاحتياط (2.1)، وسلّم السلاسل وقواعد التعبئة (من 8.3 إلى 8.5)، ومقارنة Baileys (14)، ومكتبات native عدا `libdgw-tigon-service.so`.

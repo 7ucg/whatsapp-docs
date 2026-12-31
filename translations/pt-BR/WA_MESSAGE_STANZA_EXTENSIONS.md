@@ -1,4 +1,4 @@
-<!-- src-sha1: 4efed4a509c9c29c9eae9cb8a215fd944ba7f7fd -->
+<!-- src-sha1: 3aa0ead75a4702ef1e090330d439be72ed65662d -->
 # WhatsApp Extensões de Stanza de Mensagem — Full RE Report
 **Versão:** 2.26.35.8 | **Data:** 2026-12-03
 **Escopo:** superfície `additionalAttributes`/`additionalNodes` voltada ao chamador em stanzas `<message>`, catálogo de atributos de nível superior, catálogo de nós filhos diretos (`biz`, `meta`, `bot`, `hsm`, `reporting`, nós de criptografia/entrega), inventário estático de 34 handlers, allowlist de suporte a companion, helpers de relay do fork Baileys, estabilidade de vocabulário entre versões até 2.26.47.6
@@ -96,7 +96,7 @@ Atributos fornecidos pelo chamador são mesclados **depois** que o Baileys gera 
 | `sender_pn`, `sender_lid`, `username` | Identidade alternativa do remetente | Resolve migração PN/LID/username | Gerado pelo lado de recepção ou pelo identity-store |
 | `peer_recipient_pn`, `peer_recipient_lid`, `peer_recipient_username` | Identidade alternativa do destinatário peer | Resolve o outro lado de um envelope um-para-um ou por dispositivo | Gerado por biblioteca/servidor |
 | `recipient` | Destino lógico original durante fanout/retry do próprio dispositivo | Preserva o destino do chat quando `to` é um JID de dispositivo | Baileys o adiciona automaticamente |
-| `recipient_pn`, `recipient_lid` | Identidade de destinatário alternativa no fork inspecionado | O decoder Baileys local o mapeia para `remoteJidAlt`; o whatsmeow usa o caminho análogo `peer_recipient_pn`/`peer_recipient_lid` | Nenhum produtor Java do Android 2.26.35.8 foi comprovado; não injetar |
+| `recipient_pn`, `recipient_lid` | Identidade de destinatário alternativa no fork inspecionado | O decoder Baileys local o mapeia para `remoteJidAlt`; o whatsmeow usa o caminho análogo `peer_recipient_pn`/`peer_recipient_lid` | Nenhum produtor Java do Android 2.26.35.8 foi comprovado; não injetar. **(alterado na 2.26.49.6/2.27.2.2, `found`):** `recipient_pn` tem sim um produtor Android, uma emissão condicional em `SendE2EMessageJob` ao lado de `participant`/`recipient` (um segundo acerto em `X/Eu7` apenas o remove de um mapa de atributos); `recipient_lid` continua sem nenhum (o único literal `recipient_lid` é uma entrada de chamada GraphQL ao lado de `trusted_contact_token`, não um atributo de stanza) |
 | `recipient_latest_lid` | Parser de identidade do Android | Fornece o LID mais recente conhecido para migração | Gerado por identity-store/servidor |
 | `category` | Categoria de rota da mensagem | `peer` seleciona o caminho de peer-message; envios comuns o omitem | Usar apenas por meio de um helper de operação peer comprovado |
 | `is_sender` | Parser do Android | Marcador de direção do remetente | Lado de recepção/gerenciado pela biblioteca |
@@ -113,6 +113,8 @@ Esses campos afetam a resolução de identidade, o roteamento de decriptação e
 | `verified_name` | Texto | Metadados legados de nome verificado | Só confiável após validação de negócio |
 | `verified_level` | Token de nível | Nível de verificação que acompanha os dados de nome verificado | Pode afetar o estado de negócio verificado, não texto arbitrário na bolha |
 
+**(2.27.2.2, `found`):** o parser `edit` do receptor (`X/Eua`) lê o valor com `parseInt` e ramifica exatamente em `8`, `7`, `3`, `2`, `1`; qualquer outro valor registra `EditInfoMessageStanzaParser/parseAttributes unrecognizededit`. Um atributo vazio significa nenhuma edição; um ramo `0` distinto não foi visto, então o `0` listado acima é o caso vazio/nenhum, não um valor separado (`inferred`).
+
 O remetente Baileys inspecionado emite `edit="1"` para edições, `2` para fixações, `7` para revogação própria e `8` para exclusão por administrador. O Android 2.26.35.8 aceita `3`, mas seu significado é **não resolvido** (`unknown`) — ele não deve ser atribuído por analogia a nenhum dos outros cinco valores.
 
 ---
@@ -126,7 +128,7 @@ O remetente Baileys inspecionado emite `edit="1"` para edições, `2` para fixa�
 | `enc` | Camada de criptografia do Baileys | Carrega o texto cifrado e metadados de criptografia | Decripta no protobuf de mensagem real |
 | `participants` / `to` | Fanout de dispositivo do Baileys | Payloads criptografados por dispositivo e aliases | Nenhuma |
 | `device-identity` | Identidade de dispositivo assinada do Baileys | Autentica material de dispositivo em envios iniciais/retry | Nenhuma; dados inválidos podem falhar no processamento |
-| `registration` | Exatamente quatro bytes no parser do Android | Material de registro de dispositivo | Nenhuma; comprimento malformado é rejeitado |
+| `registration` | Exatamente quatro bytes no parser do Android (2.26.35.8) | Material de registro de dispositivo | Nenhuma; comprimento malformado é rejeitado. **(2.27.2.2, `inferred`):** `X/Eur` ainda lê `registration` e verifica o comprimento, mas a constante de largura não foi resolvida, então apenas a verificação, não a largura de 4 bytes, foi reconfirmada |
 | `tctoken` | Bytes emitidos pelo servidor, armazenados | Token anti-abuso de contato confiável | Nenhuma |
 | `cstoken` | Fallback HMAC do cliente no fork inspecionado | Token anti-abuso de contato frio | Nenhuma |
 | `padding` | Preenchimento binário | Preenchimento de tráfego/retry | Nenhuma |
@@ -309,7 +311,7 @@ Oito handlers contêm ao menos um método que não decompilou de forma limpa nos
 
 ---
 
-## 11. Estabilidade de vocabulário entre versões (2.26.45.10, WA Business 2.26.45.7, 2.26.47.6)
+## 11. Estabilidade de vocabulário entre versões (2.26.45.10, WA Business 2.26.45.7, 2.26.47.6, 2.26.49.6, 2.27.2.2)
 
 **Inline version tag — 2.26.45.10/2.26.45.7/2.26.47.6, found/inferred/unknown mix.** A extração dos 34 handlers acima não é re-derivável sem reexecutar o extrator contra um conjunto de símbolos renomeado, o que exige uma árvore de fontes jadx mais completa do que o tooling deste tópico permite em uma única passagem. O que segue é uma reverificação **apenas de vocabulário**: cada literal de string de atributo/nó em §5–§10 foi submetido a grep diretamente contra a árvore smali decodificada (`grep -rl` sobre `smali*/`) para cada build posterior.
 
@@ -318,12 +320,20 @@ Oito handlers contêm ao menos um método que não decompilou de forma limpa nos
 | 2.26.45.10 | grep de literal smali, todo termo do catálogo | Todos presentes (`found`), nenhuma remoção exceto `deprecated_lid_session` (ver §8) |
 | 2.26.45.7 (WA Business) | Mesmo grep negativo exaustivo apenas para `deprecated_lid_session` | Ausente, igual à 2.26.45.10 (`found`) |
 | 2.26.47.6 | Grep smali repetido + árvore completa de código-fonte Java do jadx (primeira versão em que uma árvore jadx completa esteve disponível) | Todos presentes (`found`), ausência de `deprecated_lid_session` reconfirmada em ambas as árvores (`found`) |
+| 2.26.49.6 | `grep -rF` em smali, apenas consumidor | Todos os termos verificados presentes (`found`); `deprecated_lid_session`/`deprecated_lid` continuam ausentes; produtor de stanza de `recipient_pn` localizado (ver §5.2) |
+| 2.27.2.2 (consumidor; Business não consultado) | `grep -rlF` de literal exato em smali mais leitura dos métodos de parser/produtor nomeados | Atributos de transporte/identidade, `biz`, `meta`, `status_setting`, `hsm`, `reporting`, filho `bot` (`edit_target_id`, `sender_timestamp_ms`) e marcadores de entrega, todos presentes (`found`); `deprecated_lid_session` e `deprecated_lid` ausentes (`found`, a leitura de retirada continua `inferred`) |
 
 Nota de metodologia (`found`, ressalva): executar a mesma busca de literal entre aspas contra uma árvore Java do jadx isoladamente dá falsos resultados de "não encontrado" para aproximadamente metade dos termos do catálogo (por exemplo, `target_sender_jid`, `thread_msg_id`, `biz_bot`, `padding`) — constantes de string longas ou divididas pelo obfuscador nem sempre se reconstroem como um único literal entre aspas no Java decompilado da mesma forma que no smali. O método `grep -rl` em smali é o confiável para verificações de presença de literal nessas passagens; o jadx é melhor usado para contexto de classe/campo, que foi como o decoy `deprecated_lid_session` (`is_syncd_pure_lid_session`, um campo/pref key de estado de sincronização protobuf não relacionado) foi confirmado como não relacionado.
 
+### 11.1 Adições da 2.27.2.2 (consumidor, estático, nada `tested`)
+
+- **Os ids de classe dos parsers rotacionaram de novo (`found`).** Os parsers de stanza agora ficam em `smali_classes8/X/`. Re-resolvidos por handle de string, válidos apenas para este build: parser `edit` `Eua` (log `unrecognizededit`), leitor `hsm` `EuM` (categoria `OTP`/`TRANSACTIONAL`/`NON_TRANSACTIONAL`/`OTHER`, tag `AUTHENTICATION`/`UTILITY`/`MARKETING`, inalterado), leitor `interactive`/`native_flow` `Eu5` (`type=native_flow`, `v`, `name`), `quality_control` `EuN`, rejeição de `<enc>`+`<unavailable>` `EuW` (log `Received <enc> and <unavailable> in same message stanza`), `notification_cta` `EtQ`, `tm_csat_exp_ts` `EtV`, `user_update` `Eo7`, `registration` `Eur`. Os nomes `C302xxDLx` em §5-§10 são exclusivos da 2.26.35.8 e não foram mapeados um a um para estes.
+- **Nenhum delta no nível da stanza.** O delta de proto nominalmente atribuído a este tópico, a nova mensagem de nível superior `V7E` (gêmea Business `KOL`), não é um payload de stanza: é o payload local em disco de posts de status agendados (classe e 7 campos `found`: `content` `Message`, `audience` `StatusPrivacyAction`, `recipientLid`, `payloadVersion`, `statusMentions`, `pairedContent`, `linkPreviewFavicon`; papel `inferred`). Persistido por `X/TS4` (`ScheduledStatusFileStore`), tabela `scheduled_status_send`; é lido e escrito apenas por esse store e nunca é enviado como está. Seu eventual post na rede pertence ao caminho de status/broadcast, não a este catálogo. `V7E.recipientLid` não tem relação com o atributo de stanza `recipient_lid`. Nenhum novo literal de atributo de stanza ou de nó filho é atribuível a ele (`inferred`).
+- Mudanças de proto em outros lugares (37 classes alteradas no diff 2.26.49.6 para 2.27.2.2) não foram mapeadas por classe para payloads de enquete/evento/interativos: `unknown`.
+
 **`unknown` após todas as passagens:**
-- O nome atual (pós-2.26.35.8) de `InterfaceC31216Dkn` e seus 34 implementadores — não relocalizado na 2.26.45.10 ou na 2.26.47.6; encontrá-lo exigiria primeiro o nome da interface para delimitar uma decompilação jadx, um problema de ovo e galinha que nenhuma passagem resolveu.
-- Se algum vocabulário *novo* de atributo/nó foi introduzido após a 2.26.35.8 — cada passagem de reverificação checou apenas a presença contínua dos termos existentes do catálogo, não um escaneamento de descoberta por literais recém-adicionados.
+- O nome atual (pós-2.26.35.8) de `InterfaceC31216Dkn` e seus 34 implementadores — não relocalizado na 2.26.45.10, na 2.26.47.6 ou na 2.27.2.2 (o literal `InterfaceC31216Dkn` tem zero acertos em smali na 2.27.2.2); encontrá-lo exigiria primeiro o nome da interface para delimitar uma decompilação jadx, um problema de ovo e galinha que nenhuma passagem resolveu.
+- Se algum vocabulário *novo* de atributo/nó foi introduzido após a 2.26.35.8 (ainda verdadeiro na 2.27.2.2) — cada passagem de reverificação checou apenas a presença contínua dos termos existentes do catálogo, não um escaneamento de descoberta por literais recém-adicionados.
 - Se o valor de `deprecated_lid_session` agora trafega por um mecanismo totalmente diferente (por exemplo, um código enum numérico em vez de uma chave de string) em vez de ter sido simplesmente removido — nenhuma evidência positiva para esta alternativa foi encontrada, mas ela também não foi descartada.
 
 ---
@@ -379,7 +389,7 @@ const relayWithStanzaExtensions = async (
 }
 ```
 
-Helpers wrapper tipados construídos sobre `relayWithStanzaExtensions` no fork (`relayPollCreation`, `relayEventCreation`, `relayClassifiedMutation`, `relayNativeFlow`, `relayProductList`, `relaySplitPayment`, `relayOrderDetails`, `relayMultiProductMessage`, `relayThreadMessage`, `relayOriginClassifiedMessage`, `relayHsmClassifiedMessage`) constroem cada um exatamente uma das formas de classificador de §7–§8 e validam argumentos semelhantes a enum (código `edit`, `origin`, categoria/tag de `hsm`) contra os conjuntos de valores conhecidos antes de chamar adiante. Código-fonte completo: `baileys-examples.js` no diretório `Protocols/message-stanza-extensions/` do brain (interno ao fork; não enviado ao Baileys público).
+Helpers wrapper tipados construídos sobre `relayWithStanzaExtensions` no fork (`relayPollCreation`, `relayEventCreation`, `relayClassifiedMutation`, `relayNativeFlow`, `relayProductList`, `relaySplitPayment`, `relayOrderDetails`, `relayMultiProductMessage`, `relayThreadMessage`, `relayOriginClassifiedMessage`, `relayHsmClassifiedMessage`) constroem cada um exatamente uma das formas de classificador de §7–§8 e validam argumentos semelhantes a enum (código `edit`, `origin`, categoria/tag de `hsm`) contra os conjuntos de valores conhecidos antes de chamar adiante. Código-fonte completo: `baileys-examples.js` no diretório `Protocols/message-stanza-extensions/` do research archive (interno ao fork; não enviado ao Baileys público).
 
 ### 13.1 Orientação ao chamador / uso indevido
 
@@ -451,22 +461,23 @@ Helpers wrapper tipados construídos sobre `relayWithStanzaExtensions` no fork (
 
 ## Desconhecidos
 
-Os níveis de evidência seguem o próprio contrato `found`/`tested`/`inferred`/`unknown` do brain (`IMPORTANT.md`). Nada neste relatório é `tested on` além de extração via scanner e leituras determinísticas de código-fonte — nenhum envio entre duas contas, nenhum teste de renderização visual, em nenhuma passagem.
+Os níveis de evidência seguem o próprio contrato `found`/`tested`/`inferred`/`unknown` do research archive (`IMPORTANT.md`). Nada neste relatório é `tested on` além de extração via scanner e leituras determinísticas de código-fonte — nenhum envio entre duas contas, nenhum teste de renderização visual, em nenhuma passagem.
 
 **Found (análise estática JADX/smali, o nível mais forte aqui):**
 - O catálogo completo de atributos/nós de §5–§10 e o mapa de 34 handlers, delimitado ao Android 2.26.35.8.
 - A allowlist de suporte a companion e a lista de handlers limitados pelo decompilador (§10.1–§10.2).
-- Presença de vocabulário (nenhuma remoção além de uma) até a 2.26.45.10, 2.26.45.7 e 2.26.47.6 (§11).
-- Ausência de `deprecated_lid_session` na 2.26.45.10, 2.26.45.7 e 2.26.47.6 (grep exaustivo, em ambas as árvores smali e jadx).
+- Presença de vocabulário (nenhuma remoção além de uma) até a 2.26.45.10, 2.26.45.7, 2.26.47.6, 2.26.49.6 e consumidor 2.27.2.2 (§11).
+- Ausência de `deprecated_lid_session` na 2.26.45.10, 2.26.45.7, 2.26.47.6, 2.26.49.6 e consumidor 2.27.2.2 (grep exaustivo; árvores smali e jadx até a 2.26.47.6).
 - A guarda de atributo reservado do fork e os helpers de relay tipados (§13).
 
-**Inferred (leitura do próprio brain, não uma afirmação literal da fonte):**
+**Inferred (leitura do próprio research archive, não uma afirmação literal da fonte):**
 - A ausência de `deprecated_lid_session` ser uma retirada de feature genuína em vez de uma renomeação ou técnica de ocultação (§8, §11) — baseado em uma busca negativa exaustiva e no nome autodescritivo do atributo, não em um commit de migração ou entrada de changelog encontrado.
 - As colunas de conclusão sobre renderização ao longo de §10 ("nenhum renderizador isolado", "nenhuma UI direta") — elas descrevem o que *não foi encontrado* na análise estática, não um negativo comprovado por teste dinâmico.
 
 **Unknown (evidência ausente, não assumida como falsa ou verdadeira):**
-- O significado de `edit="3"` (§5.3, §13.1) — aceito pelo parser do Android, nenhuma semântica confiável recuperada em nenhuma passagem.
+- O significado de `edit="3"` (§5.3, §13.1) — aceito pelo parser do Android (reconfirmado na 2.27.2.2), nenhuma semântica confiável recuperada em nenhuma passagem.
 - O nome obfuscado atual (pós-2.26.35.8) de `InterfaceC31216Dkn` e seus 34 implementadores (§10, §11) — não relocalizado na 2.26.45.10 ou na 2.26.47.6.
 - Se algum vocabulário de atributo/nó foi *adicionado* após a 2.26.35.8 — todas as passagens de reverificação checaram apenas a presença contínua de termos existentes, não uma descoberta nova.
 - Se a funcionalidade de `deprecated_lid_session` migrou para uma codificação diferente (por exemplo, numérica) em vez de ter sido removida (§11) — nenhuma evidência encontrada em nenhum dos sentidos.
+- A largura de 4 bytes de `registration` e o build Business 2.27.2.2 para este tópico (não reverificados na 2.27.2.2).
 - Comportamento real do lado do servidor para qualquer combinação de classificador/payload — todos os achados são estáticos; nenhum tráfego foi interceptado e nenhum envio entre duas contas foi realizado.

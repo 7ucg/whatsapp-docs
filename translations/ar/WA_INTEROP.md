@@ -1,4 +1,4 @@
-<!-- src-sha1: 8d1c772149420abe245fd6a70c2b6615d2ab4fc5 -->
+<!-- src-sha1: 8c32060dbed46cec0c8d4099f1eec051baa4778d -->
 # WhatsApp Interop — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** قابلية التشغيل البيني للمحادثات مع تطبيقات الطرف الثالث على Android (بأسلوب DMA): تقييد الميزة (feature gating) وأعلام AB، إشعار الموافقة والاشتراك (opt-in)، قائمة الـ integrators، نطاقات JID الخاصة بـ interop ووسم JID الثنائي، اكتشاف المستخدمين (`w:interop` FetchUsers)، `w:interop` IQ set، النص الصريح المقيّد `InteropMessage` وأنواع الرسائل المدعومة، فروقات التشفير وstanza، مجموعات interop (عمليات MEX، الإشعارات، خصوصية الإضافة)، ping قابلية الوصول، الحظر والإبلاغ، التخزين، حالات الخطأ، الفروق عن المحادثات الأصلية، مقارنة مع Baileys
@@ -7,7 +7,7 @@
 
 ## 1. ما هو (تقنياً)
 
-يتيح Interop لحساب WhatsApp تبادل رسائل 1:1 ورسائل المجموعات مع حسابات تطبيقات مراسلة أخرى ("integrators"). لا يتحدث العميل مع تلك التطبيقات أبداً. بل يتحدث مع خوادم WhatsApp، التي تعرض كل حساب طرف ثالث بوصفه JID اصطناعياً في النطاق `interop` (المجموعات: `interop.g.us`). جميع العبارات مأخوذة من التحليل الساكن لملف APK المفكَّك؛ لم يُلتقط شيء على الشبكة ولم يُشغَّل شيء مقابل خادم. المستويات: **found** = مقروء في الكود أو الموارد، **inferred** = مستنتج من الكود، **unknown** = غير محسوم. الأسماء المشوَّشة (obfuscated) خاصة بكل بناء، وأُعيد حلّها في 2.26.41.6 انطلاقاً من سلاسل ثابتة (`InteropOptInManager/`، `InteropChatMessageHandler/`، `IntegratorManager/`، `w:interop`، `integrator_display_name`، `xwa2_interop_*`).
+يتيح Interop لحساب WhatsApp تبادل رسائل 1:1 ورسائل المجموعات مع حسابات تطبيقات مراسلة أخرى ("integrators"). لا يتحدث العميل مع تلك التطبيقات أبداً. بل يتحدث مع خوادم WhatsApp، التي تعرض كل حساب طرف ثالث بوصفه JID اصطناعياً في النطاق `interop` (المجموعات: `interop.g.us`). جميع العبارات مأخوذة من التحليل الساكن لملف APK المفكَّك؛ لم يُلتقط شيء على الشبكة ولم يُشغَّل شيء مقابل خادم. المستويات: **found** = مقروء في الكود أو الموارد، **inferred** = مستنتج من الكود، **unknown** = غير محسوم. الأسماء المشوَّشة (obfuscated) خاصة بكل بناء، وأُعيد حلّها في 2.26.41.6 انطلاقاً من سلاسل ثابتة (`InteropOptInManager/`، `InteropChatMessageHandler/`، `IntegratorManager/`، `w:interop`، `integrator_display_name`، `xwa2_interop_*`). نطاق الإصدار: متن التقرير هو تحليل 2.26.41.6؛ والادعاءات التي فُحصت عينياً مقابل 2.27.2.2 تحمل وسماً مضمّناً، ويسرد القسم 16 ما أُعيد التحقق منه وما لم يُعاد. معرّفات الأصناف في الجداول هي معرّفات 2.26.41.6 ما لم تُوسَم؛ وهي تتبدل في كل بناء.
 
 الحالة في هذا البناء:
 
@@ -40,10 +40,12 @@
 
 | الدالة | الشرط | الاستخدام |
 |--------|-----------|----------|
-| `A01()` | الحساب ليس حساب تابع (dependent) وفق قواعد تجربة العمر (`C14980fa.A00` -> `C08520Ne.A03()` -> `C08530Nf.A03()` false؛ النوع التابع `EnumC08540Ng.DEPENDENT`) **و** AB **7495** | كل شيء؛ مجلد قائمة المحادثات، الشارة، الإنشاء |
+| `A01()` (في 2.27.2.2: هذا الفحص هو `A02()`، انظر أدناه) | الحساب ليس حساب تابع (dependent) وفق قواعد تجربة العمر (`C14980fa.A00` -> `C08520Ne.A03()` -> `C08530Nf.A03()` false؛ النوع التابع `EnumC08540Ng.DEPENDENT`) **و** AB **7495** | كل شيء؛ مجلد قائمة المحادثات، الشارة، الإنشاء |
 | `A02()` | `A01()` وليس جهازاً مرافقاً (companion) (`AnonymousClass091.BRD()` false، أي أن `registration_device_id` يساوي 0) | مدير opt-in، الإعدادات، اختيار integrator، معالج الإشعارات |
 | `A00()` | `A01()` وAB **15732** | إدخال "New group"، خطوة خصوصية المجموعة |
 | `A03()` | `A01()` وAB **11479** | خطوة الصندوق الموحَّد والصندوق المدمج |
+
+تغيّر في 2.27.2.2 (found): البوابة هي `X/1j7` (اسم الـ getter `getInteropRolloutManager` أصبح اسماً حقيقياً في `X/1n5`)، وطرائقها مُزاحة بمقدار واحد: الأهلية (فحص التابع وAB **7495**، الثابت `0x1d47`) = `A02()`؛ الأساسي (ليس مرافقاً عبر `BVi()` ومؤهَّل) = `A03()`؛ المجموعات (مؤهَّل وAB **15732**، `0x3d74`) = `A01()`؛ الصندوق الموحَّد (مؤهَّل وAB **11479**، `0x2cd7`) = `A04()`. معرّفات الأعلام وشروطها دون تغيير.
 
 `InteropSettingsActivity.onResume` (يستدعي `finish()`)، و`InteropOptInSelectIntegratorsActivity.onCreate`، و`InteropOptInManager` ومعالج إشعارات `w:interop` تعيد فحص `A02()`.
 
@@ -319,13 +321,15 @@ store, receipt, notification
 
 ### 9.2 عمليات MEX (found؛ معرّفات doc من `assets/whatsapp-android-mex_client_persist_ids.json`)
 
+أُعيد التحقق في 2.27.2.2: جميع معرّفات doc_id السبعة أدناه تطابق ذلك الأصل تماماً. صفّان تبدّلا في 2.26.45.10 (موسومان)؛ والخمسة الأخرى دون تغيير منذ 2.26.41.6.
+
 | العملية | doc_id | الحقل الجذري | الإدخال | المخرجات / ملاحظات |
 |-----------|--------|-----------|-------|----------------|
 | `GroupsCreateInteropGroup` | `25726817620301611` | `xwa2_interop_group_create` | `input.participants[{jid}]` | `group`: `gid` و`creation_time` و`creator_v2` و`display_name` و`participants_v2`؛ لا يُرسل موضوع |
 | `LeaveInteropGroup` | `25346167795013271` | `xwa2_interop_group_leave` | `input.groups_to_leave[{gid}]` | `response_code` لكل مجموعة؛ {200, 400, 401, 403, 404, 405} تُعامل كنهائية |
 | `AddParticipantsToInteropGroup` | `25732168276369451` | `xwa2_interop_add_participants_to_group` | `input.gid`، `input.participants[{jid}]` | أعضاء WhatsApp يُربطون PN إلى LID أولاً؛ LID قيمته `null` يُجهض الاستدعاء |
-| `QueryInteropGroupInfo` | `32734144032867938` | `xwa2_interop_group_query_by_id` | `group_input.gid` | `state` و`gid` و`creation_time` و`creator_v2` و`participants_v2` |
-| `InteropPrivacySettingsQuery` | `24849123668112654` | `xwa2_fetch_wa_users` -> `interop_privacy_settings` | `interop_privacy_settings_query_input{feature, dhash}` لـ LID الخاص | `settings_data` و`dhash` و`denied_contacts[{jid}]` |
+| `QueryInteropGroupInfo` | `39533770812933291` (تغيّر في 2.26.45.10؛ كان `32734144032867938` حتى 2.26.41.6؛ دون تغيير في 2.27.2.2) | `xwa2_interop_group_query_by_id` | `group_input.gid` | `state` و`gid` و`creation_time` و`creator_v2` و`participants_v2` |
+| `InteropPrivacySettingsQuery` | `24110014502008943` (تغيّر في 2.26.45.10؛ كان `24849123668112654` حتى 2.26.41.6؛ دون تغيير في 2.27.2.2) | `xwa2_fetch_wa_users` -> `interop_privacy_settings` | `interop_privacy_settings_query_input{feature, dhash}` لـ LID الخاص | `settings_data` و`dhash` و`denied_contacts[{jid}]` |
 | `InteropPrivacySettingsUpdate` | `25421856497452763` | `xwa2_interop_privacy_setting_update` | `feature`، `setting` | `success` |
 | `InteropPrivacySettingWithContactListUpdate` | `24913399124998598` | `xwa2_interop_privacy_setting_with_contact_list_update` | `contact_list_type` و`contacts` و`dhash` (`none` إن غاب) و`feature` و`setting` | `success` |
 
@@ -362,7 +366,7 @@ store, receipt, notification
 | الموضوع | Baileys | Android 2.26.41.6 |
 |-------|---------|-------------------|
 | Integrators | `12` (BirdyChat، email) و`13` (Haiket، pn) مضمَّنان في الكود | لا شيء في العميل؛ قائمة من الخادم |
-| بحث دفعي | `INTEROP_BATCH_MAX = 256` | **20** (باني الطلب ومحلِّل الاستجابة) |
+| بحث دفعي | `INTEROP_BATCH_MAX = 256` | **20** (باني الطلب ومحلِّل الاستجابة؛ أُعيد تأكيده في 2.27.2.2: الحد `0x14` في `X/IIX` و`X/IIU`) |
 | إلغاء الاشتراك | `<opt_out_integrators><integrator_list>` | لا توجد عقدة كهذه؛ IQ opt-in بقائمة أقصر |
 | ضبط قابلية الوصول | `<reachability_settings enabled><user external_id integrator_id/>` | أبناء `<integrator id/>` |
 | الموافقة | `tos` IQ `trackable id=20240306 result=105`، ثم `160` | الإشعار 20240306 المرحلة 160 = مقبول (found)؛ صيغة السلك لـ IQ الإشعار لم تُتتبَّع |
@@ -449,3 +453,25 @@ store, receipt, notification
 | قارئو الأعلام 3953 و5759 و6613 و18670 و20999 و11518 و13532 و14070 | لا قارئ حرفي؛ قد تُقرأ عبر descriptors |
 | إيصالات القراءة نحو جهات اتصال interop | `ClientPayload.interopData` (الحقل **38**، `C38671hT`: `accountId` 1، `token` 2، `enableReadReceipts` 3) موجود في المخطط؛ لا شيء في هذا البناء يملؤه |
 | هل يفرض الخادم قاعدة المنطقة الأوروبية | نص الواجهة فقط؛ لا فحص في العميل |
+
+---
+
+## 16. إعادة التحقق في 2.27.2.2 (2026-12-31)
+
+فحوص ساكنة عينية لشجرة apktool للإصدار 2.27.2.2 (consumer) إضافةً إلى إعادة تحقق `Protocols/interop` في الـ research archive؛ لم يُشغَّل شيء مقابل خادم. الحصيلة: لا تغيّر في سلوك interop مقارنةً بـ 2.26.41.6 سوى تبدّل اثنين من doc_id (حدث أصلاً في 2.26.45.10)؛ وتبدّلت المعرّفات المشوَّشة. يبقى الترويس عند 2.26.41.6 لأن التقرير كله لم يُعد فحصه.
+
+| الادعاء | الحكم (2.27.2.2) | المستوى | الدليل |
+|-------|--------------------|------|----------|
+| سبعة معرّفات doc_id لـ interop MEX (9.2) | مؤكَّد؛ معرّفا معلومات المجموعة واستعلام الخصوصية هما القيمتان المتبدلتان | found | يسرد `assets/whatsapp-android-mex_client_persist_ids.json` العمليات السبع كلها |
+| أشكال `w:interop` IQ: الحظر/إلغاء الحظر `blocklist>item[action,jid]`، `reachability_settings[enabled]`، `integrator fetch="all"`، `opt_in_integrators>integrator_list` | مؤكَّد | found | البانيات `X/IIT` و`X/IIU` و`X/DbD` و`X/DmW` |
+| أعلام البوابة 7495 / 15732 / 11479 | مؤكَّد، وتغيّرت أسماء الأصناف والطرائق | found | `X/1j7` (انظر 2.1) |
+| حد FetchUsers 20، حد معرّف integrator 999 | مؤكَّد | found | `0x14` / `0x3e7` في `X/IIX` و`X/IIU` و`X/IIT` |
+| سلاسل مسار الاستقبال، فحص الحقول المجهولة، `interop_group_skdm_processing_enabled`، `DecryptionCallbackInterop`، `buildE2eInteropMessage`، `invalid interop group jid` | موجودة | found | المعالج `X/EsG` (كان `C34720F4p`)، رد نداء فك التشفير `X/Eio` (كان `C34471Exu`)؛ ثابت AB 5760 `0x1680` يُقرأ في `X/Dma`؛ وAB 38723 يُقرأ عبر descriptor (`A1M(09d)`)، ولم يُحدَّد الثابت الحرفي |
+| التفضيلات والجداول والسلاسل (`interop_reach_*`، `suspended_interop_groups`، `group_capable_integrators`، `wa_block_list_interop`، `SAVED_INTEROP_CONTACTS`، `raw_contact_id = -5`، `interop_badge_prefs`، سلاسل الواجهة في 5.5 و6.2 و9.2) | موجودة | found | عمليات grep على smali / `res/values/strings.xml` |
+| `GROUPADD` في `InteropPrivacySettingsManager` | موجود (صنف غير مشوَّش) | found | `com/whatsapp/interop/privacy/` |
+| `ClientPayload.interopData` الحقل **38** `{accountId 1, token 2, enableReadReceipts 3}` | دون تغيير | found | `whatsapp-deobfuscated.proto` في الـ research archive للإصدار 2.27.2.2 |
+| ثوابت integrator 12 / 13 (BirdyChat، Haiket) في العميل | غائبة | found | لا سلسلة `birdychat` / `haiket` في smali أو res أو assets |
+| فهارس مولَّدة لعمليات مجموعات MEX | تتغير لكل بناء (create `0xe`، leave `0xf`، add `0xd`، query `0x10`؛ في 2.26.49.6 `0x2d` / `0x2e` / `0x2c` / `0x2f`) | inferred | `X/5OL` و`X/5O3` و`X/5NX` إلى `X/3py.A18(Object,I)`؛ فهارس switch خاصة بكل بناء، وليست opcodes ثابتة |
+| مراحل إشعار الموافقة 20240306: 105 / 160 (5.1) | القيمة الحرفية `20240306` موجودة (`X/07U`، `X/08k`)؛ لم يُعاد تتبع مستدعي تهيئة interop والمراحل | unknown | ما زال `DisclosureResultSendJob` يبني `tos` IQ |
+
+لم يُعاد التحقق في 2.27.2.2 (تبقى عند 2.26.41.6): أسماء الحقول الجذرية في MEX (`xwa2_interop_*`؛ لم تُعثر القيم الحرفية بـ grep smali عادي، وغالباً في كود مولَّد)، ومعالجات إشعارات MEX، وقواعد التحقق من JID ومعالجة الوسم الثنائي 244/245، ومجموعة حقول DTF وحدود الاستقبال (8.2، 8.3)، وفروع جهة الإرسال (8.4)، وحدود محلِّل integrator، ومعالج opt-in، وشاشات الإعدادات، وواجهة قائمة المحادثات، ومقارنة Baileys. لم يُفحص Business (2.27.2.2). لا مدخل لـ interop في مسح ميزات dev/beta للإصدار 2.27.2.2.

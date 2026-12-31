@@ -1,4 +1,4 @@
-<!-- src-sha1: ad6dd81482798f0a61e5848e5e17c17614e1df44 -->
+<!-- src-sha1: 1ba2693d275c0e5c3af8edacaeefc772940a54b3 -->
 # WhatsApp Noise Transport — Full RE Report
 **Version:** 2.26.41.6 | **Datum:** 2026-10-23
 **Umfang:** Android-Chat-Transport (chatd): Endpunkte und Verbindungssequenz, Edge-Routing, TCP-Framing, Noise-XX- / IK- / PQ-Handshake, Prüfungen der Zertifikatskette, ClientPayload (UserAgent, DevicePairingData, Connect-Type / Reason), Transport-Cipher und Zähler, binäre Node-Kodierung, Login-Ergebnis und Fehlercodes, Keepalive, Reconnect-Backoff, stream:error, Feature-Flags, verwandte Transporte (Tigon HTTP, DistribGW, Tigon-Noise-Kanal, MQTT), Baileys-Vergleich
@@ -7,7 +7,7 @@
 
 ## 1. Was es ist (technisch)
 
-chatd ist die eine langlebige Verbindung, die jede Stanza trägt (Nachrichten, Receipts, IQ, Presence, Notifications). Unter Android ist es ein einfacher TCP-Socket (kein WebSocket), auf dem ein Noise-Handshake läuft, danach längenpräfixierte AES-GCM-Frames, die jeweils einen binär kodierten Node enthalten. Alle Aussagen stammen aus der statischen Analyse der dekompilierten APK; auf der Leitung wurde nichts mitgeschnitten. Tiers: **found** = im Code gelesen, **inferred** = abgeleitet, **unknown** = nicht aufgelöst. Obfuskierte Namen gelten pro Build und wurden in 2.26.41.6 neu aufgelöst.
+chatd ist die eine langlebige Verbindung, die jede Stanza trägt (Nachrichten, Receipts, IQ, Presence, Notifications). Unter Android ist es ein einfacher TCP-Socket (kein WebSocket), auf dem ein Noise-Handshake läuft, danach längenpräfixierte AES-GCM-Frames, die jeweils einen binär kodierten Node enthalten. Alle Aussagen stammen aus der statischen Analyse der dekompilierten APK; auf der Leitung wurde nichts mitgeschnitten. Tiers: **found** = im Code gelesen, **inferred** = abgeleitet, **unknown** = nicht aufgelöst. Obfuskierte Namen gelten pro Build und wurden in 2.26.41.6 neu aufgelöst; die Tabelle unten behält diese IDs, Abschnitt 1.1 ordnet sie 2.27.2.2 zu (die IDs wurden rotiert). Der Report-Körper gilt für 2.26.41.6, sofern eine Aussage kein `(2.27.2.2 ...)`-Tag trägt.
 
 | Schicht | Name in 2.26.41.6 | Rolle |
 |---------|-------------------|-------|
@@ -25,9 +25,27 @@ chatd ist die eine langlebige Verbindung, die jede Stanza trägt (Nachrichten, R
 Punkte, die den Rest des Reports bestimmen:
 
 - Die Noise-State-Machine, HKDF, AES-GCM und der Frame-Codec sind **Java**. Nur Curve25519 (`org.whispersystems.curve25519`, `OpportunisticCurve25519Provider`, nativ mit Java-Fallback) und die ML-KEM-Aufrufe (`KEMKeyPair.generateNative`, `KEMSecretKey.decapsulateNative`) sind nativ. Es gibt keine native chatd-Implementierung zu analysieren (found).
-- Der Intro-Header ist in diesem Build die Konstante `WA 06 03` (Abschnitt 3.1). Der an `C38791hg` übergebene Protokollversions-Int ist an der einzigen Aufrufstelle fest auf 6 gesetzt, daher ist der Version-5-Zweig mit flachem Zertifikat praktisch nicht erreichbar (found; Erreichbarkeit inferred aus der einzigen konstanten Aufrufstelle).
+- Der Intro-Header ist in diesem Build die Konstante `WA 06 03` (Abschnitt 3.1). Der an `C38791hg` übergebene Protokollversions-Int ist an der einzigen Aufrufstelle fest auf 6 gesetzt, daher ist der Version-5-Zweig mit flachem Zertifikat praktisch nicht erreichbar (found; Erreichbarkeit inferred aus der einzigen konstanten Aufrufstelle). (geändert in 2.27.2.2: Der Treiber nimmt gar keinen Versions-Int mehr; `X/1jx.A04()` ist ein statischer Builder ohne Argumente für `57 41 06 03`, und die Zertifikatsprüfung `X/1jx.A03` hat keinen Versionsparameter, der Version-5- / Flat-Zweig ist also aus dem Treiber verschwunden, found.)
 - `devicePairingData` wird nur von einer Verbindung ohne User-JID gesendet, die `ConnectionThread` nur bei der Companion-Registrierung zulässt. Es ist in diesem Build kein Artefakt der Primary-Phone-Registrierung (Abschnitt 6.4).
 - Ausgehende Stanzas auf dem Haupt-Sendepfad sind DEFLATE-komprimiert (Flags `3`), nicht nur eingehende (Abschnitt 8.1).
+
+### 1.1 Klassen-IDs in 2.27.2.2 (found, neu aufgelöst über Log-Strings und Konstanten)
+
+| Schicht | ID in 2.27.2.2 | Anker |
+|---------|----------------|-------|
+| Connection-Thread | `X/0fh` | `socket/goaway`, `invalid server time`, `lid-chatd-lid-mismatch`, `unexpected node received during login sequence` |
+| Sequenz-States / Advance, Socket-Factory, Tunnel, Last-Success-Prefs | `X/1UD` / `X/1Tr` | Tabelle `e1`..`e16.whatsapp.net.` (16 Einträge), `getEdgeHost`; `last_successful_connection_*`, `using-happyEyeball`, `ConnectionSocketTunnel`, `configureTcpKeepalive` |
+| Handshake-Treiber, Helfer | `X/1kk`, `X/1jx` | `NoiseSocket/handshakeStart`; `1jx.A03` Cert-Chain, `A04()` Intro, `A05` Padding, `A0E` Edge-Magic |
+| Routing-Info-Pref, Auth-Keys, Handshake-Reporter | `X/1jz`, `X/1ju`, `X/1ki` | 256-Byte-Routing-Meldung; `NoiseAuthKeys(...)`; `NoiseSocket/report/*` |
+| Noise-State, AES-GCM, HMAC | `X/1l2`, `X/1kf`, `X/1l8` / `X/1l9` | 12 Pattern-Strings; `AES/GCM/NoPadding`; HMAC-SHA256 |
+| Frame-Writer, Decoder, Encoder, Dictionary | `X/1kh`, `X/15j`, `X/1nE`, `X/1o7` | `data too large to write`; `header only frame received` und Fragmentierungstext; `failed to write jid`; Token-Tabellen |
+| `<ib>`-Handler | `X/1nX` | `edge_routing`, `fbip`, `client_expiration`, `age_experience` |
+| Gepinnter Root | `X/2BZ` | `WhatsAppLongTerm1` |
+| Protos | `C1lg` (ClientHello), `D4c` (CertChain), `D6V` (NoiseCertificate), `C28Z` (Chain-`Details`), `C1lo` (CertificateProfile), `C1ak` (ClientPayload), `C1iF` | Proto-Extraktion 2.27.2.2 |
+| Ping-IQ, Ping-Manager-Strings | `X/DQd`, `X/1EW` | `w:p`-Konstruktor; `ClientPingManager/periodic/*` |
+| Reconnect / Backoff, stream:error, Active-Timer | `X/0b7`, `X/1aQ`, `X/0zG` | `scheduleReconnect/immediate`, `0x4380`, `backoff clamped to ~15mins`; `ConnectionThreadRequestsImpl/stream/error`; `0x7d00` + `connection active timeout` |
+
+Nicht neu aufgelöst: hartkodierte Host-zu-IP-Tabelle, Fallback-IP-Manager, TLS-Flag-Holder, Holder des persistenten Client-Noise-Keys, Payload-Contributors. Die Business-IDs weichen erneut ab (zum Beispiel `X/1jN` für die Zertifikatsprüfung).
 
 ---
 
@@ -96,7 +114,7 @@ Ob die TLS-gewrappten Endpunkte dieselben Noise-Bytes innerhalb von TLS tragen, 
 ```
 
 - Edge-Header: Magic `45 44 00 01` (`C38791hg.A0B`), 3-Byte-Big-Endian-Blob-Länge, dann die `routing_info`-Bytes (Preference, Base64 ohne Padding oder Umbruch; gespeichert von `C38801hh.A00`, max. 256 Bytes: "The routing info should be smaller than 256 bytes."). Roh auf dem Socket, außerhalb des Noise-Transcripts.
-- Intro: `57 41 06 03` = "WA", Protokoll 6, Dictionary 3 (`C38791hg.A04`); zugleich der Noise-Prologue (4.2). Der else-Zweig liefert `57 41 05 03`, aber der Konstruktor fixiert die Version auf 6.
+- Intro: `57 41 06 03` = "WA", Protokoll 6, Dictionary 3 (`C38791hg.A04`); zugleich der Noise-Prologue (4.2). Der else-Zweig liefert `57 41 05 03`, aber der Konstruktor fixiert die Version auf 6. (geändert in 2.27.2.2: kein else-Zweig; `X/1jx.A04()` baut nur `57 41 06 03`, und die Edge-Header-Magic `45 44 00 01` ist `X/1jx.A0E`, geschrieben von `X/1kk` vor dem Intro, found.)
 
 ### 3.2 Frame-Layout (found)
 
@@ -108,8 +126,8 @@ Reader (`C38891hs`): genau 3 Längenbytes, dann der Body. Beim Lesen des ServerH
 
 | Nachricht (Klasse) | Felder (Nummer fett) |
 |--------------------|----------------------|
-| `HandshakeMessage` (`C39211ii`) | clientHello **2**, serverHello **3**, clientFinish **4** |
-| `ClientHello` (`C39161id`) | ephemeral **1**, static **2**, payload **3**, useExtended **4**, extendedCiphertext **5**, paddedBytes **6**, sendServerHelloPaddedBytes **7**, simulateXxkemFs **8**, pqMode **9**, extendedEphemeral **10** |
+| `HandshakeMessage` (`C39211ii`) | clientHello **2**, serverHello **3**, clientFinish **4** (unverändert in 2.27.2.2) |
+| `ClientHello` (`C39161id`) | ephemeral **1**, static **2**, payload **3**, useExtended **4**, extendedCiphertext **5**, paddedBytes **6**, sendServerHelloPaddedBytes **7**, simulateXxkemFs **8**, pqMode **9**, extendedEphemeral **10**; neu in 2.27.2.2: serverAuthProfile **12** (Enum `CertificateProfile`, Abschnitt 5; vom Java-Treiber nie gesetzt, found) |
 | `ServerHello` (`C39231ik`) | ephemeral **1**, static **2**, payload **3**, extendedStatic **4**, paddingBytes **5**, extendedCiphertext **6** |
 | `ClientFinish` (`C39241il`) | static **1**, payload **2**, extendedCiphertext **3**, paddedBytes **4**, simulateXxkemFs **5** |
 
@@ -130,9 +148,11 @@ Im Treiber gesehene Setter: das volle XX-ClientHello setzt `ephemeral` (+ `pqMod
 | `A0F`, `A0D`, `A0G` | `Noise_IKkem+`, `Noise_IKkem-FS+`, `Noise_IKkem2+` + `X25519+MLKEM512+AESGCM256+SHA256` | Resume, PQ an |
 | `A09`, `A0B`, `A0A` | `Noise_XXkemfallback_`, `Noise_XXkem-FSfallback_`, `Noise_XXkemEphfallback_` + `25519_MLKEM512_AESGCM_SHA256` | PQ-Fallbacks |
 
+(2.27.2.2: dieselben 12 Namensstrings sind in `X/1l2` vorhanden; die `A0x`-Feldnamen oben stammen aus 2.26.41.6 und wurden nicht neu zugeordnet.)
+
 Ein Name länger als 32 Bytes wird mit SHA-256 gehasht, andernfalls ist der aufgefüllte 32-Byte-Wert der initiale Hash (found, Konstruktor von `C38921hv`).
 
-PQ-Konfiguration (`NoisePQConfig`): Modus `NONE` / `ENABLE` / `ENFORCE` (Flag **20161**, int: 1 enable, 2 bis 4 enforce, sonst none); Variante `IKKEM`, `IKKEM_FS`, `XXKEM_EPH_IKKEM2`, `XXKEM_EPH_ONLY` (Flag **34536**, String, Default `IKKEM`). Voller Handshake: PQ-Modus `NONE` nutzt `A07`; andernfalls wählt Variante `IKKEM_FS` `A0C`, `XXKEM_EPH_ONLY` und `XXKEM_EPH_IKKEM2` wählen `A08`, `IKKEM` wählt `A0E` (found im Konstruktor von `C38791hg`). Die `IKkem*`-Namen gehören zum Resume-Pfad; ihre genaue Variantenzuordnung wurde nicht nachverfolgt.
+PQ-Konfiguration (`NoisePQConfig`): Modus `NONE` / `ENABLE` / `ENFORCE` (Flag **20161**, int: 1 enable, 2 bis 4 enforce, sonst none); Variante `IKKEM`, `IKKEM_FS`, `XXKEM_EPH_IKKEM2`, `XXKEM_EPH_ONLY` (Flag **34536**, String, Default `IKKEM`). Voller Handshake: PQ-Modus `NONE` nutzt `A07`; andernfalls wählt Variante `IKKEM_FS` `A0C`, `XXKEM_EPH_ONLY` und `XXKEM_EPH_IKKEM2` wählen `A08`, `IKKEM` wählt `A0E` (found im Konstruktor von `C38791hg`). Die `IKkem*`-Namen gehören zum Resume-Pfad; ihre genaue Variantenzuordnung wurde nicht nachverfolgt. `HandshakePqMode`-Proto-Enum (2.27.2.2, found): XXKEM 1, XXKEM_FS 2, WA_CLASSICAL 3, WA_PQ 4, IKKEM 5, IKKEM_FS 6, XXKEM_2 7, IKKEM_2 8, XXKEM_EPH 9. `X/1Tr` in 2.27.2.2 loggt außerdem die `suspectedHandshakeError`-Zweige `PQ already disabled, not retrying`, `in enable mode. Mark for retry`, `in enforce mode. PQ fallback blocked` (als Strings found; Reaktion inferred: ein vermuteter Handshake-Fehler wiederholt im Enable-Modus ohne PQ, im Enforce-Modus nie).
 
 ### 4.2 Symmetric State (found, `C38921hv`)
 
@@ -170,7 +190,7 @@ Existieren gecachte statische Server-Keys (`C38771he.A00` nicht null, `C38761hd`
 
 ### 4.5 Post-Quantum-Material (found als vorhanden; Wire-Details teils unknown)
 
-- KEM: ML-KEM-512 (Algorithmus-String `MLKEM512`, `C38791hg.A0C`). TLV des öffentlichen PQ-Keys des Servers: Typ `0x02`, Länge 800; TLV-Header Typ `0x01` mit dem Algorithmusnamen; FS-Ciphertext-TLV Typ `0x04`, Länge 768 (aus den Fehlerstrings `Expected TLV PK type 0x02`, `length 800`, `Expected TLV header type 0x01`, `Expected FS ciphertext length 768`).
+- KEM: ML-KEM-512 (Algorithmus-String `MLKEM512`, `C38791hg.A0C`). TLV des öffentlichen PQ-Keys des Servers: Typ `0x02`, Länge 800; TLV-Header Typ `0x01` mit dem Algorithmusnamen; FS-Ciphertext-TLV Typ `0x04`, Länge 768 (aus den Fehlerstrings `Expected TLV PK type 0x02`, `length 800`, `Expected TLV header type 0x01`, `Expected FS ciphertext length 768`; alle vier Strings sind in 2.27.2.2 `X/1jx` / `X/1kk` weiterhin vorhanden, found).
 - Encapsulation (`C38921hv.A07`): `KEMPublicKey.A00()` liefert Ciphertext + Shared Secret; der Ciphertext geht durch `mixHash`, das Shared Secret durch `mixKey`. Decapsulation: `KEMSecretKey.decapsulateNative`.
 - Zustellung: `<success static_pq_key="base64">` wird nur gelesen, wenn der PQ-Modus nicht `NONE` ist und die Variante `IKKEM_FS` (`A18`); ohne ihn lautet das Log `handshake missing serverStaticPQ forcing full handshake` (`C38791hg.A01`).
 
@@ -192,11 +212,25 @@ Prüfungen (Log-Präfix `wa6:`; Auswertungsreihenfolge nicht vollständig rekons
 4. Die Intermediate-Signatur verifiziert über `intermediate.details` mit dem gepinnten Root-Key für den Issuer `WhatsAppLongTerm1` (`AbstractC44011qk.A00`).
 5. Die Leaf-Signatur verifiziert über `leaf.details` mit dem Intermediate-`key`.
 
-`notBefore` / `notAfter` werden im Chain-Pfad nicht gelesen. Ein Fehlschlag wirft `X.1so` (Log `socket/invalid-certificate-exception`).
+`notBefore` / `notAfter` werden im Chain-Pfad nicht gelesen (in 2.27.2.2 erneut geprüft: Der Verifier `X/1jx.A03` liest von den Chain-`Details` nur `serial`, `issuerSerial` und `key`; found. Dass nirgends eine Gültigkeitsfenster-Prüfung existiert, etwa nativ oder serverseitig, ist inferred). Ein Fehlschlag wirft `X.1so` (Log `socket/invalid-certificate-exception`).
 
-Gepinnter Root (Public Key, found, `AbstractC44011qk.A01`): `142375574d0a587166aae71ebe516437c4a28b73e3695c6ce1f7f9545da8ee6b`.
+Gepinnter Root (Public Key, found, `AbstractC44011qk.A01`): `142375574d0a587166aae71ebe516437c4a28b73e3695c6ce1f7f9545da8ee6b` (2.27.2.2: byte-identisch in `X/2BZ`, Issuer `WhatsAppLongTerm1`).
 
-Flache Form (toter Code bei der konstanten Version 6): `NoiseCertificate{details = 1, signature = 2}` (`C25757B9r`), flaches `Details{serial = 1, issuer = 2, expires = 3, subject = 4, key = 5}` (`BC0`). Der Code verifiziert die einzelne Signatur anhand des Issuer-Namens gegen den gepinnten Key, vergleicht `key` mit `s_s` und lehnt ab, wenn `expires` (Sekunden) unter der aktuellen Zeit liegt (Log `noise certificate expired`).
+**Ergänzungen in 2.27.2.2 (im Proto found; vom Java-Verifier ungenutzt):** `NoiseCertificate.altSignature` **3** (bytes, `D6V`), Chain-`Details.altKey` **6** (bytes) und `Details.certificateProfile` **8** (Enum `CertificateProfile`, `C1lo`; Feld 7 fehlt) sowie `ClientHello.serverAuthProfile` **12** (Abschnitt 3.3) mit demselben Enum typisiert.
+
+| `CertificateProfile` | Wert |
+|----------------------|------|
+| UNSPECIFIED | 0 |
+| XED25519_X25519 | 1 |
+| P_384_X25519_ML_KEM_512 | 2 |
+| RSA_3072_X25519_ML_KEM_512 | 3 |
+| XED25519_ML_DSA_44_X25519_ML_KEM_512 | 4 |
+| XED25519_ML_DSA_65_X25519_ML_KEM_512 | 5 |
+| XED25519_X25519_ML_KEM_512 | 6 |
+
+`X/1jx.A03` liest nur `details` und `signature`; `altSignature`, `altKey` und `certificateProfile` werden also geparst, aber ignoriert, und `serverAuthProfile` wird von `X/1kk` nie gesetzt. Zwecke (hybrides klassisches + Post-Quantum-Zertifikatsprofil) sind aus den Namen inferred; Wire-Verhalten der Profile 2-6, ob ein Server sie sendet und ob eine native Lib darauf reagiert, sind unknown. Der Business-Build trägt dieselben vier Deltas (Verifier `X/1jN`, gleiche Lesemenge).
+
+Flache Form (toter Code bei der konstanten Version 6; 2.27.2.2: entfernt. Das flache `Details` mit `expires` / `subject` steht im Proto von 2.26.41.6, aber nicht in den Protos von 2.26.49.6 oder 2.27.2.2, und der String `noise certificate expired` existiert in Smali nicht mehr, found; der Eintrag unten ist Historie von 2.26.41.6): `NoiseCertificate{details = 1, signature = 2}` (`C25757B9r`), flaches `Details{serial = 1, issuer = 2, expires = 3, subject = 4, key = 5}` (`BC0`). Der Code verifiziert die einzelne Signatur anhand des Issuer-Namens gegen den gepinnten Key, vergleicht `key` mit `s_s` und lehnt ab, wenn `expires` (Sekunden) unter der aktuellen Zeit liegt (Log `noise certificate expired`).
 
 ---
 
@@ -206,18 +240,18 @@ Flache Form (toter Code bei der konstanten Version 6): `NoiseCertificate{details
 
 | Feld | Nummer | Typ | Gesetzt von in 2.26.41.6 |
 |------|--------|-----|--------------------------|
-| username | **1** | int64 | numerischer User-Teil der Login-JID (LID-User bei LID-Login) |
+| username | **1** | uint64 (korrigiert: Proto-Typ, war als int64 geschrieben) | numerischer User-Teil der Login-JID (LID-User bei LID-Login) |
 | passive | **3** | bool | Connection-Mode-Flag der Session-Info (7.2) |
 | userAgent | **5** | `UserAgent` | 6.2 |
 | webInfo | **6** | `WebInfo` | von den gelesenen Contributors nicht gesetzt |
 | pushName | **7** | string | Push-Name des Accounts, wenn nicht leer |
-| sessionId | **9** | int32 | Session-ID pro Connect (`C37121db`) |
+| sessionId | **9** | sfixed32 (korrigiert, war int32) | Session-ID pro Connect (`C37121db`) |
 | shortConnect | **10** | bool | `C11750a1.A03()` |
 | connectType / connectReason | **12** / **13** | enum | 6.5 |
 | shards | **14** | repeated int32 | nicht gesetzt |
 | dnsSource | **15** | message | `dnsMethod` **15**, `appCached` **16** |
-| connectAttemptCount | **16** | int32 | bisherige Versuche |
-| device | **18** | int32 | Companion-Modus: Preference `registration_device_id` |
+| connectAttemptCount | **16** | uint32 (korrigiert, war int32) | bisherige Versuche |
+| device | **18** | uint32 (korrigiert, war int32) | Companion-Modus: Preference `registration_device_id` |
 | devicePairingData | **19** | message | 6.3 / 6.4 |
 | product | **20** | enum | `WHATSAPP_LID` bei LID-Login, sonst Default `WHATSAPP` |
 | oc / lc | **23** / **24** | bool / int32 | `oc`: Ergebnis der Build- oder Signaturprüfung (`AbstractC38241gg`, Name nicht expandiert); `lc`: Preference `connection_lc` |
@@ -225,13 +259,15 @@ Flache Form (toter Code bei der konstanten Version 6): `NoiseCertificate{details
 | yearClass / memClass | **36** / **37** | int32 | Heuristiken zur Geräteklasse (`C38261gi`, `C38271gj`) |
 | trafficAnonymization | **40** | enum | `STANDARD`, wenn `C17830kT.A0L()`, sonst `OFF` |
 | lidDbMigrated | **41** | bool | nur mit User-JID und nicht Companion |
-| connectionSequenceInfo | **43** | int32 | Zähler 0-31, abgeleitet aus dem Sequenz-Step |
+| connectionSequenceInfo | **43** | sfixed32 (korrigiert, war int32) | Zähler 0-31, abgeleitet aus dem Sequenz-Step |
 | paaLink | **44** | bool | `C0NZ.A02()` |
 | preacksCount / processingQueueSize | **45** / **46** | int32 | Queue-Zustand (Flags **20485** / **22413**) |
 | pairedPeripherals | **47** | repeated string | `smart_glasses`, `garmin` |
 | messageSts | **49** | int64 | Zeitstempel der letzten Nachricht, falls bekannt |
 
-Definiert, aber hier nicht gesetzt: fbCat **21**, fbUserAgent **22**, iosAppExtension **30**, fbAppId **31**, fbDeviceId **32**, paddingBytes **34**, interopData **38** (`accountId` **1**, `token` **2**, `enableReadReceipts` **3**), accountType **42**, testIsolationId **48**.
+Definiert, aber hier nicht gesetzt: fbCat **21**, fbUserAgent **22**, iosAppExtension **30**, fbAppId **31**, fbDeviceId **32**, paddingBytes **34** (2.27.2.2: siehe unten), interopData **38** (`accountId` **1**, `token` **2**, `enableReadReceipts` **3**), accountType **42**, testIsolationId **48**.
+
+2.27.2.2 (found): Die Feldnummern 1-49 und die obigen Typen sind im `C1ak`-Proto unverändert. Nicht in der Tabelle: integrationAttestation **50** (Message `C1iF`: staticUnbound **1** string, onlineSigned **3** string; auch im Proto von 2.26.49.6 vorhanden; kein Writer außerhalb der Proto-Klasse, also definiert, aber nicht gesetzt). paddingBytes **34** hat jetzt einen Writer: `X/1jx.A05(driver, n)` baut den Payload mit `n` Null-Bytes `paddingBytes` neu auf, wenn `n > 0`, aufgerufen von `X/1kk` dort, wo es den ClientPayload verschlüsselt; die Länge stammt aus einer Zwei-Int-Config `X/1kc`, deren Default und die in `X/1Tr` gebaute Instanz beide `(0, 0)` sind, daher wird in den gelesenen Pfaden kein Padding hinzugefügt (ein serverseitig gesteuerter Wert ungleich null wurde nicht gesehen). `webInfo`, `shards`, `fb*`, `accountType`, `testIsolationId`, `interopData`, `iosAppExtension` und `pull` haben weiterhin keinen Writer.
 
 ### 6.2 UserAgent (found, `C38051fp`)
 
@@ -245,17 +281,17 @@ Definiert, aber hier nicht gesetzt: fbCat **21**, fbUserAgent **22**, iosAppExte
 | releaseChannel | **10** | `BETA` (1) in diesem Beta-Build; `RELEASE 0, BETA 1, ALPHA 2, DEBUG 3` |
 | localeLanguageIso6391 / localeCountryIso31661Alpha2 | **11** / **12** | übersprungen bei `zz` / `ZZ` |
 | deviceBoard / deviceExpId | **13** / **14** | Board-String, wenn nicht leer; Experiment-ID |
-| deviceType | **15** | `PHONE`, `TABLET`, `DESKTOP`, `VR` aus der Geräteklasse |
+| deviceType | **15** | aus der Geräteklasse; Enum (Proto 2.27.2.2): PHONE 0, TABLET 1, DESKTOP 2, WEARABLE 3, VR 4, SMART_DISPLAY 5, SMART_SPEAKER 6, AGENT 7 (5-7 bereits im Proto von 2.26.49.6) |
 | deviceModelType | **16** | |
 | distributionChannel | **17** | nicht gesetzt |
 
-`UserAgent.Platform` (`EnumC38071fr`, 0-40): 0 ANDROID, 1 IOS, 10 SMB_ANDROID, 12 SMB_IOS, 13 WINDOWS, 14 WEB, 24 MACOS, 29 WEAROS, 33 IPAD, 35 SMART_GLASSES, 39 WORK_ANDROID, 40 WORK_IOS (übrige ausgelassen).
+`UserAgent.Platform` (`EnumC38071fr`, 0-40): 0 ANDROID, 1 IOS, 10 SMB_ANDROID, 12 SMB_IOS, 13 WINDOWS, 14 WEB, 24 MACOS, 29 WEAROS, 33 IPAD, 35 SMART_GLASSES, 39 WORK_ANDROID, 40 WORK_IOS (übrige ausgelassen). (geändert in 2.27.2.2: Das Enum läuft 0-44; AUTOMOTIVE 41 steht im Proto von 2.26.49.6, WAIL_ALEXA 42, WAIL_WAI 43, WAIL_WINDOWS 44 sind neu in 2.27.2.2, found in der Proto-Extraktion.)
 
 ### 6.3 DevicePairingRegistrationData (found, `C38661hS`)
 
 `DevicePairingRegistrationData`-Felder: eRegid **1** (4-Byte-Registration-ID), eKeytype **2** (`05`), eIdent **3** (öffentlicher Identity-Key), eSkeyId **4**, eSkeyVal **5**, eSkeySig **6** (Signed-Prekey-ID, öffentlicher Key, Signatur), buildHash **7**, deviceProps **8** (serialisiertes `DeviceProps`).
 
-`buildHash`: Der Code berechnet `Base64.decode(hexMD5("2.26.41.6"), 0)` (`C00L.A04` liefert den 32 Zeichen langen Lowercase-Hex-MD5, der dann an den Base64-Decoder geht), was 24 Bytes ergibt, nicht den 16-Byte-Digest (found wie gelesen).
+`buildHash` (2.27.2.2: Feldnummern 1-8 im Proto unverändert; die Berechnung wurde für den neuen Versionsstring nicht erneut gelesen): Der Code berechnet `Base64.decode(hexMD5("2.26.41.6"), 0)` (`C00L.A04` liefert den 32 Zeichen langen Lowercase-Hex-MD5, der dann an den Base64-Decoder geht), was 24 Bytes ergibt, nicht den 16-Byte-Digest (found wie gelesen).
 
 `DeviceProps` (`C43105IrG`): os **1** (OS-String), version **2** (`AppVersion`), platformType **3**, requireFullSync **4** (= true), historySyncConfig **5**. Der History-Sync-Block wird von einer Klasse zusammengesetzt, die als `CompanionRegInfoProvider` loggt; seine Felder (Full-Sync-Tage / Größenlimits, Recent Sync, Thumbnail-Sync, Support-Flags wie Call-Logs, Bot-History, Group-History) werden von den Flags **15284**, **15283**, **21217**, **20658**, **18953**, **26445**, **26614** gesteuert.
 
@@ -272,7 +308,7 @@ Definiert, aber hier nicht gesetzt: fbCat **21**, fbUserAgent **22**, iosAppExte
 | Enum | Werte |
 |------|-------|
 | `ConnectReason` (`EnumC38391gv`) | 0 PUSH, 1 USER_ACTIVATED, 2 SCHEDULED, 3 ERROR_RECONNECT, 4 NETWORK_SWITCH, 5 PING_RECONNECT, 6 UNKNOWN |
-| `ConnectType` (`EnumC38311gn`) | 0 CELLULAR_UNKNOWN, 1 WIFI_UNKNOWN, 100 EDGE, 101 IDEN, 112 HSPAP; die übrigen Mobilfunknamen (UMTS, EVDO, GPRS, HSDPA, HSUPA, HSPA, CDMA, ...) beziehen ihre Nummern aus indirekten Konstanten, die nicht aufgelöst wurden |
+| `ConnectType` (`EnumC38311gn`) | 0 CELLULAR_UNKNOWN, 1 WIFI_UNKNOWN, 100 EDGE, 101 IDEN, 102 UMTS, 103 EVDO, 104 GPRS, 105 HSDPA, 106 HSUPA, 107 HSPA, 108 CDMA, 109 1XRTT, 110 EHRPD, 111 LTE, 112 HSPAP (korrigiert: Die Nummern stehen im Proto, in 2.26.41.6 und 2.27.2.2 gleich; der frühere Text sagte unaufgelöst) |
 | `Product` (`EnumC38561hI`) | 0 WHATSAPP, 1 MESSENGER, 2 INTEROP, 3 INTEROP_MSGR, 4 WHATSAPP_LID |
 | `DNSResolutionMethod` (`EnumC38321go`) | 0 SYSTEM, 1 GOOGLE, 2 HARDCODED, 3 OVERRIDE, 4 FALLBACK, 5 MNS, 6 MNS_SECONDARY, 7 SOCKS_PROXY |
 
@@ -302,7 +338,7 @@ Pre-Acks werden zuerst gesendet, wenn sie in der Queue stehen (`ConnectionThread
 
 ### 7.3 Information Bulletins (found, `C40581l4`)
 
-Behandelte `<ib>`-Children: `edge_routing` (Child `routing_info`, gespeichert, Abschnitt 3.1), `fbip` (kommagetrennte IPs an den Fallback-Manager), `client_expiration` (`t`, Sekunden, in ms umgerechnet), `dirty`, `offline_preview`, `location`, `notice`, `recovery_nonce`, `safetynet`, `sonar` (`url`), `streamdebug`, `thread_metadata`, `gpia`, `age_experience`, `accept_paa_link`, `peer_device_presence`. `dns_domain` ist nicht vorhanden (im Android-Client nicht enthalten).
+Behandelte `<ib>`-Children: `edge_routing` (Child `routing_info`, gespeichert, Abschnitt 3.1), `fbip` (kommagetrennte IPs an den Fallback-Manager), `client_expiration` (`t`, Sekunden, in ms umgerechnet), `dirty`, `offline_preview`, `location`, `notice`, `recovery_nonce`, `safetynet`, `sonar` (`url`), `streamdebug`, `thread_metadata`, `gpia`, `age_experience`, `accept_paa_link`, `peer_device_presence`. `dns_domain` ist nicht vorhanden (im Android-Client nicht enthalten; in 2.27.2.2 erneut geprüft: kein `dns_domain`-Literal in Smali, allerdings enthält `libwhatsapp.so` einen String `chat_dns_domain`, dessen Bedeutung inferred ist). Alle oben behandelten Children werden in 2.27.2.2 `X/1nX` weiterhin gelesen.
 
 ---
 
@@ -379,7 +415,7 @@ AD_JID-Server-Zuordnung: `0` `s.whatsapp.net`, `1` `lid`, `128` `hosted`, `129` 
 | dict 0: `active` / `conflict` / `replaced` / `passive` | 1 / 14 / 17 / 24 | dict 1: `dirty` / `server-error` / `pair-device` | 1 / 145 / 238 |
 | dict 2: `failure` / `rate-overlimit` | 60 / 239 | `call` / `usync` / `w:m` | 100 / 121 / 194 |
 
-Einige Tokens der Tabelle sind Java-Konstanten, die aus anderen Klassen importiert werden (zum Beispiel `enc`); diese Indexliste löst sie nicht auf. Indizes ändern sich zwischen Builds; nicht über Versionen hinweg wiederverwenden.
+Einige Tokens der Tabelle sind Java-Konstanten, die aus anderen Klassen importiert werden (zum Beispiel `enc`); diese Indexliste löst sie nicht auf. Indizes ändern sich zwischen Builds; nicht über Versionen hinweg wiederverwenden. (2.27.2.2: Jeder Index der Tabelle wurde aus `X/1o7` neu gelesen und ist unverändert; die Tag-Bytes 236, 244, 247-254 und die DEFLATE-Streams sind in `X/15j` / `X/1nE` ebenfalls unverändert, found.)
 
 ---
 
@@ -394,6 +430,8 @@ Einige Tokens der Tabelle sind Java-Konstanten, die aus anderen Klassen importie
 | Active-Mode-Ack | 32000 ms, dann Disconnect Reason 10 | found |
 | Message-Receipt | 45000 ms nach dem Senden, noch nicht bestätigt: Reconnect Reason 9 (`HandlerC21850s9`) | found |
 | Logout-Timeout / Socket-Timeout | 10000 ms / 30000 ms | found |
+
+2.27.2.2: Die Konstanten 32000, 10000 und 45000 sind alle weiterhin in `X/0zG` vorhanden (ihre Rollen wurden nicht neu nachverfolgt); das Ping-IQ `X/DQd` baut weiterhin `type=get`, `xmlns=w:p`, `to`. Ping-Kadenz und Clamp-Grenzen wurden nicht neu gelesen.
 
 ---
 
@@ -410,6 +448,8 @@ Einige Tokens der Tabelle sind Java-Konstanten, die aus anderen Klassen importie
 | Reset | `A02()` setzt den Zähler bei einer `reset`-Reconnect-Anfrage zurück |
 | Overrides | `force` löscht die ausstehende Deadline; `force_no_ongoing_backoff` überspringt das Warten; `reset` setzt den Zähler zurück |
 | Kein Netzwerk | `handleDisconnected/retry/network_unavailable` wartet auf Konnektivität (Alarm `CONNECTIVITY_RETRY_ACTION`) |
+
+2.27.2.2 (`X/0b7`, found): Das Immediate-First-Retry-Log, die Obergrenze `0x4380` (17280), die 10-s-Einheit (`0x2710`) und der 15-min-Clamp (`0xdbba0` ms) sind alle weiterhin vorhanden; die Fibonacci-Zählerklasse und die Jitter-Formel wurden nicht neu gelesen.
 
 Innerhalb eines Versuchs durchläuft die Verbindungssequenz aus Abschnitt 2.2 Hosts und Ports; Backoff gilt zwischen fehlgeschlagenen Versuchen des gesamten Connects.
 
@@ -429,7 +469,7 @@ Innerhalb eines Versuchs durchläuft die Verbindungssequenz aus Abschnitt 2.2 Ho
 | 416 | Type 11 | `vt`, `violation_reason`, `source_acct`, `appeal_token` |
 | sonstige | Type 0 (generischer Logout-Pfad) | keine |
 
-Jedes Failure liest zudem die optionalen Logout-UI-Felder `logout_message_header`, `logout_message_subtext`, `logout_message_locale`, `logout_main_button_text` / `_url`, `logout_secondary_button_text` / `_url` (`A17`). Die Zuordnung der Type-Ints zu nutzersichtbaren Screens wurde nicht nachverfolgt; die Semantik von Account-Bans deckt der Ban-Report ab.
+Jedes Failure liest zudem die optionalen Logout-UI-Felder `logout_message_header`, `logout_message_subtext`, `logout_message_locale`, `logout_main_button_text` / `_url`, `logout_secondary_button_text` / `_url` (`A17`). (2.27.2.2: `X/0fh` liest zusätzlich `logout_icon`; ob 2.26.41.6 das tat, ist unknown, found als String in 2.27.2.2.) Die Zuordnung der Type-Ints zu nutzersichtbaren Screens wurde nicht nachverfolgt; die Semantik von Account-Bans deckt der Ban-Report ab.
 
 ### 11.2 `<stream:error code="N">` (found, `C40601l6`, `C37961fH.A1B`)
 
@@ -471,7 +511,7 @@ Jedes Failure liest zudem die optionalen Logout-UI-Felder `logout_message_header
 | **15103**, **15270**, **15183**, **6493** | int, bool | Ping-Timeout, Intervalle, Scheduling-Methode |
 | **20485**, **22413** | bool | Queue-Zustand im Payload |
 
-Alle Werte sind serverseitig; Defaults sind die einkompilierten aus den Flag-Deklarationen.
+Alle Werte sind serverseitig; Defaults sind die einkompilierten aus den Flag-Deklarationen. (2.27.2.2: Jede obige ID erscheint weiterhin in den Flag-Tabellen `X/07U` / `X/0E0` und an ihrer Aufrufstelle (`X/1TF`, `X/1EW`, `X/0fh`); Typen und Defaults wurden nicht neu gelesen.)
 
 ---
 
@@ -479,7 +519,8 @@ Alle Werte sind serverseitig; Defaults sind die einkompilierten aus den Flag-Dek
 
 | Transport | Zustand in 2.26.41.6 | Tier |
 |-----------|----------------------|------|
-| Tigon-HTTP-Client | `com/crossapp/tigonhttp/TigonHttpClient*`, `com/facebook/tigon/**`, `com/whatsapp/infra/tigon/WAHucClient`, Auth über `WATigonAsyncAuthServiceHolder`; HTTP/2- und HTTP/3-Strings (`MNS/mvfst-mobile`, `MNS/ngtcp2`) in `libwhatsappmerged.so` | Klassen und Strings found; Nutzung pro Feature inferred |
+| Tigon-HTTP-Client | `com/crossapp/tigonhttp/TigonHttpClient*`, `com/facebook/tigon/**`, `com/whatsapp/infra/tigon/WAHucClient`, Auth über `WATigonAsyncAuthServiceHolder`; HTTP/2- und HTTP/3-Strings (`MNS/mvfst-mobile`, `MNS/ngtcp2`) in `libwhatsappmerged.so` (alles in 2.27.2.2 wiedergefunden; `WATokenResolver` ist eine verschachtelte Klasse von `WATigonAsyncAuthServiceHolder`, nicht Top-Level) | Klassen und Strings found; Nutzung pro Feature inferred |
+| DGW-Tigon-Service (neu in 2.27.2.2) | `com/facebook/tigon/dgw/DGWTigonService` (`TigonServiceHolder`, smali_classes15) mit `DGWTigonClientConfig`, gestützt von der neuen nativen Lib `libdgw-tigon-service.so` (45.880 B, in `X/0EB` als `dgw-tigon-service` geladen, ebenso `mnscertificateverifier`; Consumer und Business). Sie exportiert nur `DGWTigonService::getPreconnectIssuedAt`, registriert 4 fbjni-Natives (`initHybrid`, `setProxyHostAndPort`, `preconnect`, `generateBugReport`) und baut `crossapp::tigonhttp::minimal::MinimalTigonHttpClient` aus ~40 Config-Feldern (`quicEnabled`, `pqcEnabled`, `fizzMobileEnabled`, `tigonConnectionMigration*`, `http2PingIntervalSec`, `quicKnobs`, ...). Der HTTP/2-, QUIC- und TLS-Stack bleibt in `libwhatsappmerged.so`; `enable_http3` steht nur in `libffsingletonmerged.so`. Keine Hostnamen, Keys oder Tokens in der Lib | found (Klasse, Exporte, Strings); Rolle inferred; Wire-Protokoll unknown |
 | DistribGW (DGW) | `com/facebook/distribgw/client/*`, `RequestStreamDGWBuilder`; nur app-seitige Registrierung gefunden: `WaFalcoStreamingRegistration.nativeRegisterStreaming(DGWClient)`; Strings `distribgw_tigon_tunnel`, `DGW_MQTTBYPASS`, `XPLAT_RS_MQTT`, `XPLAT_RS_STARGATE`, `wa_request_stream` | found; Wire-Format unknown |
 | MQTT-Client | keiner; `mqtt` taucht nur in Analytics-Event-Namen und DGW-Stream-Type-Labels auf | found |
 | GraphQL über chatd | `com.whatsapp.pando.chatd.WAChatdGraphQLClient`, `WAChatdGraphQLCallbacks`, `WATigonMexdServiceHolder` | Namen found; läuft über chatd als inferred w:mex-Pfad |
@@ -574,12 +615,33 @@ Bestätigte Unterschiede, die für einen Transport im Android-Stil zählen: Der 
 
 | Punkt | Status |
 |-------|--------|
-| Wire-Traffic jeder Art | nichts mitgeschnitten; kein Punkt ist `tested` |
+| Wire-Traffic jeder Art | nichts mitgeschnitten; kein Punkt ist `tested` (2.27.2.2: weiterhin zutreffend) |
 | IK-Resume- und Fallback-Transcript | Struktur found, Schritte inferred |
 | PQ-Key-Platzierung in `ServerHello.payload`, TLV-Längenbreite, Bibliothek hinter den ML-KEM-Aufrufen | nicht dekodiert / nicht identifiziert |
 | Was die TLS-gewrappten Endpunkte innerhalb von TLS tragen | inferred aus dem Codepfad |
 | Ping- und TCP-Keepalive-Werte | Server-Flags |
 | Failure-Type-Ints 0-15 zu Client-Screens; Wirkung der Flags **38643**, **15716** | nicht nachverfolgt / unaufgelöst |
 | Payload-Felder ohne Writer (`webInfo`, `shards`, `fb*`, `accountType`, `testIsolationId`, `paddingBytes`, `pull`) | in diesem Build keine gefunden; `accountType = GUEST` wird von einem Nicht-Android-Client gesetzt — siehe [WA_CALL_LINKS.md](WA_CALL_LINKS.md) §15 |
-| Tigon-Noise-Kanal-Handshake, Framing; DGW-Wire-Protokoll und Nutzer | nativ, nur Strings |
+| Tigon-Noise-Kanal-Handshake, Framing; DGW-Wire-Protokoll und Nutzer | nativ, nur Strings (2.27.2.2: Strings und Java-Klassen wiedergefunden; HTTP/2 vs. HTTP/3 für echten Traffic und die Rolle von `libdgw-tigon-service.so` bleiben inferred / unknown) |
+| 2.27.2.2: `CertificateProfile`-Werte außer Profil 1, Nutzung von `altKey` / `altSignature`, fehlendes `Details`-Feld 7, native Behandlung dieser Felder | unknown |
 | Dictionary-Strings, die importierte Java-Konstanten sind (zum Beispiel `enc`) | in der Indexliste nicht aufgelöst |
+
+---
+
+## 19. Re-Verifikation 2.27.2.2 (2026-12-31)
+
+Stichprobenprüfung gegen den apktool-Baum von 2.27.2.2 (Consumer; Business nur über die Research archive-Notizen) und die Research archive-Deltas. Nur statisch, nichts `tested`. Der Header bleibt bei 2.26.41.6, weil der Report nicht durchgängig neu verifiziert wurde; berührte Aussagen tragen Inline-Tags `(2.27.2.2 ...)`.
+
+| Bereich | Ergebnis | Tier |
+|---------|----------|------|
+| Protokoll / Intro, Edge-Header, 256-Byte-Routing-Blob | unverändert (`WA 06 03`, `ED 00 01`); Version-5-Zweig weg | found |
+| 12 Noise-Pattern-Strings, ML-KEM-TLV-Größen (800 / 768), Bytes des gepinnten Roots | unverändert | found |
+| Cert-Chain-Prüfungen (`wa6:`-Meldungen) | unverändert; Flat-Form entfernt; neue Alt-Felder und Profil-Enum vom Verifier ungenutzt | found |
+| Feldnummern ClientHello / ClientPayload | unverändert außer `serverAuthProfile` 12; Typen korrigiert; `paddingBytes` hat jetzt einen (standardmäßig null Bytes langen) Writer | found |
+| Indizes und Tag-Bytes des binären Node-Dictionary | unverändert | found |
+| Timer, Backoff-Konstanten, Flag-IDs | vorhanden, unverändert | found |
+| Login-Attribute `<success>` / `<failure>`, `<ib>`-Children | unverändert; `logout_icon` gelesen | found |
+| Tigon / DGW | neuer `DGWTigonService` + `libdgw-tigon-service.so` | found; Rolle inferred |
+| Klassen-IDs | alle rotiert (Abschnitt 1.1) | found |
+
+Nicht neu verifiziert: Noise-Mix-Reihenfolge und PQ-Key-Ableitung (4.2 bis 4.5), IK-Resume-Transcript (4.4), 3-Byte-Frame-Reader und `GOA`-Prüfung (3.2), Flag-Typen und Defaults (12), Failure-Type-Ints (11.1), Auswahl von `ConnectType` / `ConnectReason` im Payload-Builder (6.5), Host-zu-IP-Tabelle und Fallback-Manager (2.1), String-Leiter und Packing-Regeln (8.3 bis 8.5), Baileys-Vergleich (14), native Libs außer `libdgw-tigon-service.so`.

@@ -1,4 +1,4 @@
-<!-- src-sha1: 4efed4a509c9c29c9eae9cb8a215fd944ba7f7fd -->
+<!-- src-sha1: 3aa0ead75a4702ef1e090330d439be72ed65662d -->
 # WhatsApp Mesaj Stanza Uzantıları — Full RE Report
 **Sürüm:** 2.26.35.8 | **Tarih:** 2026-12-03
 **Kapsam:** `<message>` stanza'ları üzerindeki çağırana açık `additionalAttributes`/`additionalNodes` yüzeyi, üst seviye attribute kataloğu, doğrudan alt-node kataloğu (`biz`, `meta`, `bot`, `hsm`, `reporting`, şifreleme/teslimat node'ları), 34 handler'lık statik envanter, companion-support allowlist'i, Baileys-fork relay yardımcıları, 2.26.47.6'ya kadar sürümler arası kelime dağarcığı kararlılığı
@@ -96,7 +96,7 @@ Otomatik üretilen alt elemanların tam kümesi sohbet tipine, retry durumuna, �
 | `sender_pn`, `sender_lid`, `username` | Alternatif gönderici kimliği | PN/LID/username migrasyonunu çözümler | Alım tarafı veya identity-store tarafından üretilir |
 | `peer_recipient_pn`, `peer_recipient_lid`, `peer_recipient_username` | Peer alıcının alternatif kimliği | Birebir veya cihaz başına bir zarfın diğer tarafını çözümler | Kütüphane/sunucu tarafından üretilir |
 | `recipient` | Kendi cihazına fanout/retry sırasında orijinal mantıksal hedef | `to` bir cihaz JID'i olduğunda sohbet hedefini korur | Baileys bunu otomatik olarak ekler |
-| `recipient_pn`, `recipient_lid` | İncelenen fork'ta alternatif alıcı kimliği | Yerel Baileys decoder bunu `remoteJidAlt`'a eşler; whatsmeow benzer `peer_recipient_pn`/`peer_recipient_lid` yolunu kullanır | Kanıtlanmış bir Android 2.26.35.8 Java üreticisi yok; enjekte etmeyin |
+| `recipient_pn`, `recipient_lid` | İncelenen fork'ta alternatif alıcı kimliği | Yerel Baileys decoder bunu `remoteJidAlt`'a eşler; whatsmeow benzer `peer_recipient_pn`/`peer_recipient_lid` yolunu kullanır | Kanıtlanmış bir Android 2.26.35.8 Java üreticisi yok; enjekte etmeyin. **(2.26.49.6/2.27.2.2'de değişti, `found`):** `recipient_pn`'in bir Android üreticisi var: `SendE2EMessageJob` içinde `participant`/`recipient` yanında koşullu bir emit (`X/Eu7`'deki ikinci eşleşme onu yalnızca bir attribute map'ten çıkarır); `recipient_lid`'in hâlâ yok (tek `recipient_lid` literal'i, `trusted_contact_token` yanındaki bir GraphQL çağrı girdisidir, stanza attribute'u değil) |
 | `recipient_latest_lid` | Android kimlik parser'ı | Migrasyon için bilinen en yeni LID'i sağlar | Identity-store/sunucu tarafından üretilir |
 | `category` | Mesaj rota kategorisi | `peer`, peer-mesaj yolunu seçer; sıradan gönderimler bunu atlar | Sadece kanıtlanmış bir peer-operasyon yardımcısı üzerinden kullanın |
 | `is_sender` | Android parser | Gönderici-yönü işaretçisi | Alım tarafı/kütüphane tarafından yönetilir |
@@ -113,6 +113,8 @@ Bu alanlar kimlik çözümlemesini, şifre çözme routing'ini ve veritabanı an
 | `verified_name` | Metin | Eski verified-name metadatası | Sadece business doğrulamasından sonra güvenilir |
 | `verified_level` | Doğrulama seviyesi token'ı | Verified-name verisine eşlik eden doğrulama seviyesi | Keyfi balon metnini değil, verified-business durumunu etkileyebilir |
 
+**(2.27.2.2, `found`):** alıcının `edit` parser'ı (`X/Eua`) değeri `parseInt` ile okur ve tam olarak `8`, `7`, `3`, `2`, `1` üzerinde dallanır; başka her şey `EditInfoMessageStanzaParser/parseAttributes unrecognizededit` loglar. Boş bir attribute edit yok demektir; ayrı bir `0` dalı görülmedi, yani yukarıda listelenen `0` ayrı bir değer değil, boş/yok durumudur (`inferred`).
+
 İncelenen Baileys göndericisi, düzenlemeler için `edit="1"`, pinler için `2`, kendi geri alma için `7` ve yönetici silmesi için `8` yayar. Android 2.26.35.8, `3`'ü kabul eder ancak anlamı **çözülmemiştir** (`unknown`) — diğer beş değerden herhangi birine benzetilerek atanmamalıdır.
 
 ---
@@ -126,7 +128,7 @@ Bu alanlar kimlik çözümlemesini, şifre çözme routing'ini ve veritabanı an
 | `enc` | Baileys şifreleme katmanı | Ciphertext ve şifreleme metadatasını taşır | Gerçek protobuf mesajına şifresi çözülür |
 | `participants` / `to` | Baileys cihaz fanout'u | Cihaz başına şifrelenmiş payload'lar ve takma adlar | Yok |
 | `device-identity` | Baileys imzalı cihaz kimliği | İlk/retry gönderimlerde cihaz materyalini doğrular | Yok; geçersiz veri işlemeyi başarısız kılabilir |
-| `registration` | Android parser'da tam olarak dört byte | Cihaz kayıt materyali | Yok; hatalı uzunluk reddedilir |
+| `registration` | Android parser'da tam olarak dört byte (2.26.35.8) | Cihaz kayıt materyali | Yok; hatalı uzunluk reddedilir. **(2.27.2.2, `inferred`):** `X/Eur` hâlâ `registration`'ı okur ve uzunluğunu kontrol eder, ancak genişlik sabiti çözülmedi; yani yalnızca kontrol yeniden doğrulandı, 4 byte'lık genişlik değil |
 | `tctoken` | Sunucu tarafından verilmiş ve saklanmış byte'lar | Güvenilir-kişi kötüye kullanım önleme token'ı | Yok |
 | `cstoken` | İncelenen fork'ta client HMAC fallback'i | Soğuk-kişi kötüye kullanım önleme token'ı | Yok |
 | `padding` | İkili dolgu | Trafik/retry padding'i | Yok |
@@ -309,7 +311,7 @@ Sekiz handler, mevcut JADX modlarında düzgün decompile olmayan en az bir meto
 
 ---
 
-## 11. Sürümler arası kelime dağarcığı kararlılığı (2.26.45.10, WA Business 2.26.45.7, 2.26.47.6)
+## 11. Sürümler arası kelime dağarcığı kararlılığı (2.26.45.10, WA Business 2.26.45.7, 2.26.47.6, 2.26.49.6, 2.27.2.2)
 
 **Satır içi sürüm etiketi — 2.26.45.10/2.26.45.7/2.26.47.6, found/inferred/unknown karışımı.** Yukarıdaki 34 handler'lık çıkarım, yeniden adlandırılmış bir sembol kümesine karşı extractor'ı yeniden çalıştırmadan türetilemez; bu da bu konunun araçlarının bir geçişte izin verdiğinden daha kapsamlı bir jadx kaynak ağacı gerektirir. Aşağıdaki, **sadece kelime dağarcığına** yönelik bir yeniden doğrulamadır: §5–§10'daki her attribute/node string literal'i, sonraki her build için decode edilmiş smali ağacına (`smali*/` üzerinde `grep -rl`) karşı doğrudan grep'lendi.
 
@@ -318,12 +320,20 @@ Sekiz handler, mevcut JADX modlarında düzgün decompile olmayan en az bir meto
 | 2.26.45.10 | smali literal grep, katalogdaki her terim | Hepsi mevcut (`found`), `deprecated_lid_session` dışında kaldırma yok (bkz. §8) |
 | 2.26.45.7 (WA Business) | Sadece `deprecated_lid_session` için aynı eksiksiz negatif grep | 2.26.45.10 ile aynı şekilde yok (`found`) |
 | 2.26.47.6 | Tekrarlanan smali grep + tam jadx java kaynak ağacı (tam bir jadx ağacının mevcut olduğu ilk sürüm) | Hepsi mevcut (`found`), `deprecated_lid_session`'ın yokluğu her iki ağaçta da yeniden doğrulandı (`found`) |
+| 2.26.49.6 | smali `grep -rF`, yalnızca consumer | Kontrol edilen tüm terimler mevcut (`found`); `deprecated_lid_session`/`deprecated_lid` hâlâ yok; `recipient_pn` stanza üreticisi bulundu (bkz. §5.2) |
+| 2.27.2.2 (consumer; Business'a bakılmadı) | smali tam-literal `grep -rlF` artı adı geçen parser/üretici metotların okunması | Transport/kimlik attribute'ları, `biz`, `meta`, `status_setting`, `hsm`, `reporting`, `bot` alt-node'u (`edit_target_id`, `sender_timestamp_ms`), teslimat işaretleyicileri hep mevcut (`found`); `deprecated_lid_session` ve `deprecated_lid` yok (`found`, kullanımdan kaldırma yorumu `inferred` kalır) |
 
 Yöntem notu (`found`, uyarı): aynı tırnaklı-literal aramasını sadece bir jadx java ağacına karşı çalıştırmak, katalogdaki terimlerin kabaca yarısı için yanlış "bulunamadı" sonuçları verir (örn. `target_sender_jid`, `thread_msg_id`, `biz_bot`, `padding`) — uzun veya obfuscator tarafından bölünmüş string sabitleri, smali'de olduğu gibi decompile edilmiş Java'da her zaman tek bir tırnaklı literal olarak yeniden oluşmaz. smali `grep -rl` yöntemi bu geçişlerde literal-varlığı kontrolleri için güvenilir olandır; jadx ise sınıf/alan bağlamı için daha iyi kullanılır, nitekim `deprecated_lid_session` yem adayının (`is_syncd_pure_lid_session`, ilgisiz bir protobuf sync-state alanı/pref anahtarı) ilgisiz olduğu bu şekilde doğrulanmıştır.
 
+### 11.1 2.27.2.2 eklemeleri (consumer, statik, hiçbiri `tested` değil)
+
+- **Parser sınıf id'leri yine döndü (`found`).** Stanza parser'ları artık `smali_classes8/X/` içinde. String handle ile yeniden çözüldü, yalnızca bu build için geçerli: `edit` parser'ı `Eua` (log `unrecognizededit`), `hsm` okuyucusu `EuM` (category `OTP`/`TRANSACTIONAL`/`NON_TRANSACTIONAL`/`OTHER`, tag `AUTHENTICATION`/`UTILITY`/`MARKETING`, değişmedi), native-flow `interactive`/`native_flow` okuyucusu `Eu5` (`type=native_flow`, `v`, `name`), `quality_control` `EuN`, `<enc>`+`<unavailable>` reddi `EuW` (log `Received <enc> and <unavailable> in same message stanza`), `notification_cta` `EtQ`, `tm_csat_exp_ts` `EtV`, `user_update` `Eo7`, `registration` `Eur`. §5-§10'daki `C302xxDLx` adları yalnızca 2.26.35.8'e aittir ve bire bir bunlara eşlenmedi.
+- **Stanza düzeyinde delta yok.** Bu konuya nominal olarak atanan proto deltası, yeni üst seviye mesaj `V7E` (Business ikizi `KOL`), bir stanza payload'u değildir: zamanlanmış status gönderilerinin yerel diskteki payload'udur (`found` sınıf ve 7 alan: `content` `Message`, `audience` `StatusPrivacyAction`, `recipientLid`, `payloadVersion`, `statusMentions`, `pairedContent`, `linkPreviewFavicon`; rol `inferred`). `X/TS4` (`ScheduledStatusFileStore`) tarafından, `scheduled_status_send` tablosunda saklanır; yalnızca bu store üzerinden okunur ve yazılır, olduğu gibi asla gönderilmez. Nihai wire gönderisi bu kataloğa değil, status/broadcast yoluna aittir. `V7E.recipientLid`, `recipient_lid` stanza attribute'uyla ilgisizdir. Ona atfedilebilecek yeni bir stanza attribute'u veya alt-node literal'i yoktur (`inferred`).
+- Diğer yerlerdeki proto değişiklikleri (2.26.49.6'dan 2.27.2.2'ye diff'te 37 değişen sınıf) sınıf sınıf poll/event/interactive payload'larına eşlenmedi: `unknown`.
+
 **Tüm geçişlerden sonra `unknown`:**
-- `InterfaceC31216Dkn`'in ve 34 uygulayıcısının güncel (2.26.35.8 sonrası) adı — 2.26.45.10 veya 2.26.47.6'da yeniden bulunamadı; bunu bulmak önce bir jadx decompile'ını kapsamak için arayüz adını gerektirir, hiçbir geçişte çözülmeyen bir tavuk-yumurta sorunu.
-- 2.26.35.8'den sonra herhangi *yeni* bir attribute/node kelime dağarcığının tanıtılıp tanıtılmadığı — her yeniden doğrulama geçişi sadece mevcut katalogdaki terimlerin varlığının sürdüğünü kontrol etti, yeni eklenen literal'ler için taze bir keşif taraması yapmadı.
+- `InterfaceC31216Dkn`'in ve 34 uygulayıcısının güncel (2.26.35.8 sonrası) adı — 2.26.45.10, 2.26.47.6 veya 2.27.2.2'de yeniden bulunamadı (`InterfaceC31216Dkn` literal'inin 2.27.2.2'de sıfır smali eşleşmesi var); bunu bulmak önce bir jadx decompile'ını kapsamak için arayüz adını gerektirir, hiçbir geçişte çözülmeyen bir tavuk-yumurta sorunu.
+- 2.26.35.8'den sonra herhangi *yeni* bir attribute/node kelime dağarcığının tanıtılıp tanıtılmadığı (2.27.2.2'de hâlâ geçerli) — her yeniden doğrulama geçişi sadece mevcut katalogdaki terimlerin varlığının sürdüğünü kontrol etti, yeni eklenen literal'ler için taze bir keşif taraması yapmadı.
 - `deprecated_lid_session`'ın değerinin artık tamamen farklı bir mekanizma üzerinden mi taşındığı (örn. bir string anahtar yerine sayısal bir enum kodu) yoksa tamamen düşürülüp düşürülmediği — bu alternatif için pozitif bir kanıt bulunamadı, ancak ekarte de edilmedi.
 
 ---
@@ -379,7 +389,7 @@ const relayWithStanzaExtensions = async (
 }
 ```
 
-Fork'ta `relayWithStanzaExtensions` üzerine inşa edilmiş tipli wrapper yardımcıları (`relayPollCreation`, `relayEventCreation`, `relayClassifiedMutation`, `relayNativeFlow`, `relayProductList`, `relaySplitPayment`, `relayOrderDetails`, `relayMultiProductMessage`, `relayThreadMessage`, `relayOriginClassifiedMessage`, `relayHsmClassifiedMessage`), §7–§8'deki sınıflandırıcı şekillerinden tam olarak birini oluşturur ve çağırmadan önce enum benzeri argümanları (`edit` kodu, `origin`, `hsm` kategori/etiketi) bilinen değer kümelerine karşı doğrular. Tam kaynak: brain'in `Protocols/message-stanza-extensions/` dizinindeki `baileys-examples.js` (fork-internal; genel Baileys'e upstream edilmemiştir).
+Fork'ta `relayWithStanzaExtensions` üzerine inşa edilmiş tipli wrapper yardımcıları (`relayPollCreation`, `relayEventCreation`, `relayClassifiedMutation`, `relayNativeFlow`, `relayProductList`, `relaySplitPayment`, `relayOrderDetails`, `relayMultiProductMessage`, `relayThreadMessage`, `relayOriginClassifiedMessage`, `relayHsmClassifiedMessage`), §7–§8'deki sınıflandırıcı şekillerinden tam olarak birini oluşturur ve çağırmadan önce enum benzeri argümanları (`edit` kodu, `origin`, `hsm` kategori/etiketi) bilinen değer kümelerine karşı doğrular. Tam kaynak: research archive'in `Protocols/message-stanza-extensions/` dizinindeki `baileys-examples.js` (fork-internal; genel Baileys'e upstream edilmemiştir).
 
 ### 13.1 Çağıran rehberliği / yanlış kullanım
 
@@ -451,22 +461,23 @@ Fork'ta `relayWithStanzaExtensions` üzerine inşa edilmiş tipli wrapper yardı
 
 ## Bilinmeyenler
 
-Kanıt seviyeleri, brain'in kendi `found`/`tested`/`inferred`/`unknown` sözleşmesini (`IMPORTANT.md`) takip eder. Bu raporda hiçbir şey, tarayıcı çıkarımı ve deterministik kaynak okumaları dışında `tested on` değildir — hiçbir geçişte iki hesaplı gönderim testi veya görsel-render testi yapılmamıştır.
+Kanıt seviyeleri, research archive'in kendi `found`/`tested`/`inferred`/`unknown` sözleşmesini (`IMPORTANT.md`) takip eder. Bu raporda hiçbir şey, tarayıcı çıkarımı ve deterministik kaynak okumaları dışında `tested on` değildir — hiçbir geçişte iki hesaplı gönderim testi veya görsel-render testi yapılmamıştır.
 
 **Found (statik JADX/smali analizi, buradaki en güçlü seviye):**
 - §5–§10'daki tam attribute/node kataloğu ve 34-handler'lık harita, Android 2.26.35.8 ile sınırlı.
 - Companion-support allowlist'i ve decompiler-sınırlı handler listesi (§10.1–§10.2).
-- 2.26.45.10, 2.26.45.7 ve 2.26.47.6'ya kadar kelime dağarcığı varlığı (bir kaldırma dışında kaldırma yok) (§11).
-- `deprecated_lid_session`'ın 2.26.45.10, 2.26.45.7 ve 2.26.47.6'dan yokluğu (eksiksiz grep, hem smali hem jadx ağaçları).
+- 2.26.45.10, 2.26.45.7, 2.26.47.6, 2.26.49.6 ve 2.27.2.2 consumer'a kadar kelime dağarcığı varlığı (bir kaldırma dışında kaldırma yok) (§11).
+- `deprecated_lid_session`'ın 2.26.45.10, 2.26.45.7, 2.26.47.6, 2.26.49.6 ve 2.27.2.2 consumer'dan yokluğu (eksiksiz grep; 2.26.47.6'ya kadar smali ve jadx ağaçları).
 - Fork'un rezerve-attribute guard'ı ve tipli relay yardımcıları (§13).
 
-**Inferred (brain'in kendi yorumu, literal bir kaynak ifadesi değil):**
+**Inferred (research archive'in kendi yorumu, literal bir kaynak ifadesi değil):**
 - `deprecated_lid_session`'ın yokluğunun, bulunan bir migrasyon commit'i veya changelog girdisi değil, eksiksiz bir negatif arama ve attribute'un kendini açıklayan adına dayanarak, bir yeniden adlandırma veya gizleme tekniği değil gerçek bir özellik kullanımdan kaldırması olması (§8, §11).
 - §10 boyunca render-sonucu sütunları ("izole renderer yok", "doğrudan UI yok") — bunlar statik analizde *bulunmayanı* tanımlar, dinamik testten kanıtlanmış bir negatifi değil.
 
 **Unknown (yokluğu kanıtlanmış değil, ne doğru ne yanlış kabul edilmiş):**
-- `edit="3"`'ün anlamı (§5.3, §13.1) — Android parser'ı tarafından kabul edilir, hiçbir geçişte güvenilir bir semantik kurtarılamadı.
+- `edit="3"`'ün anlamı (§5.3, §13.1) — Android parser'ı tarafından kabul edilir (2.27.2.2'de yeniden doğrulandı), hiçbir geçişte güvenilir bir semantik kurtarılamadı.
 - `InterfaceC31216Dkn`'in ve 34 uygulayıcısının güncel (2.26.35.8 sonrası) obfuscate edilmiş adı (§10, §11) — 2.26.45.10 veya 2.26.47.6'da yeniden bulunamadı.
 - 2.26.35.8'den sonra herhangi bir attribute/node kelime dağarcığının *eklenip* eklenmediği — tüm yeniden doğrulama geçişleri sadece mevcut terimlerin varlığının sürdüğünü kontrol etti, yeni keşfi değil.
 - `deprecated_lid_session`'ın işlevselliğinin düşürülmek yerine farklı bir kodlamaya (örn. sayısal) taşınıp taşınmadığı (§11) — her iki yönde de kanıt bulunamadı.
+- `registration`'ın 4 byte'lık genişliği ve bu konu için Business 2.27.2.2 build'i (2.27.2.2'de yeniden kontrol edilmedi).
 - Herhangi bir sınıflandırıcı/payload kombinasyonu için canlı sunucu-tarafı davranışı — tüm bulgular statiktir; hiçbir trafik ele geçirilmedi ve hiçbir iki hesaplı gönderim yapılmadı.

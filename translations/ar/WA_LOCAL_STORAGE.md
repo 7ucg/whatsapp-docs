@@ -1,4 +1,4 @@
-<!-- src-sha1: c5c8167f5f63dd1f7ebd54c8de9af837baefe4aa -->
+<!-- src-sha1: 030f7346d25d15c9a2e07bc5baa04567a7bc6ee4 -->
 # WhatsApp التخزين المحلي — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-23
 **النطاق:** قواعد بيانات SQLite (الأسماء، الموقع، المحرك، نظام الإصدارات، إطار الجداول)، جداول وأعمدة مفتاحية في msgstore.db و wa.db، axolotl.db، sync.db وقواعد البيانات الأصغر، النسخ الاحتياطية crypt15 وملفات مفاتيح النسخ الاحتياطي، قواعد النسخ الاحتياطي التلقائي لأندرويد ومزود محتوى الترحيل، مصنع SharedPreferences وقائمة المفاتيح، تخطيط الملفات والتخزين المؤقت، ملفات السجلات والتيليمتري، ما تحذفه عمليات تسجيل الخروج / إلغاء التسجيل / إعادة التسجيل / حذف الحساب
@@ -7,7 +7,7 @@
 
 ## 1. ما يُخزَّن وأين
 
-كل العبارات هي تحليل ثابت للـ APK المُفكَّك (decompiled) ومكتباته الأصلية المرفقة. لم تُقرأ أي بيانات جهاز. المستوى: **found** = مقروء في الكود أو البيان (manifest) أو السلاسل الأصلية؛ **inferred** = مُستنتَج من الكود؛ **unknown** = غير محسوم. الأسماء المشوَّشة (obfuscated) كما تعرضها JADX للإصدار 2.26.41.6 وتتغير مع كل بناء (build).
+كل العبارات هي تحليل ثابت للـ APK المُفكَّك (decompiled) ومكتباته الأصلية المرفقة. لم تُقرأ أي بيانات جهاز. المستوى: **found** = مقروء في الكود أو البيان (manifest) أو السلاسل الأصلية؛ **inferred** = مُستنتَج من الكود؛ **unknown** = غير محسوم. الأسماء المشوَّشة (obfuscated) كما تعرضها JADX للإصدار 2.26.41.6 وتتغير مع كل بناء (build)؛ لم يُعَد حلّها للإصدار 2.27.2.2 (دلتا 2.27.2.2: القسم 17).
 
 ### 1.1 خريطة التخزين
 
@@ -52,25 +52,27 @@
 | الملف | الأداة المساعِدة / الوحدة (2.26.41.6) | الإصدار / الترحيل | أصناف الجداول | الدور | المستوى |
 |------|-----------------------------|---------------------|---------------|------|------|
 | `msgstore.db` | `C06980Hc` (المصنع `C0HH`) | `user_version` في SQLite ثابت عند 1؛ بصمة المخطط (schema fingerprint) في `props` (2.4) | 306 (المصنع `C1S0`) | الرسائل، المحادثات، JIDs، الإيصالات، المكالمات، النشرات (newsletters)، النزاهة (integrity)، الذكاء الاصطناعي، TEE | found / إسناد السمات (attribution) مُستنتَج |
-| `wa.db` | `C12650bW` | **95** (`creating contacts database version 95`) | 88 (مُنفِّذو `C8ZL`) | جهات الاتصال، قوائم الحظر، ملفات الأعمال التجارية، رموز جهات الاتصال الموثوقة، مؤشرات النزاهة | found |
-| `axolotl.db` | `C44861sL`، الجداول `AbstractC11250Yd` | **40** | 15 | جلسات Signal، المفاتيح المسبقة (prekeys)، مفاتيح المُرسِل، طوابير stanza | found |
+| `wa.db` | `C12650bW` | **95** (`creating contacts database version 95`؛ السلسلة الحرفية نفسها في 2.27.2.2) | 88 (مُنفِّذو `C8ZL`) | جهات الاتصال، قوائم الحظر، ملفات الأعمال التجارية، رموز جهات الاتصال الموثوقة، مؤشرات النزاهة | found |
+| `axolotl.db` | `C44861sL`، الجداول `AbstractC11250Yd` | **40** (2.27.2.2: `0x28` في مساعدَي axolotl كليهما) | 15 (جهاز 49.6: 17، مع `pq_session_upgrade_device_state` الجديد، `stanza_sts`) | جلسات Signal، المفاتيح المسبقة (prekeys)، مفاتيح المُرسِل، طوابير stanza | found |
 | `sync.db` | `AbstractC12530bK` (الأداة المساعِدة `X.1sK`) | ترحيلات `ALTER` تدريجية تصل إلى الإصدار 50 على الأقل؛ الرجوع لإصدار أقدم (downgrade) = إعادة تهيئة | 10 | مزامنة حالة التطبيق، مزامنة السجل التاريخي، رسائل الأقران | found، الإصدار غير معروف |
-| `status.db` | `C41891nD` | **2** (`StatusDbHelper creating status database version 2`) | 29 (`AbstractC11620Zo`) | منشورات الحالة والتفاعلات معها | found |
+| `status.db` | `C41891nD` | **2** (`StatusDbHelper creating status database version 2`؛ السلسلة الحرفية نفسها في 2.27.2.2) | 29 (`AbstractC11620Zo`) | منشورات الحالة والتفاعلات معها | found |
 | `backup.db` | `C44881sN` | **1** | `backups`, `backup_props` | محاسبة النسخ الاحتياطي؛ يحمل `backup_props` قيمة `wa_db_schema_version` | found |
 | `chatsettings.db` | `C11200Xy("chatsettings.db")` | غير معروف | `settings` (مُستنتَج) | الكتم، التثبيت، النغمة، الخلفية، السمة لكل محادثة | الاسم found، الجدول مُستنتَج |
 | `stickers.db` | الوحدة `AbstractC149676Ty` | غير معروف | 18 (تسجّل الوحدة أيضًا `offloaded_media*`، `backups`، `backup_props`) | حزم الملصقات | found |
 | `offloaded-media.db` | `CMN` (مكوِّن النسخ الاحتياطي) | غير معروف | `offloaded_media`, `offloaded_media_staging` (إسناد مُستنتَج) | فهرس الوسائط المنقولة خارج الجهاز (offloaded) | found / مُستنتَج |
 | `payments.db` | أداة مساعِدة مجهولة (anon) من `C1S0`، `AbstractC22520tH` | **5** | `contacts`, `methods`, `receipts`, `tmp_transactions` | وسائل الدفع | found |
 | `commerce.db` | `C27743C3e` | غير معروف | غير معروف | بيانات التجارة (commerce)؛ لها نسخة احتياطية `commerce_backup.db` | الاسم found |
-| `companion_devices.db` | `C48701zE` | **27** | `devices` (+ أخرى) | الأجهزة المرتبطة كما تُرى من الجهاز الأساسي | found |
+| `companion_devices.db` | `C48701zE` | **27** (2.27.2.2: الثابت `0x1b` ما زال موجودًا) | `devices` (+ أخرى) | الأجهزة المرتبطة كما تُرى من الجهاز الأساسي | found |
 | `paa.db` | `ManagedAccountDbHelper` (`AbstractC197088a3`) | ترحيلات من V1 إلى V7 | `paa_connection`, `contact_metadata`, `group_metadata` | بيانات الحساب المُدار (حساب موافَق عليه من الوالدين) | found |
 | `daily_metrics.db` | `AbstractC16650iN` | غير معروف | `poll_event_logging`, `poll_daily_participant`, `comments_event_logging`, `pnh_daily_event_logging`, `community_home_action_logging`, `snapl_payload` | عدَّادات أحداث يومية | found |
 | `qp_payload.db`, `location.db`, `fa_events.db`, `media.db`, `account_switcher.db` | دوال جلب المسار (`C23985AVo`, `C33961Wh`) | غير معروف | غير معروف | الترقيات السريعة (quick promotions)، الموقع الحي، التحليلات الموحَّدة (federated)، مهام الوسائط (مُستنتَج)، قائمة الحسابات | الاسم found |
 | `sqlite_vec.db` | `MessageEmbeddingsStore` | غير معروف | جداول متجهات (vector) (غير معروف) | تمثيلات رسائل متجهية (embeddings) على الجهاز؛ تظهر فقط عند التفعيل | found |
-| `emojidictionary.db`, `hsmpacks.db`, `events.db` | `C8JP`, `C6UR` | غير معروف | غير معروف | قاموس الإيموجي، حزم القوالب، الأحداث | الاسم found |
+| `emojidictionary.db`, `hsmpacks.db`, `events.db` | `C8JP`, `C6UR` | غير معروف | غير معروف؛ يحتوي `events.db` على جهاز 49.6 على `event`, `event_invitee`, `event_invitee_list`, `event_invite_link_token`, `event_creator_push_name`, `cover_image_url`, `props` (found، جديد مقارنةً باستطلاع 2.26.41.6) | قاموس الإيموجي، حزم القوالب، الأحداث/الدعوات | الاسم found؛ سلسلة `events.db` الحرفية ما زالت في smali 2.27.2.2 |
 | `wa-backup.db`, `msgstore.db-backup` | `CMN` / `C26042BNa`, `C0KE` | غير منطبق | غير منطبق | نسخ أمان محلية من wa.db / msgstore | found |
 | `migration_prefetcher.db`, `migration_import_metadata.db`, `migration_export_metadata.db` | `C23985AVo` | غير معروف | غير معروف | حالة ترحيل المحادثات / ترحيل نظام التشغيل؛ يحذف `C28152CMi` ملف `migration_prefetcher.db` | الاسم found |
 | `androidx.work.workdb` | WorkManager (`no_backup/`) | Room | قياسي | طابور المهام | مُستنتَج من أصناف Room (`room_master_table`) |
+
+(تغيّر بعد 2.26.41.6: يُظهر سحب جهاز 2.26.49.6 عدد 332 جدول مستخدم في `msgstore.db`، أي +24 جديدة ولا شيء محذوف مقارنةً بتفريغ الـ306 جدولًا، و31 جدولًا موجودًا اكتسبت أعمدة، found؛ تشمل الأسماء الجديدة `ai_scheduled_task_info` و`call_spam_caller_state`، وكلاهما ما زال سلسلة smali حرفية في 2.27.2.2. أعداد جداول 2.27.2.2 هي `unknown`: لم يُقرأ أي جذر بيانات لـ2.27.2.2. أعداد أخرى في 49.6: `wa.db` 107، `status.db` 33، `daily_metrics.db` 12، `stickers.db` 13.)
 
 ### 2.2 أي قاعدة بيانات تحمل الجداول المذكورة في التقارير الأخرى
 
@@ -312,6 +314,7 @@ DDL الحالي (أحدث المتغيرات في `C44861sL`، الجداول �
 | `sender_keys` | `_id`, `group_id`, `device_id`, `record`, `timestamp`, `sender_account_id`, `sender_account_type`, `bucket_id` | مفاتيح مُرسِل المجموعة |
 | `message_base_key` | `_id`, `msg_key_remote_jid`, `msg_key_from_me`, `msg_key_id`, `recipient_id`, `recipient_type`, `device_id`, `last_alice_base_key`, `timestamp` | |
 | `chat_stanza_queue`, `e2ee_stanza_queue`, `unordered_stanza_queue`, `preacks`, `stanza_sts` | `stanza_id`, `stanza_key` فريد، `stanza_class`, `chat_jid`, `sender_jid`, `stanza_payload`, ... | ثبات (persistence) الـstanzas الواردة قبل فك التشفير |
+| `fast_ratchet_sender_keys`, `pq_session_upgrade_device_state` (2.27.2.2: الاسمان موجودان كسلاسل smali حرفية؛ موجودان في `axolotl.db` على جهاز 49.6) | الأعمدة لم تُقرأ | حالة ما بعد الكم / fast-ratchet (الأسماء found؛ الدور inferred من الأسماء) |
 
 طبقة جافا لمخزن Signal هي كود على نمط `signal_protocol_store` فوق هذه الجداول. تفضيلات التشفير على مستوى الحساب تعيش في `keystore.xml` و`wacrypto.xml` (8.3)، لا هنا. انظر 5.1 لخوارزمية فك تشفير `keystore.xml` وترحيل مُختبَر (tested) لصفوف هذا الجدول إلى حالة مصادقة (auth state) على نمط Baileys.
 
@@ -499,7 +502,7 @@ noiseKey        = { private: plaintext[0:32], public: plaintext[32:64] }   // sp
 | الملف | المفتاح | النوع / الاستخدام |
 |------|-----|-----------|
 | `startup_prefs` | `registration_state` | عدد صحيح؛ مُحدِّدات `C06810Gk`: 0/1 أولي، 3، 4، 5، 8 (تحقق فلاش)، 12، 15، 17 (رمز OTP بالبريد)، 20، 23 |
-| | `startup_migrated_version` | عدد صحيح؛ الهدف **20**، يُشغِّل `WaStartupSharedPreferences` الترحيلات دون هذه القيمة |
+| | `startup_migrated_version` | عدد صحيح؛ الهدف **20** في 2.26.41.6، و**21** في 2.27.2.2 (تغيّر في 2.27.2.2: يقارن `WaStartupSharedPreferences` القيمة المخزَّنة مع `0x15`؛ يسجّل `upgrade from: N to: 21` ويُشغّل قائمة الترحيلات دون الهدف) |
 | | `push_name` | الاسم المعروض الخاص بالمستخدم |
 | | `force_db_check`, `force_wadb_check` | فرض فحص نزاهة msgstore / wa.db (يُزال عبر `C0HS.BoJ`، `C12650bW.onCreate`) |
 | | `pending_repair_db_name`, `pending_repair_db_file_id`, `pending_repair_corruption_type`, `pending_repair_attempt_count`, `pending_repair_request_id`, `pending_repair_timestamp`, `pending_repair_gate_suppressed` | طابور إصلاح قاعدة البيانات |
@@ -530,10 +533,10 @@ noiseKey        = { private: plaintext[0:32], public: plaintext[32:64] }   // sp
 | `me` | سجل `Me` مُسلسَل بجافا (`C9V.A01`، تشمل الحقول `cc`, `number`)؛ صورة الملف الشخصي `me.jpg` / `me_old.jpg` |
 | `rc2` | قيمة عشوائية بطول 160 بت مشفَّرة بـAES/OFB، تُولَّد عند أول استخدام لإدخالَين نصيَّين (`K49.A0v`, `C00L.A0G`؛ مُستنتَج: رمز الدولة والرقم)؛ الغرض مُستنتَج (سر التسجيل). يُحذَف عبر مهام الإزالة `RunnableC29329CoG`, `RunnableC46625KYz` |
 | `backup_token`, `foa_backup_token`, `encrypted_backup.key*`, `vault_backup.key` | القسم 7.3 |
-| `invalid_numbers`, `login_failed`, `customTSValues`, `emoji` | ملفات حالة صغيرة (`IJU`, `C06850Go`) |
+| `invalid_numbers`, `login_failed`, `customTSValues`, `emoji` | ملفات حالة صغيرة (`IJU`, `C06850Go`)؛ على جهاز 49.6 كان `customTSValues` و`emoji` غائبَين (found؛ الكود يسمّيهما، وإنشاء الملفات عند الطلب inferred) |
 | `statistics.json`, `network_statistics.json` | عدَّادات rx / tx (`C17B`, `C17J`؛ المفاتيح `statistics`, `bytes`, `timestamp`, `rx_data`, `tx_data`) |
 | `Logs/` | ملفات السجلات (10.1) |
-| `decompressed/libs.spo/` (+ `.superpack_version`) | مكتبات تُفكَّك أثناء التشغيل بواسطة `C0EE`؛ **مُستبعدة من كل عمليات المحو (wipe)** |
+| `decompressed/libs.spo/` (+ `.superpack_version`) | مكتبات تُفكَّك أثناء التشغيل بواسطة `C0EE`؛ **مُستبعدة من كل عمليات المحو (wipe)**. عدد المكتبات: 84 ملف `.so` على جهاز 49.6 (يساوي المجموعة المشحونة)؛ يشحن APK الإصدار 2.27.2.2 عدد 89 (تغيّر في 2.27.2.2: +`libar-bundle6`, `libar-bundle7`, `libavif_utils_wa`, `libdgw-tigon-service`, `libmlock`, `libtranscription_executorch`؛ -`libwa_sandboxed_gifimage`). كون `libs.spo` على جهاز 2.27.2.2 يساوي المجموعة المشحونة هو `unknown` |
 | `mobileconfig/` | `mc_overrides.json`, `id_name_mapping.json` (`C053409d`) ومخزن الإعدادات |
 | `falco/`, `wam/` | محركات التيليمتري (10) |
 | `Stickers/`, `Drafts/`, `GroupHistory/`, `Payment Backgrounds/`, `Wallpapers/`, `.trash/`, `biz_directory/`, `privacy_disclosure/<version>/`, `downloadable/`, `NetworkResource/`, `MNSResolverCache/`, `app_state/` | مخابئ الميزات (`C0I1`, `C58398QKk`, `C27574Bxe`, `MNSStreamRuntime`, `C06110Cn`) |
@@ -552,9 +555,9 @@ noiseKey        = { private: plaintext[0:32], public: plaintext[32:64] }   // sp
 
 ملف واحد؛ **اسم الملف نفسه هو مفتاح المخبأ**: base64 لـ`<sni>#<port>#<tls-cipher-suite>`. مثال رُصد: مضيف من نوع `media-*.cdn.whatsapp.net`، المنفذ `443`، مجموعة التشفير `TLS_AES_128_GCM_SHA256` (TLS 1.3). "watls" = **WhatsApp TLS**.
 
-محتوى الملف (JSON): `{"sni", "port", "cipher", "psks": ["<base64>"]}`. يُفكَّك `psks[0]` إلى كائن مُسلسَل بجافا متداخل؛ اسم الصنف الكامل (fully-qualified) الوحيد الموجود في هذا الاستطلاع هو `com.whatsapp.net.WatCache$WsPsk` — ما يؤكد أن الآلية كود WhatsApp الخاص (`com.whatsapp.net.*`)، لا كود مكتبة نقل Meta المشترك، وأن اسمها الداخلي هو حرفيًا "WatCache".
+محتوى الملف (JSON): `{"sni", "port", "cipher", "psks": ["<base64>"]}`؛ يقرأ 2.27.2.2 ويكتب أيضًا مصفوفة `certs` من كائنات `{type, data}` (تغيّر في 2.27.2.2، found: لقطة 2.26.34.4 لا تحتوي مفتاح `certs`). يُفكَّك `psks[0]` إلى كائن مُسلسَل بجافا متداخل؛ اسم الصنف الكامل (fully-qualified) الوحيد الموجود في استطلاع 2.26.34.4 هو `com.whatsapp.net.WatCache$WsPsk` — ما يؤكد أن الآلية كود WhatsApp الخاص (`com.whatsapp.net.*`)، لا كود مكتبة نقل Meta المشترك. (تغيّر في 2.26.49.6/2.27.2.2: صنف PSK هو `com.whatsapp.net.tls13.WtCachedPsk`، و`serialVersionUID` هو 0x5084d15؛ لا تبقى أي سلسلة `WatCache` في smali 2.27.2.2؛ يسجّل كود المخبأ باسم `WtPersistentSessionCacheImpl/{readSession,putSession,removeSession,getCacheDir}`.)
 
-حقول `WsPsk` (found، من ثوابت السلاسل المُدرَجة): `sni`, `cipher`, `psk` (بايتات السر PSK الخام)، `certsIssuer`, `maxEarlyDataSize`, `ticketAgeAddend`, `ticketIssueTime`, `ticketLifetime`, `useTestTime` — مجموعة حقول `NewSessionTicket` الخاصة بـRFC 8446 §4.6.1.
+حقول `WsPsk` (found، من ثوابت السلاسل المُدرَجة، 2.26.34.4): `sni`, `cipher`, `psk` (بايتات السر PSK الخام)، `certsIssuer`, `maxEarlyDataSize`, `ticketAgeAddend`, `ticketIssueTime`, `ticketLifetime`, `useTestTime` — مجموعة حقول `NewSessionTicket` الخاصة بـRFC 8446 §4.6.1. حقول `WtCachedPsk` (تغيّر في 2.27.2.2، found، قائمة حقول smali): `sni`, `cipher`, `pskVal` (byte[])، `ticket` (byte[]، جديد)، `certsID` (byte، يحل محل `certsIssuer`)، `maxEarlyDataSize`, `ticketAgeAdd`, `ticketIssuedTime`, `ticketLifetime`, `useTestTime`. ما إذا كان اسم الملف على القرص وتخطيط محتواه قد تغيّرا هو `unknown` (لا بيانات جهاز لـ2.27.2.2).
 
 | المخبأ | النطاق | الدعم (backing) |
 |---|---|---|
@@ -563,7 +566,7 @@ noiseKey        = { private: plaintext[0:32], public: plaintext[32:64] }   // sp
 
 مخبآن مستقلان لاستئناف جلسة TLS يعملان جنبًا إلى جنب على العميل نفسه: مخزن مكدِّس النقل Tigon/Fizz المشترك لدى Meta الخاص به، وهذا المخبأ الخاص بـWhatsApp لمسار جلب شبكة توصيل محتوى الوسائط. لم يُغطَّ حالة استئناف جلسة TLS في أي جزء سابق من هذا التقرير.
 
-**المستوى**: found — نظام الملف-كمفتاح، غلاف JSON، اسم الصنف، أسماء الحقول، وكلا مثيلي المخبأ. لم تُستنسَخ بايتات السر `psk` الخام ولا الكائن المفكوك الكامل (مادة مفتاح مباشرة)؛ لم يُختبَر بشكل مستقل.
+**المستوى**: found (لقطة 2.26.34.4؛ أُعيدت قراءة اسم الصنف والحقول في smali 2.27.2.2، انظر أعلاه) — نظام الملف-كمفتاح، غلاف JSON، اسم الصنف، أسماء الحقول، وكلا مثيلي المخبأ. لم تُستنسَخ بايتات السر `psk` الخام ولا الكائن المفكوك الكامل (مادة مفتاح مباشرة)؛ لم يُختبَر بشكل مستقل.
 
 ### 9.3 الحسابات الثانوية (found)
 
@@ -594,30 +597,32 @@ noiseKey        = { private: plaintext[0:32], public: plaintext[32:64] }   // sp
 | `files/falco/` | مُسجِّل أحداث في `libffsingletonmerged.so` | السلاسل الأصلية أدناه |
 | `files/mobileconfig/` | مخزن Mobile Config | `C053409d` |
 
-ملف SQLite لـFalco باسم `FFLogger.sql` (الموقع مُستنتَج: جافا تُنشئ `files/falco/`، اسم الملف سلسلة في المكتبة الأصلية): جداول موجودة في سلاسل المخطط الأصلي (found): `event`, `buffer_event`, `upload` (`request_data`, `num_events`, `is_compressed`, `compression_method`)، `claim` (`principal_subject_hash`, `claim`, `expires_at`)، `collection_constraint`, `event_config` (`event_config_hash` فريد، `event_name`, `sampling_rate`, `collection_constraint_ref`, `is_deidentified`)، `checksum`, `amendment_outbox`، فهرس `event_0` على `event(requested_latency)`؛ `batch` ينضم (joins) عبر `identities_hash`. يحمل `fflogger_health_counters.bin` عدَّادات ذاتية القياس (`mobile_health_counters`). الجانب الجافا يُنشئ الدليل فقط.
+ملف SQLite لـFalco باسم `FFLogger.sql` (الموقع مُستنتَج: جافا تُنشئ `files/falco/`، اسم الملف سلسلة في المكتبة الأصلية): جداول موجودة في سلاسل المخطط الأصلي (found): `event`, `buffer_event`, `upload` (`request_data`, `num_events`, `is_compressed`, `compression_method`)، `claim` (`principal_subject_hash`, `claim`, `expires_at`)، `collection_constraint`, `event_config` (`event_config_hash` فريد، `event_name`, `sampling_rate`, `collection_constraint_ref`, `is_deidentified`)، `checksum`, `amendment_outbox`، فهرس `event_0` على `event(requested_latency)`؛ `batch` ينضم (joins) عبر `identities_hash`. (صُحِّح في تحديث 2.27.2.2: `amendment_outbox` ليس جدولًا في `FFLogger.sql`. إنه سلسلة في مخزن outbox منفصل لتدفق طلبات bladerunner (`xplat/bladerunner/requeststream/outbox/SqliteAmendmentOutboxStore.cpp`، `rs_amendment_outbox`) في المكتبة الأصلية نفسها، وهو غائب عن `FFLogger.sql` على جهاز 49.6؛ ما إذا كان هذا المخزن يحفظ في ملف هو `unknown`. يحتوي `FFLogger.sql` على جهاز 49.6 أيضًا على SQLite user_version 18، وأعمدة إضافية في `event`/`buffer_event` هي `device_timezone`, `device_utc_offset_sec`, `clock_offset_*`، وفهرسَين `event_1`, `event_2`. في 2.27.2.2 مجموعة سلاسل `CREATE`/`ALTER` في `libffsingletonmerged.so` (2,419,144 بايت) مطابقة لـ49.6، found.) يحمل `fflogger_health_counters.bin` عدَّادات ذاتية القياس (`mobile_health_counters`). الجانب الجافا يُنشئ الدليل فقط.
 
 #### 10.2a `files/lacrima/` — مخبأ أعلام تجارب Lacrima (جديد، found؛ محصور بالإصدار 2.26.34.4، لقطة جهاز بتاريخ 2026-08-28)
 
-آلية ثانية لأعلام التجارب على الجهاز أصغر كثيرًا من `ab-props` (8.3)، مدعومة بكود أصلي (`decompressed/libs.spo/liblacrimajni.so`، 191 كيلوبايت) وملف عدَّاد مُصاحِب في المستوى الأعلى اسمه `lacrima_boot_count`.
+آلية ثانية لأعلام التجارب على الجهاز أصغر كثيرًا من `ab-props` (8.3)، مدعومة بكود أصلي (`decompressed/libs.spo/liblacrimajni.so`، 191 كيلوبايت في لقطة 2.26.34.4؛ و163,144 بايت في `Libs/` الخاص بـ2.27.2.2، تغيّر في 2.27.2.2) وملفات مُصاحِبة في المستوى الأعلى هي `lacrima_boot_count` و`lacrima_poison_flag` و`lacrima_divergence_count` (الأخيران شوهدا كسلاسل smali حرفية في 2.27.2.2، مع متغيرات `.tmp`؛ found). يُكتب الملف ذريًا عبر `experiments.bin.tmp`، وعند فشل إعادة التسمية الذرية بكتابة مباشرة. في 2.27.2.2 تدعم `libmlock.so` الجديدة (42,048 بايت، found) الدالتين `MLockedFile.mlockBuffer/munlockBuffer`، ويرجع الكود إلى ملف مُخطَّط عادي عند فشل تهيئة mlock ("تثبيت المخزن المؤقت في الذاكرة" inferred من الأسماء).
 
-`files/lacrima/experiments.bin` (59 بايت) + `experiments.bin.lock` (0 بايت، فارغ). تخطيط البايتات (found، قراءة الملف كاملًا):
+`files/lacrima/experiments.bin` (59 بايت) + `experiments.bin.lock` (0 بايت، فارغ). تخطيط البايتات (found، قراءة الملف كاملًا، لقطة 2.26.34.4). **قراءة مُصحَّحة (تغيّر في 2.27.2.2، found: يتحقق قارئ 2.27.2.2 من العلامة السحرية `0x4c455850`، ويشترط بايت إصدار 1، ويقرأ عدّادًا من نوع `short` وأطوال أسماء `short`، وقيمًا مُنوَّعة، وذيل CRC32، ويحذف الملف عند "CRC mismatch"؛ تتطابق البايتات الملتقطة مع هذا التحليل تمامًا):** قراءة u16 little-endian السابقة للإزاحتين 4-7 كانت خاطئة.
 
 | الإزاحة | البايتات | المعنى |
 |---|---|---|
-| 0-3 | `"LEXP"` (ASCII) | علامة سحرية، على الأرجح "Lacrima EXPeriments" |
-| 4-5 | `0x0001` (u16 LE) | إصدار الصيغة/المخطط = 1 |
-| 6-7 | `0x0002` (u16 LE) | عدد المُدخَلات = 2 |
-| 8 | `0x12` (18) | طول بادئة للاسم التالي |
+| 0-3 | `"LEXP"` (ASCII) | علامة سحرية (`0x4c455850`)، على الأرجح "Lacrima EXPeriments" |
+| 4 | `0x01` | إصدار الصيغة = 1 (بايت واحد) |
+| 5-6 | `0x0002` (u16 BE) | عدد المُدخَلات = 2 |
+| 7-8 | `0x0012` (u16 BE) | طول الاسم 18 |
 | 9-26 | `"wa_lacrima_enabled"` | اسم العلم (18 بايت ASCII) |
-| 27-29 | `00 00 00` | حقل قيمة/حالة، صفر |
-| 30 | `0x16` (22) | طول بادئة للاسم التالي |
+| 27 | `0x00` | بايت نوع القيمة (يدعم القارئ قيم byte / short / int / long؛ النوع `0` = قيمة من بايت واحد inferred من هذا الملف) |
+| 28 | `0x00` | القيمة (صفر) |
+| 29-30 | `0x0016` (u16 BE) | طول الاسم 22 |
 | 31-52 | `"wa_lacrima_keep_legacy"` | اسم العلم (22 بايت ASCII) |
-| 53-54 | `00 00` | حقل القيمة، صفر |
-| 55-58 | `56 65 2f 5d` | بايتات ذيلية، غير مُفكَّكة (قد تكون تجزئة تحقق) |
+| 53 | `0x00` | بايت نوع القيمة |
+| 54 | `0x00` | القيمة (صفر) |
+| 55-58 | `56 65 2f 5d` | ذيل CRC32 (تغيّر في 2.27.2.2: يتحقق القارئ من المجموع الاختباري؛ ملاحظة "غير مُفكَّكة" السابقة حلّ محلها هذا؛ لم يُعَد حساب نطاق تغطية CRC هنا) |
 
-كلا العلمَين يُقرآن كغير مُفعَّلين على الحساب المُستَخرَج (حقول القيم كلها أصفار). يختلف عن `ab-props` (8.3): كُتلة ثنائية (blob) صغيرة ذات علامة سحرية مفهرسة بالاسم بمُدخَلين هنا مقابل آلاف الصفوف ذات الرموز العددية هناك؛ لا تنسيق سلكي (wire format) أو تسمية مشتركة مؤكَّدة بينهما.
+كلا العلمَين يُقرآن كغير مُفعَّلين على الحساب المُستَخرَج (كل القيم أصفار). يختلف عن `ab-props` (8.3): كُتلة ثنائية (blob) صغيرة ذات علامة سحرية مفهرسة بالاسم بمُدخَلين هنا مقابل آلاف الصفوف ذات الرموز العددية هناك؛ لا تنسيق سلكي (wire format) أو تسمية مشتركة مؤكَّدة بينهما.
 
-**المستوى**: found (قراءة كاملة لملف 59 بايت). غير معروف: غرض البايتات الذيلية الأربع، وما إذا كانت حالة علم غير صفرية تستخدم عرض حقل قيمة مختلفًا عن حالة الصفر الكامل المرصودة هنا.
+**المستوى**: found (قراءة كاملة لملف 59 بايت؛ التخطيط مُتحقَّق منه بمقارنته مع smali 2.27.2.2). غير معروف: معنى كل رمز نوع قيمة (لوحظ النوع `0` فقط) ونطاق تغطية CRC.
 
 ### 10.3 القياس الذاتي
 
@@ -726,7 +731,7 @@ noiseKey        = { private: plaintext[0:32], public: plaintext[32:64] }   // sp
    │
    ▼
  SharedPreferencesFactory ── shared_prefs/<name>.xml
-   │         startup_prefs: registration_state, startup_migrated_version (20)
+   │         startup_prefs: registration_state, startup_migrated_version (20; 21 in 2.27.2.2)
    ▼
  DB helpers open (WAL, requery SQLite, no cipher)
    ├─ msgstore.db   user_version 1 ── props.msgtore_db_schema_version (hash) ── CREATE IF NOT EXISTS
@@ -769,3 +774,44 @@ noiseKey        = { private: plaintext[0:32], public: plaintext[32:64] }   // sp
 | الغرض من `files/rc2`, `files/key` | `rc2` مُستنتَج؛ `key` غير محسوم |
 | ما إذا كان تسجيل الخروج الأساسي وحده يمحو البيانات المحلية | لم يُتعقَّب |
 | سلوك وقت التشغيل، أحجام الملفات، محتويات WAL | تحليل ثابت فقط |
+
+---
+
+## 17. دلتا 2.27.2.2 وإعادة التحقق
+
+تحديث مقابل WhatsApp 2.27.2.2 (إصدار المستهلك؛ versionCode 270200200)، تحليل ثابت فقط، ولم يُختبَر شيء حيًا. المصادر: أقسام إعادة التحقق في `Protocols/local-storage-{schema,prefs,cache,telemetry}` في الدماغ (research archive) (2026-12-30)، وسحب بنية جهاز 2.26.49.6 (أسماء الملفات/الجداول/الأعمدة فقط)، وفحوص مباشرة لـsmali/`strings` في شجرة apktool الخاصة بـ2.27.2.2. معرّفات الأصناف في الأقسام 1-16 هي لـ2.26.41.6 وتتبدّل مع كل بناء؛ لم يُعَد حلّها. يبقى ترويس التقرير على 2.26.41.6: لم تُعَد قراءة جداول وقوائم أعمدة ومعرّفات أصناف الأقسام 2-4 و6-7 مقابل 2.27.2.2، لذا يحمل كل ادعاء مُمَسّ وسمًا مضمّنًا. لا يوجد جذر بيانات لـ2.27.2.2، فالأعداد والأحجام ومحتويات الأدلة هي `unknown` لهذا البناء.
+
+### 17.1 ما تغيّر في 2.27.2.2 (أو منذ 2.26.41.6)
+
+| البند | تقرير 2.26.41.6 | 2.27.2.2 / الأحدث | المستوى |
+|------|------------------|------------------|------|
+| هدف `startup_migrated_version` | 20 | 21 (مقارنة `0x15` في `WaStartupSharedPreferences`) | found |
+| صنف PSK لاستئناف TLS | `WatCache$WsPsk` (34.4) | `com.whatsapp.net.tls13.WtCachedPsk`؛ أُضيفت مصفوفة `certs` إلى JSON | found |
+| تخطيط `experiments.bin` | إصدار/عدد u16 LE، بايتات ذيلية غير مُفكَّكة | بايت إصدار، عدّاد وأطوال u16 BE، ذيل CRC32 | found |
+| حجم `liblacrimajni.so` | 191 كيلوبايت (34.4) | 163,144 بايت | found |
+| `libmlock.so` جديدة (42,048 بايت) | غائبة | تدعم `MLockedFile` لملف Lacrima المُخطَّط | found؛ الغرض inferred |
+| المكتبات الأصلية المشحونة | 79 (34.4) / 84 (49.6) | 89 | found |
+| ختوم مزامنة ساعة Falco (`libffsingletonmerged.so`، 2,419,144 بايت) | غير منطبق | حُذفت `clocksync.stamp.v2.{boot,tag}` و`stamp_hash_failed` والإشارات إلى `javax/crypto/Mac` و`SecretKeySpec`؛ أُضيفت `meta.bootidentity.v1.{boot_id,boot_start,process_id,tag}` و`stamp_boot_identity_mismatch` و`stamp_boot_start_outside_tolerance` و`stamp_taken_near_boot` و`setClockSyncInBackground`؛ أُضيفت أسباب `edge_transport_*` وهي `_cancelled` و`_network_changed` و`_not_ready` و`_request_refused` و`_retry_refused` و`_timed_out`. ما إذا كان وسم الختم ما زال مُوقَّعًا بمفتاح هو `unknown` | found (سلاسل فقط)؛ التفسير غير معروف |
+| أعداد جداول msgstore / غيرها | 306 صنفًا | 332 جدولًا على جهاز 49.6 (+24، ولا شيء محذوف)؛ `wa.db` 107، `status.db` 33، `axolotl.db` 17 | found (جهاز 49.6) |
+| `amendment_outbox` | مُدرَج كجدول في `FFLogger.sql` | مخزن outbox منفصل، غائب عن `FFLogger.sql` على جهاز 49.6 | found / الحفظ في ملف unknown |
+| ملفات جديدة أو متغيّرة على جهاز 49.6 (غير موجودة في استطلاع 2.26.41.6) | غير منطبق | `events.db`؛ عناصر `files/` هي `DATA_ServerControlledParametersManager.data.v1.com.whatsapp` و`SavedClientParameters.data.cs` و`dynamic_string_bundle.langpack` و`dynamic_string_bundle.adopted.langpack` (سلاسل `dynamic_string_bundle.langpack` الحرفية موجودة في smali 2.27.2.2) و`encrypted_backup.key` و`password_data.key` (مُسلسَل بجافا)؛ حساب ثانٍ تحت `accounts/<id>/`؛ دليل بيانات `mobileconfig` بجيل واحد | found (جهاز 49.6)؛ تخطيط 2.27.2.2 unknown |
+
+### 17.2 أُعيد التحقق منه دون تغيير في 2.27.2.2
+
+| الادعاء | الدليل (2.27.2.2) | المستوى |
+|-------|---------------------|------|
+| `wa.db` الإصدار 95، `status.db` الإصدار 2، `axolotl.db` الإصدار 40، `companion_devices.db` الإصدار 27 | سلاسل وثوابت الإصدار موجودة في مساعدات قواعد البيانات | found |
+| يضبط فاتح msgstore القيمة `PRAGMA synchronous=NORMAL` و`cache_size` من العلم **20777** (`0x5129`)؛ السلسلة `enable-secure-delete/error/not-enabled` موجودة | smali مساعد msgstore | found |
+| حجم `thumb_decoded_cache` هو 52428800 (50 ميبيبايت) | الثابت `0x3200000` بجوار اسم المخبأ | found |
+| أسماء axolotl ما بعد الكم (`kyber_prekeys`, `next_kyber_prekey_id`, `last_resort_key`, `direct_distribution`, `message_base_key`, `sender_keys`, `signed_prekeys`) | سلاسل smali حرفية | found |
+| جداول msgstore `group_root_key_mapping`, `feature_key_store`, `message_quarantine`, `tee_chat_request_table`, `tee_message_info_table`؛ مفاتيح الخصائص `msgtore_db_schema_version`, `MessagesDBHelper_*` | سلاسل smali حرفية | found |
+| أسماء ملفات النسخ الاحتياطي/المفاتيح `encrypted_backup.key(_id)`, `password_data.key`, `vault_backup.key`, `prf_derived_root_key`, `secret_code.key`, `chat_transfer_settings.json`, `msgstore-increment-`؛ سلاسل الأخطاء `has-jid-user-mismatch`, `backup-file-crypt15/prefix null` | سلاسل smali حرفية | found |
+| مفاتيح التفضيلات `thread_user_secret`, `force_wadb_check`, `pending_repair_gate_suppressed`, `client_static_keypair_pwd_enc`, `signed_prekey_id_seed_migration_completed`, `previously_logged_out_from_primary`, `ohai_key_config`, `critical_event_client_prefs`، مفاتيح `syncd_prefs`، حقول `media_conn` في `route_selector_prefs` | سلاسل smali حرفية (انتقلت سلاسل مفاتيح syncd وToS إلى أصناف أخرى، والسلوك دون تغيير) | found |
+| أسماء مسارات المحو `deleteaccountconfirm`, `FilesDeletionUtility`, `removeLoggedOutAccountWithCleanup`, `account_switching`؛ السلسلة الحرفية لترويسة السجل `==== logfile version=` | سلاسل smali حرفية | found |
+| `sqlite_vec.db`, `wa_storage_monitoring_data` | سلاسل smali حرفية | found |
+| `FFLogger.sql` / `fflogger_health_counters.bin` الخاصة بـFalco تملكها `libffsingletonmerged.so`؛ مجموعة جداول FFLogger دون تغيير مقابل 49.6 | سلاسل أصلية | found |
+| آثار بأسلوب WAEnhancer (`wae_stanzas`, `com_waenhancer`, `Unobfuscator*`, `devtrace_logs`) ليست في APK الأصلي | غياب السلاسل في smali وأصول 2.27.2.2 (غياب فقط) | found |
+
+### 17.3 لم يُعَد التحقق منه لـ2.27.2.2
+
+قوائم أعمدة الأقسام 3 و4 و6؛ أعداد الأصناف 306 / 422 / 88؛ أرقام حقول `BackupPrefix` و`BackupMetadata` في 7.2 (حقول proto لا تملك سلاسل حرفية؛ ولا يُظهر فرق proto لـ2.27.2.2 أي تغيير في النسخ الاحتياطي)؛ ثابت فك تشفير `keystore.xml` المسمّى `C0UI.A0X` في 5.1 (خاص بالإصدار، اختُبر على 2.26.36.1 فقط)؛ معرّفات أصناف المحو في القسم 11؛ أحجام الملفات ومحتويات `libs.spo` ومحتويات الأدلة على تثبيت 2.27.2.2.

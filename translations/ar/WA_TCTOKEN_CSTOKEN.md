@@ -1,4 +1,4 @@
-<!-- src-sha1: abf07b893763b0d9ab0f43cb7e9b4dab51809e14 -->
+<!-- src-sha1: 62071cf183e3443f17e5624ba4ea1a6020e7837a -->
 # WhatsApp TCToken & CSToken — Full RE Report
 **الإصدار:** 2.26.41.6 | **التاريخ:** 2026-10-17
 **النطاق:** TCToken و CSToken — ما هما، وكيف يعملان، وآليات APK الداخلية في Android، وتنفيذ Baileys
@@ -18,6 +18,8 @@
 
 جميع الـ tokens ضمن مستوى الدليل **found** (قراءة JADX ثابتة للإصدار 2.26.41.6) ما لم يُشر إلى inferred / not re-verified. لم يُختبر شيء وقت التشغيل.
 
+**2.27.2.2 (إعادة تحقق انتقائية، لم يُرفع رقم الإصدار في الترويسة):** المنطق ومعرّفات الـ flags ومخطط SQL وسلاسل الـ stanza وأرقام proto التي أُعيد فحصها أدناه لم تتغير مقارنة بـ 2.26.41.6؛ المعرّفات الملتبسة للفئات (obfuscated class ids) هي وحدها التي تدوّرت (الخريطة في القسم 10). الادعاءات الحاملة وسم 2.27.2.2 أُعيد حلّها عبر السلاسل / literals الـ flags في شجرة smali الخاصة بـ 2.27.2.2 وproto الخاص بـ 2.27.2.2 في research archive؛ أما الادعاءات غير الموسومة فما زالت عند 2.26.41.6. لم يُختبر شيء.
+
 ---
 
 ## 2. TCToken (Trusted Contact Token)
@@ -30,7 +32,7 @@ token ثنائي يُصدره الخادم ويثبت علاقة موثوقة ب
 
 **Job:** `GeneratePrivacyTokenJob` — اسم الـ job هو `"generate-tc-token"`. لا يحمل token: بل يطلب من الخادم (إعادة) إصداره (انظر 2.4).
 
-**Manager:** `PrivacyTokenSendManager` (`C230709y3`)
+**Manager:** `PrivacyTokenSendManager` (`C230709y3`؛ 2.27.2.2: `X/C51`، بالشكل نفسه `A01`..`A05`، والـ flags 996 / 4063 / 14303 والمفتاح `privacy_token_last_batch_time_sec` مؤكدة فيه)
 
 **منطق التشغيل (found):**
 - نقاط الدخول `C230709y3.A01(C14080dr, UserJid)` و `A02(UserJid)` و `A04(UserJid)`؛ و `A05` مجموعة لمنع التكرار أثناء التنفيذ (`A03` يزيل منها).
@@ -46,6 +48,7 @@ if (c9oI == null || c9oI.A00 < this.A04.A02()) return null;  // expired or missi
 return c9oI.A01;
 ```
 بوابة الانتهاء `C14830fL` (TokenBucketValidity):
+- (2.27.2.2: البوابة = `X/0me`؛ `A00`/`A01`/`A02`، والـ flags 996/997 و 865/909 والحد الأدنى 15724800 s (`0xEFF100`) مؤكدة)
 - `A02()` (الـ tokens المستلمة) = `A00(len=flag 865, validBuckets=flag 909)`
 - `A01()` (صلاحية الطابع الزمني للإرسال) = `min(A00(flag 996, flag 997), A02())`
 - `A00(len, n)` = `max((now/len − (n−1)) * len, now − 15724800)` (15724800 s = 182 يومًا كحد أدنى صارم).
@@ -74,7 +77,9 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 ```
 (أنواع أعمدة `jid` / المفتاح الأساسي غير ظاهرة في فئتي المخطط المقروءتين؛ يُستخدم العمود `jid` مفتاحًا في جميع الاستعلامات. أنواع DDL الدقيقة inferred.)
 
-**مدير التخزين:** `PrivacyTokenStore` (`C14820fK`)، والوصول إلى قاعدة البيانات عبر `C14840fM`
+(2.27.2.2: الجدولان نفسهما والفهارس الثلاثة نفسها تُنشأ في `X/CO3` (`wa_trusted_contacts`) و `X/CO4` (`wa_trusted_contacts_send`)؛ الأعمدة وأسماء الفهارس دون تغيير.)
+
+**مدير التخزين:** `PrivacyTokenStore` (`C14820fK`)، والوصول إلى قاعدة البيانات عبر `C14840fM` (2.27.2.2: المخزن `X/0md`، اسم الذاكرة المؤقتة `privacytokendatacache`، و `UPDATE_RECEIVED_TOKEN_IF_NEWER`، والـ flags 865 / 3802 / 22012 / 15491 موجودة؛ حروف الدوال تدوّرت ولم يُعاد ربطها، لذا فأسماء `A0x` أدناه هي أسماء 2.26.41.6)
 - ذاكرة تخزين مؤقت في الذاكرة: `C12420b9(10, "privacytokendatacache")`
 - الدوال الرئيسية:
   - `A0P(UserJid, byte[], long)` — تخزين token مستلم؛ لا يستبدل إلا إذا كان الطابع الزمني الجديد أحدث ("UPDATE_RECEIVED_TOKEN_IF_NEWER")
@@ -99,9 +104,9 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 </iq>
 ```
 
-يُرسل عبر `A0W(callback, node, id, 299, 32000L)` (`C10140Tq`، `MessageClient`): المهلة **32,000 ms** (found). العدد `299` هو int نوع طلب IQ: تسجّله `A0A` في `MessageClient/sendIqWithCallbackInternal ... type=` وتخزّنه مع الـ callback المعلّق (found). هو معرّف لكل نوع طلب تشترك فيه مواضع استدعاء IQ كثيرة (الخانة نفسها تحمل قيمًا مثل 1 و 2 و 14 و 114 و 237 و 254 و 264 و 415)، وليس feature flag. أي قيمة تسمّي أي طلب غير مدرج في العميل. إعادة محاولة الـ job: `A0O` تعيد المحاولة ما لم يكن رمز عقدة الخطأ 4xx. يُجهض الـ job ("Token timestamp ... missing or too old to send") إذا لم يوجد طابع زمني صالح لـ token مخزّن.
+(2.27.2.2: اسم فئة الـ job دون تغيير؛ والـ literals `299` (`0x12b`) و `32000` (`0x7d00`) تقع الآن داخل `GeneratePrivacyTokenJob` نفسها.) يُرسل عبر `A0W(callback, node, id, 299, 32000L)` (`C10140Tq`، `MessageClient`): المهلة **32,000 ms** (found). العدد `299` هو int نوع طلب IQ: تسجّله `A0A` في `MessageClient/sendIqWithCallbackInternal ... type=` وتخزّنه مع الـ callback المعلّق (found). هو معرّف لكل نوع طلب تشترك فيه مواضع استدعاء IQ كثيرة (الخانة نفسها تحمل قيمًا مثل 1 و 2 و 14 و 114 و 237 و 254 و 264 و 415)، وليس feature flag. أي قيمة تسمّي أي طلب غير مدرج في العميل. إعادة محاولة الـ job: `A0O` تعيد المحاولة ما لم يكن رمز عقدة الخطأ 4xx. يُجهض الـ job ("Token timestamp ... missing or too old to send") إذا لم يوجد طابع زمني صالح لـ token مخزّن.
 
-**الوارد (found، `C1S0` الحالة 4888، المعالج `X.0vv`)** — مسجّل للرمز القاموسي **234** (`"privacy_token"`، الجدول `AbstractC32331E9w`):
+**الوارد (found، `C1S0` الحالة 4888، المعالج `X.0vv`)** — مسجّل للرمز القاموسي **234** (`"privacy_token"`، الجدول `AbstractC32331E9w`؛ 2.27.2.2: المستقبِل = `X/14q`، والسلاسل `tokens` / `token` / `type` / `trusted_contact` / `sender_lid` / `t` / `required token element to contain data` مؤكدة؛ الرقم 234 لم يُشتق من جديد في 2.27.2.2):
 
 ```xml
 <notification from="[contact-jid]" sender_lid="[lid]?" t="[t]">
@@ -116,10 +121,10 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 
 | الموضع | الفئة | الشكل |
 |-------|-------|-------|
-| stanza الرسالة 1:1 | `PrivacyTokenMessageSendStanzaContributor` (`F6I`) | عنصر فرعي `<tctoken>[bytes]</tctoken>`؛ إذا كان مفقودًا لكنه متوقع يسجّل `expected token, but missing` ويبلّغ السبب `C99E.A07`. الـ flag **20605** يبدّل إلى user JID الخاص بالجهاز |
-| fanout متعدد الأجهزة | `AbstractC33466EhY.A01` | يُضاف `<tctoken>` مرة واحدة لكل مستخدم داخل أول عقدة جهاز `<to jid=...>`؛ مقيَّد بالـ flag **20605** (bool) والـ flag **20606** (الحد الأقصى للمستخدمين لكل stanza) |
-| IQ صورة الملف الشخصي `w:profile:picture` | `C197098a4.A00` | عنصر فرعي `<picture ...><tctoken>` |
-| الاشتراك في presence | `HandlerThreadC21920sG` الحالة 12 / `C18320lY.A07` | `<presence type="subscribe"><tctoken>` |
+| stanza الرسالة 1:1 | `PrivacyTokenMessageSendStanzaContributor` (`F6I`؛ 2.27.2.2: `X/Eu3`، والـ flag 20605 والحد الأعلى 120 بايت مؤكدان) | عنصر فرعي `<tctoken>[bytes]</tctoken>`؛ إذا كان مفقودًا لكنه متوقع يسجّل `expected token, but missing` ويبلّغ السبب `C99E.A07`. الـ flag **20605** يبدّل إلى user JID الخاص بالجهاز |
+| fanout متعدد الأجهزة | `AbstractC33466EhY.A01` (2.27.2.2: `X/EU7`، السلسلة `tctoken` مع الـ flags 20605 / 20606) | يُضاف `<tctoken>` مرة واحدة لكل مستخدم داخل أول عقدة جهاز `<to jid=...>`؛ مقيَّد بالـ flag **20605** (bool) والـ flag **20606** (الحد الأقصى للمستخدمين لكل stanza) |
+| IQ صورة الملف الشخصي `w:profile:picture` | `C197098a4.A00` (2.27.2.2: `X/ApE`، السلسلتان `w:profile:picture` + `tctoken`) | عنصر فرعي `<picture ...><tctoken>` |
+| الاشتراك في presence | `HandlerThreadC21920sG` الحالة 12 / `C18320lY.A07` (2.27.2.2: `X/0zM`، السلاسل `presence` / `subscribe` / `tctoken`) | `<presence type="subscribe"><tctoken>` |
 
 ### 2.5 التكامل مع GraphQL
 
@@ -134,6 +139,8 @@ query_input.put("privacy_token", node);
 
 الحقول: `tctoken` (الـ token، مرمّز Base64 / سلسلة نصية)، `timestamp`، متداخلة تحت `privacy_token`. المستدعون في 2.26.41.6: BizIntegritySignals، IntegrityFeaturesContext (`use_case INTEGRITY_FEATURES_CONTEXT`)، `C229259vZ`، `C23694AKh`، `C20L`.
 
+مستدعون أُعيد العثور عليهم في 2.27.2.2 (found؛ السلاسل `privacy_token` + `tctoken` + `timestamp` في كل منهم، العميل `whatsapp-android-mex`): `BizIntegritySignalsGraphQLFetcher`، `IntegrityFeaturesContextFetcher` (`IntegrityFeaturesContextQuery`، `use_case INTEGRITY_FEATURES_CONTEXT`)، `X/CUv` (`StartChatContextIntegrityQuery`، `use_case`)، `X/C7G` (استجابة قائمة text-status)، `X/RQd` (استعلام معلومات المستخدم مع `include_integrity_signals`). لم يُنجز ربط `C229259vZ` / `C23694AKh` / `C20L` بهذه المعرّفات (تغيّر في 2.27.2.2: مجموعة المستدعين هي القائمة أعلاه، لا معرّفات 2.26.41.6). حاملو `privacy_token` الآخرون الذين لم تُقرأ: `X/RIu`، `X/CWL`، `X/P9B`، `X/DbD`، `X/DmW`.
+
 ### 2.6 تعريف proto
 
 ليس ضمن رسالة `JidGroupInfo`: لا توجد فئة بهذا الاسم في 2.26.41.6. حقول الـ token المحفوظة موجودة على proto الـ `Conversation` (`BD1`، `id` = 1، `messages` = 2) (found، ثوابت `*_FIELD_NUMBER`):
@@ -141,9 +148,11 @@ query_input.put("privacy_token", node);
 | الحقل | الرقم | النوع |
 |-------|--------|------|
 | `tcToken` | **21** | bytes |
-| `tcTokenTimestamp` | **22** | int64 |
+| `tcTokenTimestamp` | **22** | uint64 (2.27.2.2 / proto بعد فك التعتيم؛ النص السابق قال int64) |
 | `contactPrimaryIdentityKey` | **23** | bytes |
-| `tcTokenSenderTimestamp` | **28** | int64 |
+| `tcTokenSenderTimestamp` | **28** | uint64 (التصحيح نفسه) |
+
+(2.27.2.2: الأرقام 21 / 22 / 23 / 28 دون تغيير؛ الفئة الحاملة `X/DAd`، و `*_FIELD_NUMBER` = `0x15` / `0x16` / `0x17` / `0x1c`؛ proto الخاص بـ Business مطابق.)
 
 الادعاء الوارد في 2.26.26.4 `JidGroupInfo.tcToken = 8` / `contactPrimaryIdentityKey = 9` لا ينطبق على هذا الإصدار.
 
@@ -159,6 +168,7 @@ query_input.put("privacy_token", node);
 ```
 cstoken = HMAC-SHA256(key=nctSalt, data=utf8(recipientJid.toString()))
 ```
+(2.27.2.2: الـ contributor هو `X/Eu1`، ومساعد HMAC هو `X/1l9` عبر `Mac.getInstance("HmacSHA256")`؛ سلسلة المستلم هي `Jid.getRawString()`؛ السلوك دون تغيير.)
 المخرجات: 32 بايت، خام. يتحقق الكود فقط من أن السلسلة غير فارغة (السجل: `NctTokenGenerator/ recipient LID is empty`)، مما يوحي بأن المستلم LID (inferred). أما شكل المدخل الدقيق `<user>@lid` فهو ادعاء خاص بـ WA Web فقط من تقرير 2.26.26.4؛ ولا ينطبق على Android ولا يمكن التحقق منه من APK.
 
 ### 3.2 NctSalt — من أين يأتي
@@ -175,17 +185,19 @@ if (salt == null) {
     putLong("nct_salt_last_sync_ts", 0L);
 }
 ```
+(2.27.2.2: المزوّد `X/4ih` بسجلات الإنشاء / التحميل / تخطي الجهاز المرافق نفسها؛ و `nct_salt` موجود أيضًا في `X/08H` و `X/DL8`.)
 التخزين `C2X8`: مفتاح SharedPrefs `"nct_salt"`، Base64 (`NO_WRAP`). إذن المصدر هو `SecureRandom` محلي على الجهاز الأساسي (found)، وليس مولَّدًا من الخادم.
 
 **المُشغِّل (found، `NewChatMessageCappingAsyncInit` = `C2AE`)**: عند انتقال التطبيق إلى المقدمة / async-init:
+- (2.27.2.2: المجدوِل `X/58g`، والسجلان `sync skipped, interval not elapsed` / `NCT salt ready, scheduling SyncD push`؛ والـ literals للـ flags 24915 و 26897 مؤكدة.)
 - الـ flag **24915** (bool): يفعّل إنشاء NCT salt ومزامنته.
 - إذا كان `nct_salt_last_sync_ts == 0` أو كان الـ flag **26897** (int، ثوانٍ) > 0 وانقضى زمن >= ذلك الفاصل: يكتب `nct_salt_last_sync_ts` الجديد ويجدول دفع SyncD (`C3MD` الحالة 36 → `SyncdUpdateHelperImpl/syncNctSalt`).
 
-**طفرة المزامنة (found، `NctSaltSyncMutation` = `C52032Bk`)**: تحمل `byte[]` خامًا للـ salt، والإجراء `EnumC24865AnN.A0x` (`"NctSaltSyncAction"`، المفتاح `"nct_salt_sync"`)، ملفوفًا في `SyncActionValue` الحقل **80**. تُدفع إلى الأجهزة المرافقة عبر `C12440bB.A0U/A0O`.
+**طفرة المزامنة (found، `NctSaltSyncMutation` = `C52032Bk`)**: تحمل `byte[]` خامًا للـ salt، والإجراء `EnumC24865AnN.A0x` (`"NctSaltSyncAction"`، المفتاح `"nct_salt_sync"`)، ملفوفًا في `SyncActionValue` الحقل **80**. تُدفع إلى الأجهزة المرافقة عبر `C12440bB.A0U/A0O`. (2.27.2.2: الطفرة `X/DKr` تسجّل `NctSaltSyncMutation{`؛ enum المزامنة `X/P9L`، والمفتاح `nct_salt_sync`؛ الغلاف `SyncActionValue` = `X/PXV`، و `NCT_SALT_SYNC_ACTION_FIELD_NUMBER` = `0x50` (80)، و `NctSaltSyncAction` = `X/D3K`.)
 
-**الاستلام على الجهاز المرافق (found، `NctSaltSyncMutationHandler` في `C0XG`)**: عند العمل كجهاز مرافق، تخزّن `A0S` الـ salt عبر `C2X8.A03` ("Received NCT salt from primary, storing"). المعالج مفعّل بالـ flag **25253** (bool).
+**الاستلام على الجهاز المرافق (found، `NctSaltSyncMutationHandler` في `C0XG`)**: عند العمل كجهاز مرافق، تخزّن `A0S` الـ salt عبر `C2X8.A03` ("Received NCT salt from primary, storing"). المعالج مفعّل بالـ flag **25253** (bool). (2.27.2.2: المعالج `X/DFy`، والـ flag `0x62a5` = 25253 وسلسلة السجل مؤكدان.)
 
-**HistorySync (found، `CMP`)**: يُخزَّن `HistorySync.nctSalt` (`C25838BCy.nctSalt_`، بت الحضور 512) عبر `C2X8.A03` ("stored NCT salt from history sync"). رقم الحقل **19** (`C25838BCy.NCT_SALT_FIELD_NUMBER`، found).
+**HistorySync (found، `CMP`)**: يُخزَّن `HistorySync.nctSalt` (`C25838BCy.nctSalt_`، بت الحضور 512) عبر `C2X8.A03` ("stored NCT salt from history sync"). رقم الحقل **19** (`C25838BCy.NCT_SALT_FIELD_NUMBER`، found). (2.27.2.2: `HistorySync` = `X/DAY` (`NCT_SALT_FIELD_NUMBER` = `0x13`)، والمعالج `X/EUK` يسجّل `stored NCT salt from history sync`.)
 
 ### 3.3 حقول proto
 
@@ -217,7 +229,7 @@ DB: العمود `"nct_salt"` مسجّل في مخطط `wa.db` (`C09E`، الإ�
 | حساب HMAC-SHA256 | **Found في Java** (`AbstractC38971i1`، `javax.crypto.Mac`) | JavaScript |
 | حقن الـ token في الـ stanza | **Found في Java** (`NctTokenMessageSendStanzaContributor` = `F6G`) | عقدة `<cstoken>` |
 
-**stanza contributor (found، `F6G.ASY`)**، بالترتيب:
+**stanza contributor (found، `F6G.ASY`؛ 2.27.2.2: `X/Eu1`، الترتيب وسلاسل السجل دون تغيير، وliterals الـ flags 24941 / 18639 مؤكدة)**، بالترتيب:
 ```
 flag 24941 off                    → nothing
 recipient not a 1:1 user JID      → skip ("not a 1:1 user JID")
@@ -394,6 +406,8 @@ NctSaltSyncAction nctSaltSyncAction = 80;
 | **14303** / **15491** | bool | سلوك تطبيع PN/LID في المدير / المخزن |
 | `wa_nct_token_send_enabled` | AB-prop (Web) | بوابة إرسال CSToken خاصة بـ WA Web فقط؛ لا تنطبق على Android (السلسلة غير موجودة في APK؛ بوابة Android هي الـ flag 24941) |
 
+2.27.2.2: literals الـ flags 996 و 997 و 865 و 909 و 4063 و 3802 و 22012 و 14303 و 15491 و 20605 و 20606 و 24915 و 26897 و 24941 و 18639 و 25253 أُعيد العثور عليها كلها في أنواع مواضع الاستدعاء نفسها (found)؛ الدلالات دون تغيير، والقيم الحية unknown. صف جديد، لـ Business فقط: AB flag **22648** `SMB_DIRECT_TRANSFER_PRIVACY_TOKEN_TABLES` (القيمة الافتراضية `true` في مسح flags الخاص بـ 2.27.2.2 في research archive؛ found كاسم/قيمة افتراضية، والوظيفة inferred من الاسم: جداول privacy-token في نقل مباشر (direct transfer) لـ Business). توجد في الشجرة مراجع استهلاكية (consumer) للمعرّف نفسه؛ الدور لم يُقرأ.
+
 دلالات الـ flags مقروءة من الاستخدام؛ والقيم الحية على الخادم unknown.
 
 ---
@@ -407,7 +421,7 @@ NctSaltSyncAction nctSaltSyncAction = 80;
 | سجل Android `recipient LID is empty` | سلسلة JID فارغة مررت إلى المولّد | تأكد من حلّ JID المستلم |
 | خطأ `463` من الخادم بعد الإرسال | صيغة سلسلة LID خاطئة | (2.26.26.4, not re-verified; no 463 handler in the message-send, `F6G`, `AbstractC38971i1` or privacy-token job paths of 2.26.41.6. The only app-level 463 branch found is the create-group `onError` in `NewGroup`, unrelated) |
 | فشل `GeneratePrivacyTokenJob` | لا تُعاد محاولة 4xx من الخادم؛ وتُعاد الأخطاء الأخرى | أعد الطلب بعد تدوير الـ bucket |
-| تجاهل token مخزّن | أقدم من `C14830fL.A02()` أو انتهى الـ bucket | انتظر إشعار `privacy_token` جديدًا |
+| تجاهل token مخزّن | أقدم من `C14830fL.A02()` (2.27.2.2: `X/0me`) أو انتهى الـ bucket | انتظر إشعار `privacy_token` جديدًا |
 
 ---
 
@@ -453,3 +467,38 @@ NctSaltSyncAction nctSaltSyncAction = 80;
 | `wa_nct_token_send_enabled`، عمود WA Web | مدّعى | خاص بـ Web فقط، لا ينطبق على Android؛ بوابة Android هي الـ flag 24941 |
 | `463` | مدّعى | لا موضع في الكود على مسار الإرسال؛ غير متحقق منه |
 | ACSToken | "string not found" | فئة إعداد ACS `C31991Nz` found (`acs.whatsapp.com/graphql`)؛ وصف Privacy Pass خاص بـ Web/غير متحقق منه |
+
+---
+
+## 10. التغييرات 2.26.41.6 → 2.27.2.2 (إعادة تحقق انتقائية، 2026-12-31)
+
+الحصيلة (found): لا تغيير سلوكي في مسار tctoken/cstoken؛ معرّفات الفئات تدوّرت. أسماء الدوال داخل الفئات المدوَّرة تدوّرت أيضًا ولم يُعاد ربطها. proto الخاص بـ Business 2.27.2.2 يحمل أرقام الحقول نفسها. لم يُختبر شيء.
+
+| الدور | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| PrivacyTokenSendManager | `C230709y3` | `X/C51` |
+| بوابة صلاحية الـ bucket | `C14830fL` | `X/0me` |
+| PrivacyTokenStore | `C14820fK` | `X/0md` |
+| DDL الخاص بـ `wa_trusted_contacts` / `_send` | `C23627AHs` / `C23628AHt` | `X/CO3` / `X/CO4` |
+| تفضيل وقت الدفعة `privacy_token_last_batch_time_sec` | `C230709y3` / `AHP` | `X/C51`, `X/CNH` |
+| مستقبِل الـ token الوارد | `X.0vv` | `X/14q` |
+| contributor رسالة `<tctoken>` | `F6I` | `X/Eu3` |
+| fanout `<tctoken>` | `AbstractC33466EhY` | `X/EU7` |
+| IQ الصورة الشخصية / الاشتراك في presence | `C197098a4` / `C18320lY` | `X/ApE` / `X/0zM` |
+| contributor الـ cstoken | `F6G` | `X/Eu1` |
+| مساعد HMAC | `AbstractC38971i1` | `X/1l9` |
+| مزوّد الـ salt / مجدوِل إعادة المزامنة | `C67592to` / `C2AE` | `X/4ih` / `X/58g` |
+| طفرة مزامنة الـ salt / المعالج / enum الإجراء | `C52032Bk` / `C0XG` | `X/DKr` / `X/DFy` / `X/P9L` |
+| `SyncActionValue` / `NctSaltSyncAction` | `C49639Lse` / `C49554LrH` | `X/PXV` / `X/D3K` |
+| `HistorySync` / المعالج | `C25838BCy` / `CMP` | `X/DAY` / `X/EUK` |
+| `Conversation` | `BD1` | `X/DAd` |
+
+| البند | التغيير |
+|------|--------|
+| مستدعو GraphQL الخاصون بـ `privacy_token` | أُعيد العثور على مجموعة المستدعين (القسم 2.5)؛ المعرّفات القديمة لم تُربط |
+| `GeneratePrivacyTokenJob` | الـ literals 32000 ms و 299 موجودة في فئة الـ job نفسها (found)؛ ومعنى 299 يبقى معرّف نوع طلب IQ (inferred) |
+| `tcTokenTimestamp` / `tcTokenSenderTimestamp` | من النوع uint64 في proto المستخرج (قال التقرير int64؛ ليس تغييرًا في wire، فـ proto الخاص بـ 2.26.41.6 كان uint64 أصلًا) |
+| رموز ACS | `WAACSTokenUtils` غير موجود؛ و `ACSTokenProviderImpl` و `AcsTokenRepository` و `SnaplAcsTokenWarmer` موجودة؛ `C31991Nz` لم يُعاد حلّه؛ والفصل عن cstoken يبقى inferred |
+| الرمز القاموسي 234 / `privacy_token` | السلاسل `tctoken` و `cstoken` و `privacy` و `token` متجاورة في جدول الثوابت `X/1oK`؛ الرقم 234 نفسه لم يُشتق من جديد (unknown) |
+| المكتبات native | لا ادعاء بشأن tctoken/cstoken؛ لم تُفحص |
+

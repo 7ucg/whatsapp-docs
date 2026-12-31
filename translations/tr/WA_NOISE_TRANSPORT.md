@@ -1,4 +1,4 @@
-<!-- src-sha1: ad6dd81482798f0a61e5848e5e17c17614e1df44 -->
+<!-- src-sha1: 1ba2693d275c0e5c3af8edacaeefc772940a54b3 -->
 # WhatsApp Noise Transport — Full RE Report
 **Sürüm:** 2.26.41.6 | **Tarih:** 2026-10-23
 **Kapsam:** Android sohbet taşıması (chatd): endpoint'ler ve bağlantı sırası, edge yönlendirme, TCP çerçeveleme, Noise XX / IK / PQ handshake, sertifika zinciri kontrolleri, ClientPayload (UserAgent, DevicePairingData, connect type / reason), taşıma şifresi ve sayaçlar, binary node kodlaması, login sonucu ve hata kodları, keepalive, yeniden bağlanma backoff'u, stream:error, feature flag'leri, ilgili taşımalar (Tigon HTTP, DistribGW, Tigon Noise kanalı, MQTT), Baileys karşılaştırması
@@ -7,7 +7,7 @@
 
 ## 1. Nedir (teknik olarak)
 
-chatd, her stanza'yı (mesajlar, receipt'ler, IQ, presence, bildirimler) taşıyan tek uzun ömürlü bağlantıdır. Android'de düz bir TCP soketidir (WebSocket değil); üzerinde bir Noise handshake çalışır, ardından her biri tek bir binary kodlanmış node içeren, uzunluk önekli AES-GCM çerçeveleri gelir. Tüm ifadeler çözülmüş (decompile edilmiş) APK'nın statik analizinden gelir; ağ üzerinde hiçbir şey yakalanmadı. Kademeler: **found** = kodda okundu, **inferred** = çıkarım, **unknown** = çözülemedi. Gizlenmiş (obfuscated) adlar build'e özgüdür ve 2.26.41.6 içinde yeniden çözümlendi.
+chatd, her stanza'yı (mesajlar, receipt'ler, IQ, presence, bildirimler) taşıyan tek uzun ömürlü bağlantıdır. Android'de düz bir TCP soketidir (WebSocket değil); üzerinde bir Noise handshake çalışır, ardından her biri tek bir binary kodlanmış node içeren, uzunluk önekli AES-GCM çerçeveleri gelir. Tüm ifadeler çözülmüş (decompile edilmiş) APK'nın statik analizinden gelir; ağ üzerinde hiçbir şey yakalanmadı. Kademeler: **found** = kodda okundu, **inferred** = çıkarım, **unknown** = çözülemedi. Gizlenmiş (obfuscated) adlar build'e özgüdür ve 2.26.41.6 içinde yeniden çözümlendi; aşağıdaki tablo bu id'leri korur, bölüm 1.1 bunları 2.27.2.2'ye eşler (id'ler değişti). Rapor gövdesi, bir ifade `(2.27.2.2 ...)` etiketi taşımadıkça 2.26.41.6'dır.
 
 | Katman | 2.26.41.6 adı | Rol |
 |--------|---------------|-----|
@@ -25,9 +25,27 @@ chatd, her stanza'yı (mesajlar, receipt'ler, IQ, presence, bildirimler) taşıy
 Raporun geri kalanını belirleyen noktalar:
 
 - Noise durum makinesi, HKDF, AES-GCM ve çerçeve codec'i **Java**'dır. Yalnızca Curve25519 (`org.whispersystems.curve25519`, `OpportunisticCurve25519Provider`, native, Java yedekli) ve ML-KEM çağrıları (`KEMKeyPair.generateNative`, `KEMSecretKey.decapsulateNative`) native'dir. Tersine mühendislik yapılacak native bir chatd uygulaması yok (found).
-- Intro başlığı bu build'de `WA 06 03` sabitidir (bölüm 3.1). `C38791hg`'ye geçirilen protokol sürümü int'i tek çağrı noktasında sabit 6'dır; bu yüzden sürüm 5 düz sertifika dalına pratikte ulaşılamaz (found; ulaşılamazlık tek sabit çağrı noktasından inferred).
+- Intro başlığı bu build'de `WA 06 03` sabitidir (bölüm 3.1). `C38791hg`'ye geçirilen protokol sürümü int'i tek çağrı noktasında sabit 6'dır; bu yüzden sürüm 5 düz sertifika dalına pratikte ulaşılamaz (found; ulaşılamazlık tek sabit çağrı noktasından inferred). (2.27.2.2'de değişti: sürücü artık hiç sürüm int'i almıyor; `X/1jx.A04()` `57 41 06 03` üreten statik, argümansız bir builder'dır ve sertifika kontrolü `X/1jx.A03`'ün sürüm parametresi yoktur, dolayısıyla sürüm 5 / düz dal sürücüden kalkmıştır, found.)
 - `devicePairingData` yalnızca user JID'i olmayan bir bağlantı tarafından gönderilir; `ConnectionThread` buna yalnızca companion kaydında izin verir. Bu build'de birincil telefon kaydının bir parçası değildir (bölüm 6.4).
 - Ana gönderim yolundaki giden stanza'lar yalnızca gelenler değil, DEFLATE ile sıkıştırılır (flags `3`) (bölüm 8.1).
+
+### 1.1 2.27.2.2 içindeki sınıf id'leri (found, log string'leri ve sabitlerle yeniden çözümlendi)
+
+| Katman | 2.27.2.2 id | Çapa |
+|--------|-------------|------|
+| Bağlantı thread'i | `X/0fh` | `socket/goaway`, `invalid server time`, `lid-chatd-lid-mismatch`, `unexpected node received during login sequence` |
+| Sıra durumları / ilerletme, soket fabrikası, tünel, son başarılı tercihler | `X/1UD` / `X/1Tr` | `e1`..`e16.whatsapp.net.` tablosu (16 girdi), `getEdgeHost`; `last_successful_connection_*`, `using-happyEyeball`, `ConnectionSocketTunnel`, `configureTcpKeepalive` |
+| Handshake sürücüsü, yardımcılar | `X/1kk`, `X/1jx` | `NoiseSocket/handshakeStart`; `1jx.A03` sertifika zinciri, `A04()` intro, `A05` dolgu, `A0E` edge magic |
+| Routing-info tercihi, auth anahtarları, handshake raporlayıcı | `X/1jz`, `X/1ju`, `X/1ki` | 256 baytlık routing mesajı; `NoiseAuthKeys(...)`; `NoiseSocket/report/*` |
+| Noise durumu, AES-GCM, HMAC | `X/1l2`, `X/1kf`, `X/1l8` / `X/1l9` | 12 pattern string'i; `AES/GCM/NoPadding`; HMAC-SHA256 |
+| Çerçeve yazıcı, decoder, encoder, sözlük | `X/1kh`, `X/15j`, `X/1nE`, `X/1o7` | `data too large to write`; `header only frame received` ve parçalama metni; `failed to write jid`; token tabloları |
+| `<ib>` işleyicisi | `X/1nX` | `edge_routing`, `fbip`, `client_expiration`, `age_experience` |
+| Sabitlenmiş kök | `X/2BZ` | `WhatsAppLongTerm1` |
+| Proto'lar | `C1lg` (ClientHello), `D4c` (CertChain), `D6V` (NoiseCertificate), `C28Z` (zincir `Details`), `C1lo` (CertificateProfile), `C1ak` (ClientPayload), `C1iF` | proto çıkarımı 2.27.2.2 |
+| Ping IQ, ping yöneticisi string'leri | `X/DQd`, `X/1EW` | `w:p` constructor'ı; `ClientPingManager/periodic/*` |
+| Yeniden bağlanma / backoff, stream:error, aktif zamanlayıcı | `X/0b7`, `X/1aQ`, `X/0zG` | `scheduleReconnect/immediate`, `0x4380`, `backoff clamped to ~15mins`; `ConnectionThreadRequestsImpl/stream/error`; `0x7d00` + `connection active timeout` |
+
+Yeniden çözümlenmedi: sabit kodlu host-IP tablosu, yedek IP yöneticisi, TLS flag tutucuları, kalıcı client Noise anahtarı tutucusu, payload katkıcıları. Business id'leri yine farklıdır (örneğin sertifika kontrolü için `X/1jN`).
 
 ---
 
@@ -96,7 +114,7 @@ TLS ile sarılmış endpoint'lerin TLS içinde aynı Noise baytlarını taşıy�
 ```
 
 - Edge başlığı: magic `45 44 00 01` (`C38791hg.A0B`), 3 baytlık big-endian blob uzunluğu, ardından `routing_info` baytları (tercih, dolgusuz ve satır kaydırmasız base64; `C38801hh.A00` tarafından saklanır, en fazla 256 bayt: "The routing info should be smaller than 256 bytes."). Soket üzerinde ham, Noise transkriptinin dışında.
-- Intro: `57 41 06 03` = "WA", protokol 6, sözlük 3 (`C38791hg.A04`); aynı zamanda Noise prologue'u (4.2). else dalı `57 41 05 03` döndürür, ancak constructor sürümü 6'ya sabitler.
+- Intro: `57 41 06 03` = "WA", protokol 6, sözlük 3 (`C38791hg.A04`); aynı zamanda Noise prologue'u (4.2). else dalı `57 41 05 03` döndürür, ancak constructor sürümü 6'ya sabitler. (2.27.2.2'de değişti: else dalı yok; `X/1jx.A04()` yalnızca `57 41 06 03` üretir ve edge başlık magic'i `45 44 00 01` `X/1jx.A0E`'dir, intro'dan önce `X/1kk` tarafından yazılır, found.)
 
 ### 3.2 Çerçeve yapısı (found)
 
@@ -108,8 +126,8 @@ Okuyucu (`C38891hs`): tam olarak 3 uzunluk baytı, ardından gövde. ServerHello
 
 | Mesaj (sınıf) | Alanlar (numara kalın) |
 |---------------|------------------------|
-| `HandshakeMessage` (`C39211ii`) | clientHello **2**, serverHello **3**, clientFinish **4** |
-| `ClientHello` (`C39161id`) | ephemeral **1**, static **2**, payload **3**, useExtended **4**, extendedCiphertext **5**, paddedBytes **6**, sendServerHelloPaddedBytes **7**, simulateXxkemFs **8**, pqMode **9**, extendedEphemeral **10** |
+| `HandshakeMessage` (`C39211ii`) | clientHello **2**, serverHello **3**, clientFinish **4** (2.27.2.2'de değişmedi) |
+| `ClientHello` (`C39161id`) | ephemeral **1**, static **2**, payload **3**, useExtended **4**, extendedCiphertext **5**, paddedBytes **6**, sendServerHelloPaddedBytes **7**, simulateXxkemFs **8**, pqMode **9**, extendedEphemeral **10**; 2.27.2.2'de yeni: serverAuthProfile **12** (enum `CertificateProfile`, bölüm 5; Java sürücüsü tarafından hiç ayarlanmaz, found) |
 | `ServerHello` (`C39231ik`) | ephemeral **1**, static **2**, payload **3**, extendedStatic **4**, paddingBytes **5**, extendedCiphertext **6** |
 | `ClientFinish` (`C39241il`) | static **1**, payload **2**, extendedCiphertext **3**, paddedBytes **4**, simulateXxkemFs **5** |
 
@@ -130,9 +148,11 @@ Sürücüde görülen setter'lar: tam XX ClientHello `ephemeral` ayarlar (PQ var
 | `A0F`, `A0D`, `A0G` | `Noise_IKkem+`, `Noise_IKkem-FS+`, `Noise_IKkem2+` + `X25519+MLKEM512+AESGCM256+SHA256` | resume, PQ açık |
 | `A09`, `A0B`, `A0A` | `Noise_XXkemfallback_`, `Noise_XXkem-FSfallback_`, `Noise_XXkemEphfallback_` + `25519_MLKEM512_AESGCM_SHA256` | PQ fallback'leri |
 
+(2.27.2.2: aynı 12 ad string'i `X/1l2` içinde mevcut; yukarıdaki `A0x` alan adları 2.26.41.6'ya aittir ve yeniden eşlenmedi.)
+
 32 bayttan uzun bir ad SHA-256 ile hash'lenir, aksi halde 32 baytlık dolgulu değer başlangıç hash'idir (found, `C38921hv` constructor'ı).
 
-PQ yapılandırması (`NoisePQConfig`): mod `NONE` / `ENABLE` / `ENFORCE` (flag **20161**, int: 1 enable, 2 ila 4 enforce, aksi halde none); varyant `IKKEM`, `IKKEM_FS`, `XXKEM_EPH_IKKEM2`, `XXKEM_EPH_ONLY` (flag **34536**, string, varsayılan `IKKEM`). Tam handshake: PQ modu `NONE` `A07` kullanır; aksi halde varyant `IKKEM_FS` `A0C`, `XXKEM_EPH_ONLY` ve `XXKEM_EPH_IKKEM2` `A08`, `IKKEM` `A0E` seçer (found, `C38791hg` constructor'ında). `IKkem*` adları resume yolu ile eşleşir; kesin varyant eşlemesi izlenmedi.
+PQ yapılandırması (`NoisePQConfig`): mod `NONE` / `ENABLE` / `ENFORCE` (flag **20161**, int: 1 enable, 2 ila 4 enforce, aksi halde none); varyant `IKKEM`, `IKKEM_FS`, `XXKEM_EPH_IKKEM2`, `XXKEM_EPH_ONLY` (flag **34536**, string, varsayılan `IKKEM`). Tam handshake: PQ modu `NONE` `A07` kullanır; aksi halde varyant `IKKEM_FS` `A0C`, `XXKEM_EPH_ONLY` ve `XXKEM_EPH_IKKEM2` `A08`, `IKKEM` `A0E` seçer (found, `C38791hg` constructor'ında). `IKkem*` adları resume yolu ile eşleşir; kesin varyant eşlemesi izlenmedi. `HandshakePqMode` proto enum'u (2.27.2.2, found): XXKEM 1, XXKEM_FS 2, WA_CLASSICAL 3, WA_PQ 4, IKKEM 5, IKKEM_FS 6, XXKEM_2 7, IKKEM_2 8, XXKEM_EPH 9. 2.27.2.2 `X/1Tr` ayrıca `suspectedHandshakeError` dallarını loglar: `PQ already disabled, not retrying`, `in enable mode. Mark for retry`, `in enforce mode. PQ fallback blocked` (string olarak found; tepki inferred: şüpheli bir handshake hatası enable modunda PQ'suz yeniden dener, enforce modunda asla).
 
 ### 4.2 Simetrik durum (found, `C38921hv`)
 
@@ -170,7 +190,7 @@ HKDF elle yazılmıştır (`AbstractC38961i0`): extract = `HMAC(key = salt, data
 
 ### 4.5 Post-kuantum materyali (mevcut olarak found; wire ayrıntısı kısmen unknown)
 
-- KEM: ML-KEM-512 (algoritma string'i `MLKEM512`, `C38791hg.A0C`). Sunucu PQ public anahtarı TLV: tip `0x02`, uzunluk 800; algoritma adını taşıyan TLV başlık tipi `0x01`; FS şifreli metin TLV tipi `0x04`, uzunluk 768 (hata string'lerinden: `Expected TLV PK type 0x02`, `length 800`, `Expected TLV header type 0x01`, `Expected FS ciphertext length 768`).
+- KEM: ML-KEM-512 (algoritma string'i `MLKEM512`, `C38791hg.A0C`). Sunucu PQ public anahtarı TLV: tip `0x02`, uzunluk 800; algoritma adını taşıyan TLV başlık tipi `0x01`; FS şifreli metin TLV tipi `0x04`, uzunluk 768 (hata string'lerinden: `Expected TLV PK type 0x02`, `length 800`, `Expected TLV header type 0x01`, `Expected FS ciphertext length 768`; dört string de 2.27.2.2 `X/1jx` / `X/1kk` içinde hâlâ mevcut, found).
 - Encapsulation (`C38921hv.A07`): `KEMPublicKey.A00()` şifreli metin + paylaşılan sır üretir; şifreli metin `mixHash`'e, paylaşılan sır `mixKey`'e gider. Decapsulation: `KEMSecretKey.decapsulateNative`.
 - Teslimat: `<success static_pq_key="base64">` yalnızca PQ modu `NONE` değilse ve varyant `IKKEM_FS` ise okunur (`A18`); yoksa log `handshake missing serverStaticPQ forcing full handshake` olur (`C38791hg.A01`).
 
@@ -192,11 +212,25 @@ Kontroller (log öneki `wa6:`; değerlendirme sırası tam kurtarılamadı, deco
 4. Intermediate imzası, `WhatsAppLongTerm1` issuer'ı için sabitlenmiş kök anahtarla `intermediate.details` üzerinde doğrulanır (`AbstractC44011qk.A00`).
 5. Leaf imzası, intermediate `key` ile `leaf.details` üzerinde doğrulanır.
 
-`notBefore` / `notAfter` zincir yolunda okunmaz. Bir hata `X.1so` fırlatır (log `socket/invalid-certificate-exception`).
+`notBefore` / `notAfter` zincir yolunda okunmaz (2.27.2.2'de yeniden kontrol edildi: doğrulayıcı `X/1jx.A03` zincir `Details`'in yalnızca `serial`, `issuerSerial` ve `key` alanlarını okur; found. Hiçbir yerde, örneğin native veya sunucu tarafında, geçerlilik penceresi kontrolü bulunmadığı inferred). Bir hata `X.1so` fırlatır (log `socket/invalid-certificate-exception`).
 
-Sabitlenmiş kök (public anahtar, found, `AbstractC44011qk.A01`): `142375574d0a587166aae71ebe516437c4a28b73e3695c6ce1f7f9545da8ee6b`.
+Sabitlenmiş kök (public anahtar, found, `AbstractC44011qk.A01`): `142375574d0a587166aae71ebe516437c4a28b73e3695c6ce1f7f9545da8ee6b` (2.27.2.2: `X/2BZ` içinde bayt bayt aynı, issuer `WhatsAppLongTerm1`).
 
-Düz biçim (sabit sürüm 6'da ölü kod): `NoiseCertificate{details = 1, signature = 2}` (`C25757B9r`), düz `Details{serial = 1, issuer = 2, expires = 3, subject = 4, key = 5}` (`BC0`). Kod, tek imzayı issuer adına göre sabitlenmiş anahtara karşı doğrular, `key`'i `s_s` ile karşılaştırır ve `expires` (saniye) geçerli zamanın altındaysa reddeder (log `noise certificate expired`).
+**2.27.2.2 eklemeleri (proto'da found; Java doğrulayıcısı tarafından kullanılmıyor):** `NoiseCertificate.altSignature` **3** (bytes, `D6V`), zincir `Details.altKey` **6** (bytes) ve `Details.certificateProfile` **8** (enum `CertificateProfile`, `C1lo`; alan 7 yok) ve aynı enum ile tiplenmiş `ClientHello.serverAuthProfile` **12** (bölüm 3.3).
+
+| `CertificateProfile` | Değer |
+|----------------------|-------|
+| UNSPECIFIED | 0 |
+| XED25519_X25519 | 1 |
+| P_384_X25519_ML_KEM_512 | 2 |
+| RSA_3072_X25519_ML_KEM_512 | 3 |
+| XED25519_ML_DSA_44_X25519_ML_KEM_512 | 4 |
+| XED25519_ML_DSA_65_X25519_ML_KEM_512 | 5 |
+| XED25519_X25519_ML_KEM_512 | 6 |
+
+`X/1jx.A03` yalnızca `details` ve `signature` okur; dolayısıyla `altSignature`, `altKey` ve `certificateProfile` ayrıştırılır ancak yok sayılır; `serverAuthProfile` `X/1kk` tarafından hiç ayarlanmaz. Amaçlar (hibrit klasik + post-quantum sertifika profili) adlardan inferred; profil 2-6'nın wire davranışı, herhangi bir sunucunun bunları gönderip göndermediği ve bir native kütüphanenin bunlara göre davranıp davranmadığı unknown. Business build'i aynı dört delta'yı taşır (`X/1jN` doğrulayıcı, aynı okuma kümesi).
+
+Düz biçim (sabit sürüm 6'da ölü kod; 2.27.2.2: kaldırıldı. `expires` / `subject` içeren düz `Details` 2.26.41.6 proto'sunda var ama 2.26.49.6 veya 2.27.2.2 proto'larında yok ve `noise certificate expired` string'i smali'de artık yok, found; aşağıdaki girdi 2.26.41.6 geçmişidir): `NoiseCertificate{details = 1, signature = 2}` (`C25757B9r`), düz `Details{serial = 1, issuer = 2, expires = 3, subject = 4, key = 5}` (`BC0`). Kod, tek imzayı issuer adına göre sabitlenmiş anahtara karşı doğrular, `key`'i `s_s` ile karşılaştırır ve `expires` (saniye) geçerli zamanın altındaysa reddeder (log `noise certificate expired`).
 
 ---
 
@@ -206,18 +240,18 @@ Düz biçim (sabit sürüm 6'da ölü kod): `NoiseCertificate{details = 1, signa
 
 | Alan | Numara | Tip | 2.26.41.6'da kim ayarlıyor |
 |------|--------|-----|----------------------------|
-| username | **1** | int64 | login JID'inin sayısal user kısmı (LID login için LID user) |
+| username | **1** | uint64 (düzeltildi: proto tipi, int64 yazılmıştı) | login JID'inin sayısal user kısmı (LID login için LID user) |
 | passive | **3** | bool | oturum bilgisinin bağlantı modu flag'i (7.2) |
 | userAgent | **5** | `UserAgent` | 6.2 |
 | webInfo | **6** | `WebInfo` | okunan katkıcılar tarafından ayarlanmıyor |
 | pushName | **7** | string | hesap push name'i, boş değilse |
-| sessionId | **9** | int32 | bağlantı başına oturum id'si (`C37121db`) |
+| sessionId | **9** | sfixed32 (düzeltildi, int32'ydi) | bağlantı başına oturum id'si (`C37121db`) |
 | shortConnect | **10** | bool | `C11750a1.A03()` |
 | connectType / connectReason | **12** / **13** | enum | 6.5 |
 | shards | **14** | repeated int32 | ayarlanmıyor |
 | dnsSource | **15** | message | `dnsMethod` **15**, `appCached` **16** |
-| connectAttemptCount | **16** | int32 | şimdiye kadarki denemeler |
-| device | **18** | int32 | companion modu: `registration_device_id` tercihi |
+| connectAttemptCount | **16** | uint32 (düzeltildi, int32'ydi) | şimdiye kadarki denemeler |
+| device | **18** | uint32 (düzeltildi, int32'ydi) | companion modu: `registration_device_id` tercihi |
 | devicePairingData | **19** | message | 6.3 / 6.4 |
 | product | **20** | enum | LID login için `WHATSAPP_LID`, aksi halde varsayılan `WHATSAPP` |
 | oc / lc | **23** / **24** | bool / int32 | `oc`: build veya imza kontrolü sonucu (`AbstractC38241gg`, ad açılmadı); `lc`: `connection_lc` tercihi |
@@ -225,13 +259,15 @@ Düz biçim (sabit sürüm 6'da ölü kod): `NoiseCertificate{details = 1, signa
 | yearClass / memClass | **36** / **37** | int32 | cihaz sınıfı sezgileri (`C38261gi`, `C38271gj`) |
 | trafficAnonymization | **40** | enum | `C17830kT.A0L()` ise `STANDARD`, değilse `OFF` |
 | lidDbMigrated | **41** | bool | yalnızca user JID varken ve companion değilken |
-| connectionSequenceInfo | **43** | int32 | sıra adımından türetilen 0-31 sayacı |
+| connectionSequenceInfo | **43** | sfixed32 (düzeltildi, int32'ydi) | sıra adımından türetilen 0-31 sayacı |
 | paaLink | **44** | bool | `C0NZ.A02()` |
 | preacksCount / processingQueueSize | **45** / **46** | int32 | kuyruk durumu (flag'ler **20485** / **22413**) |
 | pairedPeripherals | **47** | repeated string | `smart_glasses`, `garmin` |
 | messageSts | **49** | int64 | biliniyorsa son mesaj zaman damgası |
 
-Tanımlı ancak burada ayarlanmayanlar: fbCat **21**, fbUserAgent **22**, iosAppExtension **30**, fbAppId **31**, fbDeviceId **32**, paddingBytes **34**, interopData **38** (`accountId` **1**, `token` **2**, `enableReadReceipts` **3**), accountType **42**, testIsolationId **48**.
+Tanımlı ancak burada ayarlanmayanlar: fbCat **21**, fbUserAgent **22**, iosAppExtension **30**, fbAppId **31**, fbDeviceId **32**, paddingBytes **34** (2.27.2.2: aşağıya bakın), interopData **38** (`accountId` **1**, `token` **2**, `enableReadReceipts` **3**), accountType **42**, testIsolationId **48**.
+
+2.27.2.2 (found): 1-49 alan numaraları ve yukarıdaki tipler `C1ak` proto'sunda değişmedi. Tabloda olmayan: integrationAttestation **50** (mesaj `C1iF`: staticUnbound **1** string, onlineSigned **3** string; 2.26.49.6 proto'sunda da var; proto sınıfı dışında yazıcı yok, yani tanımlı ama ayarlanmıyor). paddingBytes **34** artık bir yazıcıya sahip: `X/1jx.A05(driver, n)`, `n > 0` ise payload'u `n` baytlık sıfır dolgulu `paddingBytes` ile yeniden kurar; `X/1kk` ClientPayload'u şifrelediği yerde çağırır; uzunluk, varsayılanı ve `X/1Tr` içinde kurulan örneği ikisi de `(0, 0)` olan iki int'lik bir yapılandırmadan (`X/1kc`) gelir, bu yüzden okunan yollarda dolgu eklenmez (sunucu güdümlü sıfırdan farklı bir değer görülmedi). `webInfo`, `shards`, `fb*`, `accountType`, `testIsolationId`, `interopData`, `iosAppExtension` ve `pull` için hâlâ yazıcı yok.
 
 ### 6.2 UserAgent (found, `C38051fp`)
 
@@ -245,17 +281,17 @@ Tanımlı ancak burada ayarlanmayanlar: fbCat **21**, fbUserAgent **22**, iosApp
 | releaseChannel | **10** | bu beta build'de `BETA` (1); `RELEASE 0, BETA 1, ALPHA 2, DEBUG 3` |
 | localeLanguageIso6391 / localeCountryIso31661Alpha2 | **11** / **12** | `zz` / `ZZ` için atlanır |
 | deviceBoard / deviceExpId | **13** / **14** | boş değilse board string'i; deney id'si |
-| deviceType | **15** | cihaz sınıfından `PHONE`, `TABLET`, `DESKTOP`, `VR` |
+| deviceType | **15** | cihaz sınıfından; enum (2.27.2.2 proto'su): PHONE 0, TABLET 1, DESKTOP 2, WEARABLE 3, VR 4, SMART_DISPLAY 5, SMART_SPEAKER 6, AGENT 7 (5-7 2.26.49.6 proto'sunda zaten var) |
 | deviceModelType | **16** | |
 | distributionChannel | **17** | ayarlanmıyor |
 
-`UserAgent.Platform` (`EnumC38071fr`, 0-40): 0 ANDROID, 1 IOS, 10 SMB_ANDROID, 12 SMB_IOS, 13 WINDOWS, 14 WEB, 24 MACOS, 29 WEAROS, 33 IPAD, 35 SMART_GLASSES, 39 WORK_ANDROID, 40 WORK_IOS (diğerleri atlandı).
+`UserAgent.Platform` (`EnumC38071fr`, 0-40): 0 ANDROID, 1 IOS, 10 SMB_ANDROID, 12 SMB_IOS, 13 WINDOWS, 14 WEB, 24 MACOS, 29 WEAROS, 33 IPAD, 35 SMART_GLASSES, 39 WORK_ANDROID, 40 WORK_IOS (diğerleri atlandı). (2.27.2.2'de değişti: enum 0-44 aralığında; AUTOMOTIVE 41 2.26.49.6 proto'sunda var, WAIL_ALEXA 42, WAIL_WAI 43, WAIL_WINDOWS 44 2.27.2.2'de yeni, proto çıkarımında found.)
 
 ### 6.3 DevicePairingRegistrationData (found, `C38661hS`)
 
 `DevicePairingRegistrationData` alanları: eRegid **1** (4 baytlık registration id), eKeytype **2** (`05`), eIdent **3** (identity public anahtarı), eSkeyId **4**, eSkeyVal **5**, eSkeySig **6** (signed prekey id'si, public, imza), buildHash **7**, deviceProps **8** (serileştirilmiş `DeviceProps`).
 
-`buildHash`: kod `Base64.decode(hexMD5("2.26.41.6"), 0)` hesaplar (`C00L.A04`, 32 karakterlik küçük harfli hex MD5 döndürür; bu da base64 decoder'a verilir), 16 baytlık digest değil, 24 bayt ortaya çıkar (found, okunduğu şekliyle).
+`buildHash` (2.27.2.2: 1-8 alan numaraları proto'da değişmedi; hesaplama yeni sürüm string'i için yeniden okunmadı): kod `Base64.decode(hexMD5("2.26.41.6"), 0)` hesaplar (`C00L.A04`, 32 karakterlik küçük harfli hex MD5 döndürür; bu da base64 decoder'a verilir), 16 baytlık digest değil, 24 bayt ortaya çıkar (found, okunduğu şekliyle).
 
 `DeviceProps` (`C43105IrG`): os **1** (OS string'i), version **2** (`AppVersion`), platformType **3**, requireFullSync **4** (= true), historySyncConfig **5**. History-sync bloğu, `CompanionRegInfoProvider` olarak loglayan bir sınıf tarafından oluşturulur; alanları (tam senkron günleri / boyut sınırları, yakın zamanlı senkron, küçük resim senkronu, çağrı kayıtları, bot geçmişi, grup geçmişi gibi destek flag'leri) flag'ler **15284**, **15283**, **21217**, **20658**, **18953**, **26445**, **26614** tarafından yönetilir.
 
@@ -272,7 +308,7 @@ Tanımlı ancak burada ayarlanmayanlar: fbCat **21**, fbUserAgent **22**, iosApp
 | Enum | Değerler |
 |------|----------|
 | `ConnectReason` (`EnumC38391gv`) | 0 PUSH, 1 USER_ACTIVATED, 2 SCHEDULED, 3 ERROR_RECONNECT, 4 NETWORK_SWITCH, 5 PING_RECONNECT, 6 UNKNOWN |
-| `ConnectType` (`EnumC38311gn`) | 0 CELLULAR_UNKNOWN, 1 WIFI_UNKNOWN, 100 EDGE, 101 IDEN, 112 HSPAP; diğer hücresel adlar (UMTS, EVDO, GPRS, HSDPA, HSUPA, HSPA, CDMA, ...) numaralarını çözümlenmemiş dolaylı sabitlerden alır |
+| `ConnectType` (`EnumC38311gn`) | 0 CELLULAR_UNKNOWN, 1 WIFI_UNKNOWN, 100 EDGE, 101 IDEN, 102 UMTS, 103 EVDO, 104 GPRS, 105 HSDPA, 106 HSUPA, 107 HSPA, 108 CDMA, 109 1XRTT, 110 EHRPD, 111 LTE, 112 HSPAP (düzeltildi: numaralar proto'da, 2.26.41.6 ve 2.27.2.2'de aynı; önceki metin çözümlenmemiş diyordu) |
 | `Product` (`EnumC38561hI`) | 0 WHATSAPP, 1 MESSENGER, 2 INTEROP, 3 INTEROP_MSGR, 4 WHATSAPP_LID |
 | `DNSResolutionMethod` (`EnumC38321go`) | 0 SYSTEM, 1 GOOGLE, 2 HARDCODED, 3 OVERRIDE, 4 FALLBACK, 5 MNS, 6 MNS_SECONDARY, 7 SOCKS_PROXY |
 
@@ -302,7 +338,7 @@ Kuyrukta varsa önce pre-ack'ler gönderilir (`ConnectionThread/send preacks`). 
 
 ### 7.3 Bilgi bültenleri (found, `C40581l4`)
 
-İşlenen `<ib>` çocukları: `edge_routing` (çocuk `routing_info`, saklanır, bölüm 3.1), `fbip` (yedek yöneticisine virgülle ayrılmış IP'ler), `client_expiration` (`t`, saniye, ms'ye çevrilir), `dirty`, `offline_preview`, `location`, `notice`, `recovery_nonce`, `safetynet`, `sonar` (`url`), `streamdebug`, `thread_metadata`, `gpia`, `age_experience`, `accept_paa_link`, `peer_device_presence`. `dns_domain` yok (Android client'ında bulunmuyor).
+İşlenen `<ib>` çocukları: `edge_routing` (çocuk `routing_info`, saklanır, bölüm 3.1), `fbip` (yedek yöneticisine virgülle ayrılmış IP'ler), `client_expiration` (`t`, saniye, ms'ye çevrilir), `dirty`, `offline_preview`, `location`, `notice`, `recovery_nonce`, `safetynet`, `sonar` (`url`), `streamdebug`, `thread_metadata`, `gpia`, `age_experience`, `accept_paa_link`, `peer_device_presence`. `dns_domain` yok (Android client'ında bulunmuyor; 2.27.2.2'de yeniden kontrol edildi: smali'de `dns_domain` literal'i yok, ancak `libwhatsapp.so` içinde anlamı inferred olan bir `chat_dns_domain` string'i var). Yukarıdaki işlenen tüm çocuklar 2.27.2.2 `X/1nX` içinde hâlâ okunuyor.
 
 ---
 
@@ -379,7 +415,7 @@ AD_JID server eşlemesi: `0` `s.whatsapp.net`, `1` `lid`, `128` `hosted`, `129` 
 | dict 0: `active` / `conflict` / `replaced` / `passive` | 1 / 14 / 17 / 24 | dict 1: `dirty` / `server-error` / `pair-device` | 1 / 145 / 238 |
 | dict 2: `failure` / `rate-overlimit` | 60 / 239 | `call` / `usync` / `w:m` | 100 / 121 / 194 |
 
-Tablodaki birkaç token, başka sınıflardan içe aktarılan Java sabitleridir (örneğin `enc`); bu indeks listesiyle çözümlenmediler. İndeksler build'ler arasında değişir; sürümler arasında yeniden kullanmayın.
+Tablodaki birkaç token, başka sınıflardan içe aktarılan Java sabitleridir (örneğin `enc`); bu indeks listesiyle çözümlenmediler. İndeksler build'ler arasında değişir; sürümler arasında yeniden kullanmayın. (2.27.2.2: tablodaki her indeks `X/1o7`'den yeniden okundu ve değişmedi; tag baytları 236, 244, 247-254 ve DEFLATE akışları da `X/15j` / `X/1nE` içinde değişmedi, found.)
 
 ---
 
@@ -394,6 +430,8 @@ Tablodaki birkaç token, başka sınıflardan içe aktarılan Java sabitleridir 
 | Active-mode ack | 32000 ms, ardından disconnect reason 10 | found |
 | Mesaj receipt'i | gönderimden 45000 ms sonra hâlâ onaylanmamışsa: reconnect reason 9 (`HandlerC21850s9`) | found |
 | Logout zaman aşımı / soket zaman aşımı | 10000 ms / 30000 ms | found |
+
+2.27.2.2: 32000, 10000 ve 45000 sabitlerinin hepsi `X/0zG` içinde hâlâ mevcut (rolleri yeniden izlenmedi); ping IQ'su `X/DQd` hâlâ `type=get`, `xmlns=w:p`, `to` kurar. Ping aralığı ve clamp sınırları yeniden okunmadı.
 
 ---
 
@@ -410,6 +448,8 @@ Tablodaki birkaç token, başka sınıflardan içe aktarılan Java sabitleridir 
 | Sıfırlama | `A02()`, bir `reset` yeniden bağlanma isteğinde sayacı sıfırlar |
 | Override'lar | `force` bekleyen son tarihi temizler; `force_no_ongoing_backoff` beklemeyi atlar; `reset` sayacı sıfırlar |
 | Ağ yok | `handleDisconnected/retry/network_unavailable` bağlantıyı bekler (alarm `CONNECTIVITY_RETRY_ACTION`) |
+
+2.27.2.2 (`X/0b7`, found): anında ilk yeniden deneme logu, `0x4380` (17280) tavanı, 10 sn birimi (`0x2710`) ve 15 dk clamp'i (`0xdbba0` ms) hâlâ mevcut; Fibonacci sayaç sınıfı ve jitter formülü yeniden okunmadı.
 
 Tek bir deneme içinde bölüm 2.2'deki bağlantı sırası host'ları ve port'ları dolaşır; backoff, tüm bağlantının başarısız denemeleri arasında uygulanır.
 
@@ -429,7 +469,7 @@ Tek bir deneme içinde bölüm 2.2'deki bağlantı sırası host'ları ve port'l
 | 416 | tip 11 | `vt`, `violation_reason`, `source_acct`, `appeal_token` |
 | diğer | tip 0 (genel logout yolu) | yok |
 
-Her failure ayrıca isteğe bağlı logout UI alanlarını okur: `logout_message_header`, `logout_message_subtext`, `logout_message_locale`, `logout_main_button_text` / `_url`, `logout_secondary_button_text` / `_url` (`A17`). Tip int'lerinin kullanıcıya dönük ekranlarla eşlemesi izlenmedi; hesap-ban semantiği ban raporunda ele alınmıştır.
+Her failure ayrıca isteğe bağlı logout UI alanlarını okur: `logout_message_header`, `logout_message_subtext`, `logout_message_locale`, `logout_main_button_text` / `_url`, `logout_secondary_button_text` / `_url` (`A17`). (2.27.2.2: `X/0fh` ayrıca `logout_icon` okur; 2.26.41.6'nın okuyup okumadığı unknown, 2.27.2.2'de string olarak found.) Tip int'lerinin kullanıcıya dönük ekranlarla eşlemesi izlenmedi; hesap-ban semantiği ban raporunda ele alınmıştır.
 
 ### 11.2 `<stream:error code="N">` (found, `C40601l6`, `C37961fH.A1B`)
 
@@ -471,7 +511,7 @@ Her failure ayrıca isteğe bağlı logout UI alanlarını okur: `logout_message
 | **15103**, **15270**, **15183**, **6493** | int, bool | ping zaman aşımı, aralıklar, zamanlama yöntemi |
 | **20485**, **22413** | bool | payload içindeki kuyruk durumu |
 
-Tüm değerler sunucu tarafındadır; varsayılanlar flag bildirimlerindeki derlenmiş değerlerdir.
+Tüm değerler sunucu tarafındadır; varsayılanlar flag bildirimlerindeki derlenmiş değerlerdir. (2.27.2.2: yukarıdaki her id hâlâ `X/07U` / `X/0E0` flag tablolarında ve çağrı noktasında (`X/1TF`, `X/1EW`, `X/0fh`) görünür; tipler ve varsayılanlar yeniden okunmadı.)
 
 ---
 
@@ -479,7 +519,8 @@ Tüm değerler sunucu tarafındadır; varsayılanlar flag bildirimlerindeki derl
 
 | Taşıma | 2.26.41.6'daki durum | Kademe |
 |--------|----------------------|--------|
-| Tigon HTTP client | `com/crossapp/tigonhttp/TigonHttpClient*`, `com/facebook/tigon/**`, `com/whatsapp/infra/tigon/WAHucClient`, kimlik doğrulama `WATigonAsyncAuthServiceHolder` üzerinden; `libwhatsappmerged.so` içinde HTTP/2 ve HTTP/3 string'leri (`MNS/mvfst-mobile`, `MNS/ngtcp2`) | sınıflar ve string'ler found; özellik başına kullanım inferred |
+| Tigon HTTP client | `com/crossapp/tigonhttp/TigonHttpClient*`, `com/facebook/tigon/**`, `com/whatsapp/infra/tigon/WAHucClient`, kimlik doğrulama `WATigonAsyncAuthServiceHolder` üzerinden; `libwhatsappmerged.so` içinde HTTP/2 ve HTTP/3 string'leri (`MNS/mvfst-mobile`, `MNS/ngtcp2`) (hepsi 2.27.2.2'de yeniden bulundu; `WATokenResolver`, `WATigonAsyncAuthServiceHolder`'ın iç içe sınıfıdır, üst düzey değil) | sınıflar ve string'ler found; özellik başına kullanım inferred |
+| DGW Tigon servisi (2.27.2.2'de yeni) | `com/facebook/tigon/dgw/DGWTigonService` (`TigonServiceHolder`, smali_classes15), `DGWTigonClientConfig` ile; yeni native kütüphane `libdgw-tigon-service.so` tarafından desteklenir (45.880 B, `X/0EB` içinde `dgw-tigon-service` olarak yüklenir, ayrıca `mnscertificateverifier`; consumer ve Business). Yalnızca `DGWTigonService::getPreconnectIssuedAt` export eder, 4 fbjni native kaydeder (`initHybrid`, `setProxyHostAndPort`, `preconnect`, `generateBugReport`) ve ~40 yapılandırma alanından (`quicEnabled`, `pqcEnabled`, `fizzMobileEnabled`, `tigonConnectionMigration*`, `http2PingIntervalSec`, `quicKnobs`, ...) `crossapp::tigonhttp::minimal::MinimalTigonHttpClient` kurar. HTTP/2, QUIC ve TLS yığını `libwhatsappmerged.so` içinde kalır; `enable_http3` yalnızca `libffsingletonmerged.so` içindedir. Kütüphanede host adı, anahtar veya token yok | found (sınıf, export'lar, string'ler); rol inferred; wire protokolü unknown |
 | DistribGW (DGW) | `com/facebook/distribgw/client/*`, `RequestStreamDGWBuilder`; yalnızca uygulama tarafı kaydı bulundu: `WaFalcoStreamingRegistration.nativeRegisterStreaming(DGWClient)`; string'ler `distribgw_tigon_tunnel`, `DGW_MQTTBYPASS`, `XPLAT_RS_MQTT`, `XPLAT_RS_STARGATE`, `wa_request_stream` | found; wire formatı unknown |
 | MQTT client | yok; `mqtt` yalnızca analitik olay adlarında ve DGW stream-tipi etiketlerinde geçer | found |
 | chatd üzerinden GraphQL | `com.whatsapp.pando.chatd.WAChatdGraphQLClient`, `WAChatdGraphQLCallbacks`, `WATigonMexdServiceHolder` | adlar found; inferred bir w:mex yolu olarak chatd üzerinden gider |
@@ -574,12 +615,33 @@ Android tarzı bir taşıma için önemli olan doğrulanmış farklar: edge ipuc
 
 | Öğe | Durum |
 |-----|-------|
-| Herhangi bir türde wire trafiği | hiçbir şey yakalanmadı; hiçbir öğe `tested` değil |
+| Herhangi bir türde wire trafiği | hiçbir şey yakalanmadı; hiçbir öğe `tested` değil (2.27.2.2: hâlâ geçerli) |
 | IK resume ve fallback transkripti | yapı found, adımlar inferred |
 | `ServerHello.payload` içindeki PQ anahtarı yerleşimi, TLV uzunluk genişliği, ML-KEM çağrılarının arkasındaki kütüphane | çözülmedi / tanımlanmadı |
 | TLS ile sarılmış endpoint'lerin TLS içinde ne taşıdığı | kod yolundan inferred |
 | Ping ve TCP-keepalive değerleri | sunucu flag'leri |
 | Failure tip int'leri 0-15'in client ekranlarına eşlenmesi; flag'ler **38643**, **15716** etkisi | izlenmedi / çözümlenmedi |
 | Yazıcısı olmayan payload alanları (`webInfo`, `shards`, `fb*`, `accountType`, `testIsolationId`, `paddingBytes`, `pull`) | bu build'de hiçbiri bulunamadı; `accountType = GUEST` Android dışı bir istemci tarafından ayarlanır — bkz. [WA_CALL_LINKS.md](WA_CALL_LINKS.md) §15 |
-| Tigon Noise kanalı handshake'i, çerçevelemesi; DGW wire protokolü ve kullanıcıları | native, yalnızca string'ler |
+| Tigon Noise kanalı handshake'i, çerçevelemesi; DGW wire protokolü ve kullanıcıları | native, yalnızca string'ler (2.27.2.2: string'ler ve Java sınıfları yeniden bulundu; gerçek trafik için HTTP/2 ve HTTP/3 ayrımı ile `libdgw-tigon-service.so` rolü inferred / unknown kalır) |
+| 2.27.2.2: profil-1 dışı `CertificateProfile` değerleri, `altKey` / `altSignature` kullanımı, olmayan `Details` alanı 7, bu alanların native işlenmesi | unknown |
 | İçe aktarılan Java sabiti olan sözlük string'leri (örneğin `enc`) | indeks listesinde çözümlenmedi |
+
+---
+
+## 19. 2.27.2.2 yeniden doğrulaması (2026-12-31)
+
+2.27.2.2 apktool ağacına (consumer; Business yalnızca research archive notları üzerinden) ve research archive delta'larına karşı örnekleme kontrolü yapıldı. Yalnızca statik, hiçbir şey `tested` değil. Rapor uçtan uca yeniden doğrulanmadığı için başlık 2.26.41.6'da kalır; dokunulan ifadeler satır içi `(2.27.2.2 ...)` etiketleri taşır.
+
+| Alan | Sonuç | Kademe |
+|------|-------|--------|
+| Protokol / intro, edge başlığı, 256 baytlık routing blob'u | değişmedi (`WA 06 03`, `ED 00 01`); sürüm 5 dalı gitti | found |
+| 12 Noise pattern string'i, ML-KEM TLV boyutları (800 / 768), sabitlenmiş kök baytları | değişmedi | found |
+| Sertifika zinciri kontrolleri (`wa6:` mesajları) | değişmedi; düz biçim kaldırıldı; yeni alt alanlar ve profil enum'u doğrulayıcı tarafından kullanılmıyor | found |
+| ClientHello / ClientPayload alan numaraları | `serverAuthProfile` 12 dışında değişmedi; tipler düzeltildi; `paddingBytes` artık (varsayılan olarak sıfır uzunlukta) bir yazıcıya sahip | found |
+| Binary node sözlük indeksleri ve tag baytları | değişmedi | found |
+| Zamanlayıcılar, backoff sabitleri, flag id'leri | mevcut, değişmedi | found |
+| Login `<success>` / `<failure>` attribute'ları, `<ib>` çocukları | değişmedi; `logout_icon` okunuyor | found |
+| Tigon / DGW | yeni `DGWTigonService` + `libdgw-tigon-service.so` | found; rol inferred |
+| Sınıf id'leri | hepsi değişti (bölüm 1.1) | found |
+
+Yeniden doğrulanmadı: Noise mix sırası ve PQ anahtar türetimi (4.2 ila 4.5), IK resume transkripti (4.4), 3 baytlık çerçeve okuyucusu ve `GOA` kontrolü (3.2), flag tipleri ve varsayılanları (12), failure tip int'leri (11.1), payload builder'daki `ConnectType` / `ConnectReason` seçimi (6.5), host-IP tablosu ve yedek yöneticisi (2.1), string merdiveni ve paketleme kuralları (8.3 ila 8.5), Baileys karşılaştırması (14), `libdgw-tigon-service.so` dışındaki native kütüphaneler.
