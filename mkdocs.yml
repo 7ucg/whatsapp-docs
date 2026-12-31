@@ -358,8 +358,11 @@ nav:
     - Linked-Device Pairing: WA_LINKED_DEVICE_PAIRING.md
     - Username: WA_USERNAME.md
     - Account Security: WA_ACCOUNT_SECURITY.md
+    - Registration: WA_REGISTRATION.md
     - App-State Sync: WA_APPSTATE_SYNC.md
     - Noise Transport: WA_NOISE_TRANSPORT.md
+    - Tigon Transport: WA_TIGON_TRANSPORT.md
+    - Push Notifications & ADM: WA_PUSH_ADM.md
     - Call Signaling: WA_CALL_SIGNALING.md
     - Media Upload: WA_MEDIA_UPLOAD.md
     - Group History: WA_GROUP_HISTORY.md
@@ -367,15 +370,26 @@ nav:
     - WAM Analytics: WA_WAM_ANALYTICS.md
     - AB Props: WA_AB_PROPS.md
     - Local Storage: WA_LOCAL_STORAGE.md
+    - App Data Root: WA_APP_DATA_ROOT.md
+    - "Local Storage: Shared Preferences": WA_LOCAL_STORAGE_PREFS.md
+    - "Local Storage: Caches & Telemetry": WA_LOCAL_STORAGE_CACHE_TELEMETRY.md
+    - Android Session Import: WA_ANDROID_SESSION_IMPORT.md
     - Message Secrets: WA_MESSAGE_SECRETS.md
+    - Crypto Constructions Catalog: WA_CRYPTO_SCHEMES.md
     - Interop: WA_INTEROP.md
     - Censorship Circumvention: WA_CENSORSHIP_CIRCUMVENTION.md
     - Server-Driven UI: WA_SERVER_DRIVEN_UI.md
     - Account-less Surface: WA_ACCOUNT_LESS_SURFACE.md
+    - Deep Links & Intents: WA_DEEP_LINKS.md
+    - In-App Browser Scripts: WA_IN_APP_BROWSER.md
     - Payments: WA_PAYMENTS.md
+    - "Payments: UPI & NPCI": WA_PAYMENTS_UPI_NPCI.md
     - Managed Account: WA_MANAGED_ACCOUNT.md
     - View-Once: WA_VIEW_ONCE.md
     - Client Mod Detection: WA_CLIENT_MOD_DETECTION.md
+    - Code Transparency: WA_CODE_TRANSPARENCY.md
+    - APK Signing & Release Channel: WA_APK_SIGNING.md
+    - Third-Party Clients & Mods: WA_THIRD_PARTY_CLIENTS_AND_MODS.md
     - Channels & Newsletters: WA_CHANNELS_NEWSLETTERS.md
     - Polls: WA_POLLS.md
     - Stickers: WA_STICKERS.md
@@ -389,7 +403,12 @@ nav:
     - Teen Accounts: WA_TEEN_ACCOUNTS.md
     - Binary Node Encoding: WA_BINARY_NODE_ENCODING.md
     - XML Stanzas: WA_XML_STANZAS.md
+    - XMPP Namespaces (Android): WA_XMPP_NAMESPACES.md
     - Message Stanza Extensions: WA_MESSAGE_STANZA_EXTENSIONS.md
+    - Beta, Debug & Dev Features: WA_DEV_BETA_FEATURES.md
+    - Protobuf Schema Recovery: WA_PROTO_SCHEMA.md
+    - Wire Message Catalog: WA_MESSAGE_CATALOG.md
+    - Version-to-Version Changes: WA_VERSION_CHANGES.md
     - GraphQL/Mex Query ID Reference: WA_GRAPHQL_MEX_IDS.md
     - Native Libraries Reference: WA_NATIVE_LIBS.md
     - RE Methodology & Tools: WA_RE_METHODOLOGY.md

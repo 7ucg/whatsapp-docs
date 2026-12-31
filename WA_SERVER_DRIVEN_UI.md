@@ -6,7 +6,7 @@
 
 ## 1. What it is (technically)
 
-WhatsApp Android has no single server-driven UI engine. Four independent mechanisms exist; each fetches a description from a server (or reads it from a message) and drives native code. All statements come from static analysis of the decompiled APK; nothing was captured on the wire. Tiers: **found** = read in code or data, **inferred** = deduced, **unknown** = not resolved. Obfuscated names are per-build and were re-resolved in 2.26.41.6.
+WhatsApp Android has no single server-driven UI engine. Four independent mechanisms exist; each fetches a description from a server (or reads it from a message) and drives native code. All statements come from static analysis of the decompiled APK; nothing was captured on the wire. Tiers: **found** = read in code or data, **inferred** = deduced, **unknown** = not resolved. Obfuscated names are per-build and were re-resolved in 2.26.41.6; class ids in this report are 2.26.41.6 ids and rotated again in 2.27.2.2 (claims were spot-checked there by string, field name and behaviour; the 2.27.2.2 re-verification is in the iabjs section 5.3, the flag table 8 and the notes marked 2.27.2.2).
 
 | Mechanism | Describes | Carrier | Renderer / executor | Where it is used |
 |-----------|-----------|---------|---------------------|------------------|
@@ -136,7 +136,7 @@ Manifest-only names (no registry entry in this build): `error_response`, `native
 
 ### 2.7 Capability manifest
 
-`assets/versioning/phoenix-features.json` (1,218 B, identical to the 2.26.34.4 copy): top-level `pass`, `choice` (21 operators), `resource` (12 ids plus `input_selector`, `parameters`, `result_selector`, `result_path`), `succeed`, `fail`. Its use at runtime was not located (no string reference found); treat as a name list. Code is the authority (2.4, 2.5).
+`assets/versioning/phoenix-features.json` (1,218 B, identical to the 2.26.34.4 copy): top-level `pass`, `choice` (21 operators), `resource` (12 ids plus `input_selector`, `parameters`, `result_selector`, `result_path`), `succeed`, `fail`. Its use at runtime was not located (no string reference found); treat as a name list. Code is the authority (2.4, 2.5). (2.27.2.2: file byte-identical, 1,218 B; the registered resource ids are unchanged under rotated class names; the four manifest-only ids `native_flow_npci_common_library`, `native_p2m_lite_compliance`, `native_p2m_lite_hpp_checkout`, `open_bloks_screen_static` still have no string consumer, found.)
 
 ---
 
@@ -223,7 +223,7 @@ The `\t(...)` text form in `ft` and expression strings is a different serialisat
 
 Capability negotiation (inferred): the 64-hex `bloks-versioning-id` is sent with every request; the table holds 50 `bk.versioning.*` capability names (for example `SupportsFunctionTables`, `TemplatePayloads`, `AsyncComponentBatchedWireProtocol`, `SupportsLispySignatureMinification`). That the hash identifies this capability set is inferred.
 
-Shipped assets (`assets/json/bloks_screen_template.json`, `bloks_bottomsheet_template.json`, `bloks_cds_base_screen_template.json`, 9,028 / 9,124 / 11,443 B, identical to 2.26.34.4): root template with a spinner `tree`, one `component_queries` entry whose target is `genScreenContent`, and an error fallback in `embedded_payloads` (`Something went wrong` / `Please try again later` in two of the three). They are scaffolds; product screens come from the query result.
+Shipped assets (`assets/json/bloks_screen_template.json`, `bloks_bottomsheet_template.json`, `bloks_cds_base_screen_template.json`, 9,028 / 9,124 / 11,443 B, identical to 2.26.34.4): root template with a spinner `tree`, one `component_queries` entry whose target is `genScreenContent`, and an error fallback in `embedded_payloads` (`Something went wrong` / `Please try again later` in two of the three). They are scaffolds; product screens come from the query result. (2.27.2.2: all three byte-identical in size, 9,028 / 9,124 / 11,443 B; the seven doc ids of 3.2 are still present in smali unchanged, found.)
 
 ### 3.5 Action namespaces (found, `AbstractC111054pC`)
 
@@ -345,7 +345,7 @@ The FMX card (`LE7`, view-model factory `fmxViewModelFactory`, avatar tag `fmx-c
 
 ### 5.3 In-app browser scripts (iabjs)
 
-`res/raw/iabjs_*` has 15 scripts in 2.26.41.6 (four more than the 2.26.34.4 set): `autofill_execute_callback`, `autofill_language_detect`, `autofill_payment_detection`, `otp_autofill` are new. Host `WaInAppBrowsingActivity` (exported false).
+`res/raw/iabjs_*` has 15 scripts in 2.26.41.6 (four more than the 2.26.34.4 set); 16 in the 2.27.2.2 consumer build (one more: `iabjs_global_privacy_control`, 236 B) and 11 in Business 2.27.2.2, all byte-identical to the consumer copies (found, research archive `Protocols/in-app-browser-scripts`): `autofill_execute_callback`, `autofill_language_detect`, `autofill_payment_detection`, `otp_autofill` are new. Host `WaInAppBrowsingActivity` (exported false).
 
 | Item | Value (found) |
 |------|---------------|
@@ -357,6 +357,12 @@ The FMX card (`LE7`, view-model factory `fmxViewModelFactory`, avatar tag `fmx-c
 | Legacy fallback | `addJavascriptInterface` has no per-origin filter (platform behaviour, inferred) |
 
 Eight of the 11 older scripts are byte-identical to the 2.26.34.4 copies; `detect_login_forms`, `navigation_performance_logger_android`, `iabjs_bridge_init` changed (453 B vs 433 B for the bridge init).
+
+Changed in 2.27.2.2 (found, strings and smali; class ids are 2.27.2.2 ids):
+
+- Bridge handlers: `iabjs_unified_bridge` registered in `X/TKL` (`addWebMessageListener`) and `X/Txm` (`addJavascriptInterface` fallback); the nonce compare is in `X/TRM` (JSON `nonce` read with `optString`, `equals` against a stored string, mismatch annotates `invalid_nonce`). `X/Txm` builds the per-page nonce from a `java.util.UUID` string (that it is `randomUUID`, so its entropy, was not read; unknown).
+- `iabjs_autofill_payment_detection` also calls `formSubmitted` with `{fields:[{autocomplete,value}]}` on form submit, i.e. field values, not only classification. Native use of that call was not traced.
+- `iabjs_navigation_performance_logger_android` (21,828 B) asks the native interface first (`enableLoafReporting()`, `enableSubresourceLogging()`); both return constant false in the registered object, so LoAF and subresource-hash logging are statically off on this path. Whether the gate existed in 2.26.49.6: unknown.
 
 ---
 
@@ -392,7 +398,7 @@ Bloks component queries: memory + disk, TTL by `cache_ttl_expr` (3.6). Phoenix: 
 
 | ID | Type | Default | Read in | Effect |
 |----|------|---------|---------|--------|
-| **549** | bool | false | `AbstractC40195HfH.A03` | Appends `?_emp=1` to the GraphQL URL (unless `C0GD.A02()`) |
+| **549** | bool | false | `AbstractC40195HfH.A03` | Appends `?_emp=1` to the GraphQL URL (unless `C0GD.A02()`). 2.27.2.2: research archive names this prop `BLOKS_IS_EMPLOYEE_ANDROID` (inferred, name; read by the Bloks URL builder, default false) |
 | **7153** | string | `https://flows.whatsapp.net/flows` | `C35814Ff9` | Flows preload URL |
 | **6060** | string | same | `EP6`, `C33350Efe` | Flows base for `/json/<id>` |
 | **7125** | string | `.../flows/cache_management/` | `C39066GzF` | Flows cache cleaner URL |
@@ -403,8 +409,9 @@ Bloks component queries: memory + disk, TTL by `cache_ttl_expr` (3.6). Phoenix: 
 | **24781** | bool | false | `FlowsWebBottomSheetContainer` | Without it, a restored sheet closes itself |
 | **14222** | bool | false | `C31338Djl` | Gate in the Flows launch path (exact effect unknown) |
 | **5333**, **1319** | bool | false / false | `C45J` Flows variant | Both on: Flows layout errors reported as `extensions-layout-unexpected-error` |
+| **17586** | bool | true | Bloks debug-error path (`X/92U`, 2.27.2.2) | `BLOKS_ENABLE_DEBUG_ERROR_NOTIFICATION` (name inferred); shipped default true; effect beyond the name not read (inferred) |
 
-Flag ids use the numeric space of `WA_AB_PROPS.md`.
+Flag ids use the numeric space of `WA_AB_PROPS.md`. (2.27.2.2: ids 549, 1319, 5333, 6060, 7125, 7126, 7153, 8552, 14222, 14825, 22787, 24781 are still present in the default table; spot-checked: 7126 default 1382400; the Flows URL strings `.../flows`, `.../flows/cache_management/`, `.../flows-app/catalog` are in the default table; per-id URL binding was checked for 7125 only, found. Read-site class names above are 2.26.41.6 ids.)
 
 ---
 

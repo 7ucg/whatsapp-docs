@@ -6,16 +6,16 @@
 
 ## 1. What it is (technically)
 
-USync is the bulk "who is this user" query. One IQ carries a list of users and a list of protocols (data types); the server answers per user and per protocol. The same stanza shape serves four jobs: address-book upload and download, single phone-number lookups, profile data refresh (status, picture, business, disappearing mode), and device list refresh for message fan-out. All statements come from static analysis of the decompiled APK; nothing was captured on the wire. Tiers: **found** = read in code, **inferred** = deduced, **unknown** = not resolved. Obfuscated names are per-build and were re-resolved in 2.26.41.6.
+USync is the bulk "who is this user" query. One IQ carries a list of users and a list of protocols (data types); the server answers per user and per protocol. The same stanza shape serves four jobs: address-book upload and download, single phone-number lookups, profile data refresh (status, picture, business, disappearing mode), and device list refresh for message fan-out. All statements come from static analysis of the decompiled APK; nothing was captured on the wire. Tiers: **found** = read in code, **inferred** = deduced, **unknown** = not resolved. Obfuscated names are per-build and were re-resolved in 2.26.41.6; the class ids in the tables below stay at 2.26.41.6 unless tagged, the 2.27.2.2 ids are in section 1.1.
 
 | Layer | 2.26.41.6 name | Role |
 |-------|----------------|------|
 | Stanza builder / parser | `C18670m9` (log tag `UniSyncProtocolHelper`): `A06` build, `A07` send, `CFS` result, `Brt` iq error, `Bog` delivery failure | builds `<iq xmlns="usync">`, parses `<usync>` result |
 | Request model | `A05` (type + users + options), `A0A` (per-user builder), `C222649hm` (per-user request), `C222589hg` (pending request, one per iq id) | what to ask |
-| Sync type | `EnumC21760rz` (30 values), `EnumC21770s0` context, `EnumC21780s1` mode, `EnumC21790s3` scope | `mode` / `context` attribute source |
+| Sync type | `EnumC21760rz` (30 values; 31 in 2.27.2.2, section 2.4), `EnumC21770s0` context, `EnumC21780s1` mode, `EnumC21790s3` scope | `mode` / `context` attribute source |
 | Single lookups | `C23638AId` (`ContactQuerySync`) | phone number, JID, username, LID to username |
 | Batch sync | `C18580m0` (`ContactSyncHelper`), anonymous callback `X.0m7` | multi-protocol sync, MEX vs classic choice, backoff prefs |
-| Public entry points | `C18230lP` (`ContactSyncMethods`), `C21810s5` builder, `C21830s7` request, `C21820s6` protocol set, `EnumC21800s4` reason (77 values) | all features call these |
+| Public entry points | `C18230lP` (`ContactSyncMethods`), `C21810s5` builder, `C21830s7` request, `C21820s6` protocol set, `EnumC21800s4` reason (77 values; 81 in 2.27.2.2, section 10) | all features call these |
 | Result applier | `N27` (`contactsyncresultupdater`), `C51909N4g` (`ContactSyncDevicesUpdater`) | writes DB, LID map, devices |
 | Device / ADV | `C23310uY` (`DeviceSyncManager`), `SyncDevicesJob`, `C24230w2` (`DeviceADVInfoHandler`) | device refresh jobs, key-index verification |
 | Privacy enrichment | `C223659jg` (`ProfilePrivacyEnrichmentFetcher`), `C197138a8`, `C197148a9` | tctoken and common group per user |
@@ -29,6 +29,25 @@ Decisive points:
 - Users go in `<list>` (normal) or `<side_list>` (contacts outside the address book).
 - Profile requests carry a per-user privacy proof (stored tctoken, or a common group JID), see section 7 and WA_TCTOKEN_CSTOKEN.md.
 - Username lookups are covered in WA_USERNAME.md; this report only records the shared stanza parts.
+
+### 1.1 2.27.2.2 re-verification and name map
+
+Static re-read of the 2.27.2.2 smali (consumer `com.whatsapp`; Business has an equivalent builder), plus the research archive's 2.27.2.2 USync re-verification and catalog diffs (found; nothing tested live). Result: **no change to the stanza vocabulary** (iq / `usync` / `query` / `list` / `side_list`, the ten protocol children, `sid`, `index`, `last`, `mode`, `context`; builder has no `bot` / `feature` / `reachability` literal). Changes are in the sync-type enum (2.4), the mode string of the upload / download types (2.2), the MEX doc_ids (4.5, 8.1) and the reason count (10). Obfuscated ids rotated; resolved by string / field-name handle:
+
+| Role | 2.27.2.2 id | Handle (found) |
+|------|-------------|----------------|
+| Stanza builder / parser (`UniSyncProtocolHelper`) | `X/0on` (Business `X/0oZ`) | `connection/unisynciq/parse/`, protocol literals |
+| Sync type / context / mode / scope enums | `X/0yw` (31) / `X/0yx` (10) / `X/0yz` (4) / `X/0z0` (7) | enum constants |
+| Reason enum | `X/0z2` (81 values) | `PERIODIC_FORCE_SYNC`, `COMPANION_*` |
+| `ContactSyncHelper`, anonymous error callback | `X/0oj`, `X/0ol` | `ContactSyncHelper/sync_sid_`, `read_route`, `handleSyncContactError` |
+| `ContactQuerySync` | `X/RI1` | `ContactQuerySync/querySyncJid`, `sync_sid_query` |
+| Backoff store | `X/0oq` | prefs file `contact_sync_prefs` |
+| MEX helper (`MexUsyncQueryHelper`) | `X/P9B` | `include_*`, `privacy_token`, `common_group` |
+| `contactsyncresultupdater` / `ContactSyncDevicesUpdater` | `X/P9N` | log labels |
+| `DeviceADVInfoHandler` | `X/14s` | `advTimestampMismatch`, `advListTimestampInvalid`, `filterDeviceWithKeyIndexList` |
+| `MissingLidHandler`, `ContactJidMapObserver` | `X/EMZ`, `X/2KW` | class labels |
+
+Constants re-confirmed in 2.27.2.2: iq wait 32000 ms in `X/RI1`, 128000 ms in `X/0oj`, backoff cap 3600000 ms and default 7200 s in `X/0on`, code 503 (`0x1f7`) global backoff in `X/0ol`. The `<user>` request model is `P9H` (smali_classes13); the `pin` attribute is added only when its string field `A0D` is non-empty (the binding to PIN-protected usernames is inferred), `A0H` emits `type="delete"` on `sidelist` and `contact`.
 
 ---
 
@@ -67,36 +86,42 @@ Decisive points:
 | `full` | complete resync of the scope |
 | `delta` | only changes since the last sync |
 | `query` | lookup of the listed users, no state change |
-| `download` | pull the server-side contact set |
+| `download` | pull the server-side contact set (2.26.41.6 notes; **not in the 2.27.2.2 enum**, see `custom`) |
+| `custom` | (2.27.2.2, `X/0yz`; also in 2.26.49.6) used by the upload / download types `CONTACT_DONWLOAD`, `CONTACT_FORCE_UPLOAD`, `CONTACT_UPLOAD`, `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC`, `CONTACT_UPLOAD_SNAPSHOT`, `CONTACT_DOWNLOAD_SNAPSHOT` (section 2.4); default mode not traced |
 
 ### 2.3 Contexts (found, `EnumC21770s0`)
 
-`metadata`, `registration`, `interactive`, `background`, `notification`, `message`, `add`, `voip`, `snapshot`, `wamo`.
+`metadata`, `registration`, `interactive`, `background`, `notification`, `message`, `add`, `voip`, `snapshot`, `wamo` (identical in 2.27.2.2, `X/0yx`).
 
-### 2.4 Sync types (found, `EnumC21760rz`)
+### 2.4 Sync types (found, `EnumC21760rz`; 2.27.2.2 `X/0yw`)
 
-Name, wire code, context / mode / scope. Codes 10-15 and 17-20 are unused. Scope `PB` = phone book, `SL` = side list, `MP` = multi-protocol query. The code is logged and kept in metrics; the stanza carries only context and mode.
+Name, wire code, context / mode / scope. Table values are the 2.27.2.2 constants (changed in 2.27.2.2: modes and scopes of the contact upload / download types, one rename, one new type; the 2.26.41.6 table listed `download` / `delta` modes and `PB` scopes for these, not diffed type by type). Codes 10-15 and 17-20 are unused. Scope enum (`X/0z0`, 7 values): `PB` = PHONEBOOK, `SL` = SIDELIST, `PB+SL` = PHONEBOOK_AND_SIDELIST, `MP` = MULTI_PROTOCOLS_QUERY, `WA` = WA_ADDRESSBOOK, `DH-PB` = DHASH_PHONEBOOK, `DH-SL` = DHASH_SIDELIST. The code is logged and kept in metrics; the stanza carries only context and mode.
 
 | Names (code) | Context / mode | Scope |
 |--------------|----------------|-------|
 | `REGISTRATION_FULL` (0) | registration / full | PB+SL |
 | `INTERACTIVE_FULL` (1), `INTERACTIVE_DELTA` (2) | interactive / full, delta | PB+SL |
 | `BACKGROUND_FULL` (3), `BACKGROUND_DELTA` (4) | background / full, delta | PB+SL |
-| `NOTIFICATION_CONTACT` (5) | notification / delta | PB |
+| `NOTIFICATION_CONTACT` (5) | notification / delta | DH-PB |
 | `INTERACTIVE_QUERY` (6), `ADD_QUERY` (9) | interactive / query, add / query | PB |
-| `NOTIFICATION_SIDELIST` (7) | notification / query | SL |
+| `NOTIFICATION_SIDELIST` (7) | notification / query | DH-SL |
 | `INTERACTIVE_DELTA_SIDELIST` (8) | interactive / delta | SL |
-| `BACKGROUND_QUERY_PICTURES` (16), `BACKGROUND_MULTI_PROTOCOL_QUERY` (21), `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` (22) | background / query | MP |
+| `BACKGROUND_QUERY_PICTURES` (16), `BACKGROUND_MULTI_PROTOCOL_QUERY` (21), `BACKGROUND_COMPANION_ENTIRE_MULTI_PROTOCOL_QUERY` (22; named `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` in 2.26.41.6, same code) | background / query | MP |
+| `FOLLOWUP_SUPPLEMENT_BACKGROUND_QUERY` (40, new vs the 2.26.41.6 table) | background / query | MP |
 | `REGISTRATION_COMPANION_MULTI_PROTOCOL_QUERY` (23) | registration / query | MP |
 | `INTERACTIVE_MULTI_PROTOCOL_QUERY` (24), `MESSAGE_MULTI_PROTOCOL_QUERY` (25), `VOIP_MULTI_PROTOCOL_QUERY` (26) | interactive, message, voip / query | MP |
 | `NOTIFICATION_MULTI_PROTOCOL_QUERY` (27), `LID_MIGRATION_NOTIFICATION_MULTI_PROTOCOL_QUERY` (28) | notification / query | MP |
 | `LID_MIGRATION_MESSAGE_MULTI_PROTOCOL_QUERY` (29), `WAMO_MULTI_PROTOCOL_QUERY` (38) | message, wamo / query | MP |
-| `CONTACT_DONWLOAD` (30, sic) | background / download | PB |
-| `CONTACT_FORCE_UPLOAD` (31) | metadata / delta | PB+SL |
-| `CONTACT_UPLOAD` (32), `NATIVE_CONTACT_DELTA` (39) | background / delta | PB |
-| `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` (33) | background / full | PB |
-| `CONTACT_UPLOAD_SNAPSHOT` (34), `CONTACT_DOWNLOAD_SNAPSHOT` (35), `CONTACT_FULL_SYNC_SNAPSHOT` (36) | snapshot / delta, download, full | PB, PB, PB+SL |
-| `CONTACT_RESTORE_FULL_SYNC` (37) | background / full | WA address book |
+| `CONTACT_DONWLOAD` (30, sic) | background / custom | WA |
+| `CONTACT_FORCE_UPLOAD` (31) | metadata / custom | WA |
+| `CONTACT_UPLOAD` (32) | background / custom | WA |
+| `NATIVE_CONTACT_DELTA` (39) | background / delta | WA |
+| `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` (33) | background / custom | WA |
+| `CONTACT_UPLOAD_SNAPSHOT` (34), `CONTACT_DOWNLOAD_SNAPSHOT` (35) | snapshot / custom | WA |
+| `CONTACT_FULL_SYNC_SNAPSHOT` (36) | snapshot / full | WA |
+| `CONTACT_RESTORE_FULL_SYNC` (37) | background / full | WA |
+
+`FOLLOWUP_SUPPLEMENT_BACKGROUND_QUERY` is built by the Kotlin `FullSyncHandler` (`com.whatsapp.contact.sync.handler`, caller `X/23N`, log `FullSyncHandler/execute/build followup`) as a second request after a full sync, with a 14-flag protocol set (`X/0z6`); the origin must be a full-mode type (log `FullSyncHandler/follow-up/requires FULL mode`). Which protocols the 14 flags select was not decoded (unknown).
 
 Helpers: `A00()` = delta, `A01()` = full, `A02()` = full and registration. Only `BACKGROUND_QUERY_PICTURES` makes the picture query type `image`; every other type asks for `preview`.
 
@@ -176,8 +201,8 @@ Guards (found): network check (`network_unavailable` result), in-flight dedupe m
 | Path | Entry | Type | Protocols (`C21820s6`) |
 |------|-------|------|------------------------|
 | Background full sync (primary only) | `C18230lP.A0F(reason)` | `BACKGROUND_FULL` | everything except orgs |
-| Forced full sync | `A01` helper, periodic job `RunnableC23953AUi` case 23 | `BACKGROUND_FULL`; companion: `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` | contact (`A0J`) or side list (`A0K`); companion: all but contact / side list (`A0D`) |
-| Force upload, delta upload, download | `A07(reason)`, `A0G(reason)`, `A0C()` | `CONTACT_FORCE_UPLOAD`, `CONTACT_UPLOAD`, `CONTACT_DONWLOAD` | contact + lid (`A0G`) |
+| Forced full sync | `A01` helper, periodic job `RunnableC23953AUi` case 23 | `BACKGROUND_FULL`; companion: `BACKGROUND_COMPANION_MULTI_PROTOCOL_QUERY` (`..._ENTIRE_...` in 2.27.2.2) | contact (`A0J`) or side list (`A0K`); companion: all but contact / side list (`A0D`) |
+| Force upload, delta upload, download | `A07(reason)`, `A0G(reason)`, `A0C()` | `CONTACT_FORCE_UPLOAD`, `CONTACT_UPLOAD`, `CONTACT_DONWLOAD` (all mode `custom` in 2.27.2.2) | contact + lid (`A0G`) |
 | Native contacts changed | `A0J(reason, jids)` | `NATIVE_CONTACT_DELTA` | all but orgs |
 | Delayed post-registration sync | `A0L` (pref `registration_contact_sync_delayed`) | `CONTACTS_PROVIDER_WHATSAPP_ACCOUNT_SYNC` | contact + lid |
 | Side contact on first display | `A0E(contact)` | primary: `INTERACTIVE_DELTA_SIDELIST`; companion: `INTERACTIVE_MULTI_PROTOCOL_QUERY` | all but orgs / all but contact, side list, orgs |
@@ -206,9 +231,9 @@ New in the build: Kotlin contact sync (`com.whatsapp.contact.sync.kmp`, `.handle
 
 | Operation | doc_id | Variables (found) | Response |
 |-----------|--------|-------------------|----------|
-| `ContactsDeltaSyncMutation` | `28247314474869813` | `context` (`SEARCH`, `OSAB_IMPORT`, `EMAIL_IMPORT`, `QR_SCAN`), `primary_contacts_add[]`, `primary_contacts_remove[]` (`lid`, `modifier` = `BEST_EFFORT_DOWNGRADE_TO_WA_SIDE_CONTACT`, `normalized_phone`), `side_contacts_add[]` | `xwa2_contacts_delta_sync`: `results[]` {`client_cached_lid`, `failed`, `detail` (union: raw_pn / primary_normalized_phone / lid / phone_status; side_status; username_status; email_status; normalized_phone)}, `retry_after_seconds` |
-| `PrimaryContactsFullSyncMutation` | `36963099086669113` | not read | not read |
-| `SideContactsFullSyncMutation` | `26880700761604398` | `context`, `cursor`, `side_contacts[]` (`client_cached_lid`, `normalized_phone`) paged | `results[]` like above, `retry_after_seconds` |
+| `ContactsDeltaSyncMutation` | `28484595634556713` (2.27.2.2; `28247314474869813` in 2.26.41.6, rotated at 2.26.45.10, unchanged since) | `context` (`SEARCH`, `OSAB_IMPORT`, `EMAIL_IMPORT`, `QR_SCAN`), `primary_contacts_add[]`, `primary_contacts_remove[]` (`lid`, `modifier` = `BEST_EFFORT_DOWNGRADE_TO_WA_SIDE_CONTACT`, `normalized_phone`), `side_contacts_add[]` | `xwa2_contacts_delta_sync`: `results[]` {`client_cached_lid`, `failed`, `detail` (union: raw_pn / primary_normalized_phone / lid / phone_status; side_status; username_status; email_status; normalized_phone)}, `retry_after_seconds` |
+| `PrimaryContactsFullSyncMutation` | `28200214626340879` (2.27.2.2; `36963099086669113` in 2.26.41.6) | catalog variable names (2.27.2.2, names only): `context`, `cursor`, `primary_contacts`, `page_index`, `session_id`, `last`, `input` | not read |
+| `SideContactsFullSyncMutation` | `28792183310440938` (2.27.2.2; `26880700761604398` in 2.26.41.6) | `context`, `cursor`, `side_contacts[]` (`client_cached_lid`, `normalized_phone`) paged; also `page_index`, `session_id`, `last` (2.27.2.2 catalog names) | `results[]` like above, `retry_after_seconds` |
 
 What gates this path against the usync path was not found (unknown). `retry_after_seconds` is the MEX equivalent of the usync `backoff`.
 
@@ -302,7 +327,7 @@ Related: `PRIVACY_TOKEN_REFRESH` (`C735439k`) issues `BACKGROUND_QUERY_PICTURES`
 
 ### 8.1 Operation (found, `C229259vZ.A01`)
 
-`w:mex` operation `UsyncQuery`, doc_id `38635300486116501` (persist-id asset), response class `C2IQ`. Envelope as in WA_USERNAME.md 2.2.
+`w:mex` operation `UsyncQuery`, doc_id `29124469490552615` (persist-id asset, 2.27.2.2; `38635300486116501` in 2.26.41.6, rotated to `28545319115167595` at 2.26.45.10 and to this value at 2.26.47.6, unchanged through 2.27.2.2), helper `X/P9B` in 2.27.2.2, response class `C2IQ` (2.26.41.6). Envelope as in WA_USERNAME.md 2.2.
 
 | Variable | Source |
 |----------|--------|
@@ -340,7 +365,7 @@ Default state of this build: 37780 = 0, 33432 = false, 9732 = false, 8421 = fals
 
 Codes seen in client logic: `429` (rate limit: sync result 5), `503` (global backoff), `42901`, `42902`.
 
-### 9.2 Backoff store (found, prefs file `contact_sync_prefs`, `C18800mM`)
+### 9.2 Backoff store (found, prefs file `contact_sync_prefs`, `C18800mM`; `X/0oq` in 2.27.2.2, key strings `contact_sync_backoff`, `sidelist_sync_backoff`, `delta_sync_backoff`, `reachability_sync_backoff`, `global_backoff_time` re-confirmed)
 
 | Key | Written when | Value |
 |-----|--------------|-------|
@@ -364,7 +389,7 @@ In-flight dedupe: one `querySyncJid` per JID, one phone query per number. Timeou
 
 ## 10. What triggers USync
 
-Reason = `EnumC21800s4` value (client label, used for scheduling and metrics). Type = sync type.
+Reason = `EnumC21800s4` value (client label, used for scheduling and metrics; `X/0z2` with 81 values in 2.27.2.2, 77 in 2.26.41.6; the 2.27.2.2 enum contains four `COMPANION_*` reasons `COMPANION_BOOTSTRAP_REQUEST`, `COMPANION_LID_MAPPING_QUERY`, `COMPANION_CONTACT_FORM_DELETE`, `COMPANION_PENDING_GRAPH_REMOVE_RETRY`; which values are the four added was not diffed). Type = sync type.
 
 | Client feature | Reason | Type | Protocols |
 |----------------|--------|------|-----------|
@@ -391,7 +416,9 @@ Reason = `EnumC21800s4` value (client label, used for scheduling and metrics). T
 
 ## 11. Feature flags
 
-AB-prop ids as read in the call sites; defaults from the config tables of this build. Flag IDs in bold.
+AB-prop ids as read in the call sites; defaults from the config tables of this build (2.26.41.6). Flag IDs in bold.
+
+2.27.2.2 re-check (found): every id below is still present in the 2.27.2.2 AB config table; call sites re-read for **5751**, **5839**, **9667**, **20798** (`X/RI1`), **12402**, **21235**, **22410** (`X/0on`) and **730** (`X/14s`). Defaults were not re-read, so the Default column stays at 2.26.41.6.
 
 | Flag | Type | Default | Controls |
 |------|------|---------|----------|
@@ -420,7 +447,7 @@ AB-prop ids as read in the call sites; defaults from the config tables of this b
 | Topic | Baileys | Android 2.26.41.6 |
 |-------|---------|-------------------|
 | envelope | `iq to=s.whatsapp.net type=get xmlns=usync` + `usync{context, mode, sid, last="true", index="0"}` | same attributes; `to` implied |
-| modes | `query` (default), `delta` | also `full`, `download` |
+| modes | `query` (default), `delta` | also `full`, and `custom` (2.27.2.2; the 2.26.41.6 notes listed `download`) |
 | contexts | `interactive` (default), `background`, `message`; `voip` appears in its backoff rule | plus `registration`, `notification`, `add`, `voip`, `metadata`, `snapshot`, `wamo` |
 | protocols | adds `bot`, `feature`, `sidelist` as a query child | no `bot` / `feature` child; sidelist users go in `<side_list>` |
 | contact | `<contact>phone</contact>`, username with `pin` / `lid`, `type` | phone with `+`, `type="delete"`, username |
@@ -498,4 +525,6 @@ AB-prop ids as read in the call sites; defaults from the config tables of this b
 | Readers of `contact_sync_backoff`, `global_backoff_time`, `delta_sync_backoff` | no string reader found |
 | MEX backoff units | no `* 1000` in `C229259vZ.A00` |
 | Which route wins in production | all route flags default off in this build; server AB values unknown |
+| AB flag defaults and routing state in 2.27.2.2 | ids re-confirmed, default values not re-read (2.27.2.2) |
+| Protocols selected by the 14-flag follow-up set (`X/0z6`) | not decoded (2.27.2.2) |
 | Actual traffic | static analysis only |

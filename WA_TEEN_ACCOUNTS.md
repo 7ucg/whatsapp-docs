@@ -1,13 +1,17 @@
 # WhatsApp Teen Account Sponsor Consent — Full RE Report
-**Version:** 2.26.45.10 | **Date:** 2026-11-15
-**Scope:** the `com.whatsapp.vpc.sponsor` package — a parent/guardian ("sponsor") review screen for a minor's ("teen") WhatsApp account, its navigation model, the sponsor-side age-verification gate, the three outcome screens (approved/declined/cannot-review), the `account_deletion_time_ms` consequence on decline, what is and is not reachable or wire-traced, and the distinction from `WA_MANAGED_ACCOUNT.md`'s parental-supervision system
+**Version:** 2.27.2.2 | **Date:** 2026-12-31
+**Scope:** the `com.whatsapp.vpc.sponsor` package — a parent/guardian ("sponsor") review screen for a minor's ("teen") WhatsApp account, its navigation model, the sponsor-side age-verification gate, the three outcome screens (approved/declined/cannot-review), the `account_deletion_time_ms` consequence on decline, what is and is not reachable or wire-traced, the 2.26.48.10 to 2.27.2.2 rewrite (native consent prompt, MEX ops, Family Center entry link, teen-side package; section 12), and the distinction from `WA_MANAGED_ACCOUNT.md`'s parental-supervision system
+
+---
+
+> **Version notes.** Sections 1-11 were written against `2.26.45.10`; every claim that changed is tagged inline `(changed in 2.27.2.2: ...)` / `(2.26.48.10: ...)` and the consolidated current state is section 12. Obfuscated ids (`X/B18`, `X/CaB`, `LX/CvW`, `X/CS*`) are `2.26.45.10` ids and rotated; they are kept as shown for that version only. **Re-verified 2.27.2.2 (2026-12-31, static, against the research archive's 2.27.2.2 re-verification and a smali spot-check of consumer and Business trees):** manifest export state, MEX doc_ids, launch keys, package layout, scope literals. Not re-verified: see section 10.
 
 ---
 
 ## 1. What this is
 
 New in `2.26.45.10` (absent from the `2.26.41.6` baseline): four classes under
-`com.whatsapp.vpc.sponsor` implementing a one-shot review decision a parent/guardian makes about a
+`com.whatsapp.vpc.sponsor` (changed in 2.27.2.2: the package is now a full native flow, nine-plus classes across several dex files plus a teen-side package, see section 12) implementing a one-shot review decision a parent/guardian makes about a
 minor's WhatsApp account — approve it, decline it, or report being unable to review it. This is
 structurally different from the existing `WA_MANAGED_ACCOUNT.md` parental-supervision product
 (section 8 below spells out the distinction); it reads as WhatsApp adopting the same
@@ -19,9 +23,9 @@ plausible reading given the feature's shape — **inferred**, not a found string
 
 | Entity | Class | Role |
 |---|---|---|
-| Host screen | `VpcSponsorActivity` | not exported, no intent-filter — launch mechanism unresolved (§6) |
-| View model | `X/B18` | holds required launch args, runs the age-gate, drives navigation |
-| Nav/outcome dispatcher | `X/CaB` | shared class (also backs the unrelated age-verification `ConsentFlowActivity` and `WamoSubActivity`); the branch handling `VpcSponsorActivity` events is what this report traces |
+| Host screen | `VpcSponsorActivity` | not exported, no intent-filter (re-verified 2.27.2.2, found); launch mechanism unresolved in 2.26.45.10 (§6), (changed in 2.27.2.2: the `Intent` is built in code and an exported Family Center link activity exists, §12.3) |
+| View model | `X/B18` | holds required launch args, runs the age-gate, drives navigation (2.26.45.10 id; changed in 2.27.2.2: readable `VpcSponsorNavigationViewModel` + `VpcSponsorConsentViewModel`, §12.1) |
+| Nav/outcome dispatcher | `X/CaB` | (2.26.45.10; no longer on this feature's path since 2.26.48.10) shared class (also backs the unrelated age-verification `ConsentFlowActivity` and `WamoSubActivity`); the branch handling `VpcSponsorActivity` events is what this report traces |
 | Approved outcome | `VpcSponsorApprovedFragment` | shown on approval |
 | Declined outcome | `VpcSponsorDeclinedFragment` | shown on decline; displays the deletion countdown |
 | Cannot-review outcome | `VpcSponsorCannotReviewFragment` | shown when the sponsor could not be verified to review |
@@ -34,20 +38,22 @@ not resolved in this pass.
 
 The identical four classes exist, byte-for-byte unchanged in field/string layout, in
 `com.whatsapp.w4b` (WhatsApp Business) `2.26.45.7` — **found** by class presence; not independently
-re-traced, the consumer-build trace below is assumed to apply.
+re-traced, the consumer-build trace below is assumed to apply. (2.27.2.2: Business `2.27.2.2` carries the same sponsor classes — Activity, Navigation/Consent ViewModels, `VpcRequestResolverImpl`, Consent/ConfirmAge/Loading/CannotReview/Approved/Declined/NotSaved fragments, Policies sheet, Unavailable dialog — plus `vpc/teen` and `vpc/mex`, and the exported `WhatsAppVpcEntryActivity`; **found** by class and manifest presence only, not traced.)
 
 ---
 
 ## 2. Navigation model
 
+(Changed in 2.27.2.2: this section describes the `2.26.45.10` model. The sealed type was replaced in `2.26.48.10` by `VpcSponsorNavigation` (`LX/5XO`, 9 states); in 2.27.2.2 the state classes rotated again (`X/5V2`, `X/5V6`, `X/5VB`... as of 2.26.49.6) and `ConsentNoticeScreen` is now `ConsentScreen`. See §12.2.)
+
 The screen is driven by a sealed destination type, `LX/CvW` (found by class presence; interface
 itself carries no self-naming string), with seven implementations identified by their own
-`toString()` literals (found):
+`toString()` literals (found, 2.26.45.10):
 
 | Class | `toString()` | What it does |
 |---|---|---|
 | `X/CSM` | `"AgeCollectionScreen"` | detours into Meta's shared cross-app age-verification flow |
-| `X/CSO` | `"ConsentNoticeScreen"` | the actual approve/decline prompt — **not rendered anywhere in this package**, see §4 |
+| `X/CSO` | `"ConsentNoticeScreen"` | the actual approve/decline prompt — **not rendered anywhere in this package** in 2.26.45.10, see §4 (changed in 2.26.48.10/2.27.2.2: replaced by `ConsentScreen`, rendered natively by `VpcSponsorConsentFragment`) |
 | `X/CSN` | `"ApprovedScreen"` | shows `VpcSponsorApprovedFragment` |
 | `X/CSS` | `"DeclinedScreen(accountDeletionTimeMs=...)"` | shows `VpcSponsorDeclinedFragment`; carries a `long` deletion timestamp |
 | `X/CSR` | `"CannotReviewScreen(teenName=...)"` | shows `VpcSponsorCannotReviewFragment`; carries the teen's display name |
@@ -58,7 +64,9 @@ itself carries no self-naming string), with seven implementations identified by 
 
 ## 3. Required launch arguments and the sponsor age-gate
 
-`X/B18`'s constructor (found) reads three keys off the activity's saved-state/navigation
+(Changed in 2.27.2.2: `vpc_teen_name` and `vpc_account_deletion_time_ms` no longer occur anywhere in the smali tree, res, assets or manifest (found, negative). Current launch keys are `vpc_request_id` (required), `vpc_chat_jid` and `navigation`; teen name and deletion info moved to fragment args. The `ContextualAgeCollectionRepository.A06()` three-way gate below is no longer referenced from `com.whatsapp.vpc.*` (found, negative); the state machine now opens in `ResolvingRequest`. §12.1-12.2.)
+
+`X/B18`'s constructor (found, 2.26.45.10) reads three keys off the activity's saved-state/navigation
 arguments, two of them required — a missing value throws `IllegalStateException("Required value
 was null.")`:
 
@@ -82,7 +90,7 @@ If no initial destination is seeded, `B18` calls
 
 The Bloks screen reports back through
 `VpcSponsorActivity.onAgeCollectionResult(ContextualAgeCollectionUsecaseApi$CACResult)` (found,
-exact signature), re-running the same three-way decision from the `CACResult` subtype instead of a
+exact signature; re-verified 2.27.2.2 via the method-reference descriptor `X/RhQ` and the logs `...age collected` / `collected without an age` / `dismissed`; the per-`CACResult`-subtype routing below was not re-traced against the new state machine), re-running the same three-way decision from the `CACResult` subtype instead of a
 plain boolean: a result carrying a boolean re-enters the `true`/`false` branches above; a
 dismissed/blocked result routes to `Exit`; a no-age-available or failed result routes to
 `ErrorExit`.
@@ -94,7 +102,9 @@ routed to `CannotReviewScreen`, `Exit`, or `ErrorExit` depending on how the age 
 
 ---
 
-## 4. The approve/decline prompt is not rendered by this package
+## 4. The approve/decline prompt is not rendered by this package (2.26.45.10 only)
+
+(Changed in 2.27.2.2: **reversed.** Since `2.26.48.10` the prompt is a native `VpcSponsorConsentFragment` in this package (found, present in consumer and Business 2.27.2.2), and since `2.26.49.6` the flow is wired to named MEX ops (§12.4). The conclusion below holds only for `2.26.45.10`.)
 
 Reading the `ConsentNoticeScreen` branch of `X/CaB` (found, exact bytecode): on reaching this
 state, the code re-checks the navigation `StateFlow`'s *current* value against `ConsentNoticeScreen`
@@ -107,11 +117,13 @@ reachable from this package. The most consistent explanation, given the age-gate
 Bloks-driven, is a server-rendered Bloks screen launched *before* `VpcSponsorActivity` starts, with
 this activity only ever receiving the **result** — approved, declined, or cannot-review — to
 display the matching terminal fragment. No GraphQL/MEX operation name or Bloks screen id for the
-approve/decline submission itself was found in this pass. **Unknown.**
+approve/decline submission itself was found in this pass. **Unknown** (2.26.45.10; the decision op is now named, §12.4).
 
 ---
 
 ## 5. Terminal outcome screens
+
+(Changed in 2.27.2.2: the three fragments still exist. `account_deletion_time_ms` is gone from the whole tree; the Declined/Consent fragment args are now `teen_name`, `shows_account_deletion` (boolean), `request_scope`, `requester_app`, `requester_account_id` (found, in `X/RTg`, `X/RWz`, `X/OjO`), so the "deletion countdown" reading below is **not confirmed for 2.27.2.2**. `VpcSponsorCannotReviewFragment` no longer takes `teen_name` since 2.26.48.10. Approved/Declined fragments are thin (227 smali lines each, no `const-string` literals, inflate id via an interface call). Table and prose below describe `2.26.45.10`.)
 
 | Screen | Reads | Shows | Network call in the fragment itself |
 |---|---|---|---|
@@ -129,11 +141,13 @@ argument that the screen displays.
 
 All body copy for these three screens (`str5e24`-`str5e2c` in this build's `res/values/strings.xml`)
 is literal placeholder Lorem-ipsum text — this is a beta build; layout and data-binding are found,
-final shipped copy is **unknown**.
+final shipped copy is **unknown**. (2.27.2.2: the CannotReview, NotSaved and Policies screens still use Lorem-ipsum strings, found.)
 
 ---
 
-## 6. Entry point — unresolved
+## 6. Entry point — unresolved (2.26.45.10)
+
+(Changed in 2.27.2.2: resolved in part. `X/Z1h` and `X/Qrp` build the launch `Intent` with `setClassName("com.whatsapp.vpc.sponsor.VpcSponsorActivity")` — by string class name, which is why the negative grep below missed it — and put `vpc_request_id` (`Qrp` also `vpc_chat_jid`). Exported `WhatsAppVpcEntryActivity` references `Z1h`. §12.3. The `Qrp` callers are not traced.)
 
 `VpcSponsorActivity` is declared `android:exported="false"` with no `<intent-filter>` in the
 manifest (found). A repository-wide search for the literal navigation-argument keys
@@ -150,6 +164,8 @@ in this pass. **Unknown** how a sponsor is actually notified and routed to this 
 ---
 
 ## 7. Network surface
+
+(Changed in 2.27.2.2: the flow now references three named MEX operations, §12.4. The statement below holds for `2.26.45.10`.)
 
 No GraphQL/MEX operation name, Bloks screen id, or binary-stanza `xmlns` was found anywhere in this
 package for any step of the flow: not for notifying a sponsor a review is pending, not for the
@@ -168,14 +184,14 @@ works — but no operation or screen identifier was captured for any of it.
 | `vpc.sponsor` (this report) | `managedaccount.*` / PAA / PMA / PMTA (`WA_MANAGED_ACCOUNT.md` §2-8) |
 |---|---|
 | A **one-shot review decision**: approve, decline, or report inability to review a specific minor's account | An **ongoing supervision relationship** between two independently-registered accounts |
-| No `w:mex` operation found; inferred Bloks, no op/screen id captured | Nine named `w:mex` `ManagedAccount*` operations with doc_ids, schema `whatsapp-android-mex` |
+| No `w:mex` operation found in 2.26.45.10 (changed in 2.27.2.2: `VpcRedeemConsent` / `VpcDecideConsent` / `VpcRequestConsent`, §12.4); inferred Bloks, no op/screen id captured | Nine named `w:mex` `ManagedAccount*` operations with doc_ids, schema `whatsapp-android-mex` |
 | No local relationship record found in this package | Local `ManagedAccountConnection` row (`connectionLid`, `role`, `linkTs`, `connectionPnJid`, ...) |
 | Declining produces an `account_deletion_time_ms` consequence for the **teen's account itself** | Unlinking (`ManagedAccountRevokeLinkingMutation`) ends supervision; neither account is deleted |
 | No roles enum; the sponsor is simply "the reviewer" | `EnumC08540Ng`: `NONE`/`DEPENDENT`/`SPONSOR`/`SPONSOR_ADMIN` |
-| Entry point unresolved; activity not exported, no deep link | Entry point is an in-app deep link (`ManagedAccountSponsorOnboardingViewModel`) |
+| Entry point unresolved in 2.26.45.10; activity not exported, no deep link (changed in 2.27.2.2: exported `WhatsAppVpcEntryActivity` on `familycenter.meta.com`, §12.3) | Entry point is an in-app deep link (`ManagedAccountSponsorOnboardingViewModel`) |
 | Shares no class, package, or string with `managedaccount.*`/`pma.*`/`pmta.*` | — |
 
-No code in either package references the other by class or string. Whether a `vpc.sponsor`
+No code in either package references the other by class or string (re-verified 2.27.2.2: grep over all `com/whatsapp/vpc` dirs finds no `managedaccount` reference; the new `ManagedAccountAcknowledgeTransitionMutation`/graduation ops are not used by the sponsor package, found negative). Whether a `vpc.sponsor`
 approval subsequently creates or interacts with a `managedaccount.*` relationship was not traced;
 **unknown**.
 
@@ -193,6 +209,8 @@ a later re-classification) was not found in this package and is **unknown**.
 
 ## 9. Baileys / velowa reachability note
 
+(Changed in 2.27.2.2: three `VpcXxxConsent` MEX doc_ids and a `vpcRequestMessage = 139` message field exist, §12.4-12.5; request/response shapes are `unknown` and nothing here was exercised live. The paragraph below is the 2.26.45.10 statement.)
+
 Nothing in this flow is reachable for a third-party wire-only client. The approve/decline decision
 itself is inferred to be a server-rendered Bloks screen the sponsor's own first-party client
 renders (§4) — not a message, IQ, or named GraphQL/MEX mutation velowa could send or observe. The
@@ -203,6 +221,8 @@ here to implement; this section exists to record that explicitly rather than lea
 ---
 
 ## 10. Unknowns
+
+Status at 2.27.2.2 per row is in the right-hand column notes; rows marked "not re-verified 2.27.2.2" were not re-traced. Added rows at the end.
 
 | Topic | Reason |
 |---|---|
@@ -215,10 +235,16 @@ here to implement; this section exists to record that explicitly rather than lea
 | Final shipped copy of all `vpc.sponsor` strings | this beta build ships Lorem-ipsum placeholder text |
 | Exact semantics of `ContextualAgeCollectionRepository.A06()`'s null/true/false states beyond "unknown/sufficient/insufficient" | inferred from control flow only; no field or enum names found |
 | Actual traffic | static analysis only; nothing captured or exercised at runtime |
+| (2.27.2.2) Request/response shapes and variables of `VpcRedeemConsent` / `VpcDecideConsent` / `VpcRequestConsent` | not determinable statically; op semantics are inferred from names and literals |
+| (2.27.2.2) Whether the Family Center link path token becomes `vpc_request_id`; full callers of `X/Qrp` | regex and `setClassName` found, mapping `inferred`, callers not traced |
+| (2.27.2.2) What the `ContextualAgeCollectionRepository.A06()` gate was replaced by; the `CACResult` per-subtype routing | not re-verified 2.27.2.2; the repository is no longer referenced from `vpc/` |
+| (2.27.2.2) Where the conversation-side `VpcSponsorActionCoordinatorImpl` role moved | class gone; log string `VpcSponsorActionCoordinator/launchApproval sponsor flow not launched` survives in `X/RgG`, role `inferred` |
+| (2.27.2.2) Whether declining still shows a countdown | the timestamp arg is gone, replaced by boolean `shows_account_deletion`; Declined fragment code not traced further |
+| (2.27.2.2) Whether `vpc.teen`, `VpcSponsorNotSavedDialogFragment` and the Family Center entry are new in 2.27.2.2 | no 2.26.49.6 tree available for a diff of those classes |
 
 ---
 
-## 11. Flow (as far as the evidence reaches)
+## 11. Flow (as far as the evidence reaches, 2.26.45.10 state; current state in section 12)
 
 ```
 [Server / push — mechanism unresolved]
@@ -251,3 +277,59 @@ ContextualAgeCollectionRepository.A06() : Boolean?
    │
    └─ false ──► CannotReviewScreen(teenName) ──► VpcSponsorCannotReviewFragment ("OK")
 ```
+
+---
+
+## 12. State at 2.27.2.2 (consumer and Business, static)
+
+Evidence from the research archive's `2.27.2.2` re-verification of `Protocols/teen-account-sponsor-consent` plus a smali spot-check of both trees. The package grew in two steps: `2.26.48.10` (native consent prompt, new nav type) and `2.26.49.6` (readable class names, MEX wiring). Nothing runtime-tested.
+
+### 12.1 Package layout (found)
+
+| Class (readable, not renamed) | Role |
+|---|---|
+| `VpcSponsorActivity` | host; `android:exported="false"`, no intent-filter (re-verified, manifest line 1767) |
+| `VpcSponsorNavigationViewModel`, `VpcSponsorConsentViewModel` | launch keys `vpc_request_id` (required), `vpc_chat_jid`, `navigation`; scope literals `META`, `WHATSAPP`, `WHATSAPP_META_AI` (changed in 2.27.2.2 vs 2.26.49.6: no bare `META_AI` literal); `APPROVE`, `REJECT` |
+| `VpcRequestResolverImpl` | resolves the pending review: MEX `VpcRedeemConsent`, literal `REDEEM`, logs `VpcRequestResolver/resolve redeem failed reason=`, `...not actionable consents=`, `dpdpConsents` |
+| `VpcSponsorConsentFragment`, `VpcSponsorConfirmAgeFragment`, `VpcSponsorLoadingFragment` | native consent prompt, age confirmation, loading |
+| `VpcSponsorApprovedFragment`, `VpcSponsorDeclinedFragment`, `VpcSponsorCannotReviewFragment` | terminal screens |
+| `VpcSponsorPoliciesBottomSheet`, `VpcSponsorNotSavedDialogFragment` (tags `vpc_sponsor_not_saved_dialog_close` / `_try_again`), `VpcSponsorUnavailableDialogFragment` (extra `reason`, now in `com.whatsapp.vpc.sponsor`) | policy sheet and dialogs |
+| `vpc/mex/*` (`VpcConsentMexKt`, `VpcConsentDecisionClient`), `vpc/teen/*` | MEX clients; teen-side package (section 12.6) |
+
+The sponsor classes are spread over several dex files in 2.27.2.2 (consumer `smali_classes{3,4,12,13}`; Business `smali_classes{4,5,13}`).
+
+### 12.2 Navigation states (found; ids rotate per build)
+
+States: `ResolvingRequest`, `AgeCollectionScreen`, `ConfirmAgeScreen`, `ConsentScreen`, `ApprovedScreen`, `DeclinedScreen`, `CannotReviewScreen`, `ErrorExit`, `Exit`. Payloads (2.26.49.6, found; not re-resolved to 2.27.2.2 class ids): `ConsentScreen(teenName, showsAccountDeletion, scope)`, `ApprovedScreen(scope)`, `DeclinedScreen(showsAccountDeletion)`, `CannotReviewScreen` field-less. 2.27.2.2 fragment args (found, `X/RTg`, `X/RWz`, `X/OjO`): `teen_name`, `shows_account_deletion` (boolean), `request_scope`, `requester_app`, `requester_account_id`. A boolean replaces the deletion timestamp.
+
+### 12.3 Entry path (found; token mapping inferred)
+
+| Item | Value |
+|---|---|
+| Exported entry | `com.whatsapp.deeplink.ui.WhatsAppVpcEntryActivity`: VIEW/BROWSABLE, `autoVerify`, `https://familycenter.meta.com/approval/confirm_info_proto/`, meta-data `com.meta.familycenter.vpcrouting.PROTOCOL_VERSION=1` |
+| Path validation | regex `^/approval/confirm_info_proto/([A-Za-z0-9_-]{1,1024})/?$` (`X/VWw`) |
+| Routing extras read | `ATTEMPTED_APP_IDS`, `CANDIDATE_ORDER`, `CORRELATION_ID`, `HAND_OFF_COUNT`, `INCOMPLETE_FALLBACK_APP_ID`, `vpc_order`, `vpc_routed`; semantics unknown |
+| Launch `Intent` | `X/Z1h`, `X/Qrp`: `setClassName("com.whatsapp.vpc.sponsor.VpcSponsorActivity")` + `vpc_request_id` (`Qrp`: + `vpc_chat_jid`) |
+| Removed | the 2.26.49.6 `whatsapp://dpdp_vpc` filter: no `dpdp_vpc` in manifest, smali or res |
+
+That the URL path token becomes `vpc_request_id` is **inferred**. DPDP (India) framing is **inferred** from `INDIA_DPDP` and `dpdpConsents` literals.
+
+### 12.4 MEX operations (found; semantics inferred)
+
+Schema `whatsapp-android-mex`, ids from `assets/whatsapp-android-mex_client_persist_ids.json` (unchanged since 2.26.49.6, no Vpc op in the 2.26.49.6 to 2.27.2.2 doc_id diff; spot-checked 2.27.2.2):
+
+| Operation | doc_id | Used by | Semantics |
+|---|---|---|---|
+| `VpcRedeemConsent` | `30279632131623655` | `vpc/sponsor/VpcRequestResolverImpl` | redeem a request token (inferred, literal `REDEEM`) |
+| `VpcDecideConsent` | `27431173896580682` | `vpc/mex/VpcConsentDecisionClient` | approve/reject (inferred, literals `APPROVE`, `REJECT`) |
+| `VpcRequestConsent` | `29459387233691016` | only `vpc/teen/VpcTeenConsentRequester` (literals `INDIA_DPDP`, `REQUEST`, `program`, `recipient`), not the sponsor package | teen-side request (inferred) |
+
+Variables and responses: **unknown**.
+
+### 12.5 Message proto
+
+`vpcRequestMessage = 139` (`PW9`: `payloadSchemaVersion`, `scopeHint`, `token`) in the deobfuscated message proto; present since 2.26.48.10, no change in the 2.26.49.6 to 2.27.2.2 diff (found). How the sponsor receives it and its link to `vpc_request_id` are **unknown**.
+
+### 12.6 Teen-side package `com.whatsapp.vpc.teen` (found, untraced)
+
+`VpcTeenAskParent`, `VpcTeenConsentRequester`, `VpcTeenRecipientRepository`, `VpcTeenActivity` (`.../teen/ui`), `VpcTeenQrCodeActivity` (`.../teen/qr`); both activities `exported="false"`. Present in consumer and Business. Whether it is new since 2.26.49.6 is unknown.

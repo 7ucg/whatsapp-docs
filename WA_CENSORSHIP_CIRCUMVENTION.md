@@ -6,7 +6,7 @@
 
 ## 1. What is present in this build
 
-All statements come from static analysis of the decompiled APK; nothing was captured on the wire. Tiers: **found** = read in code or resources, **inferred** = deduced, **unknown** = not resolved. Obfuscated names are per-build and were re-resolved in 2.26.41.6. chatd transport, handshake, host ladder and backoff are in [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) and are not repeated here.
+All statements come from static analysis of the decompiled APK; nothing was captured on the wire. Tiers: **found** = read in code or resources, **inferred** = deduced, **unknown** = not resolved. Obfuscated names are per-build and were re-resolved in 2.26.41.6; class ids in this report are 2.26.41.6 ids unless tagged. Partial 2.27.2.2 re-check: sections touched are tagged inline and the handles that survived are listed in 17. chatd transport, handshake, host ladder and backoff are in [WA_NOISE_TRANSPORT.md](WA_NOISE_TRANSPORT.md) and are not repeated here.
 
 | Mechanism | State | Entry points | Tier |
 |-----------|-------|--------------|------|
@@ -131,7 +131,7 @@ What the proxy host does with the stream is not visible client-side. A WhatsApp 
 
 ### 4.2 Config resource `res/raw/proxyservice_config.json` (found)
 
-Unchanged since 2.26.34.4. Read by `C42448IfJ.getPsiphonConfig`; `ClientVersion` format placeholder is filled with the app versionCode (`264100600`).
+Read by `C42448IfJ.getPsiphonConfig`; `ClientVersion` format placeholder is filled with the app versionCode (`264100600` in 2.26.41.6; `270200200` in 2.27.2.2). Changed since 2.26.34.4: `LightProxyLimitDestinationAddresses` was removed in 2.26.49.6 and is still absent in 2.27.2.2 (17 top-level keys, 6775 bytes, byte-identical in consumer and Business 2.27.2.2; all other values equal, found). Raw resource id `proxyservice_config` = 0x7f14005b in 2.27.2.2 (0x7f14005a in 2.26.49.6).
 
 | Field | Value / use |
 |-------|-------------|
@@ -141,7 +141,8 @@ Unchanged since 2.26.34.4. Read by `C42448IfJ.getPsiphonConfig`; `ClientVersion`
 | `Emit*` (client address, diagnostic notices, network parameters), `DisableServerEntriesReporter` | all true; feed `onClientAddress`, `onDiagnosticMessage` |
 | `ConnectionWorkerPoolSize`, `EstablishTunnelTimeoutSeconds` | 30, 0 |
 | `TransformHostNameProbability`, `TLSFragmentClientHelloProbability` | 0.9, 0.5 (anti-DPI knobs for the native engine; effect inferred from names) |
-| `EnableLightProxy`, `LightProxyLimitDestinationAddresses` | true; `g.whatsapp.net` and `g-fallback.whatsapp.net` on ports 80, 443, 5222 |
+| `EnableLightProxy` | true (2.27.2.2: unchanged) |
+| `LightProxyLimitDestinationAddresses` | `g.whatsapp.net` and `g-fallback.whatsapp.net` on ports 80, 443, 5222 in 2.26.41.6 (changed in 2.27.2.2: key absent from the JSON; whether a destination allowlist is enforced elsewhere is unknown) |
 
 Runtime changes: a JSON object from flag **23879** (pre-login flag source) or **23846** (regular source) is merged key by key over the file. PSL import mode (`C42448IfJ.A03`) forces `DisableTunnels=true`, `EnableLightProxy=false`. Embedded server entries are read from `assets/proxyservice/voltron_meta_embedded_server_entries` (or the module zip) when flag **23730** / **23731** is on; format: big-endian int32 count, then count times (int32 length, bytes), each entry hex-encoded one per line (`C45480Jst.A01`).
 
@@ -440,7 +441,7 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 |----------------|--------|
 | User proxy vs proxy service | user proxy = chosen host, step 12, terminal, share link; proxy service = server-driven Psiphon SOCKS tunnel for steps 5 and 13; they exclude each other |
 | `C48201yM` vs step 12 | `C48201yM` is the SOCKS tunnel socket of the proxy service; step 12 is the user proxy and uses a plain or TLS socket |
-| Light proxy vs heavy tunnel | light proxy is limited to the six listed `g` / `g-fallback` destinations; heavy tunnel is the full Psiphon session |
+| Light proxy vs heavy tunnel | light proxy is limited to the six listed `g` / `g-fallback` destinations in 2.26.41.6 (changed in 2.27.2.2: the destination key is gone from the config, enforcement unknown); heavy tunnel is the full Psiphon session |
 | `fbip` vs `fbips` push vs `fallback_*` | `<ib><fbip>` and push `fbips` give chatd fallback IPs; `fallback_hostname` / `fallback_ip*` are `media_conn` attributes (Noise report section 16) |
 | Registration relay vs chatd | the provider list never feeds the chat sequence |
 | WhatsApp Proxy vs system proxy | the system proxy is not read for chatd |
@@ -485,3 +486,21 @@ const sock = makeWASocket({ agent: new SocksProxyAgent(proxyUrl), fetchAgent: ne
 | Inbound `wa.me/proxy` routing before `DeepLinkActivity` (manifest filters cover `wa.me`) | not traced beyond the activity |
 | Whether the Java-side DGW fallback config stays off natively, and any native-only fallback | unknown |
 | Behaviour of step 8 entries inside a Psiphon-active run | inferred direct |
+| Whether the light-proxy destination allowlist is enforced outside the config in 2.27.2.2 | unknown |
+| Items in 17 not re-verified: DNS UDP targets 8.8.8.8 / 8.8.4.4 (no text literal found in 2.27.2.2 smali; may be numeric), hard-coded host table counts, step skip table, flag defaults | not re-verified |
+
+---
+
+## 17. 2.27.2.2 re-check (partial)
+
+Static spot check of the consumer tree (versionCode 270200200) and the Business tree, plus the research archive's 2.27.2.2 re-verification for the Psiphon config. Tiers per `IMPORTANT.md`; nothing tested live. Header stays at 2.26.41.6 because the whole report was not re-verified.
+
+| Claim | Result | Tier |
+|-------|--------|------|
+| Config fields, values, three public keys, `AdditionalParameters` 5300 chars | unchanged vs 2.26.41.6 except the removed light-proxy key (section 4.2); consumer and Business JSON identical | found |
+| Voltron module `proxyservice` with per-ABI `libgojni.so` listed by hash; `ca.psiphon.PsiphonTunnel` loads `gojni`; `psi.Psi` shipped | confirmed; Psiphon Java glue now in `smali_classes15`, gomobile `Psi$proxy*` shims in `smali_classes16` | found |
+| Domain relay providers (`amazon`, `google` templates and hosts), two-line TSV | unchanged | found |
+| Flag ids 2784, 4020, 4073, 4074, 13545, 18724, 18725, 18871-18875, 19067, 19144, 19372, 19613, 19905, 19906, 23630, 23730, 23731, 23846, 23879, 24067, 24068, 24645, 25452, 25539, 25850, 26334, 28186, 28189, 29362, 34525, 36306, 36980, 26734, 26735 | numeric literals still present in 2.27.2.2 smali, with consumers in the expected areas (prober, region gate, config wait, resolver mask, deep link); roles not re-traced; 24645 consumer not located | found (presence only) |
+| String handles: `user_proxy_setting_pref`, `ConnectionSequence/socketConfigForUserProxy`, `proxy_has_segments`, `chatTLS`, `unblocking_props`, `unblocking`, `wfac_ban`, `Cold-importing push payload`, `proxy_service_update`, `good_direct_chatd_session`, `ProxyHeaderWriter` (TLV byte `E8`), `using-wa-proxy-service`, `WATigonProxyObserver`, `DomainFrontingManager/probe-regd`, `executePostWithRetry/applying backoff`, `primary dns resolver failed`, `gateway.facebook.com` DGW domain | all present | found |
+
+Class ids rotated. Re-resolved 2.27.2.2 holders by string (use these, not the 2.26.41.6 ids above): orchestrator `X/0h7` (prober, `country_check`, `has_external_connectivity`), config holder `X/MTq`, connection sequence `X/1UD` / `X/1TF`, `X/1Tt` (`proxy_service_update`, `good_direct_chatd_session`), PROXY v2 writer `X/1a3`, HTTP wrapper `X/0vP`, Tigon observer `X/0hB`, unblocking parser `X/O3E`, PSL cold import `X/OkD`, registration probe `X/Oh7`, resolver `X/WuY`. `SettingsUserProxyActivity`, `DeepLinkActivity` and `RetryingHttpClient` keep their names. Not re-resolved: `K09`, `C12660bX` / `C12690ba`, `C45421Jrl`, `C37151de`, `AbstractC47101wK` and the remaining 2.26.41.6 ids.

@@ -34,6 +34,26 @@ The feature is built on three layers:
 | MEX USync | `C229259vZ`, `O0F` | `UsyncQuery` with `include_username` |
 | Notification handlers | `C49822Lvi`, `C49821Lvh`, anon `X.2YG` in `AbstractC20380p4` | set / delete / update |
 
+**2.27.2.2 re-resolution (found, by strings / flag ids / enum members; obfuscated ids rotate per build, so every `C…` id in this report is a 2.26.41.6 id unless tagged):**
+
+| Role | 2.27.2.2 handle | Resolved by |
+|------|-----------------|-------------|
+| `UsernameGet` / `UsernameSet` caller | `com.whatsapp.usernames.MexUsernameProtocolApi` (class name no longer obfuscated) | operation strings, `username_set_via_account_linking`, `is_teen_account`, rate-limit text |
+| `UsernameCheck` caller | `X/4iK` | op string + `username` / `include_suggestions` / `source` / `session_id` |
+| `UsernameCheckMulti` caller | `com.whatsapp.usernames.availability.BatchUsernameAvailabilityChecker` | op string, flag 29327 |
+| Key API | `MexUsernamePinProtocolApi` (unchanged name) | op string `UsernamePinSet`, tags `set` / `delete` |
+| Rate-limit store | `X/4jC` | prefs `username_creation_rate_limit_*`, flags 28678 / 28127 |
+| Local validator regex builder | `X/4kh` | regex literal, flags 20494 / 20459 |
+| Key regex / bounds | `X/QHe` | regex literal, flags 34350 / 34347 / 34348 |
+| Rejection-reason enum | `X/4SQ` | the six members listed in 3.1 |
+| Eligibility enum | `X/4QZ` (`CREATION`, `RESERVATION`, `COMPANION_READ_ONLY`, `DISABLED`) | members |
+| MEX USync helper | `X/P9B` | `client_known_username`, `include_username`, `include_lid` |
+| Classic USync builder | `X/0on` (`UniSyncProtocolHelper`), client `X/RI1` (`querySyncUsernameWithErrorInfo`) | flag 12402 in `X/0on`, method name |
+| Notification handlers | `X/Pl4` (set), `X/Pl3` (delete), `X/2gu` (update) | notification names, `Failed to parse LidUserJid`, `usync triggered for hash` |
+| Key entry VM | `UsernamePinEntryViewModel` (unchanged) | class name |
+
+Business 2.27.2.2 carries the same username doc_ids as consumer (found, persist-id asset).
+
 Naming: the user-facing name of the PIN is **username key** (strings "Username key", "Add a username key to control who can contact you"). Wire and code say `pin`.
 
 ---
@@ -44,22 +64,22 @@ Naming: the user-facing name of the PIN is **username key** (strings "Username k
 
 doc_ids are not literals in `java_src`. The client sends the operation name (`"UsernameSet"`, ...) with the config name `"whatsapp-android-mex"` (found, `C16880is`). The numeric id is read from `assets/whatsapp-android-mex_client_persist_ids.json`: `EnumC17010j7.WHATSAPP_ANDROID_MEX` maps to that file, `C17040jA.CMg(op)` returns the `doc_id` field, `AGb(op)` the `client_doc_id` field (found). Which of the two accessors fills the `query_id` attribute was not traced to the end (unknown); earlier captures on 2.26.26.4 show `query_id` equal to `doc_id`.
 
-doc_ids below are **found** in the asset of 2.26.41.6:
+doc_ids below are **found** in the asset of 2.27.2.2 (consumer and Business identical). The 2.26.41.6 values are kept in the last column; four query ids rotated in 2.26.45.10 and `UsyncQuery` rotated twice (2.26.45.10, 2.26.49.6), the mutations never changed (2.27.2.2):
 
-| Operation | doc_id | Type | Call site | Response class |
-|-----------|--------|------|-----------|----------------|
-| `UsernameCheck` | `26124072630599518` | query | `C67402tT.A00` | `C2IG` |
-| `UsernameCheckMulti` | `27134626522840286` | query | `C76333Kg.A00` | `C2IE` |
-| `UsernameGet` | `32618050064506055` | query | `C122815Lj.A02` | `C87173nz` |
-| `UsernameSet` | `27108705368767936` | mutation | `C122815Lj.A00` | `C87183o0` |
-| `UsernamePinSet` | `25529696019976770` | mutation | `MexUsernamePinProtocolApi.A00` | `C48557LJz` |
-| `UsernameGetRecommendationsQuery` | `26077456248616957` | query | none found | unknown |
-| `UsyncQuery` | `38635300486116501` | query | `C229259vZ.A01` | `C2IQ` |
+| Operation | doc_id (2.27.2.2) | Type | Call site (2.27.2.2) | Response class (2.26.41.6 id) | doc_id in 2.26.41.6 |
+|-----------|-------------------|------|----------------------|-------------------------------|---------------------|
+| `UsernameCheck` | `28847520141576154` | query | `X/4iK` | `C2IG` | `26124072630599518` |
+| `UsernameCheckMulti` | `28753992470932227` | query | `BatchUsernameAvailabilityChecker` | `C2IE` | `27134626522840286` |
+| `UsernameGet` | `39273761942272284` | query | `MexUsernameProtocolApi` | `C87173nz` | `32618050064506055` |
+| `UsernameSet` | `27108705368767936` | mutation | `MexUsernameProtocolApi` | `C87183o0` | same |
+| `UsernamePinSet` | `25529696019976770` | mutation | `MexUsernamePinProtocolApi` | `C48557LJz` | same |
+| `UsernameGetRecommendationsQuery` | `25772260475802447` | query | none found | unknown | `26077456248616957` |
+| `UsyncQuery` | `29124469490552615` | query | `X/P9B` | `C2IQ` | `38635300486116501` |
 
 Notes:
-- `UsernameGetRecommendationsQuery`: the name occurs only in the asset JSON. No class in `java_src` references it by string (found). Variables and response are unknown.
+- `UsernameGetRecommendationsQuery`: the name occurs only in the asset JSON. No class in `java_src` references it by string (found). Variables are unknown. 2.27.2.2: still no smali literal besides the asset; the Argo type pool lists root `xwa2_username_get_recommendations` with `recommendations` and `source` (`XWA2UsernameRecommendationSource`) (found; whether new since 2.26.41.6: unknown).
 - The three notification names (`UsernameSetNotification`, `UsernameUpdateNotification`, `UsernameDeleteNotification`) have no entry in the persist-id asset. They are notification types, not requests (see 7).
-- The asset has `operation_name_hash`, `operation_text_hash` and `client_doc_id` per op. Example `UsernameSet`: `client_doc_id` `427995565715419341100134328918` (found).
+- The asset has `operation_name_hash`, `operation_text_hash` and `client_doc_id` per op. Example `UsernameSet`: `client_doc_id` `427995565715419341100134328918` (found; identical in 2.27.2.2).
 
 ### 2.2 Envelope
 
@@ -80,6 +100,21 @@ Built in `C19370nI` / `C19310nC` (found):
 | null variables | `C16770ig.A03(k, null)` and `A02(k, null)` skip the key, so an absent value means the key is not sent |
 
 Wire stanzas of live sessions are not reproduced here; this build was analysed statically only.
+
+### 2.3 Response roots (2.27.2.2, found)
+
+Names read from the Argo type pool `assets/whatsapp-android-mex_argo_wire_types.argo` (strings only, field types beyond the names listed were not read):
+
+| Operation | Root | Fields / types named in the pool |
+|-----------|------|----------------------------------|
+| `UsernameCheck` | `xwa2_username_check` | `result` (`XWA2UsernameCheckResult`), `suggestions`, `suggestions_eligible`, `rejection_reasons` (`XWA2UsernameCheckRejectionReason`) |
+| `UsernameCheckMulti` | `xwa2_username_check_multi` | `response` |
+| `UsernameGet` | `xwa2_username_get` | `UsernameState` with `pin` |
+| `UsernameSet` | `xwa2_username_set` | `XWA2UsernameSetResult` |
+| `UsernamePinSet` | `xwa2_username_pin_set` | `XWA2UsernamePinSetResult` |
+| `UsernameGetRecommendationsQuery` | `xwa2_username_get_recommendations` | `recommendations`, `source` (`XWA2UsernameRecommendationSource`) |
+
+The pool does not give the mapping of the check result enum to `SUCCESS` / `INVALID`; that mapping stays as read in 3.1 (2.26.41.6 code).
 
 ---
 
@@ -107,7 +142,7 @@ Response path (found, `C77183Np` default branch): `data.xwa2_username_check`
 | `rejection_reasons` | list of `C4G8` | read only when `INVALID` |
 | `suggestions_eligible` | bool | defaults to `true` when the field is null |
 
-`C4G8` values (found): `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALREADY_TAKEN`, `REQUIRE_FB_ACCOUNT_LINKING`, `REQUIRE_FB_CONSUMER_ACCOUNT_LINKING`, `REQUIRE_IG_ACCOUNT_LINKING`, `REQUIRE_IG_CONSUMER_ACCOUNT_LINKING`.
+`C4G8` values (found): `UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALREADY_TAKEN`, `REQUIRE_FB_ACCOUNT_LINKING`, `REQUIRE_FB_CONSUMER_ACCOUNT_LINKING`, `REQUIRE_IG_ACCOUNT_LINKING`, `REQUIRE_IG_CONSUMER_ACCOUNT_LINKING`. Same six members in 2.27.2.2, class `X/4SQ` (2.27.2.2).
 
 Mapping: `SUCCESS` -> `C76283Kb` (available); `INVALID` -> `C76303Kd` (unavailable, carries suggestions + reasons); `UNSET` -> neither branch assigns a result (callback gets the previous/null variable; behaviour unknown). Active local backoff -> `C76293Kc` (error with rate-limit code from prefs, see 5.3); the failure callback of the request itself was not read.
 
@@ -197,7 +232,7 @@ Operation name for both is `UsernamePinSet`; there is no separate verify operati
 
 The key can also ride in `UsernameSet` (`pin` variable). `C81793ej.A0x` uses `UsernameSet` with the existing username and the new `pin` when a username is already stored locally (`A00 != null`), and `UsernamePinSet` otherwise (found).
 
-The response class `C48557LJz` has no field access in the files read; response shape is unknown.
+The response class `C48557LJz` has no field access in the files read; response shape is unknown. 2.27.2.2: the Argo pool names root `xwa2_username_pin_set` with type `XWA2UsernamePinSetResult` (found); its fields were not read.
 
 ---
 
@@ -257,6 +292,8 @@ On success the result is a **LID**, the chat is then addressed to the LID (infer
 | `telemetry.context` | lower-cased USync context |
 
 Response per user: `jid`, `username_info`, `lid_info` (`O0F`). `username_info` is polymorphic by type hash: a value type holding `username`, or a status type with `status` of `EnumC216389Tz`: `EMPTY`, `NOT_ALLOWED`, `NO_CHANGE` (+ unset). `NOT_ALLOWED` is logged as "username not allowed to be queried" and clears the stored username; `NO_CHANGE` keeps it. `lid_info.lid_jid` carries the LID.
+
+2.27.2.2: the `UsyncQuery` response type also names `username_settings` with `hide_phone_number` (Argo pool, found); whether it is new since 2.26.41.6 and how the client uses it are unknown. `X/P9B` is the 2.27.2.2 builder (`client_known_username`, `include_username`, `include_lid`).
 
 Gate: `ContactSyncHelper` refuses the MEX path with the log "cantUseMex as username ab prop is off" unless flag **8421** is on when a username is requested (found; default `false`).
 
@@ -349,6 +386,8 @@ Handlers extend `AbstractC23194A0r` and are registered in `AbstractC20380p4` (fo
 | `UsernameDeleteNotification` | `C49821Lvh` | payload `xwa2_notify_username_delete`: reads LID and PN (hash -983979708); with PN present runs the delete update (`C53594Nzh`) |
 | `UsernameUpdateNotification` | anon `X.2YG` | reads a base64 hash from the payload, builds a USync request with reason `USERNAME_UPDATE_NOTIFICATION` and `EnumC21760rz.A0Q` (`NOTIFICATION_SIDELIST` context, mode `query`; see WA_USYNC.md), log `usync triggered for hash` |
 
+2.27.2.2: handlers are `X/Pl4` (set), `X/Pl3` (delete) and `X/2gu` (update); the three notification names and the generated response classes `UsernameSetNotificationResponse` / `UsernameDeleteNotificationResponse` / `UsernameUpdateNotificationResponse` are present (found).
+
 Text shown to the user: "Your username has changed", "WhatsApp has assigned you a new username (%1$s)", i.e. the server can reassign a username (revocation, `is_username_revoked` pref, `revocation_banner_dismissed_<username>`).
 
 ---
@@ -374,7 +413,9 @@ Flag IDs are AB-prop ids read through `C08J` (defaults from `C08J` tables). All 
 | **28127** | int | 30 | default backoff seconds |
 | **29327** | int | 60 | delay before second batch of `UsernameCheckMulti` |
 
-Companion eligibility (`C224069kP.A00`, bytecode-level read):
+2.27.2.2: all flag ids above were re-found as AB-prop ids in the 2.27.2.2 smali (`X/4kh`: 20494 / 20459; `X/QHe`: 34350 / 34347 / 34348; `X/4jC`: 28678 / 28127; `BatchUsernameAvailabilityChecker`: 29327; `X/0on`: 12402; `X/4qz`, `X/Pef`: 4745 / 20189 / 21199; `X/Qa7`: 16033 / 21995). Defaults were re-read only for 20459 (35) and the key flags 34350 (regex above), 34347 (4), 34348 (6); the remaining defaults are 2.26.41.6 values.
+
+Companion eligibility (`C224069kP.A00`, bytecode-level read, 2.26.41.6; the 2.27.2.2 enum is `X/4QZ` with the same four members, the branch logic was not re-read):
 
 ```
 companion (identity of the A02 check inferred from the "open WhatsApp on your primary device" strings):
@@ -409,7 +450,7 @@ The three `*_on_primary` prefs are read only here; where they are written was no
 
 Visibility rules enforced by the server (who may resolve a username, key rate limits, reassignment) are unknown from the client.
 
-### 9a. Phone-number-sharing audience controls (new in 2.26.45.10, found)
+### 9a. Phone-number-sharing audience controls (new in 2.26.45.10, found; re-checked 2.27.2.2)
 
 A separate `com.whatsapp.pnsharing` package controls who can see the account's phone number, independent of the username's own visibility rules in 9. Two new `whatsapp-android-mex` operations, both `found` from plain `const-string` literals in smali (no decompile needed, `PnSharingAudienceUpdater.smali` / `PnSharingListFetcher.smali` / `PnSharingListUpdater.smali`):
 
@@ -418,7 +459,7 @@ A separate `com.whatsapp.pnsharing` package controls who can see the account's p
 | `UsernamePhoneNumberPrivacyUpdateMutation` | `28835748819379698` | mutation |
 | `UsernamePhoneNumberPrivacyGetQuery` | `29264643203229836` | query |
 
-The audience setting is one of 4 values of the shared, non-pnsharing-specific enum `LX/BWW` (13 members total, only these 4 reachable from this call path):
+The audience setting is one of 4 values of the shared, non-pnsharing-specific enum `LX/BWW` (13 members total, only these 4 reachable from this call path). 2.27.2.2: the enum is `LX/BXo`, still 13 members (`UNSET_OR_UNRECOGNIZED_ENUM_VALUE`, `ALL`, `ALLOWLIST`, `DENYLIST`, `KNOWN`, `MATCH_LAST_SEEN`, `MYCONTACTS`, `MYCONTACTSEXCEPT`, `NONE`, `OFF`, `ON_STANDARD`, `SCREEN`, `WITH_PIN`); members `A02` / `A07` / `A08` / `A09` are the same four values; the ordinal column below is the rank among the 4 reachable values, the declaration ordinals in `LX/BXo` are 1 / 6 / 7 / 8 (found):
 
 | ordinal | `LX/BWW` member | `setting` value |
 |---|---|---|
@@ -455,13 +496,31 @@ Top-level fields (found):
 | `group_jid` | string, nullable | set only when `entry_type=GROUP` |
 | `pn_jid` | string, nullable | set when the entry is a bare phone number (`PhoneUserJid`) |
 | `user_jid` | string, nullable | set when the entry is a resolved contact `Jid` |
-| `username` | string, nullable | field exists on the schema but no observed call site populates it; `inferred` purpose: pairing a not-yet-a-contact phone number with a display name, consistent with `UsernameSet`-style exceptions — `unknown` whether any caller actually sets it |
+| `username` | string, nullable | 2.26.45.10 note: no call site observed. **Changed in 2.27.2.2 (found):** `PnSharingListUpdater` sets `username` for an entry that has no `pn_jid` when a local jid-to-username lookup (`Aeg(Set)`) returned a name for it; the name is passed through a leading-`@` strip. Whether 2.26.45.10 already did this: unknown |
 
-Exactly one of `group_jid` / `pn_jid` / `user_jid` is filled per entry (found); the other two stay null.
+Exactly one of `group_jid` / `pn_jid` / `user_jid` is filled per entry (found); the other two stay null. 2.27.2.2: the `username` branch above is an alternative to `pn_jid` in the user entry builder, so "exactly one" was not re-verified for it.
 
-`UsernamePhoneNumberPrivacyGetQuery` is the read-side counterpart (found, `PnSharingListFetcher.smali`): a single batched round trip that fetches all 3 audience lists at once, each keyed by its own `dhash` (locally cached hash, or the literal string `"none"` if absent) for cache validation.
+`UsernamePhoneNumberPrivacyGetQuery` is the read-side counterpart (found, `PnSharingListFetcher.smali`): a single batched round trip that fetches all 3 audience lists at once, each keyed by its own `dhash` (locally cached hash, or the literal string `"none"` if absent) for cache validation. 2.27.2.2 Argo roots (found): get `xwa2_privacy_phone_number_sharing_get` (`allow_list`, `deny_list`, `contact_exclude_list`, `entries`, entry types `XWA2PrivacyPhoneNumberSharingUserEntry` / `...GroupEntry`); update `xwa2_privacy_phone_number_sharing_update` (success type `XWA2PrivacyPhoneNumberSharingUpdateSuccess`, failure type `...UpdateFailure` with `XWA2PrivacyPhoneNumberSharingUpdateErrorCode`, `list`). Doc_ids `28835748819379698` / `29264643203229836` unchanged in 2.27.2.2.
 
-**Unresolved doc_id:** the persisted-query catalog also lists `PnSharingPhoneNumberFetch` (doc_id `29229648029980096`, type query). Grepping the full decoded 2.26.45.10 smali tree (all shards, not only `com/whatsapp/pnsharing/`) for this literal turns up no call site — only the shipped asset `whatsapp-android-mex_client_persist_ids.json` references it. What calls it and what it sends are **unknown**. Likely candidate by name only (**inferred**, not more): a per-contact/per-group phone-number-visibility fetch, i.e. the single-item counterpart to the batched 3-list query above — not confirmed.
+**`PnSharingPhoneNumberFetch` (doc_id `29229648029980096`, query), call site found in 2.27.2.2.** In 2.26.45.10 only the asset referenced it (unknown caller). In 2.27.2.2 the literal occurs in `X/CdV` (a coroutine state-machine class), building the call for `com.whatsapp.usernames.pnsharing.MexPnVisibilityApi` (found; config `whatsapp-android-mex`). Variables set in that branch (found):
+
+| Variable | Type | Condition |
+|----------|------|-----------|
+| `lid` | string | always, raw string of the target LID jid |
+| `tc_token` | string | only if the token store returns a tctoken for the jid; Base64 of the token bytes (see `WA_TCTOKEN_CSTOKEN.md`) |
+| `common_group_id` | string | only if the lookup result carries a common-group jid; raw jid string |
+
+Response root `xwa2_phone_number_fetch`, type `XWA2PhoneNumberShareStatus` (Argo pool, found; members not read). Reading: a per-contact "is this contact's phone number shared with me" query, i.e. the single-item counterpart to the batched 3-list query above (**inferred** from the name, variables and status type; the UI consumer of `MexPnVisibilityApi` was not traced, **unknown**).
+
+### 9b. Other username-bearing MEX response types (2.27.2.2, found)
+
+Names only, from the Argo pool; no wire shape or client use read:
+
+| Operation | Type / fields |
+|-----------|---------------|
+| `ContactDiscoveryQuery` (`xwa2_contact_discovery`) | `XWA2UsernameDiscoveryOutput`: `raw_un`, `display_username`, `username_status` (`XWA2ContactDiscoveryStatus`), `error` (`XWA2UsernameDiscoveryError`) |
+| `ContactsDeltaSyncMutation` | `XWA2UsernameSyncOutput` |
+| `CreateGroup` | `creator.username_info` (`XWA2Username`: `username`, `pn`, `country_code`) |
 
 ---
 
@@ -481,7 +540,7 @@ await sock.query({
 
 | Risk | Reason |
 |------|--------|
-| doc_id drift | ids belong to this build's asset; other builds may differ (unknown) |
+| doc_id drift | ids in the snippet belong to 2.26.41.6; `UsernameCheck` is `28847520141576154` in 2.27.2.2 (found). Other builds may differ again (unknown) |
 | `session_id` | the code sends it when present; whether the server requires the same value for check and set is unknown |
 | key attributes | `lid` / `pin` on `contact` are behind flag 12402; the server may ignore them for clients without the flag (unknown) |
 | local rules | length, charset and dot rules are client-side; the server rules are unknown |
@@ -501,7 +560,7 @@ await sock.query({
 | `source` ints | 1 `FB`, 2 `IG`, 3 `USER_INPUT`, 4 `SUGGESTION`; not the same ints as `C02U` error ids |
 | doc_id vs `client_doc_id` | both are in the asset; the captured ids equal `doc_id` |
 | Notifications vs ops | the three `Username*Notification` types are push handlers, not requests |
-| Cross-repo labels | `25975613018777537` is absent from this build's persist-id asset; `25741205615468935` is `GetTextStatusList` in this build. Neither is a username operation here |
+| Cross-repo labels | `25975613018777537` is absent from this build's persist-id asset; `25741205615468935` is `GetTextStatusList` in this build. Neither is a username operation here. 2.27.2.2: neither id is in the persist-id asset any more (`GetTextStatusList` rotated); `BizIntegrityQuery` is `40370505212564418` |
 
 ---
 
@@ -551,8 +610,8 @@ await sock.query({
 | Topic | Reason |
 |-------|--------|
 | Exact accessor feeding `query_id` | `doc_id` vs `client_doc_id` consumer not traced to the IQ builder |
-| Response shape of `UsernamePinSet`, `UsernameSet` | response classes have no field access in code read |
-| `UsernameGetRecommendationsQuery` | no call site, no variables |
+| Response shape of `UsernamePinSet`, `UsernameSet` | response classes have no field access in code read; 2.27.2.2 Argo pool gives only the type names `XWA2UsernamePinSetResult`, `XWA2UsernameSetResult` |
+| `UsernameGetRecommendationsQuery` | no call site, no variables (2.27.2.2: still none; response roots named in 2.3) |
 | Server-side username and key rules | client only validates locally |
 | Meaning of 40601-40603 on the server | only client strings found |
 | Origin of `*_on_primary` prefs | no writer found |
@@ -560,3 +619,4 @@ await sock.query({
 | `UsernameGet` usage pattern (heartbeat) | not supported by code read |
 | Chat-open step after a correct key | not traced past the LID check |
 | Actual traffic | static analysis only |
+| `PnSharingPhoneNumberFetch` consumer (2.27.2.2) | call site is `MexPnVisibilityApi`, its UI caller and the `XWA2PhoneNumberShareStatus` members were not read |

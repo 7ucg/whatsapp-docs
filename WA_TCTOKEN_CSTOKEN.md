@@ -17,6 +17,8 @@ Both tokens are anti-spam signals. What the server does with them is not visible
 
 All tokens are evidence tier **found** (static JADX read of 2.26.41.6) unless marked inferred / not re-verified. Nothing is tested at runtime.
 
+**2.27.2.2 (selective re-verification, header not bumped):** the logic, flag ids, SQL schema, stanza strings and proto numbers re-checked below are unchanged versus 2.26.41.6; only the obfuscated class ids rotated (map in section 10). Claims carrying a 2.27.2.2 tag were re-resolved by strings / flag literals in the 2.27.2.2 smali tree and the research archive's 2.27.2.2 proto; untagged claims are still at 2.26.41.6. Nothing tested.
+
 ---
 
 ## 2. TCToken (Trusted Contact Token)
@@ -29,7 +31,7 @@ A server-issued binary token that attests a trusted relationship between two JID
 
 **Job:** `GeneratePrivacyTokenJob` — job name `"generate-tc-token"`. It does not carry a token: it asks the server to (re)issue one (see 2.4).
 
-**Manager:** `PrivacyTokenSendManager` (`C230709y3`)
+**Manager:** `PrivacyTokenSendManager` (`C230709y3`; 2.27.2.2: `X/C51`, same `A01`..`A05` shape, flags 996 / 4063 / 14303 and the `privacy_token_last_batch_time_sec` key confirmed in it)
 
 **Trigger logic (found):**
 - Entry points `C230709y3.A01(C14080dr, UserJid)`, `A02(UserJid)`, `A04(UserJid)`; `A05` is an in-flight dedup set (`A03` removes from it).
@@ -45,6 +47,7 @@ if (c9oI == null || c9oI.A00 < this.A04.A02()) return null;  // expired or missi
 return c9oI.A01;
 ```
 Expiry gate `C14830fL` (TokenBucketValidity):
+- (2.27.2.2: gate = `X/0me`; `A00`/`A01`/`A02`, flags 996/997 and 865/909 and the 15724800 s floor (`0xEFF100`) confirmed)
 - `A02()` (received tokens) = `A00(len=flag 865, validBuckets=flag 909)`
 - `A01()` (sent-timestamp validity) = `min(A00(flag 996, flag 997), A02())`
 - `A00(len, n)` = `max((now/len − (n−1)) * len, now − 15724800)` (15724800 s = 182 days hard floor).
@@ -73,7 +76,9 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 ```
 (Column types for `jid` / primary key are not shown in the two schema classes read; the `jid` column is used as key in all queries. Exact DDL types are inferred.)
 
-**Storage manager:** `PrivacyTokenStore` (`C14820fK`), DB access via `C14840fM`
+(2.27.2.2: the same two tables and three indexes are created in `X/CO3` (`wa_trusted_contacts`) and `X/CO4` (`wa_trusted_contacts_send`); columns and index names unchanged.)
+
+**Storage manager:** `PrivacyTokenStore` (`C14820fK`), DB access via `C14840fM` (2.27.2.2: store `X/0md`, cache name `privacytokendatacache`, `UPDATE_RECEIVED_TOKEN_IF_NEWER`, flags 865 / 3802 / 22012 / 15491 present; method letters rotated and not re-mapped, so the `A0x` names below are 2.26.41.6)
 - In-memory cache: `C12420b9(10, "privacytokendatacache")`
 - Key methods:
   - `A0P(UserJid, byte[], long)` — store received token; only overwrites if the new timestamp is newer ("UPDATE_RECEIVED_TOKEN_IF_NEWER")
@@ -98,9 +103,9 @@ CREATE INDEX sent_real_issue_timestamp_index ON wa_trusted_contacts_send (real_i
 </iq>
 ```
 
-Sent via `A0W(callback, node, id, 299, 32000L)` (`C10140Tq`, `MessageClient`): timeout **32,000 ms** (found). `299` is the IQ request-type int: `A0A` logs it as `MessageClient/sendIqWithCallbackInternal ... type=` and stores it with the pending callback (found). It is a per-request-kind id shared by many IQ call sites (same slot carries values such as 1, 2, 14, 114, 237, 254, 264, 415), not a feature flag. Which value names which request is not listed in the client. Job retry: `A0O` retries unless the error node code is 4xx. The job aborts ("Token timestamp ... missing or too old to send") if no stored token timestamp is valid.
+(2.27.2.2: job class unchanged by name; the literals `299` (`0x12b`) and `32000` (`0x7d00`) now sit inside `GeneratePrivacyTokenJob` itself.) Sent via `A0W(callback, node, id, 299, 32000L)` (`C10140Tq`, `MessageClient`): timeout **32,000 ms** (found). `299` is the IQ request-type int: `A0A` logs it as `MessageClient/sendIqWithCallbackInternal ... type=` and stores it with the pending callback (found). It is a per-request-kind id shared by many IQ call sites (same slot carries values such as 1, 2, 14, 114, 237, 254, 264, 415), not a feature flag. Which value names which request is not listed in the client. Job retry: `A0O` retries unless the error node code is 4xx. The job aborts ("Token timestamp ... missing or too old to send") if no stored token timestamp is valid.
 
-**Incoming (found, `C1S0` case 4888, handler `X.0vv`)** — registered for dictionary token **234** (`"privacy_token"`, table `AbstractC32331E9w`):
+**Incoming (found, `C1S0` case 4888, handler `X.0vv`)** — registered for dictionary token **234** (`"privacy_token"`, table `AbstractC32331E9w`; 2.27.2.2: receiver = `X/14q`, strings `tokens` / `token` / `type` / `trusted_contact` / `sender_lid` / `t` / `required token element to contain data` confirmed; the number 234 was not re-derived in 2.27.2.2):
 
 ```xml
 <notification from="[contact-jid]" sender_lid="[lid]?" t="[t]">
@@ -115,10 +120,10 @@ Only children with `type="trusted_contact"` are stored; missing content throws "
 
 | Where | Class | Shape |
 |-------|-------|-------|
-| 1:1 message stanza | `PrivacyTokenMessageSendStanzaContributor` (`F6I`) | `<tctoken>[bytes]</tctoken>` child; if missing but expected, logs `expected token, but missing` and reports reason `C99E.A07`. Flag **20605** switches to the device's user JID |
-| Multi-device fanout | `AbstractC33466EhY.A01` | `<tctoken>` appended once per user inside the first `<to jid=...>` device node; limited by flag **20605** (bool) and flag **20606** (max users per stanza) |
-| Profile-picture IQ `w:profile:picture` | `C197098a4.A00` | `<picture ...><tctoken>` child |
-| Presence subscribe | `HandlerThreadC21920sG` case 12 / `C18320lY.A07` | `<presence type="subscribe"><tctoken>` |
+| 1:1 message stanza | `PrivacyTokenMessageSendStanzaContributor` (`F6I`; 2.27.2.2: `X/Eu3`, flag 20605 and the 120-byte bound confirmed) | `<tctoken>[bytes]</tctoken>` child; if missing but expected, logs `expected token, but missing` and reports reason `C99E.A07`. Flag **20605** switches to the device's user JID |
+| Multi-device fanout | `AbstractC33466EhY.A01` (2.27.2.2: `X/EU7`, `tctoken` string plus flags 20605 / 20606) | `<tctoken>` appended once per user inside the first `<to jid=...>` device node; limited by flag **20605** (bool) and flag **20606** (max users per stanza) |
+| Profile-picture IQ `w:profile:picture` | `C197098a4.A00` (2.27.2.2: `X/ApE`, strings `w:profile:picture` + `tctoken`) | `<picture ...><tctoken>` child |
+| Presence subscribe | `HandlerThreadC21920sG` case 12 / `C18320lY.A07` (2.27.2.2: `X/0zM`, strings `presence` / `subscribe` / `tctoken`) | `<presence type="subscribe"><tctoken>` |
 
 ### 2.5 GraphQL integration
 
@@ -133,6 +138,8 @@ query_input.put("privacy_token", node);
 
 Fields: `tctoken` (token, Base64 / string-encoded), `timestamp`, nested under `privacy_token`. Callers in 2.26.41.6: BizIntegritySignals, IntegrityFeaturesContext (`use_case INTEGRITY_FEATURES_CONTEXT`), `C229259vZ`, `C23694AKh`, `C20L`.
 
+Callers re-found in 2.27.2.2 (found; `privacy_token` + `tctoken` + `timestamp` strings in each, client `whatsapp-android-mex`): `BizIntegritySignalsGraphQLFetcher`, `IntegrityFeaturesContextFetcher` (`IntegrityFeaturesContextQuery`, `use_case INTEGRITY_FEATURES_CONTEXT`), `X/CUv` (`StartChatContextIntegrityQuery`, `use_case`), `X/C7G` (text-status list response), `X/RQd` (user-info query with `include_integrity_signals`). Mapping of `C229259vZ` / `C23694AKh` / `C20L` to these ids was not done (changed in 2.27.2.2: the caller set is the list above, not the 2.26.41.6 ids). Further `privacy_token` holders not read: `X/RIu`, `X/CWL`, `X/P9B`, `X/DbD`, `X/DmW`.
+
 ### 2.6 Proto definition
 
 Not in a `JidGroupInfo` message: no class of that name exists in 2.26.41.6. The persisted-token fields are on the `Conversation` proto (`BD1`, `id` = 1, `messages` = 2) (found, `*_FIELD_NUMBER` constants):
@@ -140,9 +147,11 @@ Not in a `JidGroupInfo` message: no class of that name exists in 2.26.41.6. The 
 | Field | Number | Type |
 |-------|--------|------|
 | `tcToken` | **21** | bytes |
-| `tcTokenTimestamp` | **22** | int64 |
+| `tcTokenTimestamp` | **22** | uint64 (2.27.2.2 / deobfuscated proto; earlier text said int64) |
 | `contactPrimaryIdentityKey` | **23** | bytes |
-| `tcTokenSenderTimestamp` | **28** | int64 |
+| `tcTokenSenderTimestamp` | **28** | uint64 (same correction) |
+
+(2.27.2.2: numbers 21 / 22 / 23 / 28 unchanged; carrier class `X/DAd`, `*_FIELD_NUMBER` = `0x15` / `0x16` / `0x17` / `0x1c`; business proto identical.)
 
 The 2.26.26.4 claim `JidGroupInfo.tcToken = 8` / `contactPrimaryIdentityKey = 9` does not hold for this build.
 
@@ -158,6 +167,7 @@ A **client-computed HMAC** over the recipient JID string, keyed with an account-
 ```
 cstoken = HMAC-SHA256(key=nctSalt, data=utf8(recipientJid.toString()))
 ```
+(2.27.2.2: contributor `X/Eu1`, HMAC helper `X/1l9` via `Mac.getInstance("HmacSHA256")`; the recipient string is `Jid.getRawString()`; behaviour unchanged.)
 Output: 32 bytes, raw. The code only checks that the string is non-empty (log: `NctTokenGenerator/ recipient LID is empty`), which suggests the recipient is a LID (inferred). The exact `<user>@lid` input form is a WA Web-only statement from the 2.26.26.4 report; it is not applicable to Android and not checkable from the APK.
 
 ### 3.2 NctSalt — where it comes from
@@ -174,17 +184,19 @@ if (salt == null) {
     putLong("nct_salt_last_sync_ts", 0L);
 }
 ```
+(2.27.2.2: provider `X/4ih` with the same create / load / companion-skip logs; `nct_salt` also in `X/08H` and `X/DL8`.)
 Storage `C2X8`: SharedPrefs key `"nct_salt"`, Base64 (`NO_WRAP`). So the origin is local `SecureRandom` on the primary (found), not server-generated.
 
 **Trigger (found, `NewChatMessageCappingAsyncInit` = `C2AE`)**: on app foreground / async-init:
+- (2.27.2.2: scheduler `X/58g`, logs `sync skipped, interval not elapsed` / `NCT salt ready, scheduling SyncD push`; flag literals 24915 and 26897 confirmed.)
 - Flag **24915** (bool): enables NCT salt creation and sync.
 - If `nct_salt_last_sync_ts == 0` or flag **26897** (int, seconds) > 0 and elapsed >= that interval: write the new `nct_salt_last_sync_ts` and schedule a SyncD push (`C3MD` case 36 → `SyncdUpdateHelperImpl/syncNctSalt`).
 
-**Sync mutation (found, `NctSaltSyncMutation` = `C52032Bk`)**: carries raw `byte[]` salt, action `EnumC24865AnN.A0x` (`"NctSaltSyncAction"`, key `"nct_salt_sync"`), wrapped into `SyncActionValue` field **80**. Pushed to companions via `C12440bB.A0U/A0O`.
+**Sync mutation (found, `NctSaltSyncMutation` = `C52032Bk`)**: carries raw `byte[]` salt, action `EnumC24865AnN.A0x` (`"NctSaltSyncAction"`, key `"nct_salt_sync"`), wrapped into `SyncActionValue` field **80**. Pushed to companions via `C12440bB.A0U/A0O`. (2.27.2.2: mutation `X/DKr` logs `NctSaltSyncMutation{`; sync enum `X/P9L`, key `nct_salt_sync`; wrapper `SyncActionValue` = `X/PXV`, `NCT_SALT_SYNC_ACTION_FIELD_NUMBER` = `0x50` (80), `NctSaltSyncAction` = `X/D3K`.)
 
-**Receive on companion (found, `NctSaltSyncMutationHandler` in `C0XG`)**: when on a companion, `A0S` stores the salt via `C2X8.A03` ("Received NCT salt from primary, storing"). Handler enabled by flag **25253** (bool).
+**Receive on companion (found, `NctSaltSyncMutationHandler` in `C0XG`)**: when on a companion, `A0S` stores the salt via `C2X8.A03` ("Received NCT salt from primary, storing"). Handler enabled by flag **25253** (bool). (2.27.2.2: handler `X/DFy`, flag `0x62a5` = 25253 and the log string confirmed.)
 
-**HistorySync (found, `CMP`)**: `HistorySync.nctSalt` (`C25838BCy.nctSalt_`, presence bit 512) is stored via `C2X8.A03` ("stored NCT salt from history sync"). Field number **19** (`C25838BCy.NCT_SALT_FIELD_NUMBER`, found).
+**HistorySync (found, `CMP`)**: `HistorySync.nctSalt` (`C25838BCy.nctSalt_`, presence bit 512) is stored via `C2X8.A03` ("stored NCT salt from history sync"). Field number **19** (`C25838BCy.NCT_SALT_FIELD_NUMBER`, found). (2.27.2.2: `HistorySync` = `X/DAY` (`NCT_SALT_FIELD_NUMBER` = `0x13`), processor `X/EUK` logs `stored NCT salt from history sync`.)
 
 ### 3.3 Proto fields
 
@@ -216,7 +228,7 @@ DB: `"nct_salt"` column registered in `wa.db` schema (`C09E`, entry `C33501Un("n
 | HMAC-SHA256 computation | **Found in Java** (`AbstractC38971i1`, `javax.crypto.Mac`) | JavaScript |
 | Token injection into stanza | **Found in Java** (`NctTokenMessageSendStanzaContributor` = `F6G`) | `<cstoken>` node |
 
-**Stanza contributor (found, `F6G.ASY`)**, in order:
+**Stanza contributor (found, `F6G.ASY`; 2.27.2.2: `X/Eu1`, order and log strings unchanged, flag literals 24941 / 18639 confirmed)**, in order:
 ```
 flag 24941 off                    → nothing
 recipient not a 1:1 user JID      → skip ("not a 1:1 user JID")
@@ -393,6 +405,8 @@ NctSaltSyncAction nctSaltSyncAction = 80;
 | **14303** / **15491** | bool | PN/LID normalisation behaviour in manager / store |
 | `wa_nct_token_send_enabled` | AB-prop (Web) | WA Web-only CSToken send gate; not applicable to Android (string absent from the APK; Android gate is flag 24941) |
 
+2.27.2.2: flag literals 996, 997, 865, 909, 4063, 3802, 22012, 14303, 15491, 20605, 20606, 24915, 26897, 24941, 18639, 25253 all re-found at the same kinds of call sites (found); semantics unchanged, live values unknown. New row, Business only: AB flag **22648** `SMB_DIRECT_TRANSFER_PRIVACY_TOKEN_TABLES` (default `true` in the research archive's 2.27.2.2 flag sweep; found as name/default, function inferred from the name: privacy-token tables in a Business direct transfer). Consumer references to the same flag id exist in the tree; role not read.
+
 Flag semantics are read from usage; live server values are unknown.
 
 ---
@@ -406,7 +420,7 @@ Flag semantics are read from usage; live server values are unknown.
 | Android log `recipient LID is empty` | Empty JID string passed to generator | Ensure recipient JID is resolved |
 | Server `463` error after send | LID string format wrong | (2.26.26.4, not re-verified; no 463 handler in the message-send, `F6G`, `AbstractC38971i1` or privacy-token job paths of 2.26.41.6. The only app-level 463 branch found is the create-group `onError` in `NewGroup`, unrelated) |
 | `GeneratePrivacyTokenJob` fails | 4xx from server is not retried; other errors retried | Re-request after bucket rolls over |
-| Stored token ignored | Older than `C14830fL.A02()` or bucket expired | Wait for new `privacy_token` notification |
+| Stored token ignored | Older than `C14830fL.A02()` (2.27.2.2: `X/0me`) or bucket expired | Wait for new `privacy_token` notification |
 
 ---
 
@@ -452,3 +466,37 @@ Flag semantics are read from usage; live server values are unknown.
 | `wa_nct_token_send_enabled`, WA Web column | claimed | Web-only, not applicable to Android; Android gate is flag 24941 |
 | `463` | claimed | no code site on the send path; unverified |
 | ACSToken | "string not found" | ACS config class `C31991Nz` found (`acs.whatsapp.com/graphql`); Privacy Pass description is Web-only/unverified |
+
+---
+
+## 10. Changes 2.26.41.6 → 2.27.2.2 (selective re-verification, 2026-12-31)
+
+Net result (found): no behavioural change in the tctoken/cstoken path; class ids rotated. Method names inside rotated classes also rotated and were not re-mapped. Business 2.27.2.2 proto carries the same field numbers. Nothing tested.
+
+| Role | 2.26.41.6 | 2.27.2.2 |
+|------|-----------|----------|
+| PrivacyTokenSendManager | `C230709y3` | `X/C51` |
+| Bucket-validity gate | `C14830fL` | `X/0me` |
+| PrivacyTokenStore | `C14820fK` | `X/0md` |
+| `wa_trusted_contacts` / `_send` DDL | `C23627AHs` / `C23628AHt` | `X/CO3` / `X/CO4` |
+| Batch-time pref `privacy_token_last_batch_time_sec` | `C230709y3` / `AHP` | `X/C51`, `X/CNH` |
+| Incoming token receiver | `X.0vv` | `X/14q` |
+| `<tctoken>` message contributor | `F6I` | `X/Eu3` |
+| `<tctoken>` fanout | `AbstractC33466EhY` | `X/EU7` |
+| Profile-picture IQ / presence subscribe | `C197098a4` / `C18320lY` | `X/ApE` / `X/0zM` |
+| cstoken contributor | `F6G` | `X/Eu1` |
+| HMAC helper | `AbstractC38971i1` | `X/1l9` |
+| Salt provider / re-sync scheduler | `C67592to` / `C2AE` | `X/4ih` / `X/58g` |
+| Salt sync mutation / handler / action enum | `C52032Bk` / `C0XG` | `X/DKr` / `X/DFy` / `X/P9L` |
+| `SyncActionValue` / `NctSaltSyncAction` | `C49639Lse` / `C49554LrH` | `X/PXV` / `X/D3K` |
+| `HistorySync` / processor | `C25838BCy` / `CMP` | `X/DAY` / `X/EUK` |
+| `Conversation` | `BD1` | `X/DAd` |
+
+| Item | Change |
+|------|--------|
+| GraphQL `privacy_token` callers | caller set re-found (section 2.5); old ids not mapped |
+| `GeneratePrivacyTokenJob` | 32000 ms and 299 literals located in the job class itself (found); meaning of 299 stays an IQ request-type id (inferred) |
+| `tcTokenTimestamp` / `tcTokenSenderTimestamp` | typed uint64 in the extracted proto (report said int64; not a wire change, 2.26.41.6 proto already uint64) |
+| ACS tokens | `WAACSTokenUtils` absent; `ACSTokenProviderImpl`, `AcsTokenRepository`, `SnaplAcsTokenWarmer` exist; `C31991Nz` not re-resolved; separation from cstoken stays inferred |
+| Dictionary token 234 / `privacy_token` | strings `tctoken`, `cstoken`, `privacy`, `token` sit together in the constant table `X/1oK`; the number 234 itself not re-derived (unknown) |
+| Native libs | no tctoken/cstoken claim made; not examined |

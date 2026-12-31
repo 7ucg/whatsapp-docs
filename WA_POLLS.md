@@ -1,12 +1,12 @@
 # WhatsApp Polls — Full RE Report
-**Version:** 2.26.41.6 | **Date:** 2026-11-01
-**Scope:** poll message family (`pollCreationMessage` through `pollCreationMessageV6`, `pollCreationOptionImageMessage`, `pollAddOptionMessage`, `pollUpdateMessage`, `pollResultSnapshotMessage`/`V3`), version history and send/receive selection logic, creation validation and limits, image-poll option linking, vote selection and privacy model, multi-select vs single-select, poll editing, forward-time result snapshotting, feature flags
+**Version:** 2.27.2.2 | **Date:** 2026-12-31
+**Scope:** poll message family (`pollCreationMessage` through `pollCreationMessageV6`, `pollCreationOptionImageMessage`, `pollAddOptionMessage`, `pollUpdateMessage`, `pollResultSnapshotMessage`/`V3`), version history and send/receive selection logic, creation validation and limits, image-poll option linking, vote selection and privacy model, multi-select vs single-select, poll editing, forward-time result snapshotting, feature flags, 2.27.2.2 re-verification
 
 ---
 
 ## 1. What it is
 
-A poll is a `Message` sub-object (`PollCreationMessage`, reused unchanged across six versioned top-level fields) carrying a question, a list of options, a selection cap, and optional quiz/end-time/visibility settings. Votes (`pollUpdateMessage`), added options (`pollAddOptionMessage`) and edits (`secretEncryptedMessage`) are separate follow-up messages bound to the creation message's id and keyed off its per-message secret; that encryption (HKDF use cases, AES-GCM, AAD, identity retry) is covered in [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) and is not repeated here. This report covers the message-type layer: which field carries what, how the client chooses between them, validation and limits, and what the poll-specific handlers do with the decrypted payloads. All findings are static analysis of the decompiled 2.26.41.6 APK (Java sources under `java_src/`, plus `res/values/strings.xml`); nothing was captured on the wire. Tiers: **found** = read in code/resources, **inferred** = deduced from code, **unknown** = not resolved.
+A poll is a `Message` sub-object (`PollCreationMessage`, reused unchanged across six versioned top-level fields) carrying a question, a list of options, a selection cap, and optional quiz/end-time/visibility settings. Votes (`pollUpdateMessage`), added options (`pollAddOptionMessage`) and edits (`secretEncryptedMessage`) are separate follow-up messages bound to the creation message's id and keyed off its per-message secret; that encryption (HKDF use cases, AES-GCM, AAD, identity retry) is covered in [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) and is not repeated here. This report covers the message-type layer: which field carries what, how the client chooses between them, validation and limits, and what the poll-specific handlers do with the decrypted payloads. All findings are static analysis of the decompiled 2.26.41.6 APK (Java sources under `java_src/`, plus `res/values/strings.xml`); nothing was captured on the wire. Claims were re-checked against the 2.27.2.2 apktool/smali tree and proto extraction (2026-12-31); obfuscated ids in §2–§14 are 2.26.41.6 ids unless a `(2.27.2.2: ...)` tag gives the rotated one, and §20 lists what changed. Class names shown as `X/...` in §20 are 2.27.2.2 smali ids and rotate per build. Tiers: **found** = read in code/resources, **inferred** = deduced from code, **unknown** = not resolved.
 
 | Entity | Field in `Message` | Proto type | Role |
 |--------|--------------------|-----------|------|
@@ -22,7 +22,7 @@ A poll is a `Message` sub-object (`PollCreationMessage`, reused unchanged across
 | `pollResultSnapshotMessage` | **88** | `PollResultSnapshotMessage` (`DSF`) | static result snapshot, poll forwarded to another chat |
 | `pollResultSnapshotMessageV3` | **115** | `PollResultSnapshotMessage` | same, quiz variant (vote counts zeroed) |
 
-Field numbers verified directly against `C30628DTw` (the `Message` proto class), which declares all eleven `POLL_*_FIELD_NUMBER` constants matching the table above.
+Field numbers verified directly against `C30628DTw` (the `Message` proto class), which declares all eleven `POLL_*_FIELD_NUMBER` constants matching the table above. (2.27.2.2: all eleven numbers unchanged in the extracted proto, `Message` = `DAz`, `PollCreationMessage` = `DA3`, `FutureProofMessage` = `DAf`, `PollUpdateMessage` = `D81`, `PollAddOptionMessage` = `D70`, `PollResultSnapshotMessage` = `D80`; found.)
 
 ---
 
@@ -43,6 +43,7 @@ Field numbers verified directly against `C30628DTw` (the `Message` proto class),
 | `endTime` | **9** | int64 | poll close timestamp (ms) |
 | `hideParticipantName` | **10** | bool | "Hide voter names" (§10) |
 | `allowAddOption` | **11** | bool | "Allow others to add options" (§6) |
+| `shuffleOptions` | **12** | bool | present in the 2.26.49.6 and 2.27.2.2 protos, absent from the 2.26.41.6 and 2.26.45.10 extractions (new after 2.26.45.10); see §20.2 |
 
 `PollCreationMessage.Option` (`C30529DQb`): `optionName` **1** (string), `optionHash` **2** (string, only populated for image-poll options, §5).
 
@@ -54,7 +55,7 @@ The client stores a parsed poll as `C13J` (quiz image variant `C13K`), with opti
 
 ## 3. Version history
 
-### 3.1 Which field is used to send (found, `F2N.A00`/`A02`)
+### 3.1 Which field is used to send (found, `F2N.A00`/`A02`; 2.27.2.2: `X/Emu.A00`/`A02`/`A03`, see §20.1)
 
 ```text
 pollType == QUIZ (correct answer set)              -> pollCreationMessageV5
@@ -124,7 +125,7 @@ A separate context flag (`c33371Eg0.A0W`) short-circuits both the name-length an
 
 ### 5.1 Structure and linking (found)
 
-`pollCreationOptionImageMessage` (field 90) wraps an ordinary uploaded `ImageMessage` inside a `FutureProofMessage` — the image is **not** embedded in `PollCreationMessage.Option`. Each option image is sent as its own child message, associated with the (not-yet-sent) poll via `MessageContextInfo.messageAssociation`, association type `MEDIA_POLL = 6` (`AnonymousClass122.MEDIA_POLL`; this build's enum value — a prior build had it at 7, the numeric value is not stable across versions and must be re-read per release). The "MediaPollAssociationProvider" send-side helper (in `C20M`) counts `message_association` rows for the parent poll's row id and association type `6`; once the count reaches the option count, all option images are considered uploaded and the client proceeds to send the poll itself with `pollContentType = IMAGE`.
+`pollCreationOptionImageMessage` (field 90) wraps an ordinary uploaded `ImageMessage` inside a `FutureProofMessage` — the image is **not** embedded in `PollCreationMessage.Option`. Each option image is sent as its own child message, associated with the (not-yet-sent) poll via `MessageContextInfo.messageAssociation`, association type `MEDIA_POLL = 6` (`AnonymousClass122.MEDIA_POLL`; this build's enum value — a prior build had it at 7, the numeric value is not stable across versions and must be re-read per release) (changed in 2.27.2.2: `MEDIA_POLL = 7`, found in both the extracted proto and the `X/1Dg` enum smali; the research archive's 2.26.35.8 and 2.26.49.6 readings are also 7, so the "6" above is most likely a misread of 2.26.41.6 rather than a real renumbering, inferred). The "MediaPollAssociationProvider" send-side helper (in `C20M`) counts `message_association` rows for the parent poll's row id and association type `6` (2.27.2.2: `7`); once the count reaches the option count, all option images are considered uploaded and the client proceeds to send the poll itself with `pollContentType = IMAGE`.
 
 ### 5.2 Option hash for image options (inferred, carried from an earlier build, not re-derived line-by-line in 2.26.41.6)
 
@@ -165,7 +166,7 @@ Builds one `Option` from the new name (and, for image polls, its hash), attaches
 | `addOption` present | `poll_add_option_missing_poll_option` |
 | Option name non-empty, ≤ 2500 chars | `poll_add_option_invalid_option` |
 
-The resulting local object is secret-encrypted for transport using use case `Poll Add Option` (confirmed call into the message-secret helper with `AnonymousClass122.POLL_ADD_OPTION` as the association tag). Added options are tracked for existing-option matching the same way image-poll options are (association type `POLL_ADD_OPTION = 18`).
+The resulting local object is secret-encrypted for transport using use case `Poll Add Option` (confirmed call into the message-secret helper with `AnonymousClass122.POLL_ADD_OPTION` as the association tag). Added options are tracked for existing-option matching the same way image-poll options are (association type `POLL_ADD_OPTION = 18`) (changed in 2.27.2.2: `POLL_ADD_OPTION = 20`, found in the proto and `X/1Dg`; same caveat as `MEDIA_POLL` above).
 
 ---
 
@@ -173,7 +174,7 @@ The resulting local object is secret-encrypted for transport using use case `Pol
 
 Full crypto (HKDF use case `Poll Vote`, AAD, AES-GCM, LID/PN identity retry) is in [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) §3–§7; this section covers only what the poll-vote handler (`DUA`, extends `F2P`) does with the plaintext.
 
-### 7.1 Two send/receive paths (found)
+### 7.1 Two send/receive paths (found in 2.26.41.6; changed in 2.27.2.2: single path, see §20.3)
 
 AB bool **6772** selects between:
 - **on** (current): a shared encryption helper (`C33285Eeb`) builds the ciphertext and `MessageKey`; vote retried from a previously stored `(iv, payload)` pair when present instead of re-encrypting.
@@ -286,7 +287,7 @@ Forwarding a live poll to another chat does **not** forward the interactive poll
 
 `name` **1** (string), `pollVotes` **2** (repeated `PollVote` — `optionName` **1**, `optionVoteCount` **2**), `contextInfo` **3**, `pollType` **4** (same `PollType` enum as creation).
 
-### 12.3 Validation (found, `F39`)
+### 12.3 Validation (found, `F39`; 2.27.2.2: `X/Eo3`, same limits, errors `poll_result_snapshot_missing_name`/`_invalid_name`/`_invalid_options_count`/`_invalid_option`)
 
 Same shape of checks as creation: name 1–5000 chars, at least 2 options, at most `min(AB 1408, 12)` options, each option name 1–2500 chars. For the **quiz** variant (`V3`), vote counts are forced to 0 on send — a forwarded quiz snapshot never discloses tallies, only the question and option list.
 
@@ -309,15 +310,15 @@ Same shape of checks as creation: name 1–5000 chars, at least 2 options, at mo
 
 | ID | Type | Controls |
 |----|------|----------|
-| **1408** | int | server-configured max poll option count, hard client ceiling 12 regardless of value |
+| **1408** | int | server-configured max poll option count, hard client ceiling 12 regardless of value (2.27.2.2: unchanged, `min(1408, 12.0)` in `X/Emu`) |
 | **24884** | bool | honour `endTime` on receive of an extended poll (V5/V6); off -> downgraded to a future-proof placeholder |
 | **24885** | int | gates acceptance of `hideParticipantName` on receive (exact polarity unresolved) |
 | **24886** | int | poll edit receive gate; 0 -> rejected, error 10016 |
 | **25758** | int (truthy) | poll add-option receive gate (error 10017); also gates duplicate-trimmed-option rejection on creation |
 | **31593** | bool | stamp `pollNameHash`/`lastEditStanzaId` metadata on an outgoing vote |
-| **6772** | bool | poll vote: shared encryption helper (on) vs legacy inline path (off) |
+| **6772** | bool | poll vote: shared encryption helper (on) vs legacy inline path (off) (2.27.2.2: const not found in the vote handler; only the shared-helper path remains, §20.3) |
 | **37909** | bool | permits a poll with zero options in a specific (unresolved) parse context |
-| **2321** | bool | extra telemetry detail logged when a vote is rejected as past the poll end time |
+| **2321** | bool | extra telemetry detail logged when a vote is rejected as past the poll end time (2.27.2.2: const not found in the vote handler `X/DCL`; see §20.3) |
 
 Message-secret-layer flags that also affect polls (edit use case gate **17811**, generation gates, etc.) are documented in [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md) §16 and not repeated here.
 
@@ -410,3 +411,44 @@ Nothing poll-specific beyond what is already stated there was independently re-v
 | Parse-context value (`c33371Eg0.A00 == 1`) that enables the zero-option bypass (AB **37909**) | not identified (history sync vs. another path) |
 | Whether the stock creation UI can send `selectableOptionsCount` values other than 1 or "all options" | inferred from a single boolean toggle string, not confirmed against UI code |
 | `MEDIA_POLL` association numeric value stability across versions | found as 6 in 2.26.41.6; a prior build used a different value, so do not hardcode it across versions |
+
+---
+
+## 20. 2.27.2.2 re-verification (2026-12-31)
+
+Static re-check of this report's key claims against the 2.27.2.2 consumer apktool tree and `Tools/proto-extractor/research/2.27.2.2`; the research archive's `message-secret-encryption` re-verification (2026-12-30) reports the secret layer unchanged. No runtime test. Poll-related proto diff 2.26.49.6 -> 2.27.2.2: none. Tiers: found = read in smali/proto.
+
+### 20.1 Confirmed unchanged (found)
+
+| Claim | 2.27.2.2 evidence |
+|-------|-------------------|
+| Field numbers 49/60/64/93/111/119 creation, 90 option image, 121 add option, 50 update, 88/115 snapshot | extracted proto (`DAz`) |
+| `PollCreationMessage` fields 1-11, `PollAddOptionMessage` 1-3, `PollUpdateMessage` 1-4, `PollResultSnapshotMessage` 1-4, `PollVoteMessage.selectedOptions` 1 | extracted proto (`DA3`, `D70`, `D81`, `D80`, `D1y`) |
+| Validator limits: name 5000 (`0x1388`), option 2500 (`0x9c4`), `min(AB 1408, 12.0)`, vote selection <= 12 (`0xc`) | `X/Emu`, `X/Ems`, `X/EFr`, `X/Eo3` |
+| AB ids 1408, **24884**, **24885**, **25758**, **37909** on the creation/receive path; **25758** on add-option; **31593** (vote metadata stamp); **24886** (poll edit) and **25758** (add option) kill-switches | `X/Emu` (`0x580`, `0x6134`, `0x6135`, `0x649e`, `0x9415`), `X/Ems`, `X/DCL` (`0x7b69`), `X/EoZ` (`0x6136`, `0x649e`) |
+| Error codes **10016** (poll edit) and **10017** (add option) | `X/EoZ` (`0x2720`, `0x2721`), `X/Ems` (`0x2721`) |
+| Error/log strings `poll_creation_*`, `poll_vote_*`, `poll_add_option_*`, `poll_update_past_end_time`, `poll_update_tc_drop`, `poll_edit_invalid_edits`/`_option_edits`/`_time`, `poll downgraded to FMessageFuture`, `unstamped` | `X/Emu`, `X/Ems`, `X/EFr`, `X/DCL`, `X/Eop` (poll edit validator), `X/Eoo` |
+| Send selection (quiz -> V5, community subgroup -> V2, hide/endTime/allowAddOption -> V6, else V3), V4 unwrap on receive | `X/Emu.A00`/`A03`, `X/D1S.A0w`=V3, `A0x`=V5, `A0y`=V6 |
+| UI strings "Hide voter names", "Allow others to add options", "Allow multiple answers", "Select one", "Select one or more", "Couldn't edit poll"; poll-edit UI package `com.whatsapp.polls.ui.edit` and `getPollRemoveOptionRollout` still present; no new wire op for edit/remove | `res/values/strings.xml`, smali (`PollEditActivity`, `KkP`) |
+
+### 20.2 New or changed in 2.27.2.2
+
+| Item | Detail | Tier |
+|------|--------|------|
+| `PollCreationMessage.shuffleOptions` **12** (bool) | Proto field set in 2.26.49.6 and 2.27.2.2, absent in 2.26.41.6/2.26.45.10 extractions. Send: `X/Emu.A00` writes it (presence bit `0x400`) when the local poll object's nullable Boolean (`X/1Dc.A05`) is non-null; receive: `X/Emu.A01` copies it back into that object. It is not one of the V6 triggers (`X/Emu.A03` only tests hide-names, end time, add-option), so a poll with only shuffle goes out in V3 (field 64). A string "Shuffle options for followers" exists in resources, suggesting a channel (followers) poll setting; its UI path was not traced | found (proto, smali); channel link inferred |
+| `MEDIA_POLL` = **7**, `POLL_ADD_OPTION` = **20** | See §5.1/§6.3 tags; the report's earlier 6 and 18 do not match the research archive's proto extractions | found |
+| New send gate in `X/Emu.A00`: boolean AB **45557** (`0xb1f5`, `X/Do1.A02`, code default false) | When on, the path `X/Emu.A02` is taken instead of the V2/V3/V5/V6 selection of §3.1: slot V3 if the chat JID type is 21 (`0Cj.A0a`, meaning of type 21 not resolved), otherwise V6, with no quiz/extras test. Flag semantics and live value unknown | found (code); meaning unknown |
+
+### 20.3 Vote path (changed)
+
+The `DCL` vote handler (2.26.41.6 `DUA`) no longer contains the AB **6772** branch or the AB **2321** const. Send (`DCL.AHK`) builds an `X/EC6` and calls `EPi.A03`; receive (`DCL.A01`) builds an `X/ED2` and calls `EPi.A04`, both with use case `Poll Vote` (found). The only AB read left in the handler that this report tracks is **31593**. The legacy inline HKDF/AES-GCM branch of §7.1 is not present in 2.27.2.2 (found: absence in `DCL`; the flag ids may still exist elsewhere, not searched beyond `smali_classes8/X` and `smali/X`). The `X/EPi` helper takes the AAD (target id, NUL, modifier JID) as described in [WA_MESSAGE_SECRETS.md](./WA_MESSAGE_SECRETS.md).
+
+### 20.4 Not re-verified in 2.27.2.2
+
+| Item | State |
+|------|-------|
+| Image-option `optionHash` formula (§5.2) | still inferred, computing class not located |
+| §8 edit validator details (FMessage type 66, unchanged-field list, `EOI.A01()` rename flag) | `X/Eop` strings present; logic not re-read |
+| §9.1 `C13J.A00` SHA-256 helper, §12.1 forward converter `F1A`, quiz count zeroing | not re-read; snapshot validator `Eo3` limits confirmed |
+| §15 Baileys claims | not re-checked |
+| Business build (2.27.2.2-business) | not checked |

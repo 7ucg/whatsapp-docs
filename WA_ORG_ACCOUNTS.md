@@ -18,35 +18,36 @@ An "org" (internal naming throughout, never expanded to "organization" in any st
 | Team/role taxonomy | `team`, `team_options`, `selected_team` | found as state fields; semantics of individual team values not resolved | grouping of members within an org |
 | Directory relationship | `relationship` (`OrgDirectory`), only observed value `"CONTACT"` | — | the only relationship-filter value seen; other ordinal→string mappings are `unknown` |
 
-All of these field names are read verbatim as `const-string` literals immediately preceding a `GraphQlCallInput`/`LX/0jN` setter call in `com/whatsapp/orgs/data/graphql/GraphQlOrgApi.smali` and `com/whatsapp/orgs/data/graphql/mex/OrgEmailCodeClient.smali` (2.26.45.10), plus the `OrgJoinViewModel` state-object field list — all **found**. The step ordering that strings these ops into a flow (section 3) is **inferred** from how the state fields line up, not from a single traced call sequence.
+All of these field names are read verbatim as `const-string` literals immediately preceding a `GraphQlCallInput`/`LX/0jN` setter call in `com/whatsapp/orgs/data/graphql/GraphQlOrgApi.smali` and `com/whatsapp/orgs/data/graphql/mex/OrgEmailCodeClient.smali` (2.26.45.10), plus the `OrgJoinViewModel` state-object field list — all **found**. **2.27.2.2 re-read (found):** the same classes exist under the same package names (now `smali_classes10`); `org_id`, `org_name`, `org_member_count`, `org_icon_url`/`org_icon_handle`/`org_icon_full_url`, `org_description`, `org_directory_complete`, `org_member_tag_options`, `team`/`team_options`/`selected_team`, `display_name`/`display_last_name`, `username_pending_email`/`rejoin_after_username`/`username_screen_open`, `joined`, `failed` are all still literal state keys; new keys `join_member_tag`, `last_email` (`OrgJoinViewModel`), `member_tag_name`/`member_tag_options` (`OrgJoinActivity`). `link_token` is no longer a `OrgJoinViewModel` key but is still read in `OrgJoinActivity`, `OrgInviteLandingActivity` and `OrgInviteEntry`. The step ordering that strings these ops into a flow (section 3) is **inferred** from how the state fields line up, not from a single traced call sequence.
 
 ---
 
 ## 2. Operation catalog
 
-9 operations across two transports, all in `com.whatsapp.orgs`. 7 on `www` (`GraphQlOrgApi`, persisted-doc_id GraphQL via `Lcom/facebook/pando/TreeWithGraphQL`), 2 on `mex` (`OrgEmailCodeClient`). Variables are **found** from the call site in every row below.
+9 operations across two transports in 2.26.45.10, all in `com.whatsapp.orgs`. 7 on `www` (`GraphQlOrgApi`, persisted-doc_id GraphQL via `Lcom/facebook/pando/TreeWithGraphQL`), 2 on `mex` (`OrgEmailCodeClient`). Variables are **found** from the call site in every row below. **Changed in 2.27.2.2 (found, `client_persist_ids` + smali):** 10 operations — 8 `www` in `GraphQlOrgApi` (`OrgMemberSearch` removed, `OrgGet` added since 2.26.47.6), 2 `mex` unchanged. Two rows were re-keyed again (`OrgGet`, `OrgList`); `OrgDirectory` lost `first`/`after`. The 2.27.2.2 column is authoritative; the other columns are 2.26.45.10.
 
-| Op | Transport | doc_id (2.26.45.10) | Type | Variables | Purpose |
-|---|---|---|---|---|---|
-| `OrgInvitePreview` | www | `29166886682947630` | Query | `link_token` | preview org (name/icon/member count) before committing to join |
-| `OrgCheckDisplayName` | www | `28738875225734024` | Query | `display_name` | availability/policy check for the member's display name inside the org |
-| `OrgCheckEmailEligibility` | www | `28705126895811065` | Query | `link_token`, `email` | is this email usable for this specific org invite |
-| `OrgSendEmailCode` | mex | `28659396457057459` | Mutation | `email` | send email OTP |
-| `OrgVerifyEmailCode` | mex | `29096159596657036` | Mutation | `email`, `code` | verify email OTP |
-| `OrgJoin` | www | `29366364109633604` | Mutation | `link_token`, `email`, `org_display_name`, `member_tag`, `org_display_last_name` | final join submission |
-| `OrgDirectory` | www | `28698253656512395` (rotated from `28049955604655823` in 2.26.41.6) | Query | `org_id`, `relationship` (only `"CONTACT"` observed), `first`, `after` | paginated member directory, post-join |
-| `OrgMemberSearch` | www | `39884553687825642` (rotated from `28199835469697557`) | Query | `query`, `org_id`, `first`, `after` | search within the member directory |
-| `OrgLeaveMutation` | www | `28491454287217875` | Mutation | `org_id` | leave the org, any time after joining |
-| `OrgList` | www | `28999557569709709` (rotated from `27920891847589435`) | Query | `unknown` (no static call site found beyond the doc_id/rotation) | list orgs the account belongs to |
+| Op | Transport | doc_id (2.26.45.10) | doc_id (2.27.2.2) | Type | Variables | Purpose |
+|---|---|---|---|---|---|---|
+| `OrgInvitePreview` | www | `29166886682947630` | unchanged | Query | `link_token` | preview org (name/icon/member count) before committing to join |
+| `OrgCheckDisplayName` | www | `28738875225734024` | unchanged; response root `xwa_org_check_display_name` (found) | Query | `display_name` | availability/policy check for the member's display name inside the org |
+| `OrgCheckEmailEligibility` | www | `28705126895811065` | unchanged | Query | `link_token`, `email` | is this email usable for this specific org invite |
+| `OrgSendEmailCode` | mex | `28659396457057459` | unchanged | Mutation | `email` | send email OTP |
+| `OrgVerifyEmailCode` | mex | `29096159596657036` | unchanged | Mutation | `email`, `code` | verify email OTP |
+| `OrgJoin` | www | `29366364109633604` | unchanged | Mutation | `link_token`, `email`, `org_display_name`, `member_tag`, `org_display_last_name` | final join submission |
+| `OrgDirectory` | www | `28698253656512395` (rotated from `28049955604655823` in 2.26.41.6) | `28683672538000804` (rotated in 2.26.47.6, unchanged since) | Query | `org_id`, `relationship` (only `"CONTACT"` observed); `first`/`after` **no longer set** in 2.27.2.2 (found: only `org_id` + `relationship` are written to the variable map) | paginated member directory, post-join |
+| `OrgMemberSearch` | www | `39884553687825642` (rotated from `28199835469697557`) | **removed** (absent from `client_persist_ids` since 2.26.47.6; no `OrgMemberSearch` literal in 2.27.2.2 smali) | Query | `query`, `org_id`, `first`, `after` (2.26.45.10) | search within the member directory; whether `OrgMemberSearchController` now searches locally is **inferred**, not traced |
+| `OrgLeaveMutation` | www | `28491454287217875` | unchanged | Mutation | `org_id` | leave the org, any time after joining |
+| `OrgList` | www | `28999557569709709` (rotated from `27920891847589435`) | `29042472852120035` (was `29345578898425062` in 2.26.47.6-2.26.49.6) | Query | none: 2.27.2.2 call site (`fetchMyOrgs`) writes no variables, empty map (found); 2.26.45.10 `unknown` | list orgs the account belongs to |
+| `OrgGet` (new in 2.26.47.6) | www | absent | `30272810935741150` (was `27050759911288116` in 2.26.47.6-2.26.49.6) | Query | `org_id` | fetch one org by id; called from `OrgRepository` (`fetchOrgNow` path, **inferred** from the log string) |
 
-All 7 `www` ops live in one class, `com/whatsapp/orgs/data/graphql/GraphQlOrgApi.smali`; both `mex` ops in `com/whatsapp/orgs/data/graphql/mex/OrgEmailCodeClient.smali`. Namespace/schema for the `www` ops is `whatsapp-android-www`; for the `mex` ops, `whatsapp-android-mex`. `OrgDirectory`/`OrgList`/`OrgMemberSearch` existed before 2.26.45.10 (first captured against 2.26.41.6); their doc_ids rotated between the two builds (same class, same field names) — the other 7 are new in 2.26.45.10.
+All `www` ops live in one class, `com/whatsapp/orgs/data/graphql/GraphQlOrgApi.smali` (7 in 2.26.45.10, 8 in 2.27.2.2; consumer `smali_classes10`, Business 2.27.2.2 `smali_classes15` carries the same 8 op names); both `mex` ops in `com/whatsapp/orgs/data/graphql/mex/OrgEmailCodeClient.smali`. Namespace/schema for the `www` ops is `whatsapp-android-www`; for the `mex` ops, `whatsapp-android-mex`. `OrgDirectory`/`OrgList`/`OrgMemberSearch` existed before 2.26.45.10 (first captured against 2.26.41.6); their doc_ids rotated between the two builds (same class, same field names) — the other 7 are new in 2.26.45.10. `OrgDirectory`'s doc_id rotated again in 2.26.47.6 and `OrgList`'s in 2.26.47.6 and 2.27.2.2 (`Querys/graphql-diff-2.26.45.10-to-2.26.47.6.md`, `Querys/graphql-diff-2.26.49.6-to-2.27.2.2.md`).
 
-Supporting lookup ops exist one package over, `com/whatsapp/work/publicidentity/` — not part of the join flow itself, but the way a peer's client learns someone belongs to an org at all before any invite is involved:
+Supporting lookup ops exist one package over, `com/whatsapp/work/publicidentity/` (2.27.2.2: `com/whatsapp/work/interop/publicidentity/graphql/MexWorkIdentityTransport`) — not part of the join flow itself, but the way a peer's client learns someone belongs to an org at all before any invite is involved:
 
 | Op | Transport | doc_id | Variables | Purpose |
 |---|---|---|---|---|
-| `WorkPublicContactInfoQuery` | www | `29154186964216430` | `lids` (list) | per-contact work/business-account status, batched (`CoalescingBatcher`, debounced, max 100 keys/round) |
-| `WorkPublicOrgInfoQuery` | www | `28899689926378846` | `ids` (list, org ids) | public org info (`id`, `name`, 2 further opaque string fields — `inferred`: logo/domain) for orgs a contact belongs to |
+| `WorkPublicContactInfoQuery` | www | `29154186964216430` (unchanged in 2.27.2.2; response root `xwa_whatsapp_for_work_public_work_contact_info`, enum literals `WORK`/`NOT_WORK`/`UNAVAILABLE`, found) | `lids` (list) | per-contact work/business-account status, batched (`CoalescingBatcher`, debounced, max 100 keys/round) |
+| `WorkPublicOrgInfoQuery` | www | `28899689926378846` (unchanged in 2.27.2.2; response root `xwa_whatsapp_for_work_public_org_info`, found) | `ids` (list, org ids) | public org info (`id`, `name`, 2 further opaque string fields — `inferred`: logo/domain) for orgs a contact belongs to |
 
 ---
 
@@ -57,6 +58,8 @@ Supporting lookup ops exist one package over, `com/whatsapp/work/publicidentity/
 ### 3.1 Entry
 
 Invite arrives as a link token, either through a referrer/deep-link (`OrgInviteReferrerOpener`, literal `org_invite_token_from_referrer` → becomes `link_token`) or directly opened (`OrgInviteLandingActivity`, with failure states `org_invite_landing_failure` / `org_invite_landing_already_in_org`).
+
+**Changed in 2.27.2.2 (found):** `OrgInviteReferrerOpener` is no longer present (already replaced by `OrgInviteEntry` in 2.26.47.6). `OrgInviteEntry` carries a host allowlist `whatsapp.com` / `www.whatsapp.com` and reads `link_token`; the literal `org_invite_token_from_referrer` survives in obfuscated classes (e.g. `X/1Ml`). `OrgInviteLandingActivity` gained a third failure state `org_invite_landing_username_on_phone`. Both `OrgInviteLandingActivity` and `OrgJoinActivity` are `exported="false"`. The research archive's deep-link sweep lists `whatsapp://org` and `https://www.whatsapp.com/org/` as the org invite link routes (`OrgInviteLinkDeepLink`; gate `unknown`, path/token encoding after the prefix not traced).
 
 ### 3.2 Preview
 
@@ -77,6 +80,8 @@ Invite arrives as a link token, either through a referrer/deep-link (`OrgInviteR
 ### 3.6 Post-join
 
 `OrgDirectory(org_id, relationship="CONTACT", first, after)` fetches the member directory; `OrgMemberSearch(query, org_id, first, after)` searches it. `OrgLeaveMutation(org_id)` leaves, at any point after joining.
+
+**Changed in 2.27.2.2 (found):** `OrgDirectory` sends only `org_id` + `relationship`; `OrgMemberSearch` is gone from the op catalog; `OrgGet(org_id)` and `OrgList()` refresh the org and the org list. The client persists orgs and members locally (found, string literals): tables `wa_orgs` (`org_id`, `name`, `member_count`, `description`, `icon_handle`, `icon_full_url`, `icon_thumb_url`, `cover_photo_handle`, `cover_photo_url`, `org_updated_ts_usec`) and `wa_org_contacts` (`org_id`, `jid`), written by `OrgRepository` / `OrgMemberSyncRepository`, with `OrgMemberResyncWorker` (keys `org_id`, `min_member_ts_usec`, `fetch_org_list`; gives up after 5 attempts). Both classes also exist in the 2.26.45.10 name-map; the schema is documented in the research archive's `Etc/app-data-root/db-wa.md`. That member search is served from the local store is **inferred** (no network call site found), not traced.
 
 ```
 [Invite link / referrer]
@@ -104,8 +109,8 @@ Invite arrives as a link token, either through a referrer/deep-link (`OrgInviteR
 [OrgJoin(link_token, email, org_display_name, member_tag, org_display_last_name)]
   │  -> joined=true, org_id/org_name/org_member_count/org_icon_*/org_description populated
   ▼
-[OrgDirectory(org_id, relationship="CONTACT", first, after)]
-[OrgMemberSearch(query, org_id, first, after)]
+[OrgDirectory(org_id, relationship="CONTACT", first, after)]   -- 2.27.2.2: no first/after
+[OrgMemberSearch(query, org_id, first, after)]                  -- 2.26.45.10 only; removed in 2.27.2.2
 [OrgLeaveMutation(org_id)]
 ```
 
@@ -131,7 +136,7 @@ None of the three is a renaming or evolution of another: an org account has no s
 
 ## 5. Error cases
 
-No error-code table could be built from this build's call sites — no response-shape literals (success/failure field names, numeric error codes) were found for any of the 9 ops in this pass. The only refusal signals read are the two boolean state fields in `OrgJoinViewModel$checkName$2`:
+No error-code table could be built from this build's call sites — no response-shape literals (success/failure field names, numeric error codes) were found for any of the 9 ops in this pass. **2.27.2.2 (found):** response-root literal `xwa_org_check_display_name` for `OrgCheckDisplayName`; `GraphQlOrgApi` log strings name `checkEmailEligibility refused`, `joinOrg refused` and `leaveOrg rejected: status=<..> reason=<..>`, i.e. the client parses a refusal and a status+reason pair (their value sets are `unknown`). Still no numeric error codes. The only refusal signals read are the two boolean state fields in `OrgJoinViewModel$checkName$2`:
 
 | Symptom | Cause | Evidence |
 |---|---|---|
@@ -145,15 +150,15 @@ No error-code table could be built from this build's call sites — no response-
 
 ## 6. Baileys / velowa implementation notes
 
-All 9 ops are standard persisted-doc_id GraphQL/MEX calls on the same `whatsapp-android-www`/`whatsapp-android-mex` namespaces velowa already implements for other features (username, groups) — no novel transport, no native crypto layer specific to orgs was found.
+All 9 ops (10 in 2.27.2.2) are standard persisted-doc_id GraphQL/MEX calls on the same `whatsapp-android-www`/`whatsapp-android-mex` namespaces velowa already implements for other features (username, groups) — no novel transport, no native crypto layer specific to orgs was found.
 
 | Wire-ready | Not wire-ready |
 |---|---|
-| All 9 op names + doc_ids + variable keys (section 2) — enough to shape a request | Response field names are unknown for every op except the four explicitly read into `OrgJoinViewModel` state (section 1); a client must treat all responses as opaque JSON until a live capture confirms shapes |
+| All op names + doc_ids + variable keys (section 2; use the 2.27.2.2 column for the current build) — enough to shape a request | Response field names are unknown for every op except the four explicitly read into `OrgJoinViewModel` state (section 1); a client must treat all responses as opaque JSON until a live capture confirms shapes |
 | `link_token` propagation path (referrer → preview → join) | Exact step gating — whether the server enforces the section 3 ordering, or whether e.g. `OrgCheckDisplayName`/`OrgCheckEmailEligibility` can be skipped — is `inferred`, not confirmed |
-| `OrgDirectory`/`OrgMemberSearch` pagination shape (`first`/`after`, standard cursor pattern) | `relationship` enum: only `"CONTACT"` is confirmed; other possible values are `unknown`, so a client should not assume it is the only valid filter |
-| `OrgLeaveMutation(org_id)` — single-field mutation, trivial to implement | `OrgList`'s variables entirely (no call site found — likely sends `{}`, not confirmed) |
-| `WorkPublicContactInfoQuery`/`WorkPublicOrgInfoQuery` for read-only "is this contact in an org" lookups, independent of the join flow | Invite-link URL/deep-link format itself (host, path, token encoding) — not captured in this pass |
+| `OrgDirectory` pagination shape (`first`/`after`, standard cursor pattern) in 2.26.45.10; **2.27.2.2: `OrgDirectory` has no `first`/`after`, `OrgMemberSearch` is removed** | `relationship` enum: only `"CONTACT"` is confirmed; other possible values are `unknown`, so a client should not assume it is the only valid filter |
+| `OrgLeaveMutation(org_id)` — single-field mutation, trivial to implement | `OrgList` response shape (2.27.2.2: variables are an empty map, found) |
+| `WorkPublicContactInfoQuery`/`WorkPublicOrgInfoQuery` for read-only "is this contact in an org" lookups, independent of the join flow | Invite-link URL/deep-link format: host allowlist and `https://www.whatsapp.com/org/` prefix known (2.27.2.2, section 3.1); path and token encoding not captured |
 
 A velowa implementation attempting this flow should expect to discover response shapes empirically against a live account, the same caveat already carried in this repo's other `inferred`-transport reports (e.g. `WA_USERNAME.md`).
 
@@ -163,16 +168,19 @@ A velowa implementation attempting this flow should expect to discover response 
 
 | Topic | Reason |
 |---|---|
-| `OrgList`'s variables | no static call site found beyond doc_id + rotation; likely `{}` but not confirmed |
+| `OrgList`'s variables | resolved in 2.27.2.2: none (empty variable map at the call site, found); 2.26.45.10 had no call-site read |
 | `relationship` enum values other than `"CONTACT"` | only one ordinal→string mapping observed (ordinal 0 → `"CONTACT"`); other branches not covered by this pass |
-| Response field shapes for all 9 ops | no response-side literal/field names found at any call site; everything beyond the `OrgJoinViewModel` state fields is opaque |
+| Response field shapes for all ops | only the roots `xwa_org_check_display_name` and the two `WorkPublic*` roots are known (2.27.2.2); everything beyond the `OrgJoinViewModel` state fields is opaque |
 | `link_token` lifetime/single-use semantics | not traced; assumed single-use by naming convention only |
 | Server-side enforcement of the section 3 step ordering | assembled from state-field shape, not a traced sequential call chain — a client might be able to reorder or skip steps; untested |
 | `member_tag`/`team` value sets | fields exist (`team_options`, `member_tag`) but no enumerated values were found |
-| Invite-link URL format | not captured this pass |
+| Invite-link URL format | prefix `https://www.whatsapp.com/org/` / `whatsapp://org` from the research archive (2.27.2.2); path and token encoding not captured |
+| `OrgMemberSearch` replacement | op removed in 2.26.47.6; local-store search is inferred only |
 
 ---
 
 ## 8. Evidence
 
 Static analysis of WhatsApp Android 2.26.45.10 smali, all literals and variable keys read as `const-string` immediately preceding their `GraphQlCallInput`/`LX/0jN` setter call. No traffic was intercepted; all transport/response-shape statements are `inferred`. Source: `com/whatsapp/orgs/data/graphql/GraphQlOrgApi.smali`, `com/whatsapp/orgs/data/graphql/mex/OrgEmailCodeClient.smali`, `com/whatsapp/orgs/ui/join/OrgJoinActivity.smali`, `OrgJoinViewModel.smali`, `OrgJoinViewModel$checkName$2.smali`, `com/whatsapp/orgs/ui/invite/OrgInviteReferrerOpener.smali`, `com/whatsapp/orgs/ui/invite/OrgInviteLandingActivity.smali`, `com/whatsapp/work/publicidentity/graphql/MexWorkIdentityTransport.smali`.
+
+**2.27.2.2 re-verification (2026-12-31):** doc_ids and presence from `Querys/www/research/2.27.2.2/whatsapp-android-www_client_persist_ids.json` and `Querys/mex/research/2.27.2.2/whatsapp-android-mex_client_persist_ids.json` (research archive), op names/variable keys/tables re-read from the 2.27.2.2 consumer smali (`GraphQlOrgApi`, `OrgEmailCodeClient`, `OrgInviteEntry`, `OrgInviteLandingActivity`, `OrgJoinActivity`, `OrgJoinViewModel`, `OrgRepository`, `OrgMemberSyncRepository`, `OrgMemberResyncWorker`, `work/interop/publicidentity/graphql/MexWorkIdentityTransport`) and the Business 2.27.2.2 `GraphQlOrgApi` op names. Not re-checked in 2.27.2.2: `OrgCheckDisplayName`/`OrgCheckEmailEligibility` server semantics, `member_tag`/`team` value sets, Business `OrgEmailCodeClient`, section 4 comparison columns. Static analysis only, nothing tested live.

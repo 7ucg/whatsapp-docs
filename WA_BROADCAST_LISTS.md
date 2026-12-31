@@ -17,6 +17,24 @@ Three server `broadcast` JIDs exist. All are "multi-participant" JIDs (`Abstract
 
 Out of scope: newsletters (`SendNewsletterStatusJob` is a separate job), Business campaigns and insights, Android OS broadcasts.
 
+### 1.1 2.27.2.2 re-verification (found, static; header left at 2.26.41.6)
+
+Checked against the 2.27.2.2 consumer apktool tree and the 2.27.2.2 proto; research archive: `Protocols/broadcast-lists/info.md` "2.27.2.2 re-verification (2026-12-30)". Result: no behavioural change for classic lists or `status@broadcast` in anything checked; class ids rotated, so every class id in this report is a 2.26.41.6 name unless it carries a 2.27.2.2 tag. Nothing tested on a live server.
+
+| Claim | 2.27.2.2 | Re-resolved handle (2.27.2.2) |
+|-------|----------|-------------------------------|
+| Id allocation (2.2), 1..20 digits, first `1`..`9`, server `broadcast`, type 3 | confirmed | allocator `X.0iX`, JID class `X.2MX` (was `C0YJ.A0E` / `C99P`) |
+| `w:b` get-lists / delete IQs (3.3) | confirmed | `BroadcastXmppMethods` = `X.0oX` (was `C18240lQ`), get-result handler `X.3ZO` (was `AKU`); strings `sendGetBroadcastLists`, `sendDeleteBroadcastList` unchanged |
+| Quota IQ `w:b`, `smax_id` 143, `type="get"` (5.1) | confirmed | request builder `X.DQd`; `BroadcastListQuotaProtocol` reads `limits` / `is_heavy_sender` / `messages_left` / `total_limit` / `timeframe` (`start_ts_s`, `end_ts_s`, `reset_ts_s`), `messages_left` upper bound 300 (`0x12c`), error codes 400 / 401 / 403 / 500 mapped as in 5.1 |
+| App-state `business_broadcast_list`, ordinal 62, collection `regular`, apiVersion 7, `SyncActionValue` field **69** (3.4) | confirmed | enum `X.P9L` (was `EnumC24865AnN`), mutation `X.DKw` (was `C26057BNq`); proto `BusinessBroadcastListAction` fields 1..6 and `BroadcastListParticipant` 1..2 identical, no proto-diff entry |
+| `status_privacy` field **44**, `StatusPrivacyAction` 1..6, custom-list fields 1..5, `statusNotificationMessage` 98 (`responseMessageKey` 1, `originalMessageKey` 2, `type` 3), `statusMentionMessage` 87, `groupStatusMentionMessage` 92, `groupStatusMessage` 96, `groupStatusMessageV2` 103, `statusQuestionAnswerMessage` 105, `statusQuotedMessage` 109, `statusStickerInteractionMessage` 110 (6.3, 6.5) | confirmed | 2.27.2.2 proto; the custom-list message is now named `CustomList` in the deobfuscated proto (was `StatusCustomList`), same five fields |
+| `status_setting` values `allowlist` / `closefriends` / `contacts` / `customlist` / `denylist` (6.1) | confirmed | value set in `X.DQY` (was `C9E2`); job-type enum `X.DZw`: `STATUS` 0, `STATUS_ADD_ON` 1, `STATUS_NOTIFY` 2 |
+| Spam-warning codes **101**..**106** (5.2) | confirmed | `SpamWarningActivity` switch covers 0x65..0x6a |
+| Strings in 3.2, 3.5, 4.4, 5.1, 6.1, 6.4 (`missing_pn_lid_mapping_for_broadcast`, `lid-broadcast-filtered-participants`, `broadcast_would_be_cleared`, `received peer broadcast message on companion-mode`, `refresh_broadcast_lists`, `message_broadcast_ephemeral`, `buildBroadcastListEphemeralSettings`, `BroadcastCloneOnInsertProcessor`, `broadcast-statusdowngrade`, `nosuchmessage for broadcast`, `message-table-scan`, `no ack within 300000ms`, `Unknown manual SKB audience name`, `manual_user_group_bucket`, `status_send_part`, `status_receipt_device`, `StatusEmptyAudienceGuard`, `threebuckets`, `primcomp`) | present | unchanged strings |
+| Config **20278** default string, flag ids **13537 16585 16656 13818 15515 19790 26867 30111 16731 28183 28184 28185 28199 34545 28731 27031 29113 23463 23639 23874 14837** (7) | ids still present as constants in call sites and in default tables `X.0E0` / `X.07U`; default values not re-read | `20278` string `{"max_messages": 10000, "farthest_time_days": 30}` still in two default tables (`X.07U`, `X.08k`) with no `farthest_time_days` reader (5.3 unchanged) |
+
+New in 2.27.2.2 (found): `StatusStanzaBuildFailureReason` has three more constants, `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION`, next to the eight listed in 6.1. They are defined only in the enum (no other use site found); that "ORG" refers to an organisation-style target is inferred from the names.
+
 | Component | 2.26.41.6 name | Role |
 |-----------|----------------|------|
 | JID parser / helpers | `C0DJ.A00` / `C0DZ.A0P`, `A0Q`, `A0h` | `broadcast` server: user `location` → `BOC`, `status` → `C199018dF`, else `C99P`; helpers true for any broadcast (3, 5, 6) / list (3) / status (5) |
@@ -269,7 +287,7 @@ The cap value is server-provided; only the range check is in the client. Busines
 | Ack timeout | 300000 ms (`no ack within 300000ms`) |
 | Parts | large audiences are split: `status_send_part` (`status_row_id`, `part_code`, `is_first_part`, `device_count`, `state`, `sent_timestamp`, `ack_timestamp`, `error_code`, `stanza_devices_hash`); device tracking in `status_receipt_device` (`uuid`, `receipt_device_jid`, `receipt_device_timestamp`, `primary_device_version`, `part_code`) |
 | Group status | `buildGroupStatus called with non-PermanentGroupJid`; `is_group_status`; Message fields 92 / 96 / 103 |
-| Build failures | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN` |
+| Build failures | `StatusStanzaBuildFailureReason`: `MISSING_RETRY_CIPHERTEXT`, `TARGETS_UNRESOLVABLE`, `PART_ATTEMPT_PERSISTENCE_FAILED`, `CANONICAL_ACK_PENDING`, `EMPTY_FANOUT`, `NON_CURRENT_BATCH`, `MISSING_SENDER_KEY_CIPHERTEXT`, `UNKNOWN`; 2.27.2.2 adds `INVALID_ORG_TARGET`, `UNSUPPORTED_LEGACY_ORG`, `UNSUPPORTED_ORG_OPERATION` (1.1) |
 | Job failures | `encryption_limit`, `out_of_memory`, `payload_too_large`, `stanza_error`, `stanza_too_large` (handled when flag **29113** is on), `unrecoverable_error` |
 
 ### 6.2 Audience: privacy modes (found)
